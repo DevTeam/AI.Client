@@ -10,7 +10,10 @@ parameters: {"type":"object","properties":{"chat_id":{"oneOf":[{"const":"current
 
 When the chat's messages are not given to you, read them with the `read_chat` tool before
 proposing a title, choosing the messages you need. Do not infer the topic from the chat ID or the
-provisional title. A new chat may hold only the user's first message: name the task it asks for. Return only one plain-text title
+provisional title. A new chat may hold only the user's first message: name the task it asks for.
+A message may have no text and only `Attachments` (a skill, file or chat it refers to): then the
+attachments are the task, so name the chat after them. Never answer with a placeholder such as
+"New chat" or "Untitled". Return only one plain-text title
 in the language of the conversation. Aim for 3 to 7 words and at most 64 characters. Describe
 the user's task, not the assistant's process. Do not include quotes, Markdown, a trailing period,
 or private file paths.

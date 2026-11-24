@@ -81,6 +81,63 @@ public class ChatRenameSkillTests
     }
 
     [Theory]
+    [InlineData("Library update cycle", "Completed")]
+    [InlineData("Untitled new chat", "Failed")]
+    public async Task ShouldNameChatFromAttachmentsOfTextlessFirstMessage(string answer, string status)
+    {
+        var projectId = Guid.CreateVersion7();
+        var chatId = Guid.CreateVersion7();
+        var connectionId = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+        var chat = new ChatDetails(chatId, projectId, "Code library update cycle", now, now, 3, connectionId,
+            [new ChatMessageView(Guid.CreateVersion7(), null, "User", "", now, Resources:
+                [new AI.Contracts.Resources.ChatResource(Guid.NewGuid(), AI.Contracts.Resources.ChatResourceKind.Skill,
+                    "code-library-update-cycle", "Code library update cycle")])],
+            AutoTitlePending: true);
+        var chats = new Mock<IChatService>(MockBehavior.Strict);
+        chats.Setup(item => item.GetAsync(projectId, chatId, It.IsAny<CancellationToken>())).ReturnsAsync(chat);
+        chats.Setup(item => item.ApplyAutomaticTitleAsync(projectId, chatId, answer, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(chat with { Title = answer, AutoTitlePending = false });
+        var projects = new Mock<IProjectService>(MockBehavior.Strict);
+        projects.Setup(item => item.GetAsync(projectId, It.IsAny<CancellationToken>())).ReturnsAsync((ProjectDetails?)null);
+        var settings = new Mock<IGlobalSettingsRepository>(MockBehavior.Strict);
+        settings.Setup(item => item.LoadAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GlobalSettings([new ConnectionSettings(connectionId, "Main", "https://example.test/v1",
+                "test-model", true, true, false)], [], []));
+        var secrets = new Mock<IGlobalSecretStore>(MockBehavior.Strict);
+        secrets.Setup(item => item.GetAsync("connection", connectionId, It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+        var requests = new List<ChatCompletionRequest>();
+        var completion = new Mock<IChatCompletionClient>(MockBehavior.Strict);
+        completion.Setup(item => item.StreamAsync(It.IsAny<ChatCompletionRequest>(), It.IsAny<CancellationToken>()))
+            .Returns((ChatCompletionRequest request, CancellationToken token) =>
+            {
+                requests.Add(request);
+                return Answer(answer, token);
+            });
+        var changes = new Mock<IAppDataChangeSignal>(MockBehavior.Strict);
+        changes.Setup(item => item.Notify());
+        var catalog = new BuiltInSkillCatalog();
+        var runner = new SkillRunner(catalog, new ChatRenameSkill(catalog, chats.Object, projects.Object, settings.Object,
+            secrets.Object, completion.Object, changes.Object, NullLogger<ChatRenameSkill>.Instance));
+
+        var result = await runner.RunAsync(new SkillInvocation("chat-rename", projectId,
+            JsonSerializer.SerializeToElement(new { chat_id = chatId, mode = "automatic" })), CancellationToken.None);
+
+        result.Status.ShouldBe(status);
+        requests.ShouldHaveSingleItem().ContextMessages![^1].Content.ShouldContain("Skill: Code library update cycle");
+        chats.Verify(item => item.ApplyAutomaticTitleAsync(projectId, chatId, answer, It.IsAny<CancellationToken>()),
+            status == "Completed" ? Times.Once() : Times.Never());
+    }
+
+    private static async IAsyncEnumerable<ChatCompletionChunk> Answer(string answer,
+        [EnumeratorCancellation] CancellationToken token)
+    {
+        await Task.Yield();
+        token.ThrowIfCancellationRequested();
+        yield return new ChatCompletionChunk(answer);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ShouldRenameSelectedChatWhenRequested(bool useCurrent)

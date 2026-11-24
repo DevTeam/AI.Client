@@ -111,8 +111,7 @@ public sealed class ChatRenameSkill(
         {
             // A new chat holds its first message or two, so they go to the model in the prompt
             // instead of costing a read_chat round trip first.
-            var opening = Readable(chat).Take(AutomaticMessages)
-                .Select(message => new { message.Role, Content = Short(message.Content) }).ToArray();
+            var opening = Readable(chat).Take(AutomaticMessages).Select(ForModel).ToArray();
             var named = await AnswerAsync(new ChatCompletionRequest(connection.BaseUrl, connection.Model, apiKey,
                 "Name this chat", connection.Id,
                 [
@@ -142,8 +141,7 @@ public sealed class ChatRenameSkill(
         var (start, count) = ParseRange(call.Arguments);
         var current = await chats.GetAsync(projectId, chatId, token);
         if (current is null) return new("Failed", "Chat was removed during the skill run.", chatId);
-        var messages = Readable(current).Skip(start).Take(count)
-            .Select(message => new { message.Role, Content = Short(message.Content) }).ToArray();
+        var messages = Readable(current).Skip(start).Take(count).Select(ForModel).ToArray();
         conversation.Add(new ChatCompletionMessage("assistant", first.Content, first.Calls));
         conversation.Add(new ChatCompletionMessage("tool", JsonSerializer.Serialize(messages, PromptJson), ToolCallId: call.Id));
         var second = await AnswerAsync(request with { ContextMessages = conversation, Tools = null }, token);
@@ -193,12 +191,35 @@ public sealed class ChatRenameSkill(
 
     private static string Short(string content) => content.Length <= 1500 ? content : content[..1500] + "…";
 
+    // A message may be nothing but an attached skill, file or chat. Without its attachments the
+    // model saw an empty message and answered with a placeholder such as "Untitled new chat".
+    private static ModelMessage ForModel(ChatMessageView message) =>
+        new(message.Role, Short(message.Content), message.Resources is { Count: > 0 } resources
+            ? resources.Select(Attachment).ToArray()
+            : null);
+
+    // Names only: a file goes by its last path segment, so private paths never reach the title.
+    private static string Attachment(AI.Contracts.Resources.ChatResource resource) =>
+        $"{resource.Kind}: {(string.IsNullOrWhiteSpace(resource.Name)
+            ? resource.Path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? resource.Path
+            : resource.Name)}";
+
+    private sealed record ModelMessage(
+        string Role,
+        string Content,
+        [property: System.Text.Json.Serialization.JsonIgnore(
+            Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? Attachments);
+
     private static string? CleanTitle(string content)
     {
         var title = content.Trim().Trim('"', '\'', '`').Trim();
         if (title.Length is < 3 or > 64 || title.Contains('\n') || title.Contains('\r')
             || title.Contains('/') || title.Contains('\\') || title.StartsWith('#')) return null;
         title = title.TrimEnd('.', '!', ' ');
+        // A placeholder says the model found nothing to name; the provisional title is better.
+        if (title.StartsWith("Untitled", StringComparison.OrdinalIgnoreCase)
+            || title.Equals("New chat", StringComparison.OrdinalIgnoreCase)) return null;
         return title.Length >= 3 ? title : null;
     }
 }

@@ -14,7 +14,9 @@ internal sealed class AcpAgent(
     IHostConnector connector,
     IHostApiFactory apiFactory,
     IWorkspaceProjects projects,
-    IPromptTextBuilder promptText) : IJsonRpcHandler, IDisposable
+    IPromptTextBuilder promptText,
+    IToolCallDescriber describer,
+    TextWriter log) : IJsonRpcHandler, IDisposable
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
     private IHostApi? _api;
@@ -92,7 +94,7 @@ internal sealed class AcpAgent(
             throw new JsonRpcException(JsonRpcException.InvalidRequest, "A prompt is already running in this session.");
         try
         {
-            return await new PromptTurn(api, peer, session, text).RunAsync(cancellationToken);
+            return await new PromptTurn(api, peer, session, text, describer, log).RunAsync(cancellationToken);
         }
         catch (HostApiException error)
         {

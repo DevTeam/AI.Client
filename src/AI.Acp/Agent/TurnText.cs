@@ -40,6 +40,15 @@ public sealed class TurnText(Func<string> newMessageId)
         // next step already in place of the last one.
         Close();
         if (draft.Length == 0) return [];
+        // A snapshot taken at the wrong moment can show no draft in the middle of a step; the same
+        // step coming back is continued rather than sent again.
+        if (_closed is [.., var last] && draft.StartsWith(last.Text, StringComparison.Ordinal))
+        {
+            _closed.RemoveAt(_closed.Count - 1);
+            _open = last;
+            return ObserveDraft(draft);
+        }
+
         _open = new Step(newMessageId()) { Text = draft };
         return [new TextChunk(_open.Id, draft)];
     }

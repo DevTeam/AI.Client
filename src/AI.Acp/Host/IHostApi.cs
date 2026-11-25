@@ -25,6 +25,15 @@ public interface IHostApi : IDisposable
 
     Task<IReadOnlyList<ChatRunSnapshot>> GetRunsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The stored content of one message, which a compact transcript leaves out of tool results.</summary>
+    Task<string?> GetMessageContentAsync(Guid projectId, Guid chatId, Guid messageId, CancellationToken cancellationToken);
+
+    /// <summary>Answers a tool approval; false when the run no longer waits for it.</summary>
+    Task<bool> DecideToolAsync(Guid projectId, Guid chatId, Guid branchId, ToolApprovalDecision decision, CancellationToken cancellationToken);
+
+    /// <summary>Answers an <c>ask_user</c> prompt; false when the run no longer waits for it.</summary>
+    Task<bool> AnswerPromptAsync(Guid projectId, Guid chatId, Guid branchId, UserPromptResponse response, CancellationToken cancellationToken);
+
     /// <summary>
     /// The run events stream (<c>/api/runs/events</c>), from its first, full snapshot on. It ends when
     /// the Host closes the stream.

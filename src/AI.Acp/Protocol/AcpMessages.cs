@@ -17,6 +17,35 @@ public static class AcpMethods
     public const string Prompt = "session/prompt";
     public const string Cancel = "session/cancel";
     public const string SessionUpdate = "session/update";
+    public const string RequestPermission = "session/request_permission";
+}
+
+public static class AcpToolStatus
+{
+    public const string Pending = "pending";
+    public const string InProgress = "in_progress";
+    public const string Completed = "completed";
+    public const string Failed = "failed";
+}
+
+public static class AcpToolKind
+{
+    public const string Read = "read";
+    public const string Edit = "edit";
+    public const string Delete = "delete";
+    public const string Move = "move";
+    public const string Search = "search";
+    public const string Execute = "execute";
+    public const string Fetch = "fetch";
+    public const string Other = "other";
+}
+
+public static class AcpPermissionKind
+{
+    public const string AllowOnce = "allow_once";
+    public const string AllowAlways = "allow_always";
+    public const string RejectOnce = "reject_once";
+    public const string RejectAlways = "reject_always";
 }
 
 public static class AcpStopReasons
@@ -76,3 +105,58 @@ public sealed record AgentMessageChunk(string MessageId, TextContent Content)
 {
     public string SessionUpdate { get; init; } = "agent_message_chunk";
 }
+
+public sealed record ToolCallLocation(string Path, int? Line = null);
+
+/// <summary>Tool call content of type <c>content</c>: a content block shown with the call.</summary>
+public sealed record ToolCallContent(TextContent Content)
+{
+    public string Type { get; init; } = "content";
+}
+
+/// <summary>A tool call the agent started (<c>tool_call</c>).</summary>
+public sealed record ToolCallStart(
+    string ToolCallId,
+    string Title,
+    string Kind,
+    string Status,
+    IReadOnlyList<ToolCallContent>? Content = null,
+    IReadOnlyList<ToolCallLocation>? Locations = null,
+    JsonElement? RawInput = null)
+{
+    public string SessionUpdate { get; init; } = "tool_call";
+}
+
+/// <summary>A change to a tool call (<c>tool_call_update</c>); fields left null are unchanged.</summary>
+public sealed record ToolCallProgress(
+    string ToolCallId,
+    string? Status = null,
+    string? Title = null,
+    string? Kind = null,
+    IReadOnlyList<ToolCallContent>? Content = null,
+    IReadOnlyList<ToolCallLocation>? Locations = null,
+    JsonElement? RawInput = null)
+{
+    public string SessionUpdate { get; init; } = "tool_call_update";
+}
+
+public sealed record PermissionOption(string OptionId, string Name, string Kind);
+
+/// <summary>
+/// The parameters of <c>session/request_permission</c>. <see cref="ToolCall"/> carries the
+/// <c>tool_call_update</c> fields without the discriminator.
+/// </summary>
+public sealed record RequestPermissionParams(string SessionId, PermissionToolCall ToolCall, IReadOnlyList<PermissionOption> Options);
+
+public sealed record PermissionToolCall(
+    string ToolCallId,
+    string? Title = null,
+    string? Kind = null,
+    string? Status = null,
+    IReadOnlyList<ToolCallContent>? Content = null,
+    IReadOnlyList<ToolCallLocation>? Locations = null,
+    JsonElement? RawInput = null);
+
+public sealed record PermissionOutcome(string Outcome, string? OptionId = null);
+
+public sealed record RequestPermissionResult(PermissionOutcome Outcome);

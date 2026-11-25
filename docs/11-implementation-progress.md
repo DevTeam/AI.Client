@@ -999,3 +999,26 @@ skipped); `AI.Host` and `AI.Desktop` build. The real executable was driven over 
 data directory: it started the Host, reused it on later runs (initialize in 0.2 s), and returned the
 Host's "choose a connection" error as a JSON-RPC error; that run found a dispose of the event stream
 while a read was pending, now fixed. Not tried in Zed or a JetBrains IDE, and not with a real model.
+
+## 2026-11-25 — ACP agent: tool calls and approvals (ADR-016, increment 3, first part)
+
+The ACP adapter now shows a turn's tool calls and asks the client what the run waits for.
+`TurnTools` sends `tool_call` from the assistant message that requests a call (pending) or from the
+run's active tools (in progress), and `tool_call_update` from the tool message that answers it
+(completed or failed, with the result as the Host's own `IToolPresentations` describe it, through
+`ToolCallDescriber`; a result a compact transcript left out is loaded from the message content
+endpoint). The Host measures file changes per turn, so each changed file's unified diff goes to the
+finished call that named the file. A pending tool approval becomes `session/request_permission`
+(allow once, always allow in this chat, always allow a command pattern, deny; a cancelled request is a
+deny), answered through `/tools/decision`. A single-choice `ask_user` question becomes a permission
+request whose options are the answers, answered through `/prompts/answer`; other questions wait for the
+AI Client window. `JsonRpcConnection` can now send requests and match their responses, and fails them
+when the client goes away. A draft that briefly vanished from a snapshot no longer restarts its step,
+which had sent "Hello " twice once in three runs.
+
+Checks: `AI.Acp.Tests` 28 tests, three full runs and five runs of the end-to-end class without a
+failure. New end-to-end cases have the scripted model call `write_file` in Ask mode: with the client
+allowing, the file is written, the call goes from `tool_call` (kind edit) to completed and carries the
+file's diff; with the client denying, the file is not written and the call fails. `AI.Host` builds (into
+a scratch folder, because a running `acp` process held its output). `ask_user` over ACP is covered by
+neither unit nor end-to-end tests, and nothing here was tried in a real ACP client.

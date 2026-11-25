@@ -59,6 +59,15 @@ internal sealed class FakeHostApi : IHostApi
     public IAsyncEnumerable<ChatRunSnapshotUpdate> SubscribeRunsAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task<string?> GetMessageContentAsync(Guid projectId, Guid chatId, Guid messageId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<bool> DecideToolAsync(Guid projectId, Guid chatId, Guid branchId, ToolApprovalDecision decision, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<bool> AnswerPromptAsync(Guid projectId, Guid chatId, Guid branchId, UserPromptResponse response, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public void Dispose()
     {
     }

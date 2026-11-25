@@ -1,7 +1,7 @@
 # IDE integration over ACP
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
-(2026-11-25). The decision is
+(2026-11-25); of increment 3, tool calls, approvals and single-choice questions are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -84,7 +84,8 @@ left the queue; a `Completed` run that still holds the message is the previous t
 | `DraftContent` and `StreamingContent` grow | `agent_message_chunk` with the new suffix. When a draft turns out to be a preamble to a tool call, nothing is retracted; the text stays as said. |
 | reasoning in persisted messages (`MessageDelta`) | `agent_thought_chunk` |
 | `DraftToolCall`, then an entry in `ActiveTools` | `tool_call` with `status: pending`, then `in_progress`, a title, a `kind` (`read`, `edit`, `search`, `execute`, `fetch`, `other`) and the file locations it touches |
-| tool result in `MessageDelta` | `tool_call_update` with `completed` or `failed` and its content. A file edit carries a `diff` (path, old text, new text). |
+| tool result in `MessageDelta` | `tool_call_update` with `completed` or `failed` and its content: the result's summary and body as the Host's own UI presents them. |
+| the run's `WorkspaceChanges` | another `tool_call_update` of the finished call that named the changed file, carrying its result again plus the file's unified diff as a fenced `diff` block. The Host measures changes per turn, not per call, so the call is matched by path; ACP's `diff` content (old and new text) would need the whole files and is left for later. |
 | the chat's plan ([Chat plans](37-chat-plans.md)) | `plan` |
 | skills ([Skills](27-skills.md)) | `available_commands_update` |
 | `PendingApproval` | `session/request_permission` (below) |
@@ -100,7 +101,9 @@ matches nothing. If the latency proves too coarse, the Host gets a text-delta ev
 that ask for one. That decision waits for a measurement.
 
 Implemented in increment 2: text drafts and stored answers (`agent_message_chunk`), the end of the turn
-and its stop reason. The other rows of the table come with increment 3.
+and its stop reason. Increment 3 added tool calls (`TurnTools`, described by `ToolCallDescriber`
+through the Host's `IToolPresentations`), their results and file diffs, approvals and questions. Plan,
+commands, reasoning and the rest of the table are still to come.
 
 ### Approvals and questions
 
@@ -114,13 +117,16 @@ and its stop reason. The other rows of the table come with increment 3.
   | `reject_once` | `Deny` |
 
   A cancelled request (`outcome: cancelled`) is a `Deny`. The approval's own timeout still applies on
-  the Host.
+  the Host. A command approval's warnings go into the request's content, and its title shows the
+  command. A request runs beside the turn; when the turn ends first, it is abandoned, and an answer
+  that comes too late gets `Conflict` from the Host and is dropped.
 - **`PendingPrompt` (`ask_user`).** ACP has no general question. A single-choice question with plain
-  options becomes `session/request_permission` whose options are the answers. Anything else uses an
-  extension method, `_aiclient/ask_user`, carrying the questions as the Host defines them. The Eclipse
-  plugin advertises it in `clientCapabilities._meta` and implements it. A client that advertises
-  neither gets no answer from the adapter, so the prompt expires on the Host as a person who walked away
-  would ([Asking the user](19-ask-user.md)).
+  options becomes `session/request_permission` whose options are the answers, plus "Skip the
+  question" (`reject_once`), which answers `Dismissed`. Implemented. Anything else is planned as an
+  extension method, `_aiclient/ask_user`, carrying the questions as the Host defines them, which the
+  Eclipse plugin will advertise in `clientCapabilities._meta` and implement; it is not implemented yet.
+  Until then such a prompt gets no answer from the adapter and waits for the AI Client window, or
+  expires on the Host as a person who walked away would ([Asking the user](19-ask-user.md)).
 
 ### Not in the first version
 
@@ -246,8 +252,10 @@ Each increment ends in something that can be tried.
    `AcpEndToEndTests` drive a Host in the test process with a scripted model; the real `AI.Host acp`
    was driven over stdio against a scratch data directory, starting its Host and reusing it. Not yet
    tried in Zed or a JetBrains IDE.
-3. **Agent, complete.** Resources, images, tool calls and their updates with diffs, permissions,
-   `ask_user`, `mcpServers`, `session/load`, modes, model choice, plan, commands.
+3. **Agent, complete.** In progress. Done: tool calls and their updates with diffs, permissions,
+   single-choice `ask_user` (`AcpEndToEndTests` write a file through `write_file` with the client
+   allowing and denying it). Left: the `_aiclient/ask_user` extension, resources, images,
+   `mcpServers`, `session/load`, modes, model choice, plan, commands.
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

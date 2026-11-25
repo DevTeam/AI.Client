@@ -31,6 +31,17 @@ public sealed class TurnTextTests
     }
 
     [Fact]
+    public void ContinuesAStepThatBrieflyShowedNoDraft()
+    {
+        var text = NewText();
+        text.ObserveDraft("Hello ");
+        text.ObserveDraft(null);
+
+        text.ObserveDraft("Hello from the model.").ShouldBe([new TextChunk("m1", "from the model.")]);
+        text.Reconcile(["Hello from the model."]).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ReplacedDraftIsANewStep()
     {
         var text = NewText();

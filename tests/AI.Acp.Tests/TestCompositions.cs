@@ -25,5 +25,6 @@ internal sealed partial class AcpComposition
             .DependsOn("AI.Contracts.Composition", "AI.Acp.Composition")
             .Hint(Hint.Comments, "Off")
             .Hint(Hint.Resolve, "Off")
-            .Root<IAcpServer>(nameof(Server));
+            .Root<IAcpServer>(nameof(Server))
+            .Root<AI.Acp.Agent.IToolCallDescriber>(nameof(Describer));
 }

@@ -82,6 +82,49 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
     }
 
+    [Theory]
+    [InlineData("allow", true)]
+    [InlineData("deny", false)]
+    public async Task ShowsAToolCallAndRunsItOnlyWhenTheClientAllowsIt(string answer, bool allowed)
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        client.PermissionAnswer = answer;
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        // Ask mode puts every call before the person, here the client.
+        using (var mode = await http.PutAsJsonAsync($"/api/projects/{project.Id}/chats/{sessionId}/approval-mode",
+                   new AI.Contracts.Chats.UpdateChatApprovalModeRequest(AI.Contracts.Chats.ToolApprovalMode.Ask), Token))
+            mode.EnsureSuccessStatusCode();
+        var target = Path.Combine(Workspace, "note.txt");
+
+        var result = await client.RequestAsync("session/prompt", Prompt(sessionId, $"Please {FakeModel.WriteMarker}{target}"));
+
+        result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        var request = client.PermissionRequests.ShouldHaveSingleItem();
+        request["toolCall"]!["kind"]!.GetValue<string>().ShouldBe("edit");
+        request["options"]!.AsArray().Select(option => option!["kind"]!.GetValue<string>()).ShouldContain("allow_once");
+        var updates = client.Updates(sessionId);
+        updates.ShouldContain(update => update["sessionUpdate"]!.GetValue<string>() == "tool_call"
+                                        && update["toolCallId"]!.GetValue<string>() == "call_write"
+                                        && update["kind"]!.GetValue<string>() == "edit");
+        var call = updates.Where(update => update["toolCallId"]?.GetValue<string>() == "call_write").ToArray();
+        call.Last(update => update["status"] is not null)["status"]!.GetValue<string>().ShouldBe(allowed ? "completed" : "failed");
+        File.Exists(target).ShouldBe(allowed);
+        if (allowed)
+        {
+            (await File.ReadAllTextAsync(target, Token)).ShouldBe(FakeModel.WrittenText);
+            // The turn's diff of the file arrives on the call that wrote it.
+            string.Concat(call.Last(update => update["content"] is not null)["content"]!.AsArray()
+                    .Select(block => block!["content"]!["text"]!.GetValue<string>()))
+                .ShouldContain("+" + FakeModel.WrittenText);
+        }
+
+        client.AnswerText(sessionId).ShouldBe(FakeModel.Answer);
+    }
+
     [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
@@ -125,6 +168,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         private readonly Task _reading;
         private readonly Dictionary<int, TaskCompletionSource<JsonNode>> _pending = [];
         private readonly List<JsonNode> _updates = [];
+        private readonly List<JsonNode> _permissionRequests = [];
         private readonly Lock _sync = new();
         private int _nextId;
 
@@ -137,6 +181,26 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         }
 
         public static Task<AcpClient> StartAsync(Uri host) => Task.FromResult(new AcpClient(host));
+
+        /// <summary>The option this client picks when asked for permission; null cancels the request.</summary>
+        public string? PermissionAnswer { get; set; }
+
+        public IReadOnlyList<JsonNode> PermissionRequests
+        {
+            get
+            {
+                lock (_sync) return [.. _permissionRequests];
+            }
+        }
+
+        public IReadOnlyList<JsonNode> Updates(string sessionId)
+        {
+            lock (_sync)
+            {
+                return [.. _updates.Where(update => update["sessionId"]!.GetValue<string>() == sessionId)
+                    .Select(update => update["update"]!)];
+            }
+        }
 
         public async Task<JsonNode> RequestAsync(string method, JsonObject parameters)
         {
@@ -195,6 +259,21 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
             while (await reader.ReadLineAsync() is { } line)
             {
                 var message = JsonNode.Parse(line)!;
+                if (message["method"]?.GetValue<string>() == "session/request_permission")
+                {
+                    lock (_sync) _permissionRequests.Add(message["params"]!.DeepClone());
+                    var outcome = PermissionAnswer is { } option
+                        ? new JsonObject { ["outcome"] = "selected", ["optionId"] = option }
+                        : new JsonObject { ["outcome"] = "cancelled" };
+                    await SendAsync(new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = message["id"]!.DeepClone(),
+                        ["result"] = new JsonObject { ["outcome"] = outcome }
+                    });
+                    continue;
+                }
+
                 lock (_sync)
                 {
                     if (message["method"]?.GetValue<string>() == "session/update")

@@ -47,6 +47,19 @@ public sealed class HostApi(HttpClient http) : IHostApi
     public async Task<IReadOnlyList<ChatRunSnapshot>> GetRunsAsync(CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<ChatRunSnapshot[]>("api/runs", Json, cancellationToken) ?? [];
 
+    public async Task<string?> GetMessageContentAsync(Guid projectId, Guid chatId, Guid messageId, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync($"api/projects/{projectId}/chats/{chatId}/messages/{messageId}/content", cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        return (await ReadAsync<ChatMessageContent>(response, cancellationToken)).Content;
+    }
+
+    public Task<bool> DecideToolAsync(Guid projectId, Guid chatId, Guid branchId, ToolApprovalDecision decision, CancellationToken cancellationToken) =>
+        PostAnswerAsync($"api/projects/{projectId}/chats/{chatId}/tools/decision?branchId={branchId}", decision, cancellationToken);
+
+    public Task<bool> AnswerPromptAsync(Guid projectId, Guid chatId, Guid branchId, UserPromptResponse response, CancellationToken cancellationToken) =>
+        PostAnswerAsync($"api/projects/{projectId}/chats/{chatId}/prompts/answer?branchId={branchId}", response, cancellationToken);
+
     public async IAsyncEnumerable<ChatRunSnapshotUpdate> SubscribeRunsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/runs/events");
@@ -84,6 +97,15 @@ public sealed class HostApi(HttpClient http) : IHostApi
     }
 
     public void Dispose() => http.Dispose();
+
+    // Conflict is the Host saying the run no longer waits: answered elsewhere, expired, or stopped.
+    private async Task<bool> PostAnswerAsync(string path, object body, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync(path, body, Json, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict) return false;
+        await EnsureSuccessAsync(response, cancellationToken);
+        return true;
+    }
 
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
     {

@@ -18,7 +18,9 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
     private readonly JsonSerializerOptions _json;
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly ConcurrentDictionary<int, Task> _running = new();
+    private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _requests = new();
     private int _nextTask;
+    private long _nextRequest;
 
     public JsonRpcConnection(TextReader input, TextWriter output, TextWriter log, IJsonRpcHandler handler, JsonSerializerOptions json)
     {
@@ -45,6 +47,8 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
         }
         finally
         {
+            // Nothing can answer a request of ours any more.
+            foreach (var pending in _requests.Values) pending.TrySetCanceled(CancellationToken.None);
             // The end of the input is the end of the requests, not of the answers: what is running
             // finishes and answers, unless the caller cancelled it.
             await Task.WhenAll(_running.Values).ContinueWith(_ => { }, TaskScheduler.Default);
@@ -60,6 +64,28 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
             ["method"] = method,
             ["params"] = JsonSerializer.SerializeToNode(parameters, _json)
         }, cancellationToken);
+
+    public async Task<JsonElement> RequestAsync(string method, object? parameters, CancellationToken cancellationToken)
+    {
+        var id = Interlocked.Increment(ref _nextRequest);
+        var answer = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _requests[id] = answer;
+        try
+        {
+            await WriteAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = id,
+                ["method"] = method,
+                ["params"] = JsonSerializer.SerializeToNode(parameters, _json)
+            }, cancellationToken);
+            return await answer.Task.WaitAsync(cancellationToken);
+        }
+        finally
+        {
+            _requests.TryRemove(id, out _);
+        }
+    }
 
     private void Dispatch(string line, CancellationToken cancellationToken)
     {
@@ -78,8 +104,17 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
         var id = message.TryGetProperty("id", out var idValue) ? idValue : (JsonElement?)null;
         if (!message.TryGetProperty("method", out var methodValue) || methodValue.ValueKind != JsonValueKind.String)
         {
-            // A response to a request of ours; this agent sends none yet, so there is nothing to complete.
-            if (id is null) Track(WriteErrorAsync(null, JsonRpcException.InvalidRequest, "Invalid request.", cancellationToken));
+            if (id is { ValueKind: JsonValueKind.Number } responseId && responseId.TryGetInt64(out var number)
+                && _requests.TryGetValue(number, out var pending))
+            {
+                Complete(pending, message);
+            }
+            else if (id is null)
+            {
+                Track(WriteErrorAsync(null, JsonRpcException.InvalidRequest, "Invalid request.", cancellationToken));
+            }
+
+            // A response to a request that is no longer waited for is dropped.
             return;
         }
 
@@ -88,6 +123,20 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
         Track(id is { } requestId
             ? AnswerAsync(requestId, method, parameters, cancellationToken)
             : TakeAsync(method, parameters, cancellationToken));
+    }
+
+    private static void Complete(TaskCompletionSource<JsonElement> pending, JsonElement response)
+    {
+        if (response.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+        {
+            var code = error.TryGetProperty("code", out var codeValue) && codeValue.TryGetInt32(out var number)
+                ? number : JsonRpcException.InternalError;
+            var message = error.TryGetProperty("message", out var messageValue) ? messageValue.GetString() : null;
+            pending.TrySetException(new JsonRpcException(code, message ?? "The client answered with an error."));
+            return;
+        }
+
+        pending.TrySetResult(response.TryGetProperty("result", out var result) ? result : default);
     }
 
     private void Track(Task task)

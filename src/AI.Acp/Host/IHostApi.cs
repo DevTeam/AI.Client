@@ -15,6 +15,15 @@ public interface IHostApi : IDisposable
 
     Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken);
 
+    Task<AI.Contracts.Settings.GlobalSettings> GetSettingsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Adds or replaces a user-level MCP server; <paramref name="expected"/> is the copy read before, null for a new one.</summary>
+    Task UpsertMcpServerAsync(AI.Contracts.Settings.McpServerSettings server, AI.Contracts.Settings.McpServerSettings? expected,
+        CancellationToken cancellationToken);
+
+    /// <summary>Saves the bearer token the Host sends to a Streamable HTTP MCP server.</summary>
+    Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken);
+
     Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken);
 
     Task<ChatRunSnapshot> SubmitAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request, CancellationToken cancellationToken);

@@ -166,7 +166,7 @@
         {
             var server = _global?.McpServers.SingleOrDefault(item => item.Id == tool.ServerId);
             if (server is not { Enabled: true } || server.Policy == "Deny"
-                || _project?.McpServers.SingleOrDefault(item => item.Id == tool.ServerId) is { Enabled: false }) continue;
+                || !server.OfferedWith(_project?.McpServers.SingleOrDefault(item => item.Id == tool.ServerId))) continue;
             policies[(tool.ServerId, tool.Name, tool.SchemaHash)] = new ViewPolicy(
                 tool.ServerId, tool.Name, tool.SchemaHash, ToolDefaults.GetDecision(tool.ServerId, tool.Name),
                 server.Name, "Default", false, null);

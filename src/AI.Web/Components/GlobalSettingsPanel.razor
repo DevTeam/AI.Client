@@ -439,6 +439,10 @@
                                             <span class="settings-row-label">Enabled</span>
                                             <input class="settings-switch" type="checkbox" role="switch" @bind="server.Enabled" />
                                         </label>
+                                        <label class="settings-row">
+                                            <span class="settings-row-text"><span class="settings-row-label">Only in projects that use it</span><span class="settings-row-hint">Offered only where a project's security settings turn it on; servers an editor passes over ACP are</span></span>
+                                            <input class="settings-switch" type="checkbox" role="switch" @bind="server.ProjectOnly" />
+                                        </label>
                                         <label class="settings-row settings-field">
                                             <span class="settings-row-text"><span class="settings-row-label">Server policy</span><span class="settings-row-hint">Deny turns the server off</span></span>
                                             <select @bind="server.Policy"><option>Allow</option><option>Ask</option><option>Deny</option></select>
@@ -1634,6 +1638,7 @@
     {
         var marks = new List<string>(4) { server.Transport, server.Policy };
         if (!server.Enabled) marks.Add("Off");
+        if (server.ProjectOnly) marks.Add("Bound projects only");
         if (server.MissingSecrets.Count > 0) marks.Add("Needs key");
         return string.Join(" · ", marks);
     }
@@ -2313,6 +2318,7 @@
         public bool Enabled { get; set; } = true;
         public string Policy { get; set; } = "Ask";
         public bool ModernProtocolOnly { get; set; }
+        public bool ProjectOnly { get; set; }
         public string? Url { get; set; }
         public string? Command { get; set; }
         public string ArgumentsText { get; set; } = string.Empty;
@@ -2348,7 +2354,8 @@
         public static GlobalMcpServerEditor From(AI.Contracts.Settings.McpServerSettings item) => new()
         {
             Id = item.Id, Name = item.Name, Transport = item.Transport, Enabled = item.Enabled,
-            Policy = item.Policy, ModernProtocolOnly = item.ModernProtocolOnly, Url = item.Url, Command = item.Command,
+            Policy = item.Policy, ModernProtocolOnly = item.ModernProtocolOnly, ProjectOnly = item.ProjectOnly,
+            Url = item.Url, Command = item.Command,
             ArgumentsText = string.Join(Environment.NewLine, item.Arguments),
             WorkingDirectory = item.WorkingDirectory,
             EnvironmentText = string.Join(Environment.NewLine, item.EnvironmentVariables.Select(variable =>
@@ -2363,7 +2370,7 @@
             ArgumentsText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             WorkingDirectory,
             ParseEnvironment(),
-            HasCredential, ModernProtocolOnly);
+            HasCredential, ModernProtocolOnly, ProjectOnly);
 
         // HasSecret is the Host's to say, and it ignores what is sent; it is filled in here so an
         // import can tell a server that already holds a key from one that does not.

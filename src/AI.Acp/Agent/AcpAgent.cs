@@ -16,6 +16,7 @@ internal sealed class AcpAgent(
     IWorkspaceProjects projects,
     IPromptTextBuilder promptText,
     IToolCallDescriber describer,
+    IClientMcpServers mcpServers,
     TextWriter log) : IJsonRpcHandler, IDisposable
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
@@ -69,7 +70,9 @@ internal sealed class AcpAgent(
             new AgentCapabilities(
                 LoadSession: false,
                 new PromptCapabilities(Image: false, Audio: false, EmbeddedContext: false),
-                new McpCapabilities(Http: false, Sse: false)),
+                // Stdio servers every agent takes; HTTP ones are what an IDE plugin serves. SSE is
+                // deprecated by MCP and not offered.
+                new McpCapabilities(Http: true, Sse: false)),
             new Implementation("ai-client", Version(), "AI Client"),
             []);
     }
@@ -79,6 +82,7 @@ internal sealed class AcpAgent(
         if (string.IsNullOrWhiteSpace(request.Cwd) || !Path.IsPathFullyQualified(request.Cwd))
             throw new JsonRpcException(JsonRpcException.InvalidParams, "cwd must be an absolute path.");
         var projectId = await projects.FindOrCreateAsync(api, request.Cwd, cancellationToken);
+        await mcpServers.ApplyAsync(api, projectId, request.McpServers ?? [], log, cancellationToken);
         var chat = await api.CreateChatAsync(projectId, new CreateChatRequest("New chat", AutoTitlePending: true), cancellationToken);
         var session = new AcpSession(projectId, chat.Id);
         _sessions[session.Id] = session;

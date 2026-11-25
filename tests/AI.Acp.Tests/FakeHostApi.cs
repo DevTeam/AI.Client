@@ -12,6 +12,12 @@ internal sealed class FakeHostApi : IHostApi
 
     public List<Guid> Created { get; } = [];
 
+    public List<AI.Contracts.Settings.McpServerSettings> McpServers { get; } = [];
+
+    public Dictionary<Guid, string?> Credentials { get; } = [];
+
+    public int Upserts { get; private set; }
+
     public Guid Add(string name, string root)
     {
         var id = Guid.NewGuid();
@@ -37,8 +43,29 @@ internal sealed class FakeHostApi : IHostApi
 
     public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken)
     {
-        Projects[projectId] = Projects[projectId] with { DirectoryGrants = request.DirectoryGrants, Revision = request.Revision + 1 };
+        Projects[projectId] = Projects[projectId] with
+        {
+            DirectoryGrants = request.DirectoryGrants, McpServers = request.McpServers, Revision = request.Revision + 1
+        };
         return Task.FromResult(Projects[projectId]);
+    }
+
+    public Task<AI.Contracts.Settings.GlobalSettings> GetSettingsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(new AI.Contracts.Settings.GlobalSettings([], [.. McpServers], []));
+
+    public Task UpsertMcpServerAsync(AI.Contracts.Settings.McpServerSettings server, AI.Contracts.Settings.McpServerSettings? expected,
+        CancellationToken cancellationToken)
+    {
+        Upserts++;
+        McpServers.RemoveAll(item => item.Id == server.Id);
+        McpServers.Add(server);
+        return Task.CompletedTask;
+    }
+
+    public Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken)
+    {
+        Credentials[serverId] = value;
+        return Task.CompletedTask;
     }
 
     public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>

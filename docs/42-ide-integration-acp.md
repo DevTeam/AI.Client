@@ -1,7 +1,8 @@
 # IDE integration over ACP
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
-(2026-11-25); of increment 3, tool calls, approvals and single-choice questions are. The decision is
+(2026-11-25); of increment 3, tool calls, approvals, single-choice questions and the client's MCP
+servers are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -65,11 +66,26 @@ options) are used only behind the capability the other side advertises.
 Embedded text that has no file behind it becomes an `Excerpt`. `image` is uploaded with
 `POST .../assets` and attached by asset id.
 
-**MCP servers from the client.** Each entry of `mcpServers` is upserted as a user-level MCP server.
-Its id is derived from its name and URL, so a reconnect finds the same entry and keeps its cached tool
-list and the user's tool policies. Its headers are stored as its credential. The project of the session
-is then bound to it. Entries are not removed when the session ends, because the IDE will pass them
-again.
+**MCP servers from the client.** Implemented (`ClientMcpServers`). ACP passes these servers to the
+session; the Host keeps MCP servers per user and, by default, offers each one in every project. So each
+entry is upserted as a user-level server with `ProjectOnly` set: such a server is offered only in
+projects whose security settings bind it and switch it on, and the session's project is bound to it.
+Other projects, and Desktop chats in them, do not get the editor's tools.
+
+- `initialize` advertises `mcpCapabilities.http`; stdio is taken as every agent must, SSE is refused.
+- The server id is derived from the entry's name and URL (or command and arguments), so the same server
+  passed again, in this session or a later one, is the same entry and keeps its cached tool list, its
+  tool policies and what the person changed (enabled, server policy, name). A project that switched
+  the server off keeps it off.
+- The name is `<name> (<host:port>)` or `<name> (<executable>)`, with part of the id appended if another
+  server already has it.
+- `Authorization: Bearer <token>` becomes the server's credential, saved on every `session/new` so a
+  token the editor renewed reaches the Host; other headers are not sent, and stderr says so. A stdio
+  server's environment is saved as secrets.
+- Entries are not removed when the session ends: the editor passes them again, and runs of the session
+  may outlive the adapter.
+- The model reaches these tools like any other: offered directly when the tool selection picks them,
+  otherwise through `tool_search` and `call_tool`.
 
 ### Run stream → `session/update`
 
@@ -254,8 +270,12 @@ Each increment ends in something that can be tried.
    tried in Zed or a JetBrains IDE.
 3. **Agent, complete.** In progress. Done: tool calls and their updates with diffs, permissions,
    single-choice `ask_user` (`AcpEndToEndTests` write a file through `write_file` with the client
-   allowing and denying it). Left: the `_aiclient/ask_user` extension, resources, images,
-   `mcpServers`, `session/load`, modes, model choice, plan, commands.
+   allowing and denying it), and the client's MCP servers limited to the session's project (an
+   end-to-end test passes the built-in server's executable as the editor's stdio server, calls its
+   tool through `tool_search` and `call_tool`, and finds nothing of it from another project). Left:
+   `ask_user` beyond a single choice (through ACP elicitation where the client supports it, or the
+   `_aiclient/ask_user` extension), resources, images, `session/load`, modes, model choice, plan,
+   commands.
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

@@ -10,7 +10,8 @@ public sealed class AcpServer(
     IHostApiFactory apiFactory,
     IWorkspaceProjects projects,
     IPromptTextBuilder promptText,
-    IToolCallDescriber describer) : IAcpServer
+    IToolCallDescriber describer,
+    IClientMcpServers mcpServers) : IAcpServer
 {
     public async Task RunAsync(IHostConnector connector, Stream input, Stream output, TextWriter log, CancellationToken cancellationToken)
     {
@@ -18,7 +19,7 @@ public sealed class AcpServer(
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         using var reader = new StreamReader(input, encoding);
         await using var writer = new StreamWriter(output, encoding) { AutoFlush = false };
-        using var agent = new AcpAgent(connector, apiFactory, projects, promptText, describer, log);
+        using var agent = new AcpAgent(connector, apiFactory, projects, promptText, describer, mcpServers, log);
         using var connection = new JsonRpcConnection(reader, writer, log, agent, AcpJson.Options);
         await connection.RunAsync(cancellationToken);
     }

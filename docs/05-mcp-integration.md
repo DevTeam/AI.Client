@@ -176,7 +176,10 @@ The Host handles `401` and `403 insufficient_scope` via `WWW-Authenticate`. Broa
 
 # Global MCP configuration
 
-MCP servers are global and available to all projects. The first iteration implements only JSON storage and configuration UI:
+MCP servers are global and available to all projects, unless a server is limited to the projects that
+use it (`ProjectOnly`, "Only in projects that use it" in settings): then only a project whose security
+settings bind the server and switch it on offers it. The servers an editor passes to the ACP agent are
+limited this way ([IDE integration over ACP](42-ide-integration-acp.md)). The first iteration implements only JSON storage and configuration UI:
 
 - transports `StreamableHttp` and `Stdio`;
 - enable/disable;

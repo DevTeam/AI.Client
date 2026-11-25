@@ -126,6 +126,55 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OffersTheClientsMcpServerOnlyInTheProjectOfItsSession()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        client.PermissionAnswer = "allow";
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        // The built-in server's executable stands in for an IDE's stdio MCP server.
+        var builtIn = Path.Combine(AppContext.BaseDirectory, "mcp", "AI.Mcp.BuiltIn" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        JsonArray Servers() => new(new JsonObject { ["name"] = "edt", ["command"] = builtIn, ["args"] = new JsonArray(), ["env"] = new JsonArray() });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = Servers() }))["sessionId"]!.GetValue<string>();
+
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var server = (await http.GetFromJsonAsync<GlobalSettings>("/api/settings", Token))!.McpServers.Where(item => item.ProjectOnly).ShouldHaveSingleItem();
+
+        // The model finds the server's tool through tool_search, as for any tool not in its list.
+        var result = await client.RequestAsync("session/prompt",
+            Prompt(sessionId, $"Please {FakeModel.CallMarker}{server.Id}/list_allowed_directories"));
+
+        result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        var call = client.Updates(sessionId).Where(update => update["toolCallId"]?.GetValue<string>() == "call_scripted").ToArray();
+        call.ShouldNotBeEmpty();
+        call.Last(update => update["status"] is not null)["status"]!.GetValue<string>().ShouldBe("completed");
+        server.Name.ShouldStartWith("edt");
+        server.Transport.ShouldBe("Stdio");
+        server.ProjectOnly.ShouldBeTrue();
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        (await http.GetFromJsonAsync<ProjectDetails>($"/api/projects/{project.Id}", Token))!.McpServers
+            .ShouldHaveSingleItem().ShouldSatisfyAllConditions(binding => binding.Id.ShouldBe(server.Id), binding => binding.Enabled.ShouldBeTrue());
+
+        // The same server passed again is the same server.
+        await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = Servers() });
+        (await http.GetFromJsonAsync<GlobalSettings>("/api/settings", Token))!.McpServers.Where(item => item.ProjectOnly).ShouldHaveSingleItem().Id.ShouldBe(server.Id);
+        (await http.GetFromJsonAsync<ProjectDetails>($"/api/projects/{project.Id}", Token))!.McpServers.ShouldHaveSingleItem();
+
+        // Another project does not offer it.
+        var elsewhere = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        var otherSession = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = elsewhere, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+        (await client.RequestAsync("session/prompt",
+                Prompt(otherSession, $"Please {FakeModel.CallMarker}{server.Id}/list_allowed_directories")))["stopReason"]!
+            .GetValue<string>().ShouldBe("end_turn");
+        // The search there finds nothing on that server, so nothing is called.
+        var otherCalls = client.Updates(otherSession).Select(update => update["toolCallId"]?.GetValue<string>()).ToArray();
+        otherCalls.ShouldContain("call_search");
+        otherCalls.ShouldNotContain("call_scripted");
+    }
+
+    [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
         await using var client = await AcpClient.StartAsync(_server!.Address);

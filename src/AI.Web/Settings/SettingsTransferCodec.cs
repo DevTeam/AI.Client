@@ -132,6 +132,7 @@ public sealed partial class SettingsTransferCodec : ISettingsTransferCodec
         if (!server.Enabled) writer.WriteBoolean("disabled", true);
         if (server.Policy != "Ask") writer.WriteString("policy", server.Policy);
         if (server.ModernProtocolOnly) writer.WriteBoolean("modernProtocolOnly", true);
+        if (server.ProjectOnly) writer.WriteBoolean("projectOnly", true);
         writer.WriteEndObject();
     }
 
@@ -417,7 +418,8 @@ public sealed partial class SettingsTransferCodec : ISettingsTransferCodec
                 transport == Stdio ? String(element, "cwd")?.Trim() : null,
                 environment,
                 false,
-                TryGet(element, "modernProtocolOnly", out var modernOnly) && modernOnly.ValueKind == JsonValueKind.True);
+                TryGet(element, "modernProtocolOnly", out var modernOnly) && modernOnly.ValueKind == JsonValueKind.True,
+                TryGet(element, "projectOnly", out var projectOnly) && projectOnly.ValueKind == JsonValueKind.True);
             McpServers.Add(new ImportedSettingsItem<McpServerSettings>(settings, credentialOmitted, notes));
         }
 

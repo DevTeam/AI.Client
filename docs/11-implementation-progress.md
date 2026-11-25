@@ -1022,3 +1022,23 @@ allowing, the file is written, the call goes from `tool_call` (kind edit) to com
 file's diff; with the client denying, the file is not written and the call fails. `AI.Host` builds (into
 a scratch folder, because a running `acp` process held its output). `ask_user` over ACP is covered by
 neither unit nor end-to-end tests, and nothing here was tried in a real ACP client.
+
+## 2026-11-25 — ACP agent: the client's MCP servers (ADR-016, increment 3, second part)
+
+The MCP servers an ACP client passes in `session/new` are now made available to the session's
+project, and to it alone. The Host gained `McpServerSettings.ProjectOnly`: a server with it is offered
+only where a project's security settings bind it and switch it on (`McpServerSettings.OfferedWith`,
+used by `ChatAgent`'s server gate, `ToolPolicyResolver` and the Web's tool permissions drawer). The
+settings panel shows the switch ("Only in projects that use it") and a "Bound projects only" mark, and
+settings export and import carry it. `ClientMcpServers` in the adapter upserts each entry as such a
+server under an id derived from its name and location, keeps what the person changed, saves a bearer
+token as the server's credential on every session, stores a stdio environment as secrets, and binds
+the project unless it has switched the server off. `initialize` now advertises HTTP MCP servers.
+
+Checks: `AI.Acp.Tests` 35 tests, three full runs without a failure; new unit tests cover HTTP and stdio
+entries, a repeated session keeping the same server and the person's choices, and refused entries
+(SSE, a non-HTTP URL, no name). The end-to-end test passes the built-in server's executable as the
+editor's stdio server, has the scripted model reach its tool through `tool_search` and `call_tool`,
+and checks that another project's search finds nothing of it. `AI.Server.Tests` (1687, 6 skipped) and
+`AI.Web.Tests` (823) pass; `AI.Host` and `AI.Desktop` build. The new settings switch reuses existing
+classes and was not looked at in a browser, in any theme. Not tried in a real ACP client.

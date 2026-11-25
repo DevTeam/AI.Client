@@ -103,12 +103,13 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             configuredConnection = await contextWindows.DetectAsync(configuredConnection, token);
         }
         var project = await projects.GetAsync(projectId, token) ?? throw new InvalidOperationException("Project not found.");
-        // Every server is gated the same way: enabled and not denied globally, and not switched off
-        // for this project. A server that fails the test is never started, so nothing it could
-        // offer reaches the model or costs a process.
+        // Every server is gated the same way: enabled and not denied globally, and offered in this
+        // project — not switched off here, or, for a server limited to the projects that bind it,
+        // bound and switched on here. A server that fails the test is never started, so nothing it
+        // could offer reaches the model or costs a process.
         bool Enabled(Guid serverId) =>
-            global.McpServers.SingleOrDefault(server => server.Id == serverId) is { Enabled: true, Policy: not "Deny" }
-            && project.McpServers.SingleOrDefault(server => server.Id == serverId) is not { Enabled: false };
+            global.McpServers.SingleOrDefault(server => server.Id == serverId) is { Enabled: true, Policy: not "Deny" } server
+            && server.OfferedWith(project.McpServers.SingleOrDefault(binding => binding.Id == serverId));
         var kindPolicy = kindPolicies().Resolve(request.Kind == default ? ChatKind.Conversation : request.Kind);
         kindPolicy.ValidateState(request.KindState, request.KindStateVersion);
         var behavior = kindPolicy.Behavior;

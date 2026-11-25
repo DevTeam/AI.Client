@@ -27,6 +27,24 @@ public sealed class HostApi(HttpClient http) : IHostApi
     public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken) =>
         SendAsync<ProjectDetails>(HttpMethod.Put, $"api/projects/{projectId}/security", request, cancellationToken);
 
+    public Task<AI.Contracts.Settings.GlobalSettings> GetSettingsAsync(CancellationToken cancellationToken) =>
+        GetAsync<AI.Contracts.Settings.GlobalSettings>("api/settings", cancellationToken);
+
+    public async Task UpsertMcpServerAsync(AI.Contracts.Settings.McpServerSettings server, AI.Contracts.Settings.McpServerSettings? expected,
+        CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync($"api/settings/mcp/{server.Id}",
+            new AI.Contracts.Settings.SettingsItemChange<AI.Contracts.Settings.McpServerSettings>(server, expected), Json, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync($"api/settings/mcp/{serverId}/credential",
+            new AI.Contracts.Settings.UpdateSecretRequest(value), Json, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>
         SendAsync<ChatDetails>(HttpMethod.Post, $"api/projects/{projectId}/chats", request, cancellationToken);
 

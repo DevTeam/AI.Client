@@ -271,6 +271,30 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OffersSkillsAsCommandsAndRunsOne()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        var skill = (await http.GetFromJsonAsync<AI.Contracts.Skills.SkillDefinition[]>($"/api/skills?projectId={project.Id}", Token))!
+            .First(item => item is { Enabled: true, Kind: AI.Contracts.Skills.SkillKinds.Playbook });
+
+        await client.WaitForUpdateAsync(sessionId, "available_commands_update");
+        client.Updates(sessionId).First(update => update["sessionUpdate"]!.GetValue<string>() == "available_commands_update")
+            ["availableCommands"]!.AsArray().Select(command => command!["name"]!.GetValue<string>()).ShouldContain(skill.Id);
+
+        (await client.RequestAsync("session/prompt", Prompt(sessionId, $"/{skill.Id} the parser")))["stopReason"]!
+            .GetValue<string>().ShouldBe("end_turn");
+        var chat = await http.GetFromJsonAsync<AI.Contracts.Chats.ChatDetails>($"/api/projects/{project.Id}/chats/{sessionId}/transcript", Token);
+        var message = chat.ShouldNotBeNull().Messages.First(item => item.Role == "User");
+        message.Content.ShouldBe("the parser");
+        message.Resources.ShouldNotBeNull().ShouldContain(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Skill && item.Path == skill.Id);
+    }
+
+    [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
         await using var client = await AcpClient.StartAsync(_server!.Address);
@@ -376,6 +400,14 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
                                      && update["update"]!["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk")
                     .Select(update => update["update"]!["content"]!["text"]!.GetValue<string>()));
             }
+        }
+
+        public async Task WaitForUpdateAsync(string sessionId, string kind)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            while (!Updates(sessionId).Any(update => update["sessionUpdate"]!.GetValue<string>() == kind))
+                await Task.Delay(50, timeout.Token);
         }
 
         public async Task WaitForTextAsync(string sessionId, string text)

@@ -45,6 +45,10 @@ public sealed class HostApi(HttpClient http) : IHostApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AI.Contracts.Skills.SkillDefinition>> ListSkillsAsync(Guid projectId,
+        CancellationToken cancellationToken) =>
+        await http.GetFromJsonAsync<AI.Contracts.Skills.SkillDefinition[]>($"api/skills?projectId={projectId}", Json, cancellationToken) ?? [];
+
     public async Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync($"api/projects/{projectId}/chats/{chatId}", cancellationToken);

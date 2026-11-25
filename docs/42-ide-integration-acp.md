@@ -2,7 +2,7 @@
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
 (2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
-servers, attachments, `session/load` and the approval mode are. The decision is
+servers, attachments, `session/load`, the approval mode, the plan and skills as commands are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -110,12 +110,12 @@ left the queue; a `Completed` run that still holds the message is the previous t
 | Run state | ACP update |
 | --- | --- |
 | `DraftContent` and `StreamingContent` grow | `agent_message_chunk` with the new suffix. When a draft turns out to be a preamble to a tool call, nothing is retracted; the text stays as said. |
-| reasoning in persisted messages (`MessageDelta`) | `agent_thought_chunk` |
+| reasoning | `agent_thought_chunk`. Not sent: the Host's contracts carry no model reasoning to send. |
 | `DraftToolCall`, then an entry in `ActiveTools` | `tool_call` with `status: pending`, then `in_progress`, a title, a `kind` (`read`, `edit`, `search`, `execute`, `fetch`, `other`) and the file locations it touches |
 | tool result in `MessageDelta` | `tool_call_update` with `completed` or `failed` and its content: the result's summary and body as the Host's own UI presents them. |
 | the run's `WorkspaceChanges` | another `tool_call_update` of the finished call that named the changed file, carrying its result again plus the file's unified diff as a fenced `diff` block. The Host measures changes per turn, not per call, so the call is matched by path; ACP's `diff` content (old and new text) would need the whole files and is left for later. |
-| the chat's plan ([Chat plans](37-chat-plans.md)) | `plan` |
-| skills ([Skills](27-skills.md)) | `available_commands_update` |
+| the chat's plan ([Chat plans](37-chat-plans.md)) | `plan`, implemented: the plan a plan tool result sets, its steps as entries (`medium` priority; skipped and failed steps count as `completed`, which ACP's statuses leave no other place for). |
+| skills ([Skills](27-skills.md)) | `available_commands_update`, implemented: each enabled skill under its id and aliases, sent right after the `session/new` or `session/load` response (`JsonRpcReply.After`). A prompt whose text starts with `/command` attaches that skill and sends the rest as the text. |
 | `PendingApproval` | `session/request_permission` (below) |
 | `PendingPrompt` | `ask_user` (below) |
 | `Completed`, `Failed`, `Interrupted` | the answer to `session/prompt`: `end_turn`; a failure becomes a JSON-RPC error with the run's message. A step limit becomes `max_turn_requests`. |
@@ -287,9 +287,10 @@ Each increment ends in something that can be tried.
    tool through `tool_search` and `call_tool`, and finds nothing of it from another project), and
    attachments (an end-to-end test sends a selected line range and an image, and the stored message
    carries the excerpt and the uploaded image). Left: `ask_user` beyond a single choice (through ACP
-   elicitation where the client supports it, or the `_aiclient/ask_user` extension), model choice,
-   plan, commands. `session/load` and the approval mode are done (end-to-end tests load a session in
-   a new connection and change the mode both ways).
+   elicitation where the client supports it, or the `_aiclient/ask_user` extension), model choice.
+   `session/load` and the approval mode are done (end-to-end tests load a session in a new
+   connection and change the mode both ways), and so are the plan and skills as commands (an
+   end-to-end test runs a bundled playbook through its command).
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

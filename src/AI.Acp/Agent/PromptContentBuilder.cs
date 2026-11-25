@@ -9,7 +9,7 @@ using AI.Contracts.Resources;
 using Host;
 using JsonRpc;
 
-public sealed partial class PromptContentBuilder(IFileSystem files) : IPromptContentBuilder
+public sealed partial class PromptContentBuilder(IFileSystem files, ISkillCommands commands) : IPromptContentBuilder
 {
     public async Task<PromptContent> BuildAsync(IHostApi api, Guid projectId, IReadOnlyList<JsonElement> prompt,
         CancellationToken cancellationToken)
@@ -46,8 +46,16 @@ public sealed partial class PromptContentBuilder(IFileSystem files) : IPromptCon
             }
         }
 
-        if (text.Length == 0 && resources.Count == 0) throw Invalid("The prompt is empty.");
-        return new PromptContent(text.ToString(), resources);
+        // A prompt that starts with a skill's command runs that skill with the rest as its text.
+        var message = text.ToString();
+        if (await commands.ResolveAsync(api, projectId, message, cancellationToken) is var (skill, rest))
+        {
+            message = rest;
+            resources.Insert(0, skill);
+        }
+
+        if (message.Length == 0 && resources.Count == 0) throw Invalid("The prompt is empty.");
+        return new PromptContent(message, resources);
     }
 
     /// <summary>

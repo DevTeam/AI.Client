@@ -47,6 +47,24 @@ public sealed class TurnToolsTests
     }
 
     [Fact]
+    public async Task SendsThePlanAToolResultSets()
+    {
+        var tools = NewTools();
+        var plan = new AI.Contracts.Plans.ChatPlan("Plan",
+        [
+            new AI.Contracts.Plans.ChatPlanStep("Read", Status: AI.Contracts.Plans.ChatPlanStepStatus.Completed),
+            new AI.Contracts.Plans.ChatPlanStep("Change", Status: AI.Contracts.Plans.ChatPlanStepStatus.InProgress, Note: "two files"),
+            new AI.Contracts.Plans.ChatPlanStep("Test")
+        ], DateTimeOffset.UnixEpoch);
+
+        var updates = await tools.ObserveMessagesAsync([Assistant(), Result() with { Plan = plan }], NoContent);
+
+        var entries = updates.OfType<PlanUpdate>().ShouldHaveSingleItem().Entries;
+        entries.Select(entry => entry.Status).ShouldBe(["completed", "in_progress", "pending"]);
+        entries[1].Content.ShouldBe("Change — two files");
+    }
+
+    [Fact]
     public async Task AnnouncesACallFirstSeenByItsResult()
     {
         var tools = NewTools();

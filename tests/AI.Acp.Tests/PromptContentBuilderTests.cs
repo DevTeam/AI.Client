@@ -27,7 +27,7 @@ public sealed class PromptContentBuilderTests : IDisposable
     private string FileUri(string fragment = "") => new Uri(Path.Combine(_root, "module.bsl")).AbsoluteUri + fragment;
 
     private Task<PromptContent> BuildAsync(string json) =>
-        new PromptContentBuilder(new SystemFileSystem()).BuildAsync(_api, _project, JsonSerializer.Deserialize<JsonElement[]>(json)!, Token);
+        new PromptContentBuilder(new SystemFileSystem(), new SkillCommands()).BuildAsync(_api, _project, JsonSerializer.Deserialize<JsonElement[]>(json)!, Token);
 
     [Fact]
     public async Task JoinsTextBlocks()
@@ -86,6 +86,44 @@ public sealed class PromptContentBuilderTests : IDisposable
         System.Text.Encoding.UTF8.GetString(_api.Uploads[0].Data).ShouldBe("draft");
         content.Resources[1].Kind.ShouldBe(ChatResourceKind.Image);
     }
+
+    [Fact]
+    public async Task RunsTheSkillAPromptStartsWith()
+    {
+        _api.Skills.Add(Skill("review-code", "Review code", aliases: ["review"]));
+
+        var content = await BuildAsync("""[{"type":"text","text":"/review the parser"}]""");
+
+        content.Text.ShouldBe("the parser");
+        var skill = content.Resources.ShouldHaveSingleItem();
+        skill.Kind.ShouldBe(ChatResourceKind.Skill);
+        skill.Path.ShouldBe("review-code");
+    }
+
+    [Fact]
+    public async Task LeavesAnUnknownCommandAsText()
+    {
+        var content = await BuildAsync("""[{"type":"text","text":"/nothing here"}]""");
+
+        content.Text.ShouldBe("/nothing here");
+        content.Resources.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ListsEnabledSkillsByIdAndAlias()
+    {
+        _api.Skills.Add(Skill("review-code", "Review code", aliases: ["review"]));
+        _api.Skills.Add(Skill("off", "Disabled", enabled: false));
+
+        var commands = await new SkillCommands().ListAsync(_api, _project, Token);
+
+        commands.Select(command => command.Name).ShouldBe(["review-code", "review"]);
+        commands[0].Description.ShouldBe("Review code");
+    }
+
+    private static AI.Contracts.Skills.SkillDefinition Skill(string id, string description, bool enabled = true,
+        IReadOnlyList<string>? aliases = null) =>
+        new(id, id, description, "user", string.Empty, enabled, JsonSerializer.SerializeToElement(new { }), Aliases: aliases);
 
     [Theory]
     [InlineData("""[]""")]

@@ -200,3 +200,21 @@ public sealed record UserMessageChunk(string MessageId, TextContent Content)
 {
     public string SessionUpdate { get; init; } = "user_message_chunk";
 }
+
+public sealed record AvailableCommandInput(string Hint);
+
+public sealed record AvailableCommand(string Name, string Description, AvailableCommandInput? Input = null);
+
+/// <summary>The commands a client may offer after "/" in its input (<c>available_commands_update</c>).</summary>
+public sealed record AvailableCommandsUpdate(IReadOnlyList<AvailableCommand> AvailableCommands)
+{
+    public string SessionUpdate { get; init; } = "available_commands_update";
+}
+
+public sealed record PlanEntry(string Content, string Priority, string Status);
+
+/// <summary>The agent's plan (<c>plan</c>); a client replaces the whole list each time.</summary>
+public sealed record PlanUpdate(IReadOnlyList<PlanEntry> Entries)
+{
+    public string SessionUpdate { get; init; } = "plan";
+}

@@ -1078,3 +1078,20 @@ options of a new session, change the mode through either method and find it on t
 unknown mode with `-32602`, and load a session in a second connection: the replay is the user message
 and the answer, the loaded session takes a new prompt, and an unknown session answers `-32002`.
 `AI.Host` builds. Not tried in a real ACP client.
+
+
+## 2026-11-25 — ACP agent: plan and skills as commands (ADR-016, increment 3, fifth part)
+
+The chat's plan now reaches the client: a tool result that sets the plan (`ChatMessageView.Plan`)
+becomes an ACP `plan` update in a live turn and in a `session/load` replay. `SkillCommands` lists the
+project's enabled skills by id and alias as `available_commands_update`, sent after the `session/new`
+or `session/load` response through the new `JsonRpcReply`, whose `After` runs once the response is
+written; a prompt that starts with `/command` attaches that skill as a `Skill` resource and sends the
+rest as the text, and an unknown command stays text. Reasoning (`agent_thought_chunk`) is not sent:
+the Host's contracts carry none.
+
+Checks: `AI.Acp.Tests` 49 tests, two full runs without a failure. Unit tests cover the plan entries and
+statuses, the command list (ids, aliases, disabled skills left out) and invoking a skill by alias; an
+end-to-end test receives the commands after `session/new`, runs a bundled playbook by its command,
+and finds the skill reference and the remaining text on the stored message. `AI.Host` builds. Not
+tried in a real ACP client.

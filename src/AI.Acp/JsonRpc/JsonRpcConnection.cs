@@ -170,12 +170,22 @@ public sealed class JsonRpcConnection : IJsonRpcPeer, IDisposable
             return;
         }
 
+        var reply = result as JsonRpcReply;
         await WriteAsync(new JsonObject
         {
             ["jsonrpc"] = "2.0",
             ["id"] = JsonSerializer.SerializeToNode(id),
-            ["result"] = JsonSerializer.SerializeToNode(result, _json) ?? new JsonObject()
+            ["result"] = JsonSerializer.SerializeToNode(reply is null ? result : reply.Result, _json) ?? new JsonObject()
         }, cancellationToken);
+        if (reply?.After is not { } after) return;
+        try
+        {
+            await after(cancellationToken);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            await _log.WriteLineAsync($"ACP: work after {method} failed: {error}".AsMemory(), CancellationToken.None);
+        }
     }
 
     private async Task TakeAsync(string method, JsonElement parameters, CancellationToken cancellationToken)

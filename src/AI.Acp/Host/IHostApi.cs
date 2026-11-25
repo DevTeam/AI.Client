@@ -25,6 +25,9 @@ public interface IHostApi : IDisposable
     Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken);
 
     /// <summary>The chat, or null when the project has no such chat.</summary>
+    /// <summary>The skills of this user and, with <paramref name="projectId"/>, of that project.</summary>
+    Task<IReadOnlyList<AI.Contracts.Skills.SkillDefinition>> ListSkillsAsync(Guid projectId, CancellationToken cancellationToken);
+
     Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken);
 
     Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken);

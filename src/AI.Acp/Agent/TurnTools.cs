@@ -70,6 +70,7 @@ public sealed class TurnTools(IToolCallDescriber describer)
                 call ??= Announce(callId, "tool", null, AcpToolStatus.InProgress, updates);
                 call.Finished = true;
                 var content = message.ContentOmitted ? await loadContent(message) : null;
+                if (message.Plan is { } plan) updates.Add(Plan(plan));
                 var result = describer.DescribeResult(call.Name, call.Arguments, message, content);
                 call.Result = result.Content;
                 call.Locations.AddRange(result.Locations.Where(location => !call.Locations.Contains(location)));
@@ -107,6 +108,18 @@ public sealed class TurnTools(IToolCallDescriber describer)
             return (object)new ToolCallProgress(id, Content: content);
         }).ToArray();
     }
+
+    /// <summary>The chat's plan as an ACP plan; ACP has no skipped or failed step, so those count as done.</summary>
+    private static PlanUpdate Plan(AI.Contracts.Plans.ChatPlan plan) =>
+        new([.. plan.Steps.Select(step => new PlanEntry(
+            step.Note is { Length: > 0 } note ? $"{step.Title} — {note}" : step.Title,
+            "medium",
+            step.Status switch
+            {
+                AI.Contracts.Plans.ChatPlanStepStatus.Pending => "pending",
+                AI.Contracts.Plans.ChatPlanStepStatus.InProgress => "in_progress",
+                _ => "completed"
+            }))]);
 
     private Call Announce(string id, string name, string? arguments, string status, List<object> updates)
     {

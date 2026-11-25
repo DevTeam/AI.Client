@@ -18,6 +18,7 @@ internal sealed class AcpAgent(
     IToolCallDescriber describer,
     IClientMcpServers mcpServers,
     ISessionOptions options,
+    ISkillCommands commands,
     TextWriter log) : IJsonRpcHandler, IDisposable
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
@@ -29,7 +30,7 @@ internal sealed class AcpAgent(
         var api = _api ?? throw new JsonRpcException(JsonRpcException.InvalidRequest, "Call initialize first.");
         return method switch
         {
-            AcpMethods.NewSession => await NewSessionAsync(api, Read<NewSessionParams>(parameters), cancellationToken),
+            AcpMethods.NewSession => await NewSessionAsync(api, peer, Read<NewSessionParams>(parameters), cancellationToken),
             AcpMethods.LoadSession => await LoadSessionAsync(api, peer, Read<LoadSessionParams>(parameters), cancellationToken),
             AcpMethods.Prompt => await PromptAsync(api, peer, Read<PromptParams>(parameters), cancellationToken),
             AcpMethods.SetMode => await SetModeAsync(api, Read<SetModeParams>(parameters), cancellationToken),
@@ -81,22 +82,28 @@ internal sealed class AcpAgent(
             []);
     }
 
-    private async Task<NewSessionResult> NewSessionAsync(IHostApi api, NewSessionParams request, CancellationToken cancellationToken)
+    private async Task<JsonRpcReply> NewSessionAsync(IHostApi api, IJsonRpcPeer peer, NewSessionParams request, CancellationToken cancellationToken)
     {
         var projectId = await ProjectAsync(api, request.Cwd, request.McpServers, cancellationToken);
         var chat = await api.CreateChatAsync(projectId, new CreateChatRequest("New chat", AutoTitlePending: true), cancellationToken);
         var session = new AcpSession(projectId, chat.Id);
         _sessions[session.Id] = session;
-        return new NewSessionResult(session.Id,
-            await options.ModesAsync(api, projectId, chat.Id, cancellationToken),
-            await options.ConfigOptionsAsync(api, projectId, chat.Id, cancellationToken));
+        return new JsonRpcReply(new NewSessionResult(session.Id,
+                await options.ModesAsync(api, projectId, chat.Id, cancellationToken),
+                await options.ConfigOptionsAsync(api, projectId, chat.Id, cancellationToken)),
+            token => AnnounceCommandsAsync(api, peer, session, token));
     }
+
+    /// <summary>The project's skills as slash commands, sent once the client knows the session.</summary>
+    private async Task AnnounceCommandsAsync(IHostApi api, IJsonRpcPeer peer, AcpSession session, CancellationToken cancellationToken) =>
+        await peer.NotifyAsync(AcpMethods.SessionUpdate, new SessionNotification(session.Id,
+            new AvailableCommandsUpdate(await commands.ListAsync(api, session.ProjectId, cancellationToken))), cancellationToken);
 
     /// <summary>
     /// A session id is a chat id; the chat is looked for in the project of <c>cwd</c>, so a chat of
     /// another workspace is not found from this one. Its history is replayed before the answer.
     /// </summary>
-    private async Task<LoadSessionResult> LoadSessionAsync(IHostApi api, IJsonRpcPeer peer, LoadSessionParams request,
+    private async Task<JsonRpcReply> LoadSessionAsync(IHostApi api, IJsonRpcPeer peer, LoadSessionParams request,
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(request.SessionId, out var chatId))
@@ -107,9 +114,10 @@ internal sealed class AcpAgent(
         var transcript = await api.GetTranscriptAsync(projectId, chatId, cancellationToken);
         var session = _sessions.GetOrAdd(chatId.ToString(), _ => new AcpSession(projectId, chatId));
         await new HistoryReplay(api, peer, session, describer).ReplayAsync(transcript, cancellationToken);
-        return new LoadSessionResult(
-            await options.ModesAsync(api, projectId, chatId, cancellationToken),
-            await options.ConfigOptionsAsync(api, projectId, chatId, cancellationToken));
+        return new JsonRpcReply(new LoadSessionResult(
+                await options.ModesAsync(api, projectId, chatId, cancellationToken),
+                await options.ConfigOptionsAsync(api, projectId, chatId, cancellationToken)),
+            token => AnnounceCommandsAsync(api, peer, session, token));
     }
 
     private async Task<object> SetModeAsync(IHostApi api, SetModeParams request, CancellationToken cancellationToken)

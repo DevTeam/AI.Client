@@ -83,6 +83,11 @@ internal sealed class FakeHostApi : IHostApi
             Source: AI.Contracts.Resources.ChatResourceSource.Upload, AssetId: "asset-" + Uploads.Count, Size: data.Length));
     }
 
+    public List<AI.Contracts.Skills.SkillDefinition> Skills { get; } = [];
+
+    public Task<IReadOnlyList<AI.Contracts.Skills.SkillDefinition>> ListSkillsAsync(Guid projectId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AI.Contracts.Skills.SkillDefinition>>([.. Skills]);
+
     public Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

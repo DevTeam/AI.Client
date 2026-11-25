@@ -1,9 +1,7 @@
 # IDE integration over ACP
 
-Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
-(2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
-servers, attachments, `session/load`, the approval mode, the model and reasoning, the plan, skills as commands and
-questions through form elicitation are; increment 3 is complete. The decision is
+Status: Proposal. Increments 1–3, the discovery file and the ACP agent, are implemented (2026-11-25);
+the Eclipse plugin (increments 4–7) is not started. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:

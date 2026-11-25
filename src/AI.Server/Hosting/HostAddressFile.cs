@@ -10,6 +10,7 @@ public sealed class HostAddressFile(
     IInstanceStorageLocation location,
     IFileSystem files,
     IAtomicFileWriter atomic,
+    IPublishedHostFile reader,
     IHostDescriptor host) : IHostAddressFile
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -25,30 +26,8 @@ public sealed class HostAddressFile(
         return new Publication(this, published.ProcessId);
     }
 
-    public async Task<PublishedHost?> ReadAsync(CancellationToken cancellationToken)
-    {
-        string? content;
-        try
-        {
-            content = await files.ReadTextAsync(FilePath, cancellationToken);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // Being replaced or removed right now; to a reader that is the same as not published.
-            return null;
-        }
-
-        if (string.IsNullOrWhiteSpace(content)) return null;
-        try
-        {
-            var published = JsonSerializer.Deserialize<PublishedHost>(content, Json);
-            return published is { Address.IsAbsoluteUri: true, ProductName: not null } ? published : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    public Task<PublishedHost?> ReadAsync(CancellationToken cancellationToken) =>
+        reader.ReadAsync(location.RootDirectory, cancellationToken);
 
     private Task DeleteAsync() => files.DeleteFileAsync(FilePath, CancellationToken.None);
 

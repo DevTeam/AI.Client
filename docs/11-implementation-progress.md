@@ -974,3 +974,28 @@ Checks: `HostAddressFileTests` and `ServerStartupTests.PublishesTheBoundAddressW
 names the real port, the address answers `/api/health`, the file is gone after shutdown); the whole
 `AI.Server.Tests` suite passed (1687 tests, 6 skipped). `AI.Host` and `AI.Desktop` build. Not checked by
 hand in a running Desktop.
+
+## 2026-11-25 — ACP agent, text only (ADR-016, increment 2)
+
+`AI.Host acp` is an Agent Client Protocol agent on stdin and stdout. The new `AI.Acp` project depends
+on `AI.Contracts` only: line-delimited JSON-RPC (`JsonRpcConnection`, requests handled concurrently so
+`session/cancel` is not held behind `session/prompt`), the ACP v1 messages it needs, a client of the
+Host API with the run events stream, and the agent (`AcpAgent`, `PromptTurn`, `TurnText`).
+`initialize` connects to the Host of the data directory through `HostConnector` in `AI.Host`, which
+reads `host.json` (now read by `PublishedHostFile` in `AI.Contracts`, shared with the server), checks
+`/api/health`, and starts a Host when none runs: the installed one for the shared directory, one on a
+system-chosen port for any other `--data-dir`. The started Host no longer inherits the starter's
+standard streams (ShellExecute on Windows, closed pipes elsewhere), which kept stdout of `acp` busy with
+the Host's log. `session/new` finds or creates the project whose grant is `cwd` (recursive read and
+write) and a chat in it. `session/prompt` takes text and file links, streams draft text and reconciles
+it with the stored answer at the end of the turn, and answers `end_turn` or `cancelled`, or the run's
+error. `session/cancel` stops the run.
+
+Checks: `AI.Acp.Tests` (22: JSON-RPC framing and errors, prompt text, turn text streaming and
+reconciliation, workspace projects, and three end-to-end tests against a Host in the test process with
+a scripted OpenAI-compatible model — a prompt answered in a new project, cancel, unknown session and
+relative `cwd`); the end-to-end class passed five runs in a row. `AI.Server.Tests` passed (1687, 6
+skipped); `AI.Host` and `AI.Desktop` build. The real executable was driven over stdio with a scratch
+data directory: it started the Host, reused it on later runs (initialize in 0.2 s), and returned the
+Host's "choose a connection" error as a JSON-RPC error; that run found a dispose of the event stream
+while a read was pending, now fixed. Not tried in Zed or a JetBrains IDE, and not with a real model.

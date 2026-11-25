@@ -1,0 +1,219 @@
+namespace AI.Acp.Tests;
+
+using System.IO.Pipelines;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AI.Acp.Host;
+using AI.Contracts.Projects;
+using AI.Contracts.Settings;
+using AI.Server.Hosting;
+using Shouldly;
+using Xunit;
+
+/// <summary>
+/// The adapter against a real Host started in this process and a scripted model, over the same
+/// line-delimited JSON-RPC an editor sends on stdin.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class AcpEndToEndTests : IAsyncLifetime
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "ai-acp-e2e-" + Guid.NewGuid().ToString("N"));
+    private FakeModel? _model;
+    private HostComposition? _composition;
+    private IRunningServer? _server;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string Workspace => Path.Combine(_root, "workspace");
+
+    public async ValueTask InitializeAsync()
+    {
+        Directory.CreateDirectory(Workspace);
+        _model = await FakeModel.StartAsync(Token);
+        _composition = new HostComposition(new ServerOptions(Path.Combine(_root, "data"), "http://127.0.0.1:0", false,
+            StopOnProcessSignals: false));
+        _server = await _composition.Server.StartAsync(_composition, Token);
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var connection = new ConnectionSettings(Guid.NewGuid(), "Fake", _model.Address.ToString(), "fake", true, true, false);
+        using var response = await http.PutAsJsonAsync($"/api/settings/connections/{connection.Id}",
+            new SettingsItemChange<ConnectionSettings>(connection, null), Token);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_server is not null) await _server.DisposeAsync();
+        _composition?.Dispose();
+        if (_model is not null) await _model.DisposeAsync();
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A log file the Host just closed can stay locked for a moment on Windows.
+        }
+    }
+
+    [Fact]
+    public async Task AnswersAPromptInAProjectForTheWorkingDirectory()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+
+        var initialized = await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        initialized["protocolVersion"]!.GetValue<int>().ShouldBe(1);
+        initialized["agentInfo"]!["name"]!.GetValue<string>().ShouldBe("ai-client");
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+
+        var result = await client.RequestAsync("session/prompt", Prompt(sessionId, "Say hello"));
+
+        result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        client.AnswerText(sessionId).ShouldBe(FakeModel.Answer);
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var projects = await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token);
+        var project = await http.GetFromJsonAsync<ProjectDetails>($"/api/projects/{projects.ShouldHaveSingleItem().Id}", Token);
+        project.ShouldNotBeNull().DirectoryGrants.ShouldHaveSingleItem().Recursive.ShouldBeTrue();
+
+        // A second session in the same directory reuses the project.
+        await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
+        (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task CancelEndsTheTurnAsCancelled()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+
+        var prompt = client.RequestAsync("session/prompt", Prompt(sessionId, $"Answer {FakeModel.SlowWord}"));
+        await client.WaitForTextAsync(sessionId, FakeModel.FirstSlowPiece);
+        await client.NotifyAsync("session/cancel", new JsonObject { ["sessionId"] = sessionId });
+
+        (await prompt)["stopReason"]!.GetValue<string>().ShouldBe("cancelled");
+    }
+
+    [Fact]
+    public async Task RefusesAnUnknownSessionAndARelativeDirectory()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+
+        (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/prompt", Prompt("missing", "Hi"))))
+            .Code.ShouldBe(-32002);
+        (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = "relative", ["mcpServers"] = new JsonArray() }))).Code.ShouldBe(-32602);
+    }
+
+    private static JsonObject Prompt(string sessionId, string text) => new()
+    {
+        ["sessionId"] = sessionId,
+        ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text })
+    };
+
+    /// <summary>An editor's side of the connection, talking to the adapter through in-memory pipes.</summary>
+    private sealed class AcpClient : IAsyncDisposable
+    {
+        private readonly Pipe _toAgent = new();
+        private readonly Pipe _fromAgent = new();
+        private readonly StreamWriter _writer;
+        private readonly Task _agent;
+        private readonly Task _reading;
+        private readonly Dictionary<int, TaskCompletionSource<JsonNode>> _pending = [];
+        private readonly List<JsonNode> _updates = [];
+        private readonly Lock _sync = new();
+        private int _nextId;
+
+        private AcpClient(Uri host)
+        {
+            _writer = new StreamWriter(_toAgent.Writer.AsStream(), new UTF8Encoding(false)) { AutoFlush = true };
+            _agent = new AcpComposition().Server.RunAsync(new FixedConnector(host), _toAgent.Reader.AsStream(),
+                _fromAgent.Writer.AsStream(), TextWriter.Null, CancellationToken.None);
+            _reading = ReadAsync();
+        }
+
+        public static Task<AcpClient> StartAsync(Uri host) => Task.FromResult(new AcpClient(host));
+
+        public async Task<JsonNode> RequestAsync(string method, JsonObject parameters)
+        {
+            var answer = new TaskCompletionSource<JsonNode>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int id;
+            lock (_sync)
+            {
+                id = ++_nextId;
+                _pending[id] = answer;
+            }
+
+            await SendAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters });
+            var message = await answer.Task.WaitAsync(TimeSpan.FromSeconds(60), Token);
+            if (message["error"] is { } error)
+                throw new ErrorException(error["code"]!.GetValue<int>(), error["message"]!.GetValue<string>());
+            return message["result"]!;
+        }
+
+        public Task NotifyAsync(string method, JsonObject parameters) =>
+            SendAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
+
+        public string AnswerText(string sessionId)
+        {
+            lock (_sync)
+            {
+                return string.Concat(_updates
+                    .Where(update => update["sessionId"]!.GetValue<string>() == sessionId
+                                     && update["update"]!["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk")
+                    .Select(update => update["update"]!["content"]!["text"]!.GetValue<string>()));
+            }
+        }
+
+        public async Task WaitForTextAsync(string sessionId, string text)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            while (!AnswerText(sessionId).Contains(text, StringComparison.Ordinal))
+                await Task.Delay(50, timeout.Token);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _toAgent.Writer.CompleteAsync();
+            await _agent.WaitAsync(TimeSpan.FromSeconds(30), Token);
+            await _fromAgent.Writer.CompleteAsync();
+            await _reading.WaitAsync(TimeSpan.FromSeconds(30), Token);
+            await _writer.DisposeAsync();
+        }
+
+        private async Task SendAsync(JsonObject message) =>
+            await _writer.WriteAsync(message.ToJsonString() + "\n");
+
+        private async Task ReadAsync()
+        {
+            using var reader = new StreamReader(_fromAgent.Reader.AsStream(), Encoding.UTF8);
+            while (await reader.ReadLineAsync() is { } line)
+            {
+                var message = JsonNode.Parse(line)!;
+                lock (_sync)
+                {
+                    if (message["method"]?.GetValue<string>() == "session/update")
+                        _updates.Add(message["params"]!);
+                    else if (message["id"] is { } id && id.GetValueKind() == JsonValueKind.Number
+                             && _pending.Remove(id.GetValue<int>(), out var answer))
+                        answer.SetResult(message);
+                }
+            }
+        }
+
+        public sealed class ErrorException(int code, string message) : Exception(message)
+        {
+            public int Code { get; } = code;
+        }
+    }
+
+    private sealed class FixedConnector(Uri address) : IHostConnector
+    {
+        public Task<Uri> ConnectAsync(CancellationToken cancellationToken) => Task.FromResult(address);
+    }
+}

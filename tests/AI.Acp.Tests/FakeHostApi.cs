@@ -1,0 +1,68 @@
+namespace AI.Acp.Tests;
+
+using AI.Acp.Host;
+using AI.Contracts.Chats;
+using AI.Contracts.Projects;
+using AI.Contracts.Runs;
+
+/// <summary>The project part of the Host API in memory; the rest is not needed by the tests that use it.</summary>
+internal sealed class FakeHostApi : IHostApi
+{
+    public Dictionary<Guid, ProjectDetails> Projects { get; } = [];
+
+    public List<Guid> Created { get; } = [];
+
+    public Guid Add(string name, string root)
+    {
+        var id = Guid.NewGuid();
+        Projects[id] = Project(id, name, [new DirectoryGrantSettings(Guid.NewGuid(), name, root, true, ["read"])]);
+        return id;
+    }
+
+    public Task<IReadOnlyList<ProjectSummary>> ListProjectsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ProjectSummary>>(Projects.Values
+            .Select(project => new ProjectSummary(project.Id, project.Name, project.Description, project.UpdatedAt, project.Revision))
+            .ToArray());
+
+    public Task<ProjectDetails> GetProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
+        Task.FromResult(Projects[projectId]);
+
+    public Task<ProjectDetails> CreateProjectAsync(CreateProjectRequest request, CancellationToken cancellationToken)
+    {
+        var id = Guid.NewGuid();
+        Created.Add(id);
+        Projects[id] = Project(id, request.Name, []);
+        return Task.FromResult(Projects[id]);
+    }
+
+    public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken)
+    {
+        Projects[projectId] = Projects[projectId] with { DirectoryGrants = request.DirectoryGrants, Revision = request.Revision + 1 };
+        return Task.FromResult(Projects[projectId]);
+    }
+
+    public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<ChatRunSnapshot> SubmitAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task StopAsync(Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<ChatDetails> GetTranscriptAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<ChatRunSnapshot>> GetRunsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public IAsyncEnumerable<ChatRunSnapshotUpdate> SubscribeRunsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public void Dispose()
+    {
+    }
+
+    private static ProjectDetails Project(Guid id, string name, IReadOnlyList<DirectoryGrantSettings> grants) =>
+        new(id, name, string.Empty, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, grants, [], []);
+}

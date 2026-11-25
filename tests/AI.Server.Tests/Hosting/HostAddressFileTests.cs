@@ -17,7 +17,7 @@ public sealed class HostAddressFileTests : IDisposable
     {
         var files = new SystemFileSystem();
         return new HostAddressFile(new InstanceStorageLocation(new ServerOptions(_root, null, true)), files,
-            new AtomicFileWriter(files), new HostDescriptor());
+            new AtomicFileWriter(files), new PublishedHostFile(files), new HostDescriptor());
     }
 
     [Fact]

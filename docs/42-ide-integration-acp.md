@@ -1,6 +1,7 @@
 # IDE integration over ACP
 
-Status: Proposal. Increment 1, the discovery file, is implemented (2026-11-25). The decision is
+Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
+(2026-11-25). The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -35,9 +36,15 @@ options) are used only behind the capability the other side advertises.
   same way. The file outlives a crash, so the adapter checks the address with `/api/health` (product
   name and `HostProtocol.ApiVersion`) before it uses it. `/api/bridge/session` exists only in
   `--public-web` mode, so it does not serve this check.
-- **Starting the Host.** When no live Host is found, the adapter starts the installed Host through
-  `IHostProcess` and waits for `/api/health`, the way `OpenCommand` does. When none is installed, it
-  fails `initialize` with a message that says so.
+- **Starting the Host.** When no live Host is found, `HostConnector` (in `AI.Host`) starts one through
+  `IHostProcess` and waits up to 30 seconds for it to publish its address. For the shared data
+  directory that is the installed Host with `--public-web`; for any other `--data-dir` it is a Host for
+  that directory on `--urls http://127.0.0.1:0`. When none comes up, `initialize` fails with a message
+  that says so. For the shared directory, a Host older than the address file is also found on
+  `HostProtocol.PublicHostAddress`.
+- **The started Host does not hold the adapter's streams.** It outlives the adapter, and an editor
+  waits for the adapter's stdout to close. On Windows it is started through ShellExecute, which
+  inherits no handle; elsewhere its standard streams are pipes the adapter closes at once.
 - **Lifetime.** The adapter is the IDE's child process and ends with it. Runs belong to the Host and
   keep going when the adapter exits. A reloaded session shows how they finished.
 
@@ -66,7 +73,11 @@ again.
 
 ### Run stream → `session/update`
 
-The adapter subscribes once to `/api/runs/events` and follows the snapshots of its sessions' chats.
+Each `session/prompt` subscribes to `/api/runs/events` before it submits, so it misses nothing the
+turn does, and also polls `/api/runs` every second in case the stream coalesced a frame away or broke.
+Frames older than the submitted run's revision describe the previous turn and are ignored. The turn is
+over when the run stopped (`Failed`, `Interrupted`, `Paused`) or nothing generates and the message has
+left the queue; a `Completed` run that still holds the message is the previous turn's state.
 
 | Run state | ACP update |
 | --- | --- |
@@ -80,9 +91,16 @@ The adapter subscribes once to `/api/runs/events` and follows the snapshots of i
 | `PendingPrompt` | `ask_user` (below) |
 | `Completed`, `Failed`, `Interrupted` | the answer to `session/prompt`: `end_turn`; a failure becomes a JSON-RPC error with the run's message. A step limit becomes `max_turn_requests`. |
 
-Snapshots are coalesced, so a chunk may carry several tokens; that is acceptable. If the latency proves
-too coarse, the Host gets a text-delta event for subscribers that ask for one. That decision waits for a
-measurement.
+Snapshots are coalesced, so a chunk may carry several tokens, and a short model step may finish
+between two snapshots without ever being seen as a draft. `TurnText` therefore streams each draft's
+growth as it comes and, when the turn ends, reconciles it with the assistant messages the turn stored:
+a message that continues a streamed step sends only the rest under the same message id, one nothing
+was streamed for is sent whole, and a draft that was never stored (prose dropped before a tool call)
+matches nothing. If the latency proves too coarse, the Host gets a text-delta event for subscribers
+that ask for one. That decision waits for a measurement.
+
+Implemented in increment 2: text drafts and stored answers (`agent_message_chunk`), the end of the turn
+and its stop reason. The other rows of the table come with increment 3.
 
 ### Approvals and questions
 
@@ -200,6 +218,22 @@ server".
 - Commands specific to 1C:EDT beyond what the Workmate tools give the model.
 - Unsaved buffers through `fs/*` (see Part 1).
 
+## Trying the agent
+
+Any ACP client can start it. In Zed, for example, add to `settings.json`:
+
+```json
+"agent_servers": {
+  "AI Client": {
+    "command": "C:\\Users\\<user>\\AppData\\Local\\Programs\\AI Client Host\\AI.Host.exe",
+    "args": ["acp"]
+  }
+}
+```
+
+`--data-dir <path>` after `acp` points it at another data directory; a Host is started for it when
+none runs. The model is the user's default connection, as for any new chat.
+
 ## Increments
 
 Each increment ends in something that can be tried.
@@ -207,9 +241,11 @@ Each increment ends in something that can be tried.
 1. **Discovery file.** Done: the process holding `.lock` publishes its address in `host.json`. Desktop
    and the installed Host both do it through `AiClientServer`. Covered by `HostAddressFileTests` and
    `ServerStartupTests.PublishesTheBoundAddressWhileRunning`.
-2. **Agent, text only.** `AI.Acp`, `AI.Host acp`: `initialize`, `session/new` (project, grants, chat),
-   `session/prompt` with text, `agent_message_chunk`, `session/cancel`. End-to-end test with the fake
-   LLM. Manual check in an existing ACP client.
+2. **Agent, text only.** Done. `AI.Acp`, `AI.Host acp`: `initialize`, `session/new` (project, grants, chat),
+   `session/prompt` with text and file links, `agent_message_chunk`, `session/cancel`.
+   `AcpEndToEndTests` drive a Host in the test process with a scripted model; the real `AI.Host acp`
+   was driven over stdio against a scratch data directory, starting its Host and reusing it. Not yet
+   tried in Zed or a JetBrains IDE.
 3. **Agent, complete.** Resources, images, tool calls and their updates with diffs, permissions,
    `ask_user`, `mcpServers`, `session/load`, modes, model choice, plan, commands.
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
@@ -223,7 +259,7 @@ Each increment ends in something that can be tried.
 ## Open questions
 
 - Whether coalesced snapshots stream text smoothly enough, or the Host needs a text-delta event
-  (measured in increment 2).
+  (to be measured with a real model in an ACP client).
 - The size of the JCEF natives in the update site, and whether one site per platform is better than
   one site with all fragments.
 - The final bundle ids and the plugin's name in the Eclipse Marketplace.

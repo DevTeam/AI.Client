@@ -25,8 +25,12 @@ public sealed class ServerCommandLine(IPath paths) : IServerCommandLine
         command.Options.Add(_noBrowse);
     }
 
+    public void AddDataDirectoryTo(Command command) => command.Options.Add(_dataDirectory);
+
+    public string DataDirectory(ParseResult result) => paths.GetFullPath(result.GetValue(_dataDirectory)!);
+
     public ServerOptions Bind(ParseResult result, string? urls, bool serveWeb) => new(
-        paths.GetFullPath(result.GetValue(_dataDirectory)!),
+        DataDirectory(result),
         urls,
         BrowseEnabled: !result.GetValue(_noBrowse),
         ServeWeb: serveWeb);

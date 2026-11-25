@@ -13,13 +13,13 @@ internal sealed partial class CommandLineComposition
     [Conditional("DI")]
     private static void Setup() =>
         DI.Setup()
-            .DependsOn("AI.Server.CommandLine.Composition")
+            .DependsOn("AI.Server.CommandLine.Composition", "AI.Acp.Composition")
             .Hint(Hint.Comments, "Off")
             .Hint(Hint.Resolve, "Off")
             .Hint(Hint.ThreadSafe, "Off")
             .Root<ICommandLineApplication>(nameof(Root))
-            .Transient<StandaloneCommand, OpenCommand>(Tag.Unique)
-            .Transient<HostStatus, BrowserOpener, HostProcess, WebAppLauncher, ServerRunner, HostRunner, HostTray>();
+            .Transient<StandaloneCommand, OpenCommand, AcpCommand>(Tag.Unique)
+            .Transient<HostStatus, BrowserOpener, HostProcess, WebAppLauncher, ServerRunner, HostRunner, HostTray, HostConnectorFactory>();
 }
 
 /// <summary>The server graph for one run; also ASP.NET's service provider factory.</summary>

@@ -45,6 +45,20 @@ public sealed class HostApi(HttpClient http) : IHostApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync($"api/projects/{projectId}/chats/{chatId}", cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        return await ReadAsync<ChatDetails>(response, cancellationToken);
+    }
+
+    public async Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync($"api/projects/{projectId}/chats/{chatId}/approval-mode",
+            new UpdateChatApprovalModeRequest(mode), Json, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>
         SendAsync<ChatDetails>(HttpMethod.Post, $"api/projects/{projectId}/chats", request, cancellationToken);
 

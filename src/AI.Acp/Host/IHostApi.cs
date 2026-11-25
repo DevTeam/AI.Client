@@ -24,6 +24,11 @@ public interface IHostApi : IDisposable
     /// <summary>Saves the bearer token the Host sends to a Streamable HTTP MCP server.</summary>
     Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken);
 
+    /// <summary>The chat, or null when the project has no such chat.</summary>
+    Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken);
+
+    Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken);
+
     Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken);
 
     /// <summary>

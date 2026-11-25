@@ -16,6 +16,9 @@ public static class AcpMethods
     public const string NewSession = "session/new";
     public const string Prompt = "session/prompt";
     public const string Cancel = "session/cancel";
+    public const string LoadSession = "session/load";
+    public const string SetMode = "session/set_mode";
+    public const string SetConfigOption = "session/set_config_option";
     public const string SessionUpdate = "session/update";
     public const string RequestPermission = "session/request_permission";
 }
@@ -84,7 +87,10 @@ public sealed record InitializeResult(
 
 public sealed record NewSessionParams(string Cwd, IReadOnlyList<JsonElement>? McpServers = null);
 
-public sealed record NewSessionResult(string SessionId);
+public sealed record NewSessionResult(
+    string SessionId,
+    SessionModeState? Modes = null,
+    IReadOnlyList<SessionConfigOption>? ConfigOptions = null);
 
 public sealed record PromptParams(string SessionId, IReadOnlyList<JsonElement> Prompt);
 
@@ -160,3 +166,37 @@ public sealed record PermissionToolCall(
 public sealed record PermissionOutcome(string Outcome, string? OptionId = null);
 
 public sealed record RequestPermissionResult(PermissionOutcome Outcome);
+
+public sealed record SessionMode(string Id, string Name, string? Description = null);
+
+public sealed record SessionModeState(string CurrentModeId, IReadOnlyList<SessionMode> AvailableModes);
+
+public sealed record SessionConfigValue(string Value, string Name, string? Description = null);
+
+/// <summary>A session configuration option; this agent offers only <c>select</c> ones.</summary>
+public sealed record SessionConfigOption(
+    string Id,
+    string Name,
+    string? Description,
+    string? Category,
+    string CurrentValue,
+    IReadOnlyList<SessionConfigValue> Options)
+{
+    public string Type { get; init; } = "select";
+}
+
+public sealed record LoadSessionParams(string SessionId, string Cwd, IReadOnlyList<JsonElement>? McpServers = null);
+
+public sealed record LoadSessionResult(SessionModeState Modes, IReadOnlyList<SessionConfigOption> ConfigOptions);
+
+public sealed record SetModeParams(string SessionId, string ModeId);
+
+public sealed record SetConfigOptionParams(string SessionId, string ConfigId, JsonElement Value);
+
+public sealed record SetConfigOptionResult(IReadOnlyList<SessionConfigOption> ConfigOptions);
+
+/// <summary>A piece of a message the person sent, replayed by <c>session/load</c>.</summary>
+public sealed record UserMessageChunk(string MessageId, TextContent Content)
+{
+    public string SessionUpdate { get; init; } = "user_message_chunk";
+}

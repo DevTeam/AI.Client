@@ -18,5 +18,5 @@ internal sealed class Composition
     private static void Setup() =>
         DI.Setup(kind: CompositionKind.Internal)
             .Hint(Hint.Comments, "Off")
-            .Transient<AcpServer, HostApiFactory, WorkspaceProjects, PromptContentBuilder, ToolCallDescriber, ClientMcpServers>();
+            .Transient<AcpServer, HostApiFactory, WorkspaceProjects, PromptContentBuilder, ToolCallDescriber, ClientMcpServers, SessionOptions>();
 }

@@ -210,6 +210,67 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OffersAndChangesTheApprovalMode()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+
+        var created = await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
+
+        var sessionId = created["sessionId"]!.GetValue<string>();
+        created["modes"]!["currentModeId"]!.GetValue<string>().ShouldBe("auto");
+        created["modes"]!["availableModes"]!.AsArray().Select(mode => mode!["id"]!.GetValue<string>())
+            .ShouldBe(["ask", "auto", "full-access"]);
+        var option = created["configOptions"]!.AsArray().Single(item => item!["id"]!.GetValue<string>() == "mode")!;
+        option["category"]!.GetValue<string>().ShouldBe("mode");
+        option["type"]!.GetValue<string>().ShouldBe("select");
+
+        var changed = await client.RequestAsync("session/set_config_option",
+            new JsonObject { ["sessionId"] = sessionId, ["configId"] = "mode", ["value"] = "ask" });
+        changed["configOptions"]!.AsArray().Single(item => item!["id"]!.GetValue<string>() == "mode")!["currentValue"]!
+            .GetValue<string>().ShouldBe("ask");
+        await client.RequestAsync("session/set_mode", new JsonObject { ["sessionId"] = sessionId, ["modeId"] = "full-access" });
+
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        (await http.GetFromJsonAsync<AI.Contracts.Chats.ChatDetails>($"/api/projects/{project.Id}/chats/{sessionId}", Token))!
+            .ApprovalMode.ShouldBe(AI.Contracts.Chats.ToolApprovalMode.FullAccess);
+        (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/set_mode",
+            new JsonObject { ["sessionId"] = sessionId, ["modeId"] = "reckless" }))).Code.ShouldBe(-32602);
+    }
+
+    [Fact]
+    public async Task LoadsASessionByReplayingItsConversation()
+    {
+        string sessionId;
+        await using (var first = await AcpClient.StartAsync(_server!.Address))
+        {
+            await first.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+            sessionId = (await first.RequestAsync("session/new",
+                new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+            await first.RequestAsync("session/prompt", Prompt(sessionId, "Say hello"));
+        }
+
+        await using var client = await AcpClient.StartAsync(_server.Address);
+        var initialized = await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        initialized["agentCapabilities"]!["loadSession"]!.GetValue<bool>().ShouldBeTrue();
+
+        var loaded = await client.RequestAsync("session/load",
+            new JsonObject { ["sessionId"] = sessionId, ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
+
+        loaded["modes"].ShouldNotBeNull();
+        var replay = client.Updates(sessionId);
+        replay.Select(update => update["sessionUpdate"]!.GetValue<string>()).ShouldBe(["user_message_chunk", "agent_message_chunk"]);
+        replay[0]["content"]!["text"]!.GetValue<string>().ShouldBe("Say hello");
+        replay[1]["content"]!["text"]!.GetValue<string>().ShouldBe(FakeModel.Answer);
+        // The loaded session takes prompts as if it had never been closed.
+        (await client.RequestAsync("session/prompt", Prompt(sessionId, "Again")))["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/load",
+            new JsonObject { ["sessionId"] = Guid.NewGuid().ToString(), ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() })))
+            .Code.ShouldBe(-32002);
+    }
+
+    [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
         await using var client = await AcpClient.StartAsync(_server!.Address);

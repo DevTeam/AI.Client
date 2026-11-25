@@ -2,7 +2,7 @@
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
 (2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
-servers and attachments are. The decision is
+servers, attachments, `session/load` and the approval mode are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -55,10 +55,10 @@ options) are used only behind the capability the other side advertises.
 | --- | --- |
 | `initialize` | Version check. Agent capabilities: prompt capabilities `image` and `embeddedContext`, MCP capabilities `http` (implemented); `loadSession` with `session/load`. |
 | `session/new {cwd, mcpServers}` | Find or create the project whose directory grant is `cwd` (canonical path, recursive). Register `mcpServers` (below). Create a chat with `CreateChatRequest`. The session id is the chat id. |
-| `session/load {sessionId, cwd, mcpServers}` | Read the chat's transcript and replay it as `session/update` notifications, then answer. |
+| `session/load {sessionId, cwd, mcpServers}` | Implemented. The chat is looked for in the project of `cwd`, so a chat of another workspace answers `-32002`. Its transcript is replayed (`HistoryReplay`): the person's messages as `user_message_chunk`, answers as `agent_message_chunk`, tool calls with results and diffs as in a live turn; then the answer carries `modes` and `configOptions`. |
 | `session/prompt {prompt[]}` | `POST .../submit` with `Mode = Send`. Answer when the run of that chat leaves the running states. |
 | `session/cancel` | `POST .../stop`. The pending `session/prompt` answers with `stopReason: cancelled`. |
-| `session/set_mode` | The chat's `ToolApprovalMode`: `ask`, `auto`, `full-access`. |
+| `session/set_mode`, `session/set_config_option` | Implemented (`SessionOptions`). The chat's `ToolApprovalMode` as modes `ask`, `auto`, `full-access`, and as the `mode` configuration option (category `mode`, type `select`) for clients that use configuration options, which supersede modes; `session/new` and `session/load` answer with both. |
 | model selection (when the client supports it) | The chat's connection. The choices are the user's enabled connections. |
 
 **Content blocks → resources.** Implemented (`PromptContentBuilder`); `initialize` advertises `image`
@@ -287,8 +287,9 @@ Each increment ends in something that can be tried.
    tool through `tool_search` and `call_tool`, and finds nothing of it from another project), and
    attachments (an end-to-end test sends a selected line range and an image, and the stored message
    carries the excerpt and the uploaded image). Left: `ask_user` beyond a single choice (through ACP
-   elicitation where the client supports it, or the `_aiclient/ask_user` extension), `session/load`,
-   modes, model choice, plan, commands.
+   elicitation where the client supports it, or the `_aiclient/ask_user` extension), model choice,
+   plan, commands. `session/load` and the approval mode are done (end-to-end tests load a session in
+   a new connection and change the mode both ways).
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

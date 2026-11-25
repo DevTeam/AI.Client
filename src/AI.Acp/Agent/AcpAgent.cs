@@ -17,6 +17,7 @@ internal sealed class AcpAgent(
     IPromptContentBuilder promptContent,
     IToolCallDescriber describer,
     IClientMcpServers mcpServers,
+    ISessionOptions options,
     TextWriter log) : IJsonRpcHandler, IDisposable
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
@@ -29,7 +30,10 @@ internal sealed class AcpAgent(
         return method switch
         {
             AcpMethods.NewSession => await NewSessionAsync(api, Read<NewSessionParams>(parameters), cancellationToken),
+            AcpMethods.LoadSession => await LoadSessionAsync(api, peer, Read<LoadSessionParams>(parameters), cancellationToken),
             AcpMethods.Prompt => await PromptAsync(api, peer, Read<PromptParams>(parameters), cancellationToken),
+            AcpMethods.SetMode => await SetModeAsync(api, Read<SetModeParams>(parameters), cancellationToken),
+            AcpMethods.SetConfigOption => await SetConfigOptionAsync(api, Read<SetConfigOptionParams>(parameters), cancellationToken),
             _ => throw new JsonRpcException(JsonRpcException.MethodNotFound, $"Method '{method}' is not supported.")
         };
     }
@@ -68,7 +72,7 @@ internal sealed class AcpAgent(
         return new InitializeResult(
             AcpJson.ProtocolVersion,
             new AgentCapabilities(
-                LoadSession: false,
+                LoadSession: true,
                 new PromptCapabilities(Image: true, Audio: false, EmbeddedContext: true),
                 // Stdio servers every agent takes; HTTP ones are what an IDE plugin serves. SSE is
                 // deprecated by MCP and not offered.
@@ -79,20 +83,67 @@ internal sealed class AcpAgent(
 
     private async Task<NewSessionResult> NewSessionAsync(IHostApi api, NewSessionParams request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Cwd) || !Path.IsPathFullyQualified(request.Cwd))
-            throw new JsonRpcException(JsonRpcException.InvalidParams, "cwd must be an absolute path.");
-        var projectId = await projects.FindOrCreateAsync(api, request.Cwd, cancellationToken);
-        await mcpServers.ApplyAsync(api, projectId, request.McpServers ?? [], log, cancellationToken);
+        var projectId = await ProjectAsync(api, request.Cwd, request.McpServers, cancellationToken);
         var chat = await api.CreateChatAsync(projectId, new CreateChatRequest("New chat", AutoTitlePending: true), cancellationToken);
         var session = new AcpSession(projectId, chat.Id);
         _sessions[session.Id] = session;
-        return new NewSessionResult(session.Id);
+        return new NewSessionResult(session.Id,
+            await options.ModesAsync(api, projectId, chat.Id, cancellationToken),
+            await options.ConfigOptionsAsync(api, projectId, chat.Id, cancellationToken));
     }
+
+    /// <summary>
+    /// A session id is a chat id; the chat is looked for in the project of <c>cwd</c>, so a chat of
+    /// another workspace is not found from this one. Its history is replayed before the answer.
+    /// </summary>
+    private async Task<LoadSessionResult> LoadSessionAsync(IHostApi api, IJsonRpcPeer peer, LoadSessionParams request,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(request.SessionId, out var chatId))
+            throw new JsonRpcException(JsonRpcException.ResourceNotFound, $"Session '{request.SessionId}' does not exist.");
+        var projectId = await ProjectAsync(api, request.Cwd, request.McpServers, cancellationToken);
+        if (await api.GetChatAsync(projectId, chatId, cancellationToken) is null)
+            throw new JsonRpcException(JsonRpcException.ResourceNotFound, $"Session '{request.SessionId}' does not exist in this workspace.");
+        var transcript = await api.GetTranscriptAsync(projectId, chatId, cancellationToken);
+        var session = _sessions.GetOrAdd(chatId.ToString(), _ => new AcpSession(projectId, chatId));
+        await new HistoryReplay(api, peer, session, describer).ReplayAsync(transcript, cancellationToken);
+        return new LoadSessionResult(
+            await options.ModesAsync(api, projectId, chatId, cancellationToken),
+            await options.ConfigOptionsAsync(api, projectId, chatId, cancellationToken));
+    }
+
+    private async Task<object> SetModeAsync(IHostApi api, SetModeParams request, CancellationToken cancellationToken)
+    {
+        var session = Session(request.SessionId);
+        await options.SetAsync(api, session.ProjectId, session.ChatId, SessionOptions.ModeOption,
+            JsonSerializer.SerializeToElement(request.ModeId), cancellationToken);
+        return new { };
+    }
+
+    private async Task<SetConfigOptionResult> SetConfigOptionAsync(IHostApi api, SetConfigOptionParams request, CancellationToken cancellationToken)
+    {
+        var session = Session(request.SessionId);
+        await options.SetAsync(api, session.ProjectId, session.ChatId, request.ConfigId, request.Value, cancellationToken);
+        return new SetConfigOptionResult(await options.ConfigOptionsAsync(api, session.ProjectId, session.ChatId, cancellationToken));
+    }
+
+    private async Task<Guid> ProjectAsync(IHostApi api, string? cwd, IReadOnlyList<JsonElement>? servers, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(cwd) || !Path.IsPathFullyQualified(cwd))
+            throw new JsonRpcException(JsonRpcException.InvalidParams, "cwd must be an absolute path.");
+        var projectId = await projects.FindOrCreateAsync(api, cwd, cancellationToken);
+        await mcpServers.ApplyAsync(api, projectId, servers ?? [], log, cancellationToken);
+        return projectId;
+    }
+
+    private AcpSession Session(string? sessionId) =>
+        _sessions.TryGetValue(sessionId ?? string.Empty, out var session)
+            ? session
+            : throw new JsonRpcException(JsonRpcException.ResourceNotFound, $"Session '{sessionId}' does not exist.");
 
     private async Task<PromptResult> PromptAsync(IHostApi api, IJsonRpcPeer peer, PromptParams request, CancellationToken cancellationToken)
     {
-        if (!_sessions.TryGetValue(request.SessionId ?? string.Empty, out var session))
-            throw new JsonRpcException(JsonRpcException.ResourceNotFound, $"Session '{request.SessionId}' does not exist.");
+        var session = Session(request.SessionId);
         var content = await promptContent.BuildAsync(api, session.ProjectId, request.Prompt ?? [], cancellationToken);
         if (!session.TryBegin())
             throw new JsonRpcException(JsonRpcException.InvalidRequest, "A prompt is already running in this session.");

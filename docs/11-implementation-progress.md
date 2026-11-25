@@ -1060,3 +1060,21 @@ file and directory, the three line-range spellings, uploads of an untitled buffe
 refused blocks. An end-to-end test sends a selection of lines 2–3 of a workspace file and a PNG; the
 stored user message carries the file reference with its excerpt and the uploaded image. `AI.Host`
 builds. Not tried in a real ACP client.
+
+
+## 2026-11-25 — ACP agent: session/load and the approval mode (ADR-016, increment 3, fourth part)
+
+`initialize` now advertises `loadSession`. `session/load` finds the chat in the project of `cwd`,
+applies the client's MCP servers, replays the transcript (`HistoryReplay`: `user_message_chunk`,
+`agent_message_chunk`, and tool calls with results and diffs through `TurnTools`) and answers with the
+session's modes and configuration options; an unknown chat, or one of another workspace, answers
+`-32002`. `SessionOptions` shows the chat's approval mode both as ACP session modes (`ask`, `auto`,
+`full-access`) and as the `mode` configuration option, which the protocol prefers; `session/set_mode`
+and `session/set_config_option` change it through the Host's approval-mode endpoint, and
+`session/new` answers with both.
+
+Checks: `AI.Acp.Tests` 44 tests, two full runs without a failure. End-to-end tests read the modes and
+options of a new session, change the mode through either method and find it on the chat, refuse an
+unknown mode with `-32602`, and load a session in a second connection: the replay is the user message
+and the answer, the loaded session takes a new prompt, and an unknown session answers `-32002`.
+`AI.Host` builds. Not tried in a real ACP client.

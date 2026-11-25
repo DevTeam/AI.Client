@@ -23,6 +23,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     private FakeModel? _model;
     private HostComposition? _composition;
     private IRunningServer? _server;
+    private Guid _connectionId;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -37,6 +38,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         _server = await _composition.Server.StartAsync(_composition, Token);
         using var http = new HttpClient { BaseAddress = _server.Address };
         var connection = new ConnectionSettings(Guid.NewGuid(), "Fake", _model.Address.ToString(), "fake", true, true, false);
+        _connectionId = connection.Id;
         using var response = await http.PutAsJsonAsync($"/api/settings/connections/{connection.Id}",
             new SettingsItemChange<ConnectionSettings>(connection, null), Token);
         response.EnsureSuccessStatusCode();
@@ -237,6 +239,37 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
             .ApprovalMode.ShouldBe(AI.Contracts.Chats.ToolApprovalMode.FullAccess);
         (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/set_mode",
             new JsonObject { ["sessionId"] = sessionId, ["modeId"] = "reckless" }))).Code.ShouldBe(-32602);
+    }
+
+    [Fact]
+    public async Task OffersAndChangesTheModelAndReasoning()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var created = await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
+        var sessionId = created["sessionId"]!.GetValue<string>();
+        JsonNode Option(JsonNode options, string id) => options.AsArray().Single(item => item!["id"]!.GetValue<string>() == id)!;
+
+        var model = Option(created["configOptions"]!, "model");
+        model["category"]!.GetValue<string>().ShouldBe("model");
+        model["currentValue"]!.GetValue<string>().ShouldBe("default");
+        model["options"]!.AsArray().Select(item => item!["value"]!.GetValue<string>()).ShouldBe(["default", _connectionId.ToString()]);
+        Option(created["configOptions"]!, "reasoning")["category"]!.GetValue<string>().ShouldBe("thought_level");
+
+        await client.RequestAsync("session/set_config_option",
+            new JsonObject { ["sessionId"] = sessionId, ["configId"] = "model", ["value"] = _connectionId.ToString() });
+        var changed = await client.RequestAsync("session/set_config_option",
+            new JsonObject { ["sessionId"] = sessionId, ["configId"] = "reasoning", ["value"] = "high" });
+
+        Option(changed["configOptions"]!, "model")["currentValue"]!.GetValue<string>().ShouldBe(_connectionId.ToString());
+        Option(changed["configOptions"]!, "reasoning")["currentValue"]!.GetValue<string>().ShouldBe("high");
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        var chat = (await http.GetFromJsonAsync<AI.Contracts.Chats.ChatDetails>($"/api/projects/{project.Id}/chats/{sessionId}", Token))!;
+        chat.ConnectionId.ShouldBe(_connectionId);
+        chat.ReasoningEffort.ShouldBe("high");
+        (await Should.ThrowAsync<AcpClient.ErrorException>(() => client.RequestAsync("session/set_config_option",
+            new JsonObject { ["sessionId"] = sessionId, ["configId"] = "model", ["value"] = Guid.NewGuid().ToString() }))).Code.ShouldBe(-32602);
     }
 
     [Fact]

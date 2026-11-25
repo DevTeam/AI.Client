@@ -30,6 +30,12 @@ public interface IHostApi : IDisposable
 
     Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken);
 
+    /// <summary>Sets the chat's connection; null returns it to the project's or the user's default.</summary>
+    Task SetConnectionAsync(Guid projectId, Guid chatId, Guid? connectionId, long revision, CancellationToken cancellationToken);
+
+    /// <summary>Sets the chat's reasoning effort; null returns it to the connection's own.</summary>
+    Task SetReasoningEffortAsync(Guid projectId, Guid chatId, string? effort, CancellationToken cancellationToken);
+
     Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken);
 
     Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken);

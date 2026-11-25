@@ -1095,3 +1095,16 @@ statuses, the command list (ids, aliases, disabled skills left out) and invoking
 end-to-end test receives the commands after `session/new`, runs a bundled playbook by its command,
 and finds the skill reference and the remaining text on the stored message. `AI.Host` builds. Not
 tried in a real ACP client.
+
+
+## 2026-11-25 — ACP agent: model and reasoning options (ADR-016, increment 3, sixth part)
+
+`SessionOptions` now also offers the chat's connection as the `model` configuration option (`default`
+plus the user's enabled connections, named by connection and described by model) and its reasoning
+effort as the `reasoning` option (category `thought_level`, `default` plus the supported efforts).
+`session/set_config_option` sets them through the chat's endpoint and reasoning-effort endpoints; an
+unknown or disabled connection and an unsupported level answer `-32602`.
+
+Checks: `AI.Acp.Tests` 50 tests pass. An end-to-end test reads both options of a new session, sets the
+connection and `high` reasoning, finds them on the chat and in the returned options, and is refused an
+unknown connection. `AI.Host` builds. Not tried in a real ACP client.

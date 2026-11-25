@@ -91,6 +91,12 @@ internal sealed class FakeHostApi : IHostApi
     public Task<ChatDetails?> GetChatAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task SetConnectionAsync(Guid projectId, Guid chatId, Guid? connectionId, long revision, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task SetReasoningEffortAsync(Guid projectId, Guid chatId, string? effort, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

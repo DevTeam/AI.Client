@@ -56,6 +56,21 @@ public sealed class HostApi(HttpClient http) : IHostApi
         return await ReadAsync<ChatDetails>(response, cancellationToken);
     }
 
+    public async Task SetConnectionAsync(Guid projectId, Guid chatId, Guid? connectionId, long revision,
+        CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync($"api/projects/{projectId}/chats/{chatId}/endpoint",
+            new UpdateChatEndpointRequest(connectionId, revision), Json, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task SetReasoningEffortAsync(Guid projectId, Guid chatId, string? effort, CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync($"api/projects/{projectId}/chats/{chatId}/reasoning-effort",
+            new UpdateChatReasoningEffortRequest(effort), Json, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public async Task SetApprovalModeAsync(Guid projectId, Guid chatId, ToolApprovalMode mode, CancellationToken cancellationToken)
     {
         using var response = await http.PutAsJsonAsync($"api/projects/{projectId}/chats/{chatId}/approval-mode",

@@ -2,7 +2,7 @@
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
 (2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
-servers, attachments, `session/load`, the approval mode, the plan and skills as commands are. The decision is
+servers, attachments, `session/load`, the approval mode, the model and reasoning, the plan and skills as commands are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -59,7 +59,7 @@ options) are used only behind the capability the other side advertises.
 | `session/prompt {prompt[]}` | `POST .../submit` with `Mode = Send`. Answer when the run of that chat leaves the running states. |
 | `session/cancel` | `POST .../stop`. The pending `session/prompt` answers with `stopReason: cancelled`. |
 | `session/set_mode`, `session/set_config_option` | Implemented (`SessionOptions`). The chat's `ToolApprovalMode` as modes `ask`, `auto`, `full-access`, and as the `mode` configuration option (category `mode`, type `select`) for clients that use configuration options, which supersede modes; `session/new` and `session/load` answer with both. |
-| model selection (when the client supports it) | The chat's connection. The choices are the user's enabled connections. |
+| model selection | Implemented as configuration options: `model` (category `model`) lists `default` and the user's enabled connections by id, and sets the chat's connection; `reasoning` (category `thought_level`) lists `default` and the reasoning efforts, and sets the chat's. ACP has no model method of its own; a client without configuration options keeps the defaults. |
 
 **Content blocks → resources.** Implemented (`PromptContentBuilder`); `initialize` advertises `image`
 and `embeddedContext`.
@@ -287,7 +287,8 @@ Each increment ends in something that can be tried.
    tool through `tool_search` and `call_tool`, and finds nothing of it from another project), and
    attachments (an end-to-end test sends a selected line range and an image, and the stored message
    carries the excerpt and the uploaded image). Left: `ask_user` beyond a single choice (through ACP
-   elicitation where the client supports it, or the `_aiclient/ask_user` extension), model choice.
+   elicitation where the client supports it, or the `_aiclient/ask_user` extension). Model and
+   reasoning choice are done as configuration options.
    `session/load` and the approval mode are done (end-to-end tests load a session in a new
    connection and change the mode both ways), and so are the plan and skills as commands (an
    end-to-end test runs a bundled playbook through its command).

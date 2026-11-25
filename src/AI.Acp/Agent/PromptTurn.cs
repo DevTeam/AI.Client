@@ -11,7 +11,14 @@ using Protocol;
 /// One <c>session/prompt</c>: submits the message, streams the answer and the tool calls from the
 /// Host's run events, asks the client what the run waits for, and says why the turn stopped.
 /// </summary>
-internal sealed class PromptTurn(IHostApi api, IJsonRpcPeer peer, AcpSession session, PromptContent content, IToolCallDescriber describer, TextWriter log)
+internal sealed class PromptTurn(
+    IHostApi api,
+    IJsonRpcPeer peer,
+    AcpSession session,
+    PromptContent content,
+    IToolCallDescriber describer,
+    IUserPromptForms? forms,
+    TextWriter log)
 {
     // The run events stream is the fast path; a turn also looks at /api/runs this often, so a frame
     // the stream coalesced away or a stream that broke cannot leave it waiting.
@@ -245,11 +252,19 @@ internal sealed class PromptTurn(IHostApi api, IJsonRpcPeer peer, AcpSession ses
     }
 
     /// <summary>
-    /// A single-choice question with plain options is asked as a permission request whose options are
-    /// the answers. Anything richer stays for the AI Client window, where it can be answered in full.
+    /// A client that takes form elicitations gets the prompt as a form. Otherwise a single-choice
+    /// question with plain options is asked as a permission request whose options are the answers, and
+    /// anything richer stays for the AI Client window, where it can be answered in full.
     /// </summary>
     private async Task AskPromptAsync(UserPrompt prompt, CancellationToken cancellationToken)
     {
+        if (forms is not null)
+        {
+            var result = await peer.RequestAsync(AcpMethods.Elicit, forms.Request(session.Id, prompt), cancellationToken);
+            await api.AnswerPromptAsync(session.ProjectId, session.ChatId, session.ChatId, forms.Response(prompt, result), cancellationToken);
+            return;
+        }
+
         if (prompt.Questions is not [{ MultiSelect: false, Options.Count: > 0, PathKind: null, PickerKind: null, Input: null } question])
             return;
         var options = question.Options

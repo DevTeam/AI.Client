@@ -1108,3 +1108,21 @@ unknown or disabled connection and an unsupported level answer `-32602`.
 Checks: `AI.Acp.Tests` 50 tests pass. An end-to-end test reads both options of a new session, sets the
 connection and `high` reasoning, finds them on the chat and in the returned options, and is refused an
 unknown connection. `AI.Host` builds. Not tried in a real ACP client.
+
+
+## 2026-11-25 — ACP agent: questions through form elicitation (ADR-016, increment 3 complete)
+
+`initialize` now reads the client's capabilities, and a client that advertises
+`elicitation.form` gets every `ask_user` prompt as a form elicitation (`elicitation/create`).
+`UserPromptForms` turns each question into a flat property — choices as an enum, several choices as an
+array, a typed alternative as `qN_other`, numbers and scales with their bounds, a range as two numbers,
+colours and pickers as values, text and paths as strings — and reads an accepted form back into the
+Host's answers; a declined or cancelled form dismisses the prompt. Without form elicitation the
+single-choice fallback through `session/request_permission` stays. With this the agent part of the
+plan (increment 3) is complete; `agent_thought_chunk` alone is not sent, for want of reasoning in the
+Host's contracts.
+
+Checks: `AI.Acp.Tests` 55 tests, two full runs without a failure. Unit tests cover the form schema for
+each kind of question and reading an accepted, a declined and a cancelled form; an end-to-end test has
+the scripted model find `ask_user` through `tool_search`, the client answer the form with "Blue", and
+the stored answer carry it. `AI.Host` builds. Not tried in a real ACP client.

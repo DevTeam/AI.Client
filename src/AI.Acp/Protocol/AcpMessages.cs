@@ -21,6 +21,7 @@ public static class AcpMethods
     public const string SetConfigOption = "session/set_config_option";
     public const string SessionUpdate = "session/update";
     public const string RequestPermission = "session/request_permission";
+    public const string Elicit = "elicitation/create";
 }
 
 public static class AcpToolStatus
@@ -71,7 +72,14 @@ public static class AcpJson
 
 public sealed record Implementation(string Name, string Version, string? Title = null);
 
-public sealed record InitializeParams(int ProtocolVersion, Implementation? ClientInfo = null);
+public sealed record InitializeParams(int ProtocolVersion, Implementation? ClientInfo = null, JsonElement? ClientCapabilities = null)
+{
+    /// <summary>Whether the client takes form elicitations: <c>clientCapabilities.elicitation.form</c> present and not null.</summary>
+    public bool TakesForms =>
+        ClientCapabilities is { ValueKind: JsonValueKind.Object } capabilities
+        && capabilities.TryGetProperty("elicitation", out var elicitation) && elicitation.ValueKind == JsonValueKind.Object
+        && elicitation.TryGetProperty("form", out var form) && form.ValueKind == JsonValueKind.Object;
+}
 
 public sealed record PromptCapabilities(bool Image, bool Audio, bool EmbeddedContext);
 

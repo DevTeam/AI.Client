@@ -328,6 +328,33 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AsksTheModelsQuestionThroughAFormElicitation()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        client.PermissionAnswer = "allow";
+        client.ElicitationAnswer = new JsonObject { ["action"] = "accept", ["content"] = new JsonObject { ["q1"] = "Blue" } };
+        await client.RequestAsync("initialize", new JsonObject
+        {
+            ["protocolVersion"] = 1,
+            ["clientCapabilities"] = new JsonObject { ["elicitation"] = new JsonObject { ["form"] = new JsonObject() } }
+        });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+
+        var result = await client.RequestAsync("session/prompt", Prompt(sessionId, $"Please {FakeModel.AskMarker}"));
+
+        result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        var form = client.Elicitations.ShouldHaveSingleItem();
+        form["mode"]!.GetValue<string>().ShouldBe("form");
+        form["requestedSchema"]!["properties"]!["q1"]!["enum"]!.AsArray().Select(item => item!.GetValue<string>()).ShouldBe(["Red", "Blue"]);
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        var chat = await http.GetFromJsonAsync<AI.Contracts.Chats.ChatDetails>($"/api/projects/{project.Id}/chats/{sessionId}/transcript", Token);
+        var answer = chat.ShouldNotBeNull().Messages.Select(message => message.UserAnswer).OfType<AI.Contracts.Tools.AskUserAnswer>().ShouldHaveSingleItem();
+        JsonSerializer.Serialize(answer).ShouldContain("Blue");
+    }
+
+    [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
         await using var client = await AcpClient.StartAsync(_server!.Address);
@@ -371,6 +398,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         private readonly Dictionary<int, TaskCompletionSource<JsonNode>> _pending = [];
         private readonly List<JsonNode> _updates = [];
         private readonly List<JsonNode> _permissionRequests = [];
+        private readonly List<JsonNode> _elicitations = [];
         private readonly Lock _sync = new();
         private int _nextId;
 
@@ -383,6 +411,17 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         }
 
         public static Task<AcpClient> StartAsync(Uri host) => Task.FromResult(new AcpClient(host));
+
+        /// <summary>The result this client answers an elicitation with; null declines it.</summary>
+        public JsonObject? ElicitationAnswer { get; set; }
+
+        public IReadOnlyList<JsonNode> Elicitations
+        {
+            get
+            {
+                lock (_sync) return [.. _elicitations];
+            }
+        }
 
         /// <summary>The option this client picks when asked for permission; null cancels the request.</summary>
         public string? PermissionAnswer { get; set; }
@@ -469,6 +508,18 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
             while (await reader.ReadLineAsync() is { } line)
             {
                 var message = JsonNode.Parse(line)!;
+                if (message["method"]?.GetValue<string>() == "elicitation/create")
+                {
+                    lock (_sync) _elicitations.Add(message["params"]!.DeepClone());
+                    await SendAsync(new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = message["id"]!.DeepClone(),
+                        ["result"] = ElicitationAnswer?.DeepClone() ?? new JsonObject { ["action"] = "decline" }
+                    });
+                    continue;
+                }
+
                 if (message["method"]?.GetValue<string>() == "session/request_permission")
                 {
                     lock (_sync) _permissionRequests.Add(message["params"]!.DeepClone());

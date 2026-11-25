@@ -2,7 +2,8 @@
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
 (2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
-servers, attachments, `session/load`, the approval mode, the model and reasoning, the plan and skills as commands are. The decision is
+servers, attachments, `session/load`, the approval mode, the model and reasoning, the plan, skills as commands and
+questions through form elicitation are; increment 3 is complete. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -148,13 +149,19 @@ commands, reasoning and the rest of the table are still to come.
   the Host. A command approval's warnings go into the request's content, and its title shows the
   command. A request runs beside the turn; when the turn ends first, it is abandoned, and an answer
   that comes too late gets `Conflict` from the Host and is dropped.
-- **`PendingPrompt` (`ask_user`).** ACP has no general question. A single-choice question with plain
-  options becomes `session/request_permission` whose options are the answers, plus "Skip the
-  question" (`reject_once`), which answers `Dismissed`. Implemented. Anything else is planned as an
-  extension method, `_aiclient/ask_user`, carrying the questions as the Host defines them, which the
-  Eclipse plugin will advertise in `clientCapabilities._meta` and implement; it is not implemented yet.
-  Until then such a prompt gets no answer from the adapter and waits for the AI Client window, or
-  expires on the Host as a person who walked away would ([Asking the user](19-ask-user.md)).
+- **`PendingPrompt` (`ask_user`).** Implemented. A client that advertises
+  `clientCapabilities.elicitation.form` gets the prompt as a form elicitation (`elicitation/create`,
+  mode `form`, `UserPromptForms`). A form schema is a flat object of primitive properties, so each
+  question is one property named by its position (`q1`, `q2`, …): options as a string `enum`, several
+  choices as an array of them, a typed alternative to the options as `qN_other`, a number or scale as a
+  number with its bounds, a range as `qN_from` and `qN_to`, a colour or picker as a string value, and
+  text and paths as a string (directories one per line). An accepted form is the answer; a declined or
+  cancelled one dismisses the prompt. A client without form elicitation gets a single-choice question
+  with plain options as `session/request_permission` whose options are the answers, plus "Skip the
+  question" (`reject_once`), which answers `Dismissed`; anything richer waits for the AI Client window,
+  or expires on the Host as a person who walked away would ([Asking the user](19-ask-user.md)). The
+  `_aiclient/ask_user` extension is not needed: a client that wants every question advertises
+  elicitation.
 
 ### Not in the first version
 
@@ -280,18 +287,19 @@ Each increment ends in something that can be tried.
    `AcpEndToEndTests` drive a Host in the test process with a scripted model; the real `AI.Host acp`
    was driven over stdio against a scratch data directory, starting its Host and reusing it. Not yet
    tried in Zed or a JetBrains IDE.
-3. **Agent, complete.** In progress. Done: tool calls and their updates with diffs, permissions,
-   single-choice `ask_user` (`AcpEndToEndTests` write a file through `write_file` with the client
-   allowing and denying it), and the client's MCP servers limited to the session's project (an
-   end-to-end test passes the built-in server's executable as the editor's stdio server, calls its
-   tool through `tool_search` and `call_tool`, and finds nothing of it from another project), and
-   attachments (an end-to-end test sends a selected line range and an image, and the stored message
-   carries the excerpt and the uploaded image). Left: `ask_user` beyond a single choice (through ACP
-   elicitation where the client supports it, or the `_aiclient/ask_user` extension). Model and
-   reasoning choice are done as configuration options.
-   `session/load` and the approval mode are done (end-to-end tests load a session in a new
-   connection and change the mode both ways), and so are the plan and skills as commands (an
-   end-to-end test runs a bundled playbook through its command).
+3. **Agent, complete.** Done. Each part has end-to-end tests in `AcpEndToEndTests`:
+   - tool calls with results and diffs, and permissions (the scripted model writes a file through
+     `write_file`, with the client allowing and denying it);
+   - the client's MCP servers, limited to the session's project (the built-in server's executable
+     stands in for the editor's stdio server; its tool is reached through `tool_search` and
+     `call_tool`, and another project finds nothing of it);
+   - attachments (a selected line range and an image reach the stored message);
+   - `session/load` (a session loaded in a new connection replays its conversation and takes prompts);
+   - the approval mode, the model and the reasoning level as modes and configuration options;
+   - the plan and skills as commands (a bundled playbook runs through its command);
+   - `ask_user` through form elicitation, with the single-choice permission request as the fallback.
+
+   Not sent: `agent_thought_chunk`, for want of model reasoning in the Host's contracts.
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

@@ -27,9 +27,11 @@ internal sealed class FakeModel : IAsyncDisposable
     public const string WriteMarker = "write-file:";
     public const string WrittenText = "Written by the fake model.";
     public const string CallMarker = "call-tool:";
+    public const string AskMarker = "ask-color";
 
     private const string WriteTool = "mcp_built_in__write_file";
     private const string SearchTool = "mcp_app__tool_search";
+    private const string AskTool = "mcp_app__ask_user";
     private const string CallTool = "mcp_app__call_tool";
 
     private readonly WebApplication _app;
@@ -134,6 +136,27 @@ internal sealed class FakeModel : IAsyncDisposable
         var results = messages.Where(message => message.GetProperty("role").GetString() == "tool").ToArray();
         var user = messages.LastOrDefault(message => message.GetProperty("role").GetString() == "user");
         var text = user.ValueKind == JsonValueKind.Object && user.TryGetProperty("content", out var content) ? content.ToString() : null;
+        if (text?.Contains(AskMarker, StringComparison.Ordinal) == true)
+        {
+            // ask_user is offered when the selection picks it; otherwise it is found by tool_search
+            // first, as a model would, and called directly or through call_tool.
+            var questions = new
+            {
+                questions = new[]
+                {
+                    new { id = "color", text = "Which color?", options = new[] { new { label = "Red", recommended = true }, new { label = "Blue", recommended = false } }, allowOther = false }
+                }
+            };
+            var asked = messages.Any(message => message.TryGetProperty("tool_calls", out var calls)
+                                                && calls.GetRawText().Contains("ask_user", StringComparison.Ordinal)
+                                                && !calls.GetRawText().Contains(SearchTool, StringComparison.Ordinal));
+            if (asked) return null;
+            if (tools.Contains(AskTool)) return (AskTool, JsonSerializer.Serialize(questions));
+            if (results.Length == 0) return (SearchTool, JsonSerializer.Serialize(new { query = "ask_user" }));
+            if (tools.Contains(CallTool)) return (CallTool, JsonSerializer.Serialize(new { name = AskTool, arguments = questions }));
+            return null;
+        }
+
         if (results.Length == 0 && After(text, WriteMarker) is { } path)
             return (WriteTool, JsonSerializer.Serialize(new { path, content = WrittenText }));
         if (After(text, CallMarker)?.Split('/') is not [var server, var name]) return null;

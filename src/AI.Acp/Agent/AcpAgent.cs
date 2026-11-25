@@ -19,10 +19,12 @@ internal sealed class AcpAgent(
     IClientMcpServers mcpServers,
     ISessionOptions options,
     ISkillCommands commands,
+    IUserPromptForms forms,
     TextWriter log) : IJsonRpcHandler, IDisposable
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
     private IHostApi? _api;
+    private bool _takesForms;
 
     public async Task<object?> HandleRequestAsync(IJsonRpcPeer peer, string method, JsonElement parameters, CancellationToken cancellationToken)
     {
@@ -70,6 +72,7 @@ internal sealed class AcpAgent(
         // Only version 1 exists; a client asking for another gets the one this agent speaks and
         // decides whether to go on.
         _ = request.ProtocolVersion;
+        _takesForms = request.TakesForms;
         return new InitializeResult(
             AcpJson.ProtocolVersion,
             new AgentCapabilities(
@@ -157,7 +160,7 @@ internal sealed class AcpAgent(
             throw new JsonRpcException(JsonRpcException.InvalidRequest, "A prompt is already running in this session.");
         try
         {
-            return await new PromptTurn(api, peer, session, content, describer, log).RunAsync(cancellationToken);
+            return await new PromptTurn(api, peer, session, content, describer, _takesForms ? forms : null, log).RunAsync(cancellationToken);
         }
         catch (HostApiException error)
         {

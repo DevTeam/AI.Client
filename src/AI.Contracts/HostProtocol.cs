@@ -11,4 +11,10 @@ public static class HostProtocol
 
     /// <summary>The published Web app; the only origin an installed Host accepts by default.</summary>
     public const string PublicWebOrigin = "https://ai.dev-team.org";
+
+    /// <summary>
+    /// The file in the data directory where the server that holds the directory publishes a
+    /// <see cref="PublishedHost"/>, so a local program finds it whatever port it listens on.
+    /// </summary>
+    public const string AddressFileName = "host.json";
 }

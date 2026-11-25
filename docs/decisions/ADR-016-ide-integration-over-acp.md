@@ -1,7 +1,7 @@
 # ADR-016: IDE integration over the Agent Client Protocol
 
-Status: Accepted. Nothing is implemented yet; [IDE integration over ACP](../42-ide-integration-acp.md) is
-the plan.
+Status: Accepted. [IDE integration over ACP](../42-ide-integration-acp.md) is the plan and records which
+increments are done.
 
 Date: 2026-11-25
 

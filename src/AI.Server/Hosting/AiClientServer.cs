@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 public sealed class AiClientServer(
     ServerOptions options,
     IDataDirectoryLock dataDirectoryLock,
+    IHostAddressFile addressFile,
     ILoggerProvider fileLogger,
     IApiExceptionHandler exceptionHandler,
     IUserScopeMiddleware userScope,
@@ -24,14 +25,28 @@ public sealed class AiClientServer(
         // Taken first and held for the server's lifetime: nothing may read or write the data
         // directory before it is certain that no other process does.
         var directoryLock = dataDirectoryLock.Acquire();
+        WebApplication? started = null;
         try
         {
             var app = Build(services);
             await app.StartAsync(cancellationToken);
-            return new RunningServer(app, directoryLock);
+            started = app;
+            // Published only once the port is bound, so the address in the file is the real one,
+            // and only by the holder of the lock, so the file names the server that owns the data.
+            var address = new Uri(app.Urls.First());
+            var publication = await addressFile.PublishAsync(address, cancellationToken);
+            return new RunningServer(app, address, publication, directoryLock);
         }
         catch
         {
+            // A server that started but could not publish its address is stopped, not left
+            // listening without the lock it is about to lose.
+            if (started is not null)
+            {
+                await started.StopAsync(CancellationToken.None);
+                await started.DisposeAsync();
+            }
+
             directoryLock.Dispose();
             throw;
         }
@@ -196,9 +211,10 @@ public sealed class AiClientServer(
         return app;
     }
 
-    private sealed class RunningServer(WebApplication app, IDisposable directoryLock) : IRunningServer
+    private sealed class RunningServer(WebApplication app, Uri address, IAsyncDisposable publication, IDisposable directoryLock)
+        : IRunningServer
     {
-        public Uri Address { get; } = new(app.Urls.First());
+        public Uri Address => address;
 
         public Task WaitForShutdownAsync(CancellationToken cancellationToken) => app.WaitForShutdownAsync(cancellationToken);
 
@@ -206,6 +222,8 @@ public sealed class AiClientServer(
         {
             try
             {
+                // Withdrawn first, so no client finds a server that is already stopping.
+                await publication.DisposeAsync();
                 await app.StopAsync();
                 await app.DisposeAsync();
             }

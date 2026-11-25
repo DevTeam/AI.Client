@@ -959,3 +959,18 @@ extracted from the file and run against a throwaway repository with a bare origi
 `1.2.3`, `1.2.3-rc.1`, legacy `v0.0.70-rc` and manual inputs accepted, `1.2`, `latest` and a tag on a
 side branch rejected — all as expected. A real release run was not started: it publishes a GitHub
 Release and needs a tag.
+
+## 2026-11-25 — Published Host address (ADR-016, increment 1)
+
+The server that holds a data directory now publishes where it listens. `AiClientServer` writes
+`host.json` (`HostProtocol.AddressFileName`, a `PublishedHost`: address, process id, product name, API
+version and version) once its port is bound, and removes it before it stops. The installed Host and the
+desktop app's embedded server on `127.0.0.1:0` go through the same code, so a local program such as the
+future ACP adapter finds either one. `HostAddressFile` writes atomically, turns a wildcard binding into
+the loopback address, leaves a file that names another process in place, and reads a missing or broken
+file as "not published". A crash leaves the file behind; readers check `/api/health` before relying on it.
+
+Checks: `HostAddressFileTests` and `ServerStartupTests.PublishesTheBoundAddressWhileRunning` (the file
+names the real port, the address answers `/api/health`, the file is gone after shutdown); the whole
+`AI.Server.Tests` suite passed (1687 tests, 6 skipped). `AI.Host` and `AI.Desktop` build. Not checked by
+hand in a running Desktop.

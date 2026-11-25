@@ -107,6 +107,42 @@ public sealed class ServerStartupTests
     }
 
     [Fact]
+    public async Task PublishesTheBoundAddressWhileRunning()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var directory = Path.Combine(AppContext.BaseDirectory, "startup-address-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, AI.Contracts.HostProtocol.AddressFileName);
+        try
+        {
+            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false));
+            var server = await composition.Server.StartAsync(composition, token);
+            try
+            {
+                var published = System.Text.Json.JsonSerializer.Deserialize<AI.Contracts.PublishedHost>(
+                    await File.ReadAllTextAsync(path, token),
+                    System.Text.Json.JsonSerializerOptions.Web);
+
+                published.ShouldNotBeNull().Address.ShouldBe(server.Address);
+                server.Address.Port.ShouldNotBe(0);
+                using var http = new HttpClient { BaseAddress = published.Address };
+                using var health = await http.GetAsync("/api/health", token);
+                health.EnsureSuccessStatusCode();
+            }
+            finally
+            {
+                await server.DisposeAsync();
+            }
+
+            File.Exists(path).ShouldBeFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RestartsWithASavedChatRun()
     {
         var token = TestContext.Current.CancellationToken;

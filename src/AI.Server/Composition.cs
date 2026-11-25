@@ -109,7 +109,7 @@ internal sealed class Composition
             .Transient<CompositeToolSessionFactory, ChatArchiveService, UpdateManagerFactory, PublishedUpdateFeed, UpdateInstaller,
                 UpdateInstallationProvider, AiClientServer, ApiExceptionHandler, WebClientHost, HostDescriptor,
                 ChatEndpoint, RunEventsPublisher, RunSnapshotComparer, InstalledDesktop, InstanceStorageLocation, UserStorageLocation,
-                DataDirectoryLock, ProjectStoragePaths, ChatStoragePaths, ChatRunStoragePaths, GlobalSettingsPaths,
+                DataDirectoryLock, HostAddressFile, ProjectStoragePaths, ChatStoragePaths, ChatRunStoragePaths, GlobalSettingsPaths,
                 PhysicalDirectoryBrowser, ProjectDocumentSerializer, Uuid7IdGenerator,
                 SystemClock, ProjectService, ChatDocumentSerializer, ChatService, ChatSearchService, PinOrderKeys,
                 ChatBranchSettingsResolver,

@@ -1,6 +1,6 @@
 # IDE integration over ACP
 
-Status: Proposal, nothing implemented. The decision is
+Status: Proposal. Increment 1, the discovery file, is implemented (2026-11-25). The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -28,12 +28,13 @@ options) are used only behind the capability the other side advertises.
 
 - `AI.Host acp` reads JSON-RPC messages from stdin, one per line, and writes them to stdout. Logs go to
   the Host's log directory and to stderr, never to stdout.
-- **Finding the Host.** The adapter reads a discovery file in the data directory. The file names the
-  address of the process that holds `.lock`. The installed Host and Desktop's embedded server both write
-  it when they take the lock and remove it when they release it. Today Desktop's embedded server listens
-  on `127.0.0.1:0` and nothing publishes its port, so this file is the first Host change. The adapter
-  checks the address with `/api/bridge/session` (product name and `HostProtocol.ApiVersion`), as
-  `SharedHostLocator` does.
+- **Finding the Host.** The adapter reads `host.json` (`HostProtocol.AddressFileName`) in the data
+  directory through `IHostAddressFile.ReadAsync`. The file is a `PublishedHost`: the address and process
+  of the server that holds `.lock`. `AiClientServer` writes it once the port is bound and removes it
+  before it stops, so the installed Host and Desktop's embedded server on `127.0.0.1:0` are found the
+  same way. The file outlives a crash, so the adapter checks the address with `/api/health` (product
+  name and `HostProtocol.ApiVersion`) before it uses it. `/api/bridge/session` exists only in
+  `--public-web` mode, so it does not serve this check.
 - **Starting the Host.** When no live Host is found, the adapter starts the installed Host through
   `IHostProcess` and waits for `/api/health`, the way `OpenCommand` does. When none is installed, it
   fails `initialize` with a message that says so.
@@ -203,8 +204,9 @@ server".
 
 Each increment ends in something that can be tried.
 
-1. **Discovery file.** The process holding `.lock` publishes its address. Desktop and the installed
-   Host both do it. Covered by Host tests.
+1. **Discovery file.** Done: the process holding `.lock` publishes its address in `host.json`. Desktop
+   and the installed Host both do it through `AiClientServer`. Covered by `HostAddressFileTests` and
+   `ServerStartupTests.PublishesTheBoundAddressWhileRunning`.
 2. **Agent, text only.** `AI.Acp`, `AI.Host acp`: `initialize`, `session/new` (project, grants, chat),
    `session/prompt` with text, `agent_message_chunk`, `session/cancel`. End-to-end test with the fake
    LLM. Manual check in an existing ACP client.

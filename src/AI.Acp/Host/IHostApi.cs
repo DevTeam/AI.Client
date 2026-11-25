@@ -26,6 +26,16 @@ public interface IHostApi : IDisposable
 
     Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Registers a file or directory in the project's resource catalog, or finds it there; a message
+    /// names workspace paths only through catalog entries.
+    /// </summary>
+    Task<AI.Contracts.Resources.ChatResource> CreateResourceAsync(Guid projectId, AI.Contracts.Resources.ChatResourceKind kind, string path,
+        CancellationToken cancellationToken);
+
+    /// <summary>Stores bytes in the project's asset store and returns the resource that names them.</summary>
+    Task<AI.Contracts.Resources.ChatResource> UploadAssetAsync(Guid projectId, byte[] data, string name, CancellationToken cancellationToken);
+
     Task<ChatRunSnapshot> SubmitAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request, CancellationToken cancellationToken);
 
     Task StopAsync(Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken);

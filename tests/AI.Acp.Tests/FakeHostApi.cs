@@ -68,6 +68,21 @@ internal sealed class FakeHostApi : IHostApi
         return Task.CompletedTask;
     }
 
+    public List<(string Name, byte[] Data)> Uploads { get; } = [];
+
+    public Task<AI.Contracts.Resources.ChatResource> CreateResourceAsync(Guid projectId, AI.Contracts.Resources.ChatResourceKind kind,
+        string path, CancellationToken cancellationToken) =>
+        Task.FromResult(new AI.Contracts.Resources.ChatResource(Guid.NewGuid(), kind, path));
+
+    public Task<AI.Contracts.Resources.ChatResource> UploadAssetAsync(Guid projectId, byte[] data, string name, CancellationToken cancellationToken)
+    {
+        Uploads.Add((name, data));
+        var image = name.StartsWith("image.", StringComparison.Ordinal);
+        return Task.FromResult(new AI.Contracts.Resources.ChatResource(Guid.NewGuid(),
+            image ? AI.Contracts.Resources.ChatResourceKind.Image : AI.Contracts.Resources.ChatResourceKind.File, name, name,
+            Source: AI.Contracts.Resources.ChatResourceSource.Upload, AssetId: "asset-" + Uploads.Count, Size: data.Length));
+    }
+
     public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

@@ -1,8 +1,8 @@
 # IDE integration over ACP
 
 Status: Proposal. Increments 1 and 2, the discovery file and a text-only agent, are implemented
-(2026-11-25); of increment 3, tool calls, approvals, single-choice questions and the client's MCP
-servers are. The decision is
+(2026-11-25); of increment 3, tool calls, approvals, single-choice questions, the client's MCP
+servers and attachments are. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
@@ -53,7 +53,7 @@ options) are used only behind the capability the other side advertises.
 
 | ACP | Host |
 | --- | --- |
-| `initialize` | Version check. Agent capabilities: `loadSession`, prompt capabilities `image` and `embeddedContext`, MCP capabilities `http`. |
+| `initialize` | Version check. Agent capabilities: prompt capabilities `image` and `embeddedContext`, MCP capabilities `http` (implemented); `loadSession` with `session/load`. |
 | `session/new {cwd, mcpServers}` | Find or create the project whose directory grant is `cwd` (canonical path, recursive). Register `mcpServers` (below). Create a chat with `CreateChatRequest`. The session id is the chat id. |
 | `session/load {sessionId, cwd, mcpServers}` | Read the chat's transcript and replay it as `session/update` notifications, then answer. |
 | `session/prompt {prompt[]}` | `POST .../submit` with `Mode = Send`. Answer when the run of that chat leaves the running states. |
@@ -61,10 +61,22 @@ options) are used only behind the capability the other side advertises.
 | `session/set_mode` | The chat's `ToolApprovalMode`: `ask`, `auto`, `full-access`. |
 | model selection (when the client supports it) | The chat's connection. The choices are the user's enabled connections. |
 
-**Content blocks → resources.** `text` becomes the message text. `resource_link` and `resource` with a
-`file:` URI become a `ChatResource` of kind File, and a line range in the URI fragment becomes `Lines`.
-Embedded text that has no file behind it becomes an `Excerpt`. `image` is uploaded with
-`POST .../assets` and attached by asset id.
+**Content blocks → resources.** Implemented (`PromptContentBuilder`); `initialize` advertises `image`
+and `embeddedContext`.
+
+- `text` blocks, joined by blank lines, are the message text.
+- A `resource_link` or embedded `resource` whose `file:` URI names a file or directory on this computer
+  is registered in the project's resource catalog (`POST /api/projects/{id}/resources`, which refuses a
+  path outside the project's read grants) and attached as that entry. A line range in the URI fragment
+  (`#L12`, `#L12-40`, `#L12-L40`) becomes `Lines`, and the Host reads those lines when the message is
+  sent; a file without a range is sent with `IncludeContent`, and the Host keeps the whole file as it
+  is then. The text an embedded resource carries is not used: the model sees the file as its tools will
+  find it. Unsaved editor changes therefore do not reach the model; the plugin saves first, or a later
+  `fs/*` route reads the buffers.
+- Any other embedded resource (an untitled buffer, a URI that is not a local file) and any blob is
+  uploaded to the project (`POST /api/projects/{id}/assets`) under a name with an extension, which the
+  Host takes the kind from; an `image` is uploaded the same way.
+- `audio` and links to anything but local files are refused with `-32602`.
 
 **MCP servers from the client.** Implemented (`ClientMcpServers`). ACP passes these servers to the
 session; the Host keeps MCP servers per user and, by default, offers each one in every project. So each
@@ -272,10 +284,11 @@ Each increment ends in something that can be tried.
    single-choice `ask_user` (`AcpEndToEndTests` write a file through `write_file` with the client
    allowing and denying it), and the client's MCP servers limited to the session's project (an
    end-to-end test passes the built-in server's executable as the editor's stdio server, calls its
-   tool through `tool_search` and `call_tool`, and finds nothing of it from another project). Left:
-   `ask_user` beyond a single choice (through ACP elicitation where the client supports it, or the
-   `_aiclient/ask_user` extension), resources, images, `session/load`, modes, model choice, plan,
-   commands.
+   tool through `tool_search` and `call_tool`, and finds nothing of it from another project), and
+   attachments (an end-to-end test sends a selected line range and an image, and the stored message
+   carries the excerpt and the uploaded image). Left: `ask_user` beyond a single choice (through ACP
+   elicitation where the client supports it, or the `_aiclient/ask_user` extension), `session/load`,
+   modes, model choice, plan, commands.
 4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
    shows text and accepts prompts.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,

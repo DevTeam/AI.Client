@@ -175,6 +175,41 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SendsASelectionAndAnImageAsAttachments()
+    {
+        var file = Path.Combine(Workspace, "module.bsl");
+        await File.WriteAllTextAsync(file, "first\nsecond\nthird\n", Token);
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var sessionId = (await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
+        // A 1x1 PNG.
+        const string pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        var prompt = new JsonArray(
+            new JsonObject { ["type"] = "text", ["text"] = "Explain the selection" },
+            new JsonObject
+            {
+                ["type"] = "resource",
+                ["resource"] = new JsonObject { ["uri"] = new Uri(file).AbsoluteUri + "#L2-3", ["text"] = "second\nthird" }
+            },
+            new JsonObject { ["type"] = "image", ["mimeType"] = "image/png", ["data"] = pixel });
+
+        var result = await client.RequestAsync("session/prompt", new JsonObject { ["sessionId"] = sessionId, ["prompt"] = prompt });
+
+        result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        var chat = await http.GetFromJsonAsync<AI.Contracts.Chats.ChatDetails>($"/api/projects/{project.Id}/chats/{sessionId}/transcript", Token);
+        var message = chat.ShouldNotBeNull().Messages.First(item => item.Role == "User");
+        message.Content.ShouldBe("Explain the selection");
+        var resources = message.Resources.ShouldNotBeNull();
+        var selection = resources.Single(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.File);
+        selection.Lines.ShouldBe(new AI.Contracts.Resources.ChatLineRange(2, 3));
+        selection.Excerpt.ShouldNotBeNull().ShouldContain("second");
+        resources.ShouldContain(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image && item.AssetId != null);
+    }
+
+    [Fact]
     public async Task CancelEndsTheTurnAsCancelled()
     {
         await using var client = await AcpClient.StartAsync(_server!.Address);

@@ -48,6 +48,20 @@ public sealed class HostApi(HttpClient http) : IHostApi
     public Task<ChatDetails> CreateChatAsync(Guid projectId, CreateChatRequest request, CancellationToken cancellationToken) =>
         SendAsync<ChatDetails>(HttpMethod.Post, $"api/projects/{projectId}/chats", request, cancellationToken);
 
+    public Task<AI.Contracts.Resources.ChatResource> CreateResourceAsync(Guid projectId, AI.Contracts.Resources.ChatResourceKind kind,
+        string path, CancellationToken cancellationToken) =>
+        SendAsync<AI.Contracts.Resources.ChatResource>(HttpMethod.Post, $"api/projects/{projectId}/resources",
+            new AI.Contracts.Resources.CreateResourceRequest(kind, path), cancellationToken);
+
+    public async Task<AI.Contracts.Resources.ChatResource> UploadAssetAsync(Guid projectId, byte[] data, string name,
+        CancellationToken cancellationToken)
+    {
+        using var content = new ByteArrayContent(data);
+        using var response = await http.PostAsync($"api/projects/{projectId}/assets?name={Uri.EscapeDataString(name)}", content,
+            cancellationToken);
+        return await ReadAsync<AI.Contracts.Resources.ChatResource>(response, cancellationToken);
+    }
+
     public Task<ChatRunSnapshot> SubmitAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request, CancellationToken cancellationToken) =>
         SendAsync<ChatRunSnapshot>(HttpMethod.Post, $"api/projects/{projectId}/chats/{chatId}/submit", request, cancellationToken);
 

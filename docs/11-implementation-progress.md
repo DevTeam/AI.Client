@@ -1042,3 +1042,21 @@ editor's stdio server, has the scripted model reach its tool through `tool_searc
 and checks that another project's search finds nothing of it. `AI.Server.Tests` (1687, 6 skipped) and
 `AI.Web.Tests` (823) pass; `AI.Host` and `AI.Desktop` build. The new settings switch reuses existing
 classes and was not looked at in a browser, in any theme. Not tried in a real ACP client.
+
+## 2026-11-25 — ACP agent: attachments (ADR-016, increment 3, third part)
+
+A `session/prompt` now sends its resources and images as attachments instead of naming files in the
+text. `PromptContentBuilder` (replacing `PromptTextBuilder`) keeps text blocks as the message text,
+registers a `file:` URI that names a local file or directory in the project's resource catalog and
+attaches that entry — with `Lines` from a `#L12-40` fragment, or with `IncludeContent` for a whole
+file — and uploads everything else (embedded text without a local file, blobs, images) to the
+project's asset store under a name with an extension. Workspace files are read by the Host when the
+message is sent, so an embedded resource's text is not used and unsaved editor changes do not reach
+the model. `initialize` now advertises `image` and `embeddedContext`; `audio` and non-file links are
+refused.
+
+Checks: `AI.Acp.Tests` 42 tests, three full runs without a failure. Unit tests cover text, a linked
+file and directory, the three line-range spellings, uploads of an untitled buffer and an image, and the
+refused blocks. An end-to-end test sends a selection of lines 2–3 of a workspace file and a PNG; the
+stored user message carries the file reference with its excerpt and the uploaded image. `AI.Host`
+builds. Not tried in a real ACP client.

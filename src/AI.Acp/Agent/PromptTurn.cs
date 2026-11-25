@@ -11,7 +11,7 @@ using Protocol;
 /// One <c>session/prompt</c>: submits the message, streams the answer and the tool calls from the
 /// Host's run events, asks the client what the run waits for, and says why the turn stopped.
 /// </summary>
-internal sealed class PromptTurn(IHostApi api, IJsonRpcPeer peer, AcpSession session, string text, IToolCallDescriber describer, TextWriter log)
+internal sealed class PromptTurn(IHostApi api, IJsonRpcPeer peer, AcpSession session, PromptContent content, IToolCallDescriber describer, TextWriter log)
 {
     // The run events stream is the fast path; a turn also looks at /api/runs this often, so a frame
     // the stream coalesced away or a stream that broke cannot leave it waiting.
@@ -38,7 +38,8 @@ internal sealed class PromptTurn(IHostApi api, IJsonRpcPeer peer, AcpSession ses
             // turn does afterwards can be missed by the subscription.
             next = await FirstFrameAsync(events, cancellationToken);
             var run = await api.SubmitAsync(session.ProjectId, session.ChatId,
-                new SubmitChatMessageRequest(Guid.CreateVersion7(), _messageId, text, ChatSubmitMode.Send, session.ChatId),
+                new SubmitChatMessageRequest(Guid.CreateVersion7(), _messageId, content.Text, ChatSubmitMode.Send, session.ChatId,
+                    Resources: content.Resources.Count > 0 ? content.Resources : null),
                 cancellationToken);
             // Frames older than the submission describe the previous turn and must not end this one.
             _submittedRevision = run.Revision;

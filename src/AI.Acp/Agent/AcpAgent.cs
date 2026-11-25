@@ -14,7 +14,7 @@ internal sealed class AcpAgent(
     IHostConnector connector,
     IHostApiFactory apiFactory,
     IWorkspaceProjects projects,
-    IPromptTextBuilder promptText,
+    IPromptContentBuilder promptContent,
     IToolCallDescriber describer,
     IClientMcpServers mcpServers,
     TextWriter log) : IJsonRpcHandler, IDisposable
@@ -69,7 +69,7 @@ internal sealed class AcpAgent(
             AcpJson.ProtocolVersion,
             new AgentCapabilities(
                 LoadSession: false,
-                new PromptCapabilities(Image: false, Audio: false, EmbeddedContext: false),
+                new PromptCapabilities(Image: true, Audio: false, EmbeddedContext: true),
                 // Stdio servers every agent takes; HTTP ones are what an IDE plugin serves. SSE is
                 // deprecated by MCP and not offered.
                 new McpCapabilities(Http: true, Sse: false)),
@@ -93,12 +93,12 @@ internal sealed class AcpAgent(
     {
         if (!_sessions.TryGetValue(request.SessionId ?? string.Empty, out var session))
             throw new JsonRpcException(JsonRpcException.ResourceNotFound, $"Session '{request.SessionId}' does not exist.");
-        var text = promptText.Build(request.Prompt ?? []);
+        var content = await promptContent.BuildAsync(api, session.ProjectId, request.Prompt ?? [], cancellationToken);
         if (!session.TryBegin())
             throw new JsonRpcException(JsonRpcException.InvalidRequest, "A prompt is already running in this session.");
         try
         {
-            return await new PromptTurn(api, peer, session, text, describer, log).RunAsync(cancellationToken);
+            return await new PromptTurn(api, peer, session, content, describer, log).RunAsync(cancellationToken);
         }
         catch (HostApiException error)
         {

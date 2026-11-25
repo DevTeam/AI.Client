@@ -44,6 +44,7 @@ The documents describe the agreed-upon architecture and are the source of truth 
 38. [Subtask context inheritance (proposal)](39-subtask-context-inheritance.md)
 39. [Recursive search (`AI.Search`)](40-search-engine.md)
 40. [Optional local AI component](41-local-ai.md)
+41. [IDE integration over ACP (proposal)](42-ide-integration-acp.md)
 
 Generator diagnostics and complaints are tracked separately in [Pure.DI observations and issues](pure-di-issues.md).
 
@@ -64,6 +65,7 @@ Generator diagnostics and complaints are tracked separately in [Pure.DI observat
 - [ADR-013: One file-system contract for the product](decisions/ADR-013-file-system-contract.md)
 - [ADR-014: Replaceable boundaries and the user scope](decisions/ADR-014-replaceable-boundaries-and-user-scope.md)
 - [ADR-015: Server projects by layer](decisions/ADR-015-server-projects-by-layer.md)
+- [ADR-016: IDE integration over the Agent Client Protocol](decisions/ADR-016-ide-integration-over-acp.md)
 
 ## Document status
 

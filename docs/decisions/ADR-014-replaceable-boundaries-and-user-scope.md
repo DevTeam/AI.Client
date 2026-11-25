@@ -51,7 +51,7 @@ boundaries and nowhere else:
 | Metadata: projects, chats, branches, settings | the `I*Repository` ports | JSON files | SQLite, then PostgreSQL |
 | Binary content | `IBlobStore` | a directory | S3-compatible storage |
 | Model protocol | `IModelClient` over a neutral message model | OpenAI-compatible | Anthropic Messages, Responses, Ollama |
-| Agent harness | `IAgentHarness` with an event sink | `ChatAgent` | external agents, for example over ACP |
+| Agent harness | `IAgentHarness` with an event sink | `ChatAgent` | external agents, for example over ACP (the reverse role, AI Client as an ACP agent, is [ADR-016](ADR-016-ide-integration-over-acp.md)) |
 | Tool execution | `IToolEnvironment` | local process confined by `AI.Sandbox` | container or remote machine |
 
 Rules that keep the cost down:

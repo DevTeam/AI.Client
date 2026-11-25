@@ -1,0 +1,227 @@
+# IDE integration over ACP
+
+Status: Proposal, nothing implemented. The decision is
+[ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
+
+This document plans two deliverables:
+
+- **the ACP agent**: `AI.Host acp`, an adapter between the Agent Client Protocol and the Host's HTTP API;
+- **the Eclipse plugin**: an ACP client with its own chat view for Eclipse and 1C:EDT.
+
+```
+Eclipse / EDT (ACP client, chat view in JCEF)
+   │  ACP: JSON-RPC over stdio
+   ▼
+AI.Host acp (adapter) ──HTTP + SSE──► AI.Host (shared, owns the data directory) ──OpenAI-compatible──► models
+                                          │
+                                          └── MCP, Streamable HTTP ──► Workmate MCP server in the same IDE
+                                                                       (http://127.0.0.1:7425/mcp, Bearer)
+```
+
+ACP method and field names below follow the published specification. Its version is pinned when work
+starts, and methods the specification marks unstable (model selection, session listing, configuration
+options) are used only behind the capability the other side advertises.
+
+## Part 1: the ACP agent
+
+### Process and discovery
+
+- `AI.Host acp` reads JSON-RPC messages from stdin, one per line, and writes them to stdout. Logs go to
+  the Host's log directory and to stderr, never to stdout.
+- **Finding the Host.** The adapter reads a discovery file in the data directory. The file names the
+  address of the process that holds `.lock`. The installed Host and Desktop's embedded server both write
+  it when they take the lock and remove it when they release it. Today Desktop's embedded server listens
+  on `127.0.0.1:0` and nothing publishes its port, so this file is the first Host change. The adapter
+  checks the address with `/api/bridge/session` (product name and `HostProtocol.ApiVersion`), as
+  `SharedHostLocator` does.
+- **Starting the Host.** When no live Host is found, the adapter starts the installed Host through
+  `IHostProcess` and waits for `/api/health`, the way `OpenCommand` does. When none is installed, it
+  fails `initialize` with a message that says so.
+- **Lifetime.** The adapter is the IDE's child process and ends with it. Runs belong to the Host and
+  keep going when the adapter exits. A reloaded session shows how they finished.
+
+### Lifecycle mapping
+
+| ACP | Host |
+| --- | --- |
+| `initialize` | Version check. Agent capabilities: `loadSession`, prompt capabilities `image` and `embeddedContext`, MCP capabilities `http`. |
+| `session/new {cwd, mcpServers}` | Find or create the project whose directory grant is `cwd` (canonical path, recursive). Register `mcpServers` (below). Create a chat with `CreateChatRequest`. The session id is the chat id. |
+| `session/load {sessionId, cwd, mcpServers}` | Read the chat's transcript and replay it as `session/update` notifications, then answer. |
+| `session/prompt {prompt[]}` | `POST .../submit` with `Mode = Send`. Answer when the run of that chat leaves the running states. |
+| `session/cancel` | `POST .../stop`. The pending `session/prompt` answers with `stopReason: cancelled`. |
+| `session/set_mode` | The chat's `ToolApprovalMode`: `ask`, `auto`, `full-access`. |
+| model selection (when the client supports it) | The chat's connection. The choices are the user's enabled connections. |
+
+**Content blocks → resources.** `text` becomes the message text. `resource_link` and `resource` with a
+`file:` URI become a `ChatResource` of kind File, and a line range in the URI fragment becomes `Lines`.
+Embedded text that has no file behind it becomes an `Excerpt`. `image` is uploaded with
+`POST .../assets` and attached by asset id.
+
+**MCP servers from the client.** Each entry of `mcpServers` is upserted as a user-level MCP server.
+Its id is derived from its name and URL, so a reconnect finds the same entry and keeps its cached tool
+list and the user's tool policies. Its headers are stored as its credential. The project of the session
+is then bound to it. Entries are not removed when the session ends, because the IDE will pass them
+again.
+
+### Run stream → `session/update`
+
+The adapter subscribes once to `/api/runs/events` and follows the snapshots of its sessions' chats.
+
+| Run state | ACP update |
+| --- | --- |
+| `DraftContent` and `StreamingContent` grow | `agent_message_chunk` with the new suffix. When a draft turns out to be a preamble to a tool call, nothing is retracted; the text stays as said. |
+| reasoning in persisted messages (`MessageDelta`) | `agent_thought_chunk` |
+| `DraftToolCall`, then an entry in `ActiveTools` | `tool_call` with `status: pending`, then `in_progress`, a title, a `kind` (`read`, `edit`, `search`, `execute`, `fetch`, `other`) and the file locations it touches |
+| tool result in `MessageDelta` | `tool_call_update` with `completed` or `failed` and its content. A file edit carries a `diff` (path, old text, new text). |
+| the chat's plan ([Chat plans](37-chat-plans.md)) | `plan` |
+| skills ([Skills](27-skills.md)) | `available_commands_update` |
+| `PendingApproval` | `session/request_permission` (below) |
+| `PendingPrompt` | `ask_user` (below) |
+| `Completed`, `Failed`, `Interrupted` | the answer to `session/prompt`: `end_turn`; a failure becomes a JSON-RPC error with the run's message. A step limit becomes `max_turn_requests`. |
+
+Snapshots are coalesced, so a chunk may carry several tokens; that is acceptable. If the latency proves
+too coarse, the Host gets a text-delta event for subscribers that ask for one. That decision waits for a
+measurement.
+
+### Approvals and questions
+
+- **`PendingApproval` → `session/request_permission`.** The tool call is described as in the stream.
+  Options:
+
+  | ACP option | `ToolApprovalAction` |
+  | --- | --- |
+  | `allow_once` | `Allow` |
+  | `allow_always` | `AllowForChat`. For `process_run`, one extra `allow_always` option per `CommandApproval.Options` entry, sent with that `Pattern`. |
+  | `reject_once` | `Deny` |
+
+  A cancelled request (`outcome: cancelled`) is a `Deny`. The approval's own timeout still applies on
+  the Host.
+- **`PendingPrompt` (`ask_user`).** ACP has no general question. A single-choice question with plain
+  options becomes `session/request_permission` whose options are the answers. Anything else uses an
+  extension method, `_aiclient/ask_user`, carrying the questions as the Host defines them. The Eclipse
+  plugin advertises it in `clientCapabilities._meta` and implements it. A client that advertises
+  neither gets no answer from the adapter, so the prompt expires on the Host as a person who walked away
+  would ([Asking the user](19-ask-user.md)).
+
+### Not in the first version
+
+- `fs/read_text_file` and `fs/write_text_file`. Tools read and write the disk through the sandbox, and
+  the plugin refreshes the files named in `tool_call_update` locations. Routing reads through the
+  editor's unsaved buffers needs a channel from the Host back to the adapter. It is planned separately
+  if unsaved buffers turn out to matter.
+- ACP terminals. Processes run in [the sandbox](38-process-sandbox.md).
+- Queueing, asides, forks and branches. ACP sends prompts one at a time. A branch other than the chat's
+  current one is reachable from "Open in AI Client".
+
+### Tests
+
+- Mapping tests in `AI.Acp` without a Host: content blocks to resources, snapshots to updates (suffix
+  diffing, tool call life cycle, stop reasons), approvals to options and back.
+- An end-to-end test that starts a scratch Host with [the fake LLM](13-headless-chat-testing.md),
+  drives `AI.Host acp` over pipes, and checks `initialize`, `session/new`, a prompt with a tool call and
+  an approval, `session/cancel`, and `session/load`.
+- A manual check in an existing ACP client (Zed or a JetBrains IDE) before the Eclipse plugin exists.
+
+## Part 2: the Eclipse plugin
+
+### Repository and build
+
+- `ide/eclipse/` in this repository, a Maven and Tycho build of its own, Java 17. It is not part of the
+  .NET solution or `build test-all`. CI runs it as a separate job.
+- The target platform uses public repositories only: Eclipse 2023-12 and the public EDT 2025.1 update
+  site. The internal Artifactory target of the Workmate repository is not used.
+- Provisional bundle ids under `org.devteam.ai` (the product's domain is `dev-team.org`):
+
+| Bundle | Purpose | Depends on |
+| --- | --- | --- |
+| `org.devteam.ai.acp` | ACP types, JSON-RPC over stdio, starting and supervising the agent process. No UI. | Gson |
+| `org.devteam.ai.ui` | Chat view, commands, editor context, diff preview, preferences | Eclipse platform, JFace text, compare |
+| `org.devteam.ai.browser` and natives fragments | JCEF in SWT | JCEF (jcefmaven) |
+| `org.devteam.ai.workmate` | Finds the Workmate MCP server. Optional; resolves only when Workmate is installed. | Equinox preferences and secure storage |
+
+- Features: `org.devteam.ai.feature` (all bundles); the Workmate bundle is optional inside it. One p2
+  update site, built as a zip and published next to the installers.
+- ACP types are generated from the specification's JSON schema and committed. LSP4J's JSON-RPC is not
+  used: it frames messages with `Content-Length` headers, and ACP sends one message per line.
+
+### Starting the agent
+
+- The agent command is a preference. The default is the installed Host
+  (`%LOCALAPPDATA%\Programs\AI Client Host\AI.Host.exe acp` on Windows, the `DefaultDirName` of
+  `build/Packaging/windows/Host.iss`, and the equivalent paths of the other installers in
+  [Public web and installers](26-public-web-and-installers.md)). Because the
+  command is a setting, the same plugin can start any other ACP agent.
+- One agent process per workbench, started on first use and restarted on failure with backoff. Its
+  stderr goes to the Eclipse error log at debug level.
+
+### Sessions and context
+
+- **One session per Eclipse project.** `cwd` is the project's location. The view shows the session of
+  the project of the active editor and lets the user pick another project or start a new chat in it.
+- **Context the user adds:** the selection (`resource` with the selected text and a `file:` URI with a
+  line range), the current file (`resource_link`), files from the Project Explorer, and images pasted
+  into the input.
+- **Commands:** "Ask AI Client" on the editor's context menu and in Quick Access, "Add selection to
+  chat", "Add file to chat", and "Open in AI Client". The last one opens the chat in Desktop or the Web
+  app with `?project=&chat=`.
+
+### Chat view
+
+- A page shipped in `org.devteam.ai.ui`, made of plain HTML, CSS and JavaScript with no build step. It
+  renders Markdown, tool calls with their status and diffs, plans, and permission and question cards.
+- Java and the page exchange JSON messages through the browser bridge. The page never talks to the
+  network.
+- The page takes the design tokens of [Styles and palette](33-styles-and-palette.md) (copied as one
+  block, light and dark) and follows the Eclipse theme.
+- **Diffs:** a `diff` in a tool call opens in the compare editor on request. After an edit tool
+  completes, the plugin refreshes the affected resources so editors and builders see the change.
+- **Locations:** a tool call's file locations are links that open the file at the line.
+
+### Workmate MCP server
+
+The `org.devteam.ai.workmate` bundle reads the Workmate plugin's settings without depending on its
+bundles:
+
+- instance preferences of node `com.e1c.edt.ai.mcp.ui`: `mcpServerEnabled` and `mcpServerPort`
+  (default 7425);
+- the token from secure storage node `/com/e1c/edt/ai/mcp`, key `token`.
+
+When the server is enabled, the plugin adds it to `session/new.mcpServers` as an HTTP server named
+`edt` with `Authorization: Bearer <token>`. When Workmate is installed but its server is disabled, the
+view says so and offers to open its preference page. Approvals stay with AI Client: the Workmate
+server's own confirmation mode should be off for this use, and it is off by default (`NONE`). These keys
+belong to another product, so they are read defensively, and a missing or malformed value means "no
+server".
+
+### Not in the first version
+
+- Inline completion (ghost text). ACP does not cover it.
+- Commands specific to 1C:EDT beyond what the Workmate tools give the model.
+- Unsaved buffers through `fs/*` (see Part 1).
+
+## Increments
+
+Each increment ends in something that can be tried.
+
+1. **Discovery file.** The process holding `.lock` publishes its address. Desktop and the installed
+   Host both do it. Covered by Host tests.
+2. **Agent, text only.** `AI.Acp`, `AI.Host acp`: `initialize`, `session/new` (project, grants, chat),
+   `session/prompt` with text, `agent_message_chunk`, `session/cancel`. End-to-end test with the fake
+   LLM. Manual check in an existing ACP client.
+3. **Agent, complete.** Resources, images, tool calls and their updates with diffs, permissions,
+   `ask_user`, `mcpServers`, `session/load`, modes, model choice, plan, commands.
+4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
+   shows text and accepts prompts.
+5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,
+   "Open in AI Client".
+6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
+7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
+   and [Implementation progress](11-implementation-progress.md).
+
+## Open questions
+
+- Whether coalesced snapshots stream text smoothly enough, or the Host needs a text-delta event
+  (measured in increment 2).
+- The size of the JCEF natives in the update site, and whether one site per platform is better than
+  one site with all fragments.
+- The final bundle ids and the plugin's name in the Eclipse Marketplace.

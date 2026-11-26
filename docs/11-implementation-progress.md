@@ -1128,6 +1128,45 @@ the scripted model find `ask_user` through `tool_search`, the client answer the 
 the stored answer carry it. `AI.Host` builds. Not tried in a real ACP client.
 
 
+## 2026-11-26 — Eclipse plugin, theme, context and "Open in AI Client" (ADR-016, increment 5)
+
+Increment 5 is complete in the view, and the plugin is still untried in a real Eclipse or 1C:EDT. What
+this change adds:
+
+- **The view follows the Eclipse theme.** `ChatTheme` reads the colour the view stands on and calls it
+  light or dark from its luminance, so a theme the plugin never heard of is followed too; the view
+  listens to `SWT.Skin` and sends the page a `theme` event only when the answer changes. The theme also
+  travels in the page's address on the first load, so a dark workbench never flashes a light page.
+  Opened alone in a browser, the page falls back to `prefers-color-scheme`. The same page's colours
+  still come only from the token block of `chat.css`, in both themes.
+- **Context commands.** `EditorContext` and `AddContextHandler` add the editor's selection, the editor's
+  file and a Project Explorer selection to the next message from the editor's context menu, the menu
+  bar and the Project Explorer's menu. The view shows them as chips above the composer, each removable,
+  and a message may consist of a selection alone. A selection is sent as a `resource` with its text
+  (the editor may hold unsaved changes); a file or a directory as a `resource_link` with a `file:` URI
+  and a `#Lstart-Lend` fragment, so the agent reads the disk itself. A directory is one item, not one
+  per file. `ChatContext` builds both, and a Windows path, a space, a `#`, a `?` and a Cyrillic name are
+  escaped into the URI the agent will parse.
+- **Open in AI Client.** `session/new` and `session/load` now answer with `projectId` and
+  `hostAddress` beside the protocol's fields; an ACP client that knows nothing of them reads the same
+  answer. The view composes `<host>?project=<id>&chat=<session>` and opens it in the IDE's internal
+  browser, where the Web app's deep link restores that chat. The action is hidden before a session
+  exists and for an agent that does not send the fields, and a chat without a project still opens.
+
+The retry of a failed turn now carries the message's context again, because the controller keeps the
+last items with the last text.
+
+Checks: `mvn -f ide/eclipse/pom.xml verify` builds all seven modules and passes 44 tests — the 22 of
+`ChatControllerTest` (context on the wire, a selection alone, an empty message refused, the open URL
+with and without a project, and the old failure paths), the 10 of the new `ChatContextTest`, 5 of
+`ChatThemeTest`, 7 of `UnifiedDiffTest` and the 7 of the ACP bundle. `AI.Acp.Tests` 56 tests pass,
+including the new end-to-end one that reads `projectId` and `hostAddress` from a live `session/new` and
+opens the chat through the API with the id it got back. A full `dotnet run --project build -- test-all`
+ran 2902 tests with one failure in `TriggerWaiterTests`, a timing-sensitive idle-condition test that
+passes on its own and is unrelated to this change; the two tests fixed in `ChatControllerTest` here
+were the only ones this work caused.
+
+
 ## 2026-11-26 — Eclipse plugin skeleton (ADR-016, increment 4)
 
 `ide/eclipse/` is a Tycho 4.0.13 build of the plugin, with Java 17 and Eclipse 2023-12 resolved from

@@ -218,10 +218,20 @@ commands, reasoning and the rest of the table are still to come.
   the project of the active editor and lets the user pick another project or start a new chat in it.
 - **Context the user adds:** the selection (`resource` with the selected text and a `file:` URI with a
   line range), the current file (`resource_link`), files from the Project Explorer, and images pasted
-  into the input.
-- **Commands:** "Ask AI Client" on the editor's context menu and in Quick Access, "Add selection to
-  chat", "Add file to chat", and "Open in AI Client". The last one opens the chat in Desktop or the Web
-  app with `?project=&chat=`.
+  into the input. A selection is sent as its text rather than as a file the agent reads later, because
+  the editor may hold unsaved changes and the person is looking at those lines. A file or a directory is
+  sent as a `resource_link`, so the agent reads it itself and sees the disk as it is; a directory is one
+  item, not one item per file inside it. What was added shows as chips above the composer, each one can
+  be taken back before the message is sent, and a message may consist of context alone.
+- **Commands:** "Add Selection to AI Client" and "Add File to AI Client" on the editor's context menu and
+  under the AI Client menu of the menu bar, and "Add to AI Client" for a selection in the Project
+  Explorer. A command brings the view forward and fills its context row; nothing is sent, because the
+  person is about to write the message. A command run with nothing selected adds nothing.
+- **Open in AI Client** opens the chat in AI Client's own window, in the IDE's internal browser, at the
+  project and chat: `session/new` and `session/load` answer with two fields beyond the protocol's, the
+  project's id and the Host's address, and the view composes `<host>?project=&chat=` from them for the
+  Web app, whose deep link restores exactly that chat. The action is hidden until a session exists and
+  for an agent that does not send them, rather than opening a page that is not the chat.
 
 ### Chat view
 
@@ -237,7 +247,12 @@ commands, reasoning and the rest of the table are still to come.
 - Java and the page exchange JSON messages through the browser bridge. The page never talks to the
   network.
 - The page takes the design tokens of [Styles and palette](33-styles-and-palette.md) (copied as one
-  block, light and dark) and follows the Eclipse theme.
+  block, light and dark) and follows the Eclipse theme. The theme is read from the colour the view stands
+  on rather than from the theme's id, so a theme this plugin never heard of — another product's, a
+  high-contrast one, a user's own CSS — is followed too; a restyle of the widget is what tells the page
+  the theme changed, and the same theme is never sent twice. The theme travels with the page's address on
+  the first load, so a dark workbench never shows the page light for a moment. Opened on its own in a
+  browser, the page takes the operating system's preference instead.
 - **Diffs:** after an edit tool completes, the plugin refreshes the affected resources so editors and
   builders see the change. The `diff` a tool call carries becomes a **Compare** link that opens the
   compare editor with the file before the change on the left and after it on the right; the diff is
@@ -315,21 +330,27 @@ Each increment ends in something that can be tried.
    view, its page, the preference page), `org.devteam.ai.acp.tests` (JUnit 5 against a fake agent on
    pipes), `org.devteam.ai.ui.tests` (JUnit 5 against a fake agent on pipes, driving the controller),
    the feature and the p2 site. `mvn -f ide/eclipse/pom.xml verify` builds all seven modules and
-   writes the update site; the 23 tests pass. The view shows text and tool calls and accepts prompts,
+   writes the update site; the tests pass. The view shows text and tool calls and accepts prompts,
    and every failure — a missing executable, a refused handshake, a failed turn, an agent that goes
    away — is a card with its reason, what to do next, the folded details and a retry. Not installed
    into a real Eclipse or EDT yet.
-5. **Plugin, complete.** In progress: the ACP client announces `elicitation.form` and routes it, so an
-   `ask_user` question arrives as a card with one control per property of the agent's flat schema (a
-   select, checkboxes, number boxes, a range's two ends, a free-text box, an area for paths), an
-   **Answer** that sends the agent's own keys and a **Let the agent decide** that declines. The
-   session's settings are selectors above the composer, drawn from the `session/new` answer: the
-   approval mode (sent as `session/set_mode`), the model and the reasoning level (sent as
-   `session/set_config_option`, whose answer says what the settings are now), and a refused setting is
-   a card rather than a silent no-op. An answer is Markdown, drawn from DOM nodes rather than markup
-   and never followed out of the page. A tool call shows the files it touched as links that open them
-   at their line, and each diff it carries as a **Compare** link into the compare editor. Still to
-   do: context commands (selection, files, Project Explorer), theme, "Open in AI Client".
+5. **Plugin, complete.** Done in the view, not yet tried in a real Eclipse or EDT. The ACP client
+   announces `elicitation.form` and routes it, so an `ask_user` question arrives as a card with one
+   control per property of the agent's flat schema (a select, checkboxes, number boxes, a range's two
+   ends, a free-text box, an area for paths), an **Answer** that sends the agent's own keys and a
+   **Let the agent decide** that declines. The session's settings are selectors above the composer,
+   drawn from the `session/new` answer: the approval mode (sent as `session/set_mode`), the model and
+   the reasoning level (sent as `session/set_config_option`, whose answer says what the settings are
+   now), and a refused setting is a card rather than a silent no-op. An answer is Markdown, drawn from
+   DOM nodes rather than markup and never followed out of the page. A tool call shows the files it
+   touched as links that open them at their line, and each diff it carries as a **Compare** link into
+   the compare editor. The view follows the Eclipse theme, read from the colour under the view rather
+   than from a theme id. Commands add the editor's selection, the editor's file and the Project
+   Explorer's files to the next message, which shows them as chips and sends them as `resource` and
+   `resource_link` blocks (a test checks the exact URIs, including a Windows path and a line range).
+   **Open in AI Client** opens the chat in AI Client's own window through the two extra fields of the
+   `session/new` answer. `mvn -f ide/eclipse/pom.xml verify` runs 43 tests; `dotnet run --project build
+   -- test-all` covers the agent's side, including the extra session fields.
 6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
 7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
    and [Implementation progress](11-implementation-progress.md).

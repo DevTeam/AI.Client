@@ -1230,6 +1230,35 @@ from the agent's answer, a refused setting as a card, and a setting before the s
 driven in headless Chrome, 22 checks in a light and in a dark theme, and the 34 checks of the question
 cards and the 25 of the failure cards still pass. Still not tried in a real Eclipse or 1C:EDT.
 
+## 2026-11-26 — Files and changes of a tool call (ADR-016, increment 5)
+
+A tool call said what it did, and the person then had to find the file themselves. Its file locations
+are links now: clicking one opens the file in an editor with the caret on the line the agent named,
+through the workspace for a file of the workspace and through the local file system for one outside it.
+A path that no longer exists opens nothing — the agent has probably removed it — and a line the file
+no longer has leaves the caret where the editor puts it.
+
+The unified diff the agent sends with a change is a **Compare** link that opens the compare editor with
+the file before the change on the left and after it on the right. Both sides are made of the diff's
+hunks, cut out of its text by `UnifiedDiff`: an unchanged stretch between two hunks is not in the diff,
+so it is not in the comparison either, and the comparison says what changed rather than showing the
+whole file. Its sides are read-only, so it cannot be mistaken for the file and saved over it. A diff
+the agent cut short says so in the title, and a diff with no lines in it — metadata only — opens
+nothing.
+
+Checks: `UnifiedDiffTest` (7) reads a two-hunk diff into both sides, a diff inside a message's fence, a
+one-line hunk whose count is left out, a new file, a cut-short diff, a metadata-only diff and a header
+with only one of its paths. `mvn -f ide/eclipse/pom.xml clean verify` builds all seven modules and
+passes the 30 tests. The page was driven in headless Chrome, built from its real `chat.html`, `chat.js`
+and `chat.css` with stubbed `aiClient*` functions: 17 checks pass — a call's locations draw one link
+each and clicking one passes the path and the line as text, a result's diff draws a **Compare** link
+that passes the path and the diff, a repeated location is not drawn twice, a call with no file keeps
+its link row out of the layout, a headerless diff takes the call's own file, a malformed location draws
+nothing, and a link is a button rather than an anchor the page would follow. The link colour was read
+back in a light theme, a dark one and a light theme with a brown accent: it is `--accent` in all three,
+and no rule outside the token block holds a colour. Still not tried in a real Eclipse or 1C:EDT: the
+editor and comparison opening is the part only an IDE can show.
+
 ## 2026-11-26 — Answers as Markdown (ADR-016, increment 5)
 
 An answer used to arrive in the view as its raw text, `**` and fence markers included. It is drawn as

@@ -46,9 +46,9 @@ The page is plain HTML, CSS and JavaScript with no build step. The `eclipse-chat
 
 ## What this version does not do yet
 
-The view is the skeleton of increment 4 of the plan, with the question cards and the settings row of
-increment 5. It shows the answer as Markdown, tool calls with their results, the plan, permission
-cards and `ask_user` forms, offers the session's approval mode, model and reasoning level as selectors,
-and it can stop a turn and start a new chat. Diffs in the compare editor, context commands
-(selection, files), JCEF in place of the SWT browser, and the Workmate MCP server come with the next
-increments.
+The view is the skeleton of increment 4 of the plan, with the question cards, the settings row and the
+file links of increment 5. It shows the answer as Markdown, tool calls with their results and links to
+the files they touched, the plan, permission cards and `ask_user` forms, offers the session's approval
+mode, model and reasoning level as selectors, opens a call's diff in the compare editor, and it can
+stop a turn and start a new chat. Context commands (selection, files), JCEF in place of the SWT
+browser, and the Workmate MCP server come with the next increments.

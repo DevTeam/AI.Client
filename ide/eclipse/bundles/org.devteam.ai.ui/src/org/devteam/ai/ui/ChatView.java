@@ -13,6 +13,7 @@ import org.eclipse.swt.browser.ProgressAdapter;
 import org.eclipse.swt.browser.ProgressEvent;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.part.ViewPart;
 
 import com.google.gson.Gson;
@@ -76,6 +77,17 @@ public final class ChatView extends ViewPart {
             controller.choose(argument(arguments, 0), argument(arguments, 1), argument(arguments, 2));
             return null;
         });
+        new Function("aiClientOpen", arguments -> {
+            // A file a tool call touched, at the line it names; the page sends the line as text.
+            var line = argument(arguments, 1);
+            WorkspaceFiles.open(page(), argument(arguments, 0), line == null || line.isBlank() ? null : Integer.valueOf(line));
+            return null;
+        });
+        new Function("aiClientCompare", arguments -> {
+            // A tool call's diff, shown as the file before and after the change.
+            WorkspaceFiles.compare(page(), argument(arguments, 0), argument(arguments, 1));
+            return null;
+        });
         browser.addProgressListener(new ProgressAdapter() {
             @Override
             public void completed(ProgressEvent event) {
@@ -114,6 +126,11 @@ public final class ChatView extends ViewPart {
     /** A value the page passed through its bridge; null for an argument that is absent or null. */
     private static String argument(Object[] arguments, int index) {
         return arguments.length > index && arguments[index] != null ? String.valueOf(arguments[index]) : null;
+    }
+
+    /** The page of this view, for the editors and comparisons a link opens. */
+    private IWorkbenchPage page() {
+        return getSite() == null ? null : getSite().getWorkbenchWindow().getActivePage();
     }
 
     @Override

@@ -296,11 +296,14 @@
       const head = element("div");
       const title = element("span", "title", update.title || "Tool");
       const state = element("span", "state");
+      const links = element("div", "links");
+      // A call that names no file keeps the row out of the layout until it does.
+      links.hidden = true;
       const body = element("pre");
       body.hidden = true;
       head.append(title, state);
-      node.append(head, body);
-      entry = { node, title, state, body };
+      node.append(head, links, body);
+      entry = { node, title, state, links, body, locations: [], diffs: [] };
       tools.set(update.toolCallId, entry);
       append(node);
     }
@@ -309,11 +312,65 @@
       entry.state.textContent = update.status.replace("_", " ");
       entry.node.className = "tool " + update.status;
     }
+    // Locations arrive with the call and again with its result, which may add the files it changed.
+    if (Array.isArray(update.locations)) {
+      const seen = new Set(entry.locations.map(location => location.path + "#" + (location.line || "")));
+      for (const location of update.locations) {
+        if (!location || typeof location.path !== "string" || location.path.length === 0) continue;
+        const key = location.path + "#" + (location.line || "");
+        if (!seen.has(key)) {
+          seen.add(key);
+          entry.locations.push(location);
+        }
+      }
+      drawLinks(entry);
+    }
     if (update.content) {
       const text = contentText(update.content);
       entry.body.textContent = text;
       entry.body.hidden = text.length === 0;
+      entry.diffs = diffsOf(text);
+      drawLinks(entry);
     }
+  }
+
+  /**
+   * The row under a call's title: one link per file it touched, and one comparison per change it made.
+   * It is drawn whole from both lists, because a result may replace the locations a call came with.
+   */
+  function drawLinks(entry) {
+    entry.links.replaceChildren();
+    for (const location of entry.locations) {
+      const link = element("button", "link", location.path + (location.line ? ":" + location.line : ""));
+      link.type = "button";
+      link.title = "Open " + location.path + (location.line ? " at line " + location.line : "");
+      link.addEventListener("click", () => window.aiClientOpen(location.path, location.line ? String(location.line) : null));
+      entry.links.append(link);
+    }
+    for (const diff of entry.diffs) {
+      const button = element("button", "link", diff.path ? "Compare " + diff.path : "Compare the change");
+      button.type = "button";
+      button.title = "Show the file before and after this call in the compare editor";
+      button.addEventListener("click", () =>
+        // A diff without a path of its own belongs to the file the call named first.
+        window.aiClientCompare(diff.path || (entry.locations[0] ? entry.locations[0].path : null), diff.text));
+      entry.links.append(button);
+    }
+    entry.links.hidden = entry.locations.length === 0 && entry.diffs.length === 0;
+  }
+
+  /** The fenced diff blocks of a result: what a call changed, which the compare editor can show. */
+  function diffsOf(text) {
+    const diffs = [];
+    const pattern = /```diff\n([\s\S]*?)(?:\n)?```/g;
+    let found;
+    while ((found = pattern.exec(text)) !== null) {
+      const body = found[1].trimEnd();
+      // The header names the file; a diff without one still belongs to the call's own locations.
+      const header = /^\+\+\+\s+(\S+)/m.exec(body) || /^---\s+(\S+)/m.exec(body);
+      diffs.push({ path: header ? header[1].replace(/^[ab]\//, "") : null, text: body });
+    }
+    return diffs;
   }
 
   function showPlan(entries) {

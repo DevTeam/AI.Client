@@ -238,9 +238,14 @@ commands, reasoning and the rest of the table are still to come.
   network.
 - The page takes the design tokens of [Styles and palette](33-styles-and-palette.md) (copied as one
   block, light and dark) and follows the Eclipse theme.
-- **Diffs:** a `diff` in a tool call opens in the compare editor on request. After an edit tool
-  completes, the plugin refreshes the affected resources so editors and builders see the change.
-- **Locations:** a tool call's file locations are links that open the file at the line.
+- **Diffs:** after an edit tool completes, the plugin refreshes the affected resources so editors and
+  builders see the change. The `diff` a tool call carries becomes a **Compare** link that opens the
+  compare editor with the file before the change on the left and after it on the right; the diff is
+  read from its text (`UnifiedDiff`), and a diff the agent cut short says so in the title. Nothing in
+  the comparison can be edited or saved: it is a view of the change, not a second copy of the file.
+- **Locations:** a tool call's file locations are links that open the file at the line in an editor,
+  through the workspace for a file of the workspace and through the local file system for one outside
+  it. A path that no longer exists is ignored: the agent probably removed it.
 
 ### Workmate MCP server
 
@@ -322,8 +327,9 @@ Each increment ends in something that can be tried.
    approval mode (sent as `session/set_mode`), the model and the reasoning level (sent as
    `session/set_config_option`, whose answer says what the settings are now), and a refused setting is
    a card rather than a silent no-op. An answer is Markdown, drawn from DOM nodes rather than markup
-   and never followed out of the page. Still to do: diffs in the compare editor, context
-   commands (selection, files, Project Explorer), theme, "Open in AI Client".
+   and never followed out of the page. A tool call shows the files it touched as links that open them
+   at their line, and each diff it carries as a **Compare** link into the compare editor. Still to
+   do: context commands (selection, files, Project Explorer), theme, "Open in AI Client".
 6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
 7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
    and [Implementation progress](11-implementation-progress.md).

@@ -133,6 +133,28 @@ body {
 .tool.completed .state { color: var(--success-text); }
 .tool.failed .state { color: var(--danger-text); }
 
+/* The files a call touched and the changes it made: a link opens one, a comparison the other. */
+.tool .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+
+.tool .links[hidden] { display: none; }
+
+.tool .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tool .link:hover { text-decoration-thickness: 2px; }
+
 .tool pre {
   margin: 6px 0 0;
   max-height: 240px;

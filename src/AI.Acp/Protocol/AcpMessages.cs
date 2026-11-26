@@ -95,10 +95,18 @@ public sealed record InitializeResult(
 
 public sealed record NewSessionParams(string Cwd, IReadOnlyList<JsonElement>? McpServers = null);
 
+/// <summary>
+/// The answer to <c>session/new</c>. <see cref="Modes"/> and <see cref="ConfigOptions"/> are the
+/// protocol's; <see cref="ProjectId"/> and <see cref="HostAddress"/> are this agent's additions, which a
+/// client may ignore. They say where the chat the session belongs to can be opened in full — the Web app
+/// or Desktop — which is what an editor's "Open in AI Client" needs and cannot work out for itself.
+/// </summary>
 public sealed record NewSessionResult(
     string SessionId,
     SessionModeState? Modes = null,
-    IReadOnlyList<SessionConfigOption>? ConfigOptions = null);
+    IReadOnlyList<SessionConfigOption>? ConfigOptions = null,
+    string? ProjectId = null,
+    string? HostAddress = null);
 
 public sealed record PromptParams(string SessionId, IReadOnlyList<JsonElement> Prompt);
 
@@ -195,7 +203,8 @@ public sealed record SessionConfigOption(
 
 public sealed record LoadSessionParams(string SessionId, string Cwd, IReadOnlyList<JsonElement>? McpServers = null);
 
-public sealed record LoadSessionResult(SessionModeState Modes, IReadOnlyList<SessionConfigOption> ConfigOptions);
+public sealed record LoadSessionResult(SessionModeState Modes, IReadOnlyList<SessionConfigOption> ConfigOptions,
+    string? ProjectId = null, string? HostAddress = null);
 
 public sealed record SetModeParams(string SessionId, string ModeId);
 

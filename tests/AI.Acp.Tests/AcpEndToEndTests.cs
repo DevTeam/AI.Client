@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AI.Acp.Host;
+using AI.Contracts.Chats;
 using AI.Contracts.Projects;
 using AI.Contracts.Settings;
 using AI.Server.Hosting;
@@ -71,7 +72,6 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
             new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() }))["sessionId"]!.GetValue<string>();
 
         var result = await client.RequestAsync("session/prompt", Prompt(sessionId, "Say hello"));
-
         result["stopReason"]!.GetValue<string>().ShouldBe("end_turn");
         client.AnswerText(sessionId).ShouldBe(FakeModel.Answer);
         using var http = new HttpClient { BaseAddress = _server.Address };
@@ -82,6 +82,29 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         // A second session in the same directory reuses the project.
         await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
         (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task TellsTheClientWhereItsChatCanBeOpenedInFull()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+
+        var session = await client.RequestAsync("session/new",
+            new JsonObject { ["cwd"] = Workspace, ["mcpServers"] = new JsonArray() });
+
+        // The additions a client uses for "Open in AI Client": the project the working directory became and
+        // the Host's own address, which an editor cannot work out for itself. Both are extra fields, so an
+        // ACP client that knows nothing of them still reads the answer.
+        var sessionId = session["sessionId"]!.GetValue<string>();
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = (await http.GetFromJsonAsync<ProjectSummary[]>("/api/projects", Token)).ShouldHaveSingleItem();
+        session["projectId"]!.GetValue<string>().ShouldBe(project.Id.ToString());
+        session["hostAddress"]!.GetValue<string>().ShouldBe(_server.Address.AbsoluteUri);
+
+        // A session id is the chat id, so the page the address points at opens this very chat.
+        Guid.TryParse(sessionId, out var chatId).ShouldBeTrue(sessionId);
+        (await http.GetFromJsonAsync<ChatDetails>($"/api/projects/{project.Id}/chats/{chatId}", Token)).ShouldNotBeNull();
     }
 
     [Theory]

@@ -24,6 +24,7 @@ internal sealed class AcpAgent(
 {
     private readonly ConcurrentDictionary<string, AcpSession> _sessions = new(StringComparer.Ordinal);
     private IHostApi? _api;
+    private Uri? _hostAddress;
     private bool _takesForms;
 
     public async Task<object?> HandleRequestAsync(IJsonRpcPeer peer, string method, JsonElement parameters, CancellationToken cancellationToken)
@@ -67,6 +68,7 @@ internal sealed class AcpAgent(
             }
 
             _api = apiFactory.Create(address);
+            _hostAddress = address;
         }
 
         // Only version 1 exists; a client asking for another gets the one this agent speaks and
@@ -93,7 +95,9 @@ internal sealed class AcpAgent(
         _sessions[session.Id] = session;
         return new JsonRpcReply(new NewSessionResult(session.Id,
                 await options.ModesAsync(api, projectId, chat.Id, cancellationToken),
-                await options.ConfigOptionsAsync(api, projectId, chat.Id, cancellationToken)),
+                await options.ConfigOptionsAsync(api, projectId, chat.Id, cancellationToken),
+                projectId.ToString(),
+                _hostAddress?.AbsoluteUri),
             token => AnnounceCommandsAsync(api, peer, session, token));
     }
 
@@ -119,7 +123,9 @@ internal sealed class AcpAgent(
         await new HistoryReplay(api, peer, session, describer).ReplayAsync(transcript, cancellationToken);
         return new JsonRpcReply(new LoadSessionResult(
                 await options.ModesAsync(api, projectId, chatId, cancellationToken),
-                await options.ConfigOptionsAsync(api, projectId, chatId, cancellationToken)),
+                await options.ConfigOptionsAsync(api, projectId, chatId, cancellationToken),
+                projectId.ToString(),
+                _hostAddress?.AbsoluteUri),
             token => AnnounceCommandsAsync(api, peer, session, token));
     }
 

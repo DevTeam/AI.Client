@@ -371,8 +371,13 @@ Each increment ends in something that can be tried.
    limits it to the session's project. 11 tests of the bundle cover the combinations of state; 2 more
    of the view show the list on the wire. Discovery of the *tools* themselves is the Host's: the first
    session that gets the server lists them, which the Workmate installation itself is needed for.
-7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
-   and [Implementation progress](11-implementation-progress.md).
+7. **Release.** Done as the p2 update site and its installation notes: `verify` writes
+   `sites/org.devteam.ai.site/target/repository` and a zip of it holding the three plugins and the
+   feature, and [Public web and installers](26-public-web-and-installers.md) gains the Eclipse and
+   1C:EDT route — the zip through **Install New Software → Add → Archive**, **Show View → Other… →
+   AI Client**, the preference page for the agent command, and the Host installer it needs. The site
+   is not published anywhere, because the plugin has not been tried in a real IDE yet; publishing an
+   untried update site would invite installs that nobody has supported.
 
 ## Open questions
 

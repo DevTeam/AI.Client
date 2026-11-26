@@ -4,6 +4,51 @@ Status: Active
 
 This document is the log of actually completed work. It is updated after each finished increment together with the corresponding architecture and operations documents.
 
+## 2026-11-26 — Workmate tools and the release (ADR-016, increments 6 and 7)
+
+Increment 5 is committed as three changes (the `projectId`/`hostAddress` answer, the theme with context
+commands and **Open in AI Client**, and its documentation). The two that followed finish the plan.
+
+**Workmate tools (6).** A new optional bundle, `org.devteam.ai.workmate`, reads the Workmate plugin's
+MCP server by node and key — `mcpServerEnabled` and `mcpServerPort` from its instance preferences, the
+token from secure storage under `/com/e1c/edt/ai/mcp` — and turns the result into the entry
+`session/new` carries: an HTTP server named `edt` at `http://127.0.0.1:<port>/mcp` with
+`Authorization: Bearer <token>`, the one header the agent's client MCP support keeps. The view reaches
+that bundle reflectively once it is resolved, so a workbench without 1C:EDT installs and runs the chat
+with no 1C:EDT tools rather than failing to start; a server that is off or has no token adds no entry
+either, and the view says why above the composer, with an action that opens Workmate's own preference
+page — found through its contribution rather than by a hard-coded id, because the id belongs to another
+product.
+
+The rules about state are apart from the Eclipse stores (`WorkmateServer.Settings` and `Tokens`, two
+small interfaces), so every combination is tested without a workbench: on with a token, off, absent, no
+token, a blank token, a custom port, a port of 0 and one above 65535, no settings node at all, and a
+store whose password was never given.
+
+One defect was found and fixed while checking the packaged bundle rather than its tests: the bundle had
+no `Bundle-Activator`, so `Activator.getDefault()` stayed null and the server would never have been read
+in a real workbench. The reader no longer depends on the activator at all — `Platform.getBundle` answers
+without starting anything — and the manifest declares the activator for the log.
+
+**Release (7).** The p2 site already carries the feature, which now lists the new bundle, and `verify`
+writes both the repository and a zip of it (`org.devteam.ai.site-0.1.0-SNAPSHOT.zip`, holding all three
+plugins and the feature). [Public web and installers](26-public-web-and-installers.md) gains the
+installation route for Eclipse and 1C:EDT: the zip through **Install New Software → Add → Archive**, the
+view's id for **Show View**, the preference page for the agent command, and that the Host installer is
+needed as well.
+
+Checks: `mvn -f ide/eclipse/pom.xml verify` builds all eight modules and passes 57 tests — 46 of the
+view and ACP bundles (including the 2 new ones that read `mcpServers` off the wire and pin down that a
+workbench without Workmate sends an empty list) and 11 of the new `WorkmateServerTest`. The update site's
+jar was opened and listed: the workmate bundle carries its classes and manifest, the feature names all
+three plugins, and the zip holds them. `node --check` accepts the page's script.
+
+**Not verified:** no Eclipse or 1C:EDT is installed on this machine (only 1C:Enterprise itself is), so
+the plugin has still never been installed into a real IDE, and the Workmate server has never been
+reached over HTTP from a real session. Both remain the first thing to try by hand; every part up to the
+IDE boundary is covered by tests.
+
+
 ## Open TODOs
 
 Cross-cutting items that are not yet increments but must be picked up before they become silent behaviour gaps.

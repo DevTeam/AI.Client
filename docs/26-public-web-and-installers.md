@@ -20,6 +20,23 @@ The Web and Desktop clients check the Host's product name and `ApiVersion` befor
 
 First-release browser support is Chrome and Edge. Installer targets are Windows x64/ARM64, macOS Intel/Apple silicon, and Ubuntu/Debian x64/ARM64. The selected package determines the processor architecture; the user can change the detected choice before downloading. Desktop additionally needs the platform WebView dependency described below. Other browsers and Linux package formats are outside the first-release support matrix.
 
+## Eclipse and 1C:EDT plugin
+
+The plugin is installed from its own p2 update site rather than from the installers above, because it
+lives inside someone else's IDE. `mvn -f ide/eclipse/pom.xml verify` builds it and writes the site to
+`ide/eclipse/sites/org.devteam.ai.site/target/repository`, with a zip of it beside the directory.
+
+In Eclipse or 1C:EDT, **Help → Install New Software… → Add… → Archive** with that zip, choose **AI
+Client**, and restart. The **AI Client** view opens from **Window → Show View → Other… → AI Client**.
+The **AI Client** preference page names the agent command; by default it starts the installed Host in
+ACP mode, so the Host installer from this page is needed as well. 1C:EDT additionally gets the 1C:EDT
+tools when Workmate's own MCP server is switched on; nothing else has to be installed.
+
+The build is verified (eight Tycho modules, 57 tests), but the plugin has **not been installed into a
+real Eclipse or 1C:EDT**: the view, its commands, the preference page and the agent process have been
+checked only against test doubles. Treat the first installation as a trial, and see
+[IDE integration over ACP](42-ide-integration-acp.md) for what each part is expected to do.
+
 ## Packages
 
 | OS | Host | Desktop | Startup |

@@ -7,6 +7,7 @@ Bundle-Vendor: DevTeam
 Automatic-Module-Name: org.devteam.ai.workmate
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Bundle-ActivationPolicy: lazy
+Bundle-Activator: org.devteam.ai.workmate.Activator
 Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.equinox.security,
  com.google.gson;bundle-version="2.10.0"

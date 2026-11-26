@@ -2,6 +2,7 @@ package org.devteam.ai.workmate;
 
 import java.util.Optional;
 
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.equinox.security.storage.ISecurePreferences;
@@ -83,9 +84,14 @@ public final class WorkmateServer {
 
     /** Whether the plugin is installed at all, so the view can tell "off" from "not there". */
     public static boolean isInstalled() {
-        var plugin = Activator.getDefault();
-        var context = plugin == null ? null : plugin.getBundle().getBundleContext();
-        return context != null && context.getBundle(PREFERENCES_NODE) != null;
+        // Asking the platform for the bundle does not start it, and answers false on a workbench where
+        // Workmate was never installed, which is the ordinary case for this plugin.
+        try {
+            return Platform.getBundle(PREFERENCES_NODE) != null;
+        } catch (RuntimeException | LinkageError error) {
+            Activator.log(org.eclipse.core.runtime.IStatus.WARNING, "The workbench could not say whether Workmate is installed.", error);
+            return false;
+        }
     }
 
     /** Whether Workmate's server is switched on. */
@@ -147,11 +153,16 @@ public final class WorkmateServer {
         }
     }
 
-    /** Workmate's preference node of this workspace, or null before the bundle has written anything. */
+    /** Workmate's preference node of this workspace, or null when there is none to read. */
     private static IEclipsePreferences preferences() {
-        var plugin = Activator.getDefault();
-        if (plugin == null || plugin.getBundle().getBundleContext() == null) return null;
-        return InstanceScope.INSTANCE.getNode(PREFERENCES_NODE);
+        try {
+            // The instance scope answers a node that was never written with the empty node, which reads as
+            // "no settings" rather than as a failure; creating it starts no other bundle.
+            return InstanceScope.INSTANCE.getNode(PREFERENCES_NODE);
+        } catch (RuntimeException | LinkageError error) {
+            Activator.log(org.eclipse.core.runtime.IStatus.WARNING, "Workmate's settings node is not available.", error);
+            return null;
+        }
     }
 
     private static ISecurePreferences secureStore() {

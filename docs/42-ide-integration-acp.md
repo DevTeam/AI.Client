@@ -265,18 +265,29 @@ commands, reasoning and the rest of the table are still to come.
 ### Workmate MCP server
 
 The `org.devteam.ai.workmate` bundle reads the Workmate plugin's settings without depending on its
-bundles:
+bundles, so the chat installs and runs on a workbench that has no 1C:EDT:
 
 - instance preferences of node `com.e1c.edt.ai.mcp.ui`: `mcpServerEnabled` and `mcpServerPort`
   (default 7425);
-- the token from secure storage node `/com/e1c/edt/ai/mcp`, key `token`.
+- the token from secure storage node `/com/e1c/edt/ai/mcp`, key `token`;
+- whether the plugin is installed at all, from the presence of its bundle, so the view can tell "off"
+  from "not there".
 
-When the server is enabled, the plugin adds it to `session/new.mcpServers` as an HTTP server named
-`edt` with `Authorization: Bearer <token>`. When Workmate is installed but its server is disabled, the
-view says so and offers to open its preference page. Approvals stay with AI Client: the Workmate
-server's own confirmation mode should be off for this use, and it is off by default (`NONE`). These keys
-belong to another product, so they are read defensively, and a missing or malformed value means "no
-server".
+When the server is usable, the plugin adds it to `session/new.mcpServers` as an HTTP server named `edt`
+at `http://127.0.0.1:<port>/mcp` with `Authorization: Bearer <token>` — the only header the agent's
+client MCP support keeps. The address is loopback because the token is the only thing guarding the
+server. When Workmate is installed but its server is off, or has no token, nothing is passed and the
+view says why above the composer, with an action that opens Workmate's own preference page; that page
+is found through its contribution rather than by a hard-coded id. A workbench without Workmate says
+nothing at all, because it is not missing anything.
+
+Every read is defensive — a missing node, a value of the wrong type, a port outside 1..65535, a locked
+secure store — and each of those means "no server", never a failed session. The rules that decide this
+are apart from the Eclipse stores (`WorkmateServer.Settings` and `Tokens`), so 11 tests cover every
+combination without a workbench.
+
+Approvals stay with AI Client: the Workmate server's own confirmation mode should be off for this use,
+and it is off by default (`NONE`).
 
 ### Not in the first version
 
@@ -351,7 +362,15 @@ Each increment ends in something that can be tried.
    **Open in AI Client** opens the chat in AI Client's own window through the two extra fields of the
    `session/new` answer. `mvn -f ide/eclipse/pom.xml verify` runs 43 tests; `dotnet run --project build
    -- test-all` covers the agent's side, including the extra session fields.
-6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
+6. **Workmate tools.** Done in the plugin, not tried against a real Workmate installation. The
+   `org.devteam.ai.workmate` bundle reads the server's settings by node and key — enabled flag, port,
+   token from secure storage — and the view passes it as an HTTP entry of `session/new.mcpServers` with
+   a bearer token. A server that is off, unconfigured or absent adds no entry, and the view says why
+   above the composer with an action into Workmate's own preference page. The agent side already took
+   an HTTP server named `edt`: `AcpEndToEndTests` drives one through `tool_search` and `call_tool`, and
+   limits it to the session's project. 11 tests of the bundle cover the combinations of state; 2 more
+   of the view show the list on the wire. Discovery of the *tools* themselves is the Host's: the first
+   session that gets the server lists them, which the Workmate installation itself is needed for.
 7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
    and [Implementation progress](11-implementation-progress.md).
 

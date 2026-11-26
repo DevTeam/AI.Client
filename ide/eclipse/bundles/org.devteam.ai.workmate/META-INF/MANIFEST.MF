@@ -1,0 +1,12 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: AI Client Workmate tools
+Bundle-SymbolicName: org.devteam.ai.workmate;singleton:=true
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: DevTeam
+Automatic-Module-Name: org.devteam.ai.workmate
+Bundle-RequiredExecutionEnvironment: JavaSE-17
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.core.runtime,
+ org.eclipse.equinox.security,
+ com.google.gson;bundle-version="2.10.0"

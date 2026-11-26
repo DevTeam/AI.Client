@@ -348,6 +348,32 @@ class ChatControllerTest {
     }
 
     @Test
+    void theSessionIsGivenTheMcpServersTheWorkbenchHas() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        controller.send("Hello", directory());
+
+        // Whatever the workbench offers — here, none, because no Workmate is installed in the test runtime —
+        // travels as the protocol's own list, so an agent that takes no servers still reads the request.
+        var params = agent.lastRequest("session/new").getAsJsonObject("params");
+        assertTrue(params.has("mcpServers"), params.toString());
+        assertTrue(params.get("mcpServers").isJsonArray(), params.toString());
+        assertEquals(directory(), params.get("cwd").getAsString());
+    }
+
+    @Test
+    void theSessionIsGivenNoServerWhenWorkmateIsNotInstalled() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        controller.send("Hello", directory());
+
+        // A workbench without Workmate is not a broken one: the list is empty rather than holding an entry
+        // the agent would try to reach and fail.
+        assertEquals(0, agent.lastRequest("session/new").getAsJsonObject("params")
+                .getAsJsonArray("mcpServers").size());
+    }
+
+    @Test
     void changingTheModeSendsSetModeAndRedrawsTheSettings() throws Exception {
         controller = controllerStartingAnAgent();
         sessionResult = SESSION_WITH_SETTINGS;

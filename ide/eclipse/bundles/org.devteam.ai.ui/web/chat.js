@@ -11,6 +11,9 @@
   const status = document.getElementById("status");
   const settings = document.getElementById("settings");
   const contextRow = document.getElementById("context");
+  const noticeRow = document.getElementById("notices");
+  // The notices on screen, so the same one is not drawn twice; a dismissed one may come back.
+  const notices = new Set();
   const openInClient = document.getElementById("openInClient");
   const messages = new Map();
   const messageTexts = new Map();
@@ -57,6 +60,34 @@
 
   function note(text, className) {
     append(element("div", "note" + (className ? " " + className : ""), text));
+  }
+
+  /**
+   * A line about something that is not a failure and that the person may be able to fix in a setting: the
+   * 1C:EDT tools are missing because Workmate's own MCP server is off. It goes above the composer, follows
+   * the theme like every other part of the page, and carries the one action that helps.
+   */
+  function notice(text) {
+    if (!text || notices.has(text)) return;
+    notices.add(text);
+    const line = element("div", "notice");
+    line.append(element("span", "notice-text", text));
+    const settings = element("button", "notice-action", "Workmate settings");
+    settings.type = "button";
+    settings.addEventListener("click", () => {
+      window.aiClientWorkmateSettings();
+      line.remove();
+      notices.delete(text);
+    });
+    line.append(settings);
+    const dismiss = element("button", "notice-dismiss", "Dismiss");
+    dismiss.type = "button";
+    dismiss.addEventListener("click", () => {
+      line.remove();
+      notices.delete(text);
+    });
+    line.append(dismiss);
+    noticeRow.append(line);
   }
 
   function contentText(content) {
@@ -664,6 +695,10 @@
       case "context":
         // The view added a file, a directory or a selection to the next message.
         setContext(event.items);
+        break;
+      case "notice":
+        // Something worth knowing that is not a failure: a feature waiting for a setting.
+        notice(event.text);
         break;
       case "theme":
         // Set by the view, so a later change of the system's preference leaves it alone.

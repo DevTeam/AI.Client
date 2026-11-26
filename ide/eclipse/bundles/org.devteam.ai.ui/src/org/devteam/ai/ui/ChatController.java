@@ -341,6 +341,18 @@ final class ChatController implements AcpListener {
         return answer;
     }
 
+    /**
+     * The MCP servers this session is given. Workmate's is the one that matters for 1C:EDT: its tools are
+     * what the model would otherwise not reach. A server that is off, unconfigured or absent adds no entry,
+     * which leaves the chat as it was rather than failing the session; the view says why instead.
+     */
+    private static JsonArray servers() {
+        var servers = new JsonArray();
+        var workmate = WorkmateServers.entry();
+        if (workmate != null) servers.add(workmate);
+        return servers;
+    }
+
     private synchronized CompletableFuture<String> session(String directory) {
         if (client != null && client.isAlive() && sessionId != null && directory.equals(sessionDirectory)) {
             return CompletableFuture.completedFuture(sessionId);
@@ -363,7 +375,7 @@ final class ChatController implements AcpListener {
 
         var started = client;
         return ready
-                .thenCompose(ignored -> started.newSession(directory, new JsonArray()))
+                .thenCompose(ignored -> started.newSession(directory, servers()))
                 .handle((result, error) -> {
                     if (error != null) {
                         // A connection the agent refused, or one that broke during the handshake, is of

@@ -272,13 +272,45 @@ body {
   font: inherit;
 }
 
+/* A line about something to fix in a setting rather than a failure, above the settings and the composer. */
+.notices { display: flex; flex-direction: column; gap: 4px; }
+
+.notices:empty { display: none; }
+
+.notice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 10px 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.notice button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notice button:hover { color: var(--text); }
+
+.notice .notice-dismiss { color: var(--text-muted); }
+
 #composer {
   border-top: 1px solid var(--border);
   padding: 8px 10px;
 }
 
-/* The files and selections of the next message: a chip each, with a way to take it back. */
-.context {
+/* The files and selections of the next message: a chip each, with a way to take it back. */.context {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;

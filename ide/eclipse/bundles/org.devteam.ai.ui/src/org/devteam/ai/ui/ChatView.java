@@ -104,6 +104,11 @@ public final class ChatView extends ViewPart {
             WorkspaceFiles.openInBrowser(controller.openUrl());
             return null;
         });
+        new Function("aiClientWorkmateSettings", arguments -> {
+            // Where the person turns the 1C:EDT tools on. The page never picks a page id itself.
+            WorkmateSettings.open();
+            return null;
+        });
         // The workbench restyles a widget when the theme changes, and the colour the view stands on is
         // what the page must match. Reading the colour rather than the theme's name follows whatever
         // theme is in force, including another product's; the skin event is how Eclipse reports it.
@@ -114,6 +119,7 @@ public final class ChatView extends ViewPart {
                 loaded = true;
                 waiting.forEach(ChatView.this::deliver);
                 waiting.clear();
+                sayWhyNoWorkmate();
             }
         });
         try {
@@ -152,6 +158,25 @@ public final class ChatView extends ViewPart {
         event.addProperty("type", "theme");
         event.addProperty("value", decided);
         post(event);
+    }
+
+    /**
+     * Tells the page why the 1C:EDT tools are not there, once it is loaded. A Workmate that is not
+     * installed says nothing: a workbench without 1C:EDT is not missing anything. One that is installed but
+     * switched off, or without a token, is a server the person can turn on, so the note says which it is.
+     */
+    private void sayWhyNoWorkmate() {
+        var problem = WorkmateServers.problem();
+        if (problem == null) return;
+        var event = new JsonObject();
+        event.addProperty("type", "notice");
+        event.addProperty("text", problem);
+        post(event);
+    }
+
+    /** Opens Workmate's own preference page, so the server can be switched on where it is configured. */
+    void openWorkmateSettings() {
+        WorkmateSettings.open();
     }
 
     /**

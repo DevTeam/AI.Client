@@ -174,11 +174,6 @@ public final class ChatView extends ViewPart {
         post(event);
     }
 
-    /** Opens Workmate's own preference page, so the server can be switched on where it is configured. */
-    void openWorkmateSettings() {
-        WorkmateSettings.open();
-    }
-
     /**
      * The page itself is missing: nothing of the chat can be drawn, and its stylesheet is likely gone
      * too, so the fallback carries no colours of its own and stays plain semantic markup.

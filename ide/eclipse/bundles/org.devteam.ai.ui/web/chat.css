@@ -90,8 +90,33 @@ body {
 
 .permission .buttons { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 
+.failure {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-text);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font-size: var(--font-size-small);
+}
+
+.failure .title { color: var(--danger-text); font-weight: 600; }
+.failure .text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.failure .hint { margin-top: 4px; color: var(--text-muted); }
+
+.failure details { margin-top: 6px; }
+.failure summary { color: var(--text-muted); cursor: pointer; }
+
+.failure pre {
+  margin: 4px 0 0;
+  max-height: 200px;
+  overflow: auto;
+  font: var(--font-size-small) / 1.4 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.failure .buttons { margin-top: 8px; display: flex; gap: 6px; }
+
 .note { color: var(--text-muted); border-style: dashed; }
-.note.error { color: var(--danger-text); }
 
 #composer {
   border-top: 1px solid var(--border);

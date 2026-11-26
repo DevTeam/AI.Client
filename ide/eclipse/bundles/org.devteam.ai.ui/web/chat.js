@@ -13,6 +13,7 @@
   const tools = new Map();
   let plan = null;
   let busy = false;
+  let failures = [];
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -88,6 +89,51 @@
     list.replaceChildren(...(entries || []).map(entry => element("li", entry.status, entry.content)));
   }
 
+  // An error is a card of its own: title, message, what to do next, and the details folded away.
+  // Nothing here is markup: every part comes from an agent or from Java and is set as text.
+  function failure(event) {
+    const card = element("div", "failure " + (event.kind || "turn"));
+    card.setAttribute("role", "alert");
+    card.append(element("div", "title", event.title || "Something went wrong"));
+    if (event.text) card.append(element("div", "text", event.text));
+    if (event.hint) card.append(element("div", "hint", event.hint));
+
+    const details = (event.details || []).filter(line => typeof line === "string" && line.length > 0);
+    if (details.length > 0) {
+      const fold = element("details");
+      fold.append(element("summary", null, "Details"));
+      const body = element("pre");
+      body.textContent = details.join("\n");
+      fold.append(body);
+      card.append(fold);
+    }
+
+    const buttons = element("div", "buttons");
+    if (event.retry) {
+      const retry = element("button", "primary", "Retry");
+      retry.type = "button";
+      retry.addEventListener("click", () => {
+        // The turn is sent again, so this card and the failed message it follows make room for it.
+        card.remove();
+        failures = failures.filter(item => item !== card);
+        window.aiClientRetry();
+      });
+      buttons.append(retry);
+    }
+    const dismiss = element("button", null, "Dismiss");
+    dismiss.type = "button";
+    dismiss.addEventListener("click", () => {
+      card.remove();
+      failures = failures.filter(item => item !== card);
+    });
+    buttons.append(dismiss);
+    card.append(buttons);
+
+    failures.push(card);
+    append(card);
+    return card;
+  }
+
   function permission(event) {
     const card = element("div", "permission");
     const title = event.toolCall && event.toolCall.title ? event.toolCall.title : "The agent asks for permission";
@@ -127,6 +173,11 @@
     }
   }
 
+  function removeLastUserMessage() {
+    const last = [...log.querySelectorAll(".message.user")].pop();
+    if (last) last.remove();
+  }
+
   function setBusy(value) {
     busy = value;
     send.disabled = value;
@@ -160,13 +211,21 @@
         note("New chat in " + event.directory);
         break;
       case "error":
-        note(event.text, "error");
+        failure(event);
+        break;
+      case "retry":
+        // The message is sent again: its bubble is drawn once more with the new turn, and the
+        // cards of the failed attempt are gone.
+        failures.forEach(card => card.remove());
+        failures = [];
+        removeLastUserMessage();
         break;
       case "reset":
         log.replaceChildren();
         messages.clear();
         tools.clear();
         plan = null;
+        failures = [];
         break;
     }
   }
@@ -177,7 +236,6 @@
     input.value = "";
     window.aiClientSend(text);
   }
-
   document.getElementById("composer").addEventListener("submit", event => {
     event.preventDefault();
     submit();

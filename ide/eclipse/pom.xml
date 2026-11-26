@@ -25,6 +25,7 @@
     <module>bundles/org.devteam.ai.acp</module>
     <module>bundles/org.devteam.ai.ui</module>
     <module>tests/org.devteam.ai.acp.tests</module>
+    <module>tests/org.devteam.ai.ui.tests</module>
     <module>features/org.devteam.ai.feature</module>
     <module>sites/org.devteam.ai.site</module>
   </modules>

@@ -38,6 +38,7 @@ public final class JsonRpcConnection implements AutoCloseable {
         void handle(String method, JsonObject params);
     }
 
+    private final InputStream inputStream;
     private final BufferedReader input;
     private final Writer output;
     private final RequestHandler requests;
@@ -50,6 +51,7 @@ public final class JsonRpcConnection implements AutoCloseable {
 
     public JsonRpcConnection(InputStream input, OutputStream output, RequestHandler requests,
             NotificationHandler notifications, Consumer<String> log) {
+        this.inputStream = input;
         this.input = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
         this.output = new OutputStreamWriter(output, StandardCharsets.UTF_8);
         this.requests = requests;
@@ -93,17 +95,21 @@ public final class JsonRpcConnection implements AutoCloseable {
 
     @Override
     public void close() {
-        try {
-            input.close();
-        } catch (IOException error) {
-            log.accept("ACP: closing the input failed: " + error.getMessage());
-        }
+        // The reader thread holds the buffered reader's lock while it waits inside read(), so closing
+        // through that reader would wait for the next message that never comes. The raw stream is
+        // closed instead: it releases the pending read, and the reader then ends by itself.
+        finish();
         try {
             output.close();
         } catch (IOException error) {
             log.accept("ACP: closing the output failed: " + error.getMessage());
         }
-        finish();
+        try {
+            inputStream.close();
+        } catch (IOException error) {
+            log.accept("ACP: closing the input failed: " + error.getMessage());
+        }
+        if (reader != null) reader.interrupt();
     }
 
     private void read() {

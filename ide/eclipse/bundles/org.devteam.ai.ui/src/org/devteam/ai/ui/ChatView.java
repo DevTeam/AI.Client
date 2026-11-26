@@ -53,6 +53,10 @@ public final class ChatView extends ViewPart {
             controller.newChat();
             return null;
         });
+        new Function("aiClientRetry", arguments -> {
+            controller.retry();
+            return null;
+        });
         browser.addProgressListener(new ProgressAdapter() {
             @Override
             public void completed(ProgressEvent event) {
@@ -66,8 +70,26 @@ public final class ChatView extends ViewPart {
             browser.setUrl(page.toString());
         } catch (IOException error) {
             Activator.log(IStatus.ERROR, "The chat page could not be loaded.", error);
-            browser.setText("<p>The chat page could not be loaded: " + error.getMessage() + "</p>");
+            showPageFailure(error);
         }
+    }
+
+    /**
+     * The page itself is missing: nothing of the chat can be drawn, and its stylesheet is likely gone
+     * too, so the fallback carries no colours of its own and stays plain semantic markup.
+     */
+    private void showPageFailure(IOException error) {
+        var message = "The chat page could not be loaded: "
+                + (error.getMessage() == null ? "no reason given" : error.getMessage());
+        browser.setText("<html><head><meta charset=\"utf-8\"></head><body>"
+                + "<h3>" + escape(message) + "</h3>"
+                + "<p>The AI Client bundle is damaged or was installed only partly. "
+                + "Reinstall it and restart Eclipse.</p></body></html>");
+    }
+
+    /** Text from an error goes into markup here, so it is escaped: it may quote any path or message. */
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     @Override

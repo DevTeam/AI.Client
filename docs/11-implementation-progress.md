@@ -1126,3 +1126,64 @@ Checks: `AI.Acp.Tests` 55 tests, two full runs without a failure. Unit tests cov
 each kind of question and reading an accepted, a declined and a cancelled form; an end-to-end test has
 the scripted model find `ask_user` through `tool_search`, the client answer the form with "Blue", and
 the stored answer carry it. `AI.Host` builds. Not tried in a real ACP client.
+
+
+## 2026-11-26 — Eclipse plugin skeleton (ADR-016, increment 4)
+
+`ide/eclipse/` is a Tycho 4.0.13 build of the plugin, with Java 17 and Eclipse 2023-12 resolved from
+`download.eclipse.org`:
+
+- `bundles/org.devteam.ai.acp` — the client side of ACP v1: line-delimited JSON-RPC over the agent's
+  streams (`JsonRpcConnection`), the agent process (`AcpClient.start`), permission requests
+  (`AcpListener`, `PermissionOption`). It knows nothing of Eclipse.
+- `bundles/org.devteam.ai.ui` — the **AI Client** view (`ChatView`, `ChatController`), the page it
+  shows (`web/chat.html`, `chat.css`, `chat.js`, plain HTML, CSS and JavaScript, no build step), and
+  the **AI Client** preference page that names the agent command. `WorkspaceLocation` picks the
+  project of the active editor for the session's `cwd`.
+- `tests/org.devteam.ai.acp.tests` — a fragment of the ACP bundle with JUnit 5 tests against
+  `FakeAgent`, a scripted agent on a pair of pipes.
+- `tests/org.devteam.ai.ui.tests` — a fragment of the view bundle with JUnit 5 tests of
+  `ChatController` on the same kind of pipes, one test per failure path.
+- `features/org.devteam.ai.feature` and `sites/org.devteam.ai.site` — the feature and the p2 update
+  site, written to `sites/org.devteam.ai.site/target/repository` and zipped beside it.
+
+Checks: `mvn -f ide/eclipse/pom.xml verify` builds all seven modules and passes the 13 tests: 5 of
+the ACP client and 8 of the view's controller. The page was looked at in a browser against stubbed
+`aiClient*` functions, in a light and a dark theme. The plugin was not installed into a real Eclipse
+or 1C:EDT, so the view, the preference page and the agent process have not been tried inside an IDE.
+
+Two defects the build exposed, both fixed here:
+
+- `JsonRpcConnection.close()` deadlocked against its own reader thread. The reader holds the lock of
+  the `BufferedReader` while it waits inside `read()`, so closing through that reader waited for a
+  message that never came, and the first test hung the whole test runtime. The connection now closes
+  the raw input stream and interrupts the reader, which releases the pending read; the futures in
+  flight fail at once instead of waiting for the reader to finish.
+- The test fragment imported `org.junit.jupiter.api` but not `org.junit.jupiter.api.function`, so
+  `assertThrows` in two tests died with `NoClassDefFoundError: Executable`.
+
+## 2026-11-26 — Failures in the chat view (ADR-016, increment 4)
+
+A failure is now an event of its own rather than one more muted line in the log. `ChatController`
+posts `error` with a kind (`start`, `session`, `turn`, `connection`, `cancel`), a title, the agent's
+message, a hint about what to do, the technical details and whether the message can be sent again;
+`chat.js` draws that as a card with the details folded away and, when it applies, **Retry**. What the
+agent streamed before it failed stays above the card, and the card is dismissed by the person, so it
+is never scrolled away. The kinds are decided where the cause is known: `AcpClient.start` throwing
+(the command is shown), `initialize` or `session/new` failing (the connection is dropped, so a retry
+starts a fresh agent), a JSON-RPC error on `session/prompt` (the agent's own message), a connection
+that ends under the turn (the tail of the agent's standard error is kept for the details), and a
+cancel that could not be sent.
+
+Retry resends the message of the failed turn. The page drops the cards of that attempt and its own
+bubble, and the controller posts `retry` before `user`, so the message is drawn once and not twice.
+Stop pressed while the agent is still starting or the session is still opening is remembered and the
+cancel goes out as soon as the session exists — before this, that press did nothing at all.
+
+Checks: `ChatControllerTest` covers a missing executable, a refused handshake with the connection
+dropped afterwards, a failed turn, an agent that hangs up after streaming text, a retry, a cancel,
+and a dismissed permission; the details are checked to carry both the agent's own error and its last
+standard-error lines. The page was driven in headless Chrome through the same events, 25 checks in
+a light and in a dark theme: the card's parts, the retry callback, that a retried message is drawn
+once, that streamed text survives the card, that markup from the agent stays text, that a reset clears
+the cards and that the composer still sends afterwards.

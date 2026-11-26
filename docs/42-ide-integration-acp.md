@@ -298,8 +298,14 @@ Each increment ends in something that can be tried.
    - `ask_user` through form elicitation, with the single-choice permission request as the fallback.
 
    Not sent: `agent_thought_chunk`, for want of model reasoning in the Host's contracts.
-4. **Plugin skeleton.** Tycho build, the ACP client bundle, the agent process, and a chat view that
-   shows text and accepts prompts.
+4. **Plugin skeleton.** Done. `ide/eclipse/` holds the Tycho build: `org.devteam.ai.acp` (JSON-RPC
+   over the agent's streams, the agent process, permission requests), `org.devteam.ai.ui` (the chat
+   view, its page, the preference page), `org.devteam.ai.acp.tests` (JUnit 5 against a fake agent on
+   pipes), the feature and the p2 site. `mvn -f ide/eclipse/pom.xml verify` builds all seven modules
+   and writes the update site; the 13 tests pass. The view shows text and tool calls and accepts
+   prompts, and every failure — a missing executable, a refused handshake, a failed turn, an agent
+   that goes away — is a card with its reason, what to do next, the folded details and a retry. Not
+   installed into a real Eclipse or EDT yet.
 5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,
    "Open in AI Client".
 6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.

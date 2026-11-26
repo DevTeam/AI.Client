@@ -2,6 +2,9 @@ package org.devteam.ai.ui;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,54 +25,85 @@ import com.google.gson.JsonObject;
 /**
  * One chat of the view: the agent process, its session and the turn in flight. Everything the page
  * should show is posted to it as an event object; the page decides how to draw it.
+ *
+ * <p>A failure is an event of its own: a kind, a title, the message, a hint about what to do, the
+ * technical details and whether the message can be sent again. The page draws it as a card, so a
+ * failure never disappears into the log as one more line. Whatever the agent streamed before it
+ * failed stays on the page: the card is added after it.
  */
 final class ChatController implements AcpListener {
 
+    /** Starts the agent. A seam, so a test can hand the chat a connection on pipes instead of a process. */
+    @FunctionalInterface
+    interface AgentStarter {
+        AcpClient start(List<String> command, File directory, AcpListener listener, Consumer<String> log) throws IOException;
+    }
+
+    /** How much of the agent's standard error is kept for the details of a card. */
+    private static final int KEPT_AGENT_LINES = 8;
+    private static final int MAX_DETAIL_CHARS = 400;
+
     private final Consumer<JsonObject> page;
     private final Supplier<List<String>> command;
+    private final AgentStarter starter;
     private final Map<String, CompletableFuture<String>> permissions = new ConcurrentHashMap<>();
+    private final Deque<String> agentOutput = new ArrayDeque<>();
     private AcpClient client;
     private String sessionId;
     private String sessionDirectory;
+    private String lastText;
+    private String lastDirectory;
     private boolean busy;
+    /** Set when the person stops the turn before the session is open; the cancel is sent once it is. */
+    private boolean stopRequested;
 
     /**
      * @param page    receives the events to show; called from any thread
      * @param command the agent's command line, read when the agent is started
      */
     ChatController(Consumer<JsonObject> page, Supplier<List<String>> command) {
+        this(page, command, AcpClient::start);
+    }
+
+    ChatController(Consumer<JsonObject> page, Supplier<List<String>> command, AgentStarter starter) {
         this.page = page;
         this.command = command;
+        this.starter = starter;
     }
 
     /** Sends a message in a session for {@code directory}, starting the agent and the session when needed. */
     synchronized void send(String text, String directory) {
         if (busy || text == null || text.isBlank()) return;
-        busy = true;
-        post(event("user").apply(e -> e.addProperty("text", text)));
-        post(event("busy").apply(e -> e.addProperty("value", true)));
-        session(directory)
-                .thenCompose(session -> {
-                    var content = new JsonArray();
-                    content.add(AcpClient.text(text));
-                    return client.prompt(session, content);
-                })
-                .whenComplete((stopReason, error) -> {
-                    synchronized (this) {
-                        busy = false;
-                    }
-                    if (error != null) post(event("error").apply(e -> e.addProperty("text", describe(error))));
-                    else post(event("turnEnd").apply(e -> e.addProperty("stopReason", stopReason)));
-                    post(event("busy").apply(e -> e.addProperty("value", false)));
-                });
+        turn(text, directory);
     }
 
-    synchronized void cancel() {
-        if (!busy || client == null || sessionId == null) return;
+    /** Sends the message of the failed turn again; the page drops the cards of that attempt. */
+    synchronized void retry() {
+        if (busy || lastText == null) return;
+        post(event("retry"));
+        turn(lastText, lastDirectory);
+    }
+
+    void cancel() {
+        AcpClient started;
+        String session;
+        synchronized (this) {
+            if (!busy) return;
+            if (client == null || sessionId == null) {
+                // The agent is still starting or the session is still opening: the turn does not exist
+                // yet, so the cancel goes out as soon as it does.
+                stopRequested = true;
+                return;
+            }
+            started = client;
+            session = sessionId;
+        }
         try {
-            client.cancel(sessionId);
+            started.cancel(session);
         } catch (IOException error) {
-            post(event("error").apply(e -> e.addProperty("text", "Could not stop the turn: " + error.getMessage())));
+            postFailure("cancel", "The turn could not be stopped", friendly(causeMessage(error)),
+                    "Close the view to stop the agent, or wait for the turn to end by itself.", false,
+                    List.of(describe(error)));
         }
     }
 
@@ -83,14 +117,23 @@ final class ChatController implements AcpListener {
     synchronized void newChat() {
         if (busy) return;
         sessionId = null;
+        sessionDirectory = null;
+        lastText = null;
+        lastDirectory = null;
         post(event("reset"));
     }
 
     synchronized void dispose() {
         permissions.values().forEach(pending -> pending.complete(null));
         permissions.clear();
-        if (client != null) client.close();
+        var ended = client;
         client = null;
+        sessionId = null;
+        sessionDirectory = null;
+        lastText = null;
+        lastDirectory = null;
+        // The client is dropped first, so closed() does not report this close as the agent's failure.
+        if (ended != null) ended.close();
     }
 
     @Override
@@ -122,13 +165,65 @@ final class ChatController implements AcpListener {
 
     @Override
     public void closed() {
+        AcpClient ended;
         synchronized (this) {
+            ended = client;
             client = null;
             sessionId = null;
+            sessionDirectory = null;
         }
         permissions.values().forEach(pending -> pending.complete(null));
         permissions.clear();
-        post(event("status").apply(e -> e.addProperty("text", "The agent stopped. The next message starts it again.")));
+        if (ended != null) {
+            // The turn in flight fails on its own and gets its own card; this line tells the person
+            // what the next message will do, without taking the turn's place.
+            post(event("status").apply(e -> e.addProperty("text", "The agent stopped. The next message starts it again.")));
+        }
+    }
+
+    private void turn(String text, String directory) {
+        lastText = text;
+        lastDirectory = directory;
+        stopRequested = false;
+        busy = true;
+        post(event("user").apply(e -> e.addProperty("text", text)));
+        post(event("busy").apply(e -> e.addProperty("value", true)));
+        session(directory)
+                .thenCompose(session -> prompt(session, text))
+                .whenComplete((stopReason, error) -> {
+                    // The message is no longer in flight when the page hears about the failure, so the
+                    // retry button it draws is already usable.
+                    synchronized (this) {
+                        busy = false;
+                    }
+                    if (error != null) postTurnFailure(error);
+                    else post(event("turnEnd").apply(e -> e.addProperty("stopReason", stopReason)));
+                    post(event("busy").apply(e -> e.addProperty("value", false)));
+                });
+    }
+
+    private CompletableFuture<String> prompt(String session, String text) {
+        AcpClient started;
+        boolean stop;
+        synchronized (this) {
+            started = client;
+            stop = stopRequested;
+        }
+        if (started == null) {
+            return CompletableFuture.failedFuture(new IOException("The agent closed the connection."));
+        }
+        var content = new JsonArray();
+        content.add(AcpClient.text(text));
+        var answer = started.prompt(session, content);
+        if (stop) {
+            // Stop was pressed while the session was opening: the turn is cancelled as soon as it exists.
+            try {
+                started.cancel(session);
+            } catch (IOException error) {
+                return CompletableFuture.failedFuture(error);
+            }
+        }
+        return answer;
     }
 
     private synchronized CompletableFuture<String> session(String directory) {
@@ -139,12 +234,11 @@ final class ChatController implements AcpListener {
         CompletableFuture<Void> ready;
         if (client == null || !client.isAlive()) {
             var line = command.get();
+            forgetAgentOutput();
             try {
-                client = AcpClient.start(line, new File(directory), this, ChatController::agentLog);
+                client = starter.start(line, new File(directory), this, this::agentLog);
             } catch (IOException error) {
-                return CompletableFuture.failedFuture(new IOException(
-                        "Could not start the agent " + String.join(" ", line) + ": " + error.getMessage()
-                                + ". Set its command in Preferences > AI Client.", error));
+                return CompletableFuture.failedFuture(new StartFailure(line, error));
             }
             post(event("status").apply(e -> e.addProperty("text", "Starting the agent…")));
             ready = client.initialize("AI Client for Eclipse", version()).thenAccept(result -> { });
@@ -155,7 +249,13 @@ final class ChatController implements AcpListener {
         var started = client;
         return ready
                 .thenCompose(ignored -> started.newSession(directory, new JsonArray()))
-                .thenApply(result -> {
+                .handle((result, error) -> {
+                    if (error != null) {
+                        // A connection the agent refused, or one that broke during the handshake, is of
+                        // no use to the next attempt: drop it, so the next message starts a new agent.
+                        discard(started);
+                        throw new CompletionException(new SessionFailure(unwrap(error)));
+                    }
                     synchronized (this) {
                         sessionId = result.get("sessionId").getAsString();
                         sessionDirectory = directory;
@@ -166,6 +266,110 @@ final class ChatController implements AcpListener {
                     }));
                     return sessionId;
                 });
+    }
+
+    private void discard(AcpClient used) {
+        synchronized (this) {
+            if (client != used) return;
+            client = null;
+            sessionId = null;
+            sessionDirectory = null;
+        }
+        used.close();
+    }
+
+    private void postTurnFailure(Throwable error) {
+        var cause = unwrap(error);
+        if (cause instanceof StartFailure start) {
+            postFailure("start", "The agent could not be started", friendly(causeMessage(cause)),
+                    "Set the agent's executable in Preferences > AI Client, then retry.", true,
+                    List.of("Command: " + start.commandLine(), describe(unwrap(start.getCause() == null ? start : start.getCause()))));
+        } else if (cause instanceof SessionFailure session) {
+            postSessionFailure(session.getCause() == null ? session : session.getCause());
+        } else if (cause instanceof JsonRpcError rpc) {
+            // The agent answered with an error: its own message is the one the person needs to see.
+            postFailure("turn", "The turn failed", friendly(rpc.getMessage()),
+                    "The conversation is kept. Check the model connection in AI Client, then retry.", true,
+                    List.of("JSON-RPC error " + rpc.code()));
+        } else if (isConnectionLoss(cause)) {
+            postFailure("connection", "The agent stopped", friendly(causeMessage(cause)),
+                    "Its last output is below. Retrying starts the agent again.", true, List.of(describe(cause)));
+        } else {
+            postFailure("turn", "The turn failed", friendly(causeMessage(cause)),
+                    "The conversation is kept. Retrying sends the message again.", true, List.of(describe(cause)));
+        }
+    }
+
+    /** The agent runs but the chat could not be started: a handshake it refused, or a connection it dropped. */
+    private void postSessionFailure(Throwable cause) {
+        if (isConnectionLoss(cause)) {
+            postFailure("connection", "The agent stopped", friendly(causeMessage(cause)),
+                    "Its last output is below. Retrying starts the agent again.", true, List.of(describe(cause)));
+        } else if (cause instanceof JsonRpcError rpc) {
+            postFailure("session", "The chat could not be started", friendly(rpc.getMessage()),
+                    "The agent refused the handshake. Check its settings in AI Client, then retry.", true,
+                    List.of("JSON-RPC error " + rpc.code()));
+        } else {
+            postFailure("session", "The chat could not be started", friendly(causeMessage(cause)),
+                    "The agent may speak another version of the protocol. Check its settings in AI Client, then retry.",
+                    true, List.of(describe(cause)));
+        }
+    }
+
+    private void postFailure(String kind, String title, String text, String hint, boolean retry, List<String> details) {
+        var lines = new JsonArray();
+        details.stream().filter(line -> line != null && !line.isBlank()).forEach(lines::add);
+        agentOutputLines().forEach(lines::add);
+        post(event("error").apply(e -> {
+            e.addProperty("kind", kind);
+            e.addProperty("title", title);
+            e.addProperty("text", text);
+            e.addProperty("hint", hint);
+            e.addProperty("retry", retry && lastText != null);
+            e.add("details", lines);
+        }));
+    }
+
+    /** A connection that ended under the turn: the agent's process died, or it closed its output. */
+    private boolean isConnectionLoss(Throwable cause) {
+        if (!(cause instanceof IOException)) return false;
+        var message = cause.getMessage();
+        return (message != null && message.startsWith("The agent closed the connection")) || !clientRunning();
+    }
+
+    private boolean clientRunning() {
+        synchronized (this) {
+            return client != null && client.isAlive();
+        }
+    }
+
+    /** The agent's standard error: its own "ACP:" diagnostics go to the error log, the rest stays for a card. */
+    private void agentLog(String line) {
+        rememberAgentOutput(line);
+        if (line != null && line.startsWith("ACP:")) Activator.warn(line);
+    }
+
+    private void rememberAgentOutput(String line) {
+        if (line == null) return;
+        var trimmed = line.strip();
+        if (trimmed.isEmpty()) return;
+        if (trimmed.length() > MAX_DETAIL_CHARS) trimmed = trimmed.substring(0, MAX_DETAIL_CHARS) + "…";
+        synchronized (agentOutput) {
+            agentOutput.addLast(trimmed);
+            while (agentOutput.size() > KEPT_AGENT_LINES) agentOutput.removeFirst();
+        }
+    }
+
+    private List<String> agentOutputLines() {
+        synchronized (agentOutput) {
+            return new ArrayList<>(agentOutput);
+        }
+    }
+
+    private void forgetAgentOutput() {
+        synchronized (agentOutput) {
+            agentOutput.clear();
+        }
     }
 
     private void post(JsonObject event) {
@@ -190,18 +394,56 @@ final class ChatController implements AcpListener {
         post(event.value());
     }
 
-    private static String describe(Throwable error) {
-        var cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-        return cause instanceof JsonRpcError rpc ? rpc.getMessage() : String.valueOf(cause.getMessage());
+    private static Throwable unwrap(Throwable error) {
+        return error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
     }
 
-    /** The agent's standard error: its own "ACP:" diagnostics go to the error log, the Host's chatter does not. */
-    private static void agentLog(String line) {
-        if (line.startsWith("ACP:")) Activator.warn(line);
+    private static String causeMessage(Throwable error) {
+        var message = error.getMessage();
+        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
+    }
+
+    /** What the transport says when the client can no longer reach the agent does not read well on its own. */
+    private static String friendly(String message) {
+        if (message == null || message.isBlank()) return "The agent gave no reason.";
+        if (message.startsWith("The agent closed the connection")) {
+            return "The agent closed the connection before the turn ended.";
+        }
+        return message;
+    }
+
+    private static String describe(Throwable error) {
+        var message = causeMessage(error);
+        return message.equals(error.getClass().getSimpleName()) ? message : error.getClass().getSimpleName() + ": " + message;
     }
 
     private static String version() {
         var plugin = Activator.getDefault();
         return plugin == null ? "0" : plugin.getBundle().getVersion().toString();
+    }
+
+    /** The agent runs, but {@code initialize} or {@code session/new} failed; the cause is the agent's answer. */
+    private static final class SessionFailure extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        SessionFailure(Throwable cause) {
+            super(causeMessage(cause), cause);
+        }
+    }
+
+    /** The agent could not be started at all: there is no process, and the card shows the command that failed. */
+    private static final class StartFailure extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private final String commandLine;
+
+        StartFailure(List<String> command, IOException cause) {
+            super(friendly(causeMessage(cause)), cause);
+            this.commandLine = String.join(" ", command);
+        }
+
+        String commandLine() {
+            return commandLine;
+        }
     }
 }

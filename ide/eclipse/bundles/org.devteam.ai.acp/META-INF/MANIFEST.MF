@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: AI Client ACP client
+Bundle-SymbolicName: org.devteam.ai.acp
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: DevTeam
+Automatic-Module-Name: org.devteam.ai.acp
+Bundle-RequiredExecutionEnvironment: JavaSE-17
+Require-Bundle: com.google.gson;bundle-version="2.10.0"
+Export-Package: org.devteam.ai.acp

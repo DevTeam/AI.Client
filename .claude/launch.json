@@ -87,6 +87,12 @@
       ],
       "port": 52175,
       "autoPort": false
+    },
+    {
+      "name": "eclipse-chat-page",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "52191", "--bind", "127.0.0.1", "--directory", "ide/eclipse/bundles/org.devteam.ai.ui/web"],
+      "port": 52191
     }
   ]
 }

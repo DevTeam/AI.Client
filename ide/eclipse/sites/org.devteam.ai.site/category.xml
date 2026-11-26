@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site>
+   <feature id="org.devteam.ai.feature" version="0.0.0">
+      <category name="org.devteam.ai"/>
+   </feature>
+   <category-def name="org.devteam.ai" label="AI Client"/>
+</site>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature
+      id="org.devteam.ai.feature"
+      label="AI Client"
+      version="0.1.0.qualifier"
+      provider-name="DevTeam">
+
+   <description>
+      A chat with AI Client, or any agent that speaks the Agent Client Protocol, inside Eclipse and 1C:EDT.
+   </description>
+
+   <license url="https://www.apache.org/licenses/LICENSE-2.0">
+      Apache License 2.0
+   </license>
+
+   <plugin id="org.devteam.ai.acp" version="0.0.0"/>
+   <plugin id="org.devteam.ai.ui" version="0.0.0"/>
+</feature>

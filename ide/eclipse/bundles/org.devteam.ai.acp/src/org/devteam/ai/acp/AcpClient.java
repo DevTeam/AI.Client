@@ -1,0 +1,167 @@
+package org.devteam.ai.acp;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+/**
+ * The client side of the Agent Client Protocol (version 1): starts an agent process, or takes the
+ * streams of one, and speaks to it. It knows nothing of Eclipse.
+ */
+public final class AcpClient implements AutoCloseable {
+
+    public static final int PROTOCOL_VERSION = 1;
+
+    private final JsonRpcConnection connection;
+    private final Process process;
+
+    AcpClient(InputStream fromAgent, OutputStream toAgent, Process process, AcpListener listener, Consumer<String> log) {
+        this.process = process;
+        this.connection = new JsonRpcConnection(fromAgent, toAgent,
+                (method, params) -> handle(listener, method, params),
+                (method, params) -> {
+                    if ("session/update".equals(method)) {
+                        listener.update(string(params, "sessionId"), params.has("update") ? params.getAsJsonObject("update") : new JsonObject());
+                    }
+                },
+                log);
+        connection.start().thenRun(listener::closed);
+    }
+
+    /**
+     * Starts the agent: {@code command} is the executable and its arguments, for example
+     * {@code AI.Host.exe acp}. Its standard error goes to {@code log}, line by line.
+     */
+    public static AcpClient start(List<String> command, File workingDirectory, AcpListener listener, Consumer<String> log)
+            throws IOException {
+        var process = new ProcessBuilder(command).directory(workingDirectory).start();
+        var errors = new Thread(() -> drain(process.getErrorStream(), log), "ACP agent stderr");
+        errors.setDaemon(true);
+        errors.start();
+        return new AcpClient(process.getInputStream(), process.getOutputStream(), process, listener, log);
+    }
+
+    /** Over existing streams, for an agent started some other way and for tests. */
+    public static AcpClient connect(InputStream fromAgent, OutputStream toAgent, AcpListener listener, Consumer<String> log) {
+        return new AcpClient(fromAgent, toAgent, null, listener, log);
+    }
+
+    /** {@code initialize}. The client takes permission requests only: it neither reads nor writes files nor runs terminals. */
+    public CompletableFuture<JsonObject> initialize(String clientName, String clientVersion) {
+        var params = new JsonObject();
+        params.addProperty("protocolVersion", PROTOCOL_VERSION);
+        var info = new JsonObject();
+        info.addProperty("name", clientName);
+        info.addProperty("version", clientVersion);
+        params.add("clientInfo", info);
+        var fs = new JsonObject();
+        fs.addProperty("readTextFile", false);
+        fs.addProperty("writeTextFile", false);
+        var capabilities = new JsonObject();
+        capabilities.add("fs", fs);
+        capabilities.addProperty("terminal", false);
+        params.add("clientCapabilities", capabilities);
+        return connection.request("initialize", params).thenApply(JsonElement::getAsJsonObject);
+    }
+
+    /** {@code session/new}; the result carries the session id, and modes and options when the agent has them. */
+    public CompletableFuture<JsonObject> newSession(String workingDirectory, JsonArray mcpServers) {
+        var params = new JsonObject();
+        params.addProperty("cwd", workingDirectory);
+        params.add("mcpServers", mcpServers == null ? new JsonArray() : mcpServers);
+        return connection.request("session/new", params).thenApply(JsonElement::getAsJsonObject);
+    }
+
+    /** {@code session/prompt}; completes with the stop reason once the turn is over. */
+    public CompletableFuture<String> prompt(String sessionId, JsonArray content) {
+        var params = new JsonObject();
+        params.addProperty("sessionId", sessionId);
+        params.add("prompt", content);
+        return connection.request("session/prompt", params)
+                .thenApply(result -> string(result.getAsJsonObject(), "stopReason"));
+    }
+
+    /** {@code session/cancel}: the prompt in flight then completes with {@code cancelled}. */
+    public void cancel(String sessionId) throws IOException {
+        var params = new JsonObject();
+        params.addProperty("sessionId", sessionId);
+        connection.notify("session/cancel", params);
+    }
+
+    public boolean isAlive() {
+        return process == null || process.isAlive();
+    }
+
+    @Override
+    public void close() {
+        connection.close();
+        if (process != null) process.destroy();
+    }
+
+    public static JsonObject text(String text) {
+        var block = new JsonObject();
+        block.addProperty("type", "text");
+        block.addProperty("text", text);
+        return block;
+    }
+
+    public static JsonObject resourceLink(String uri, String name) {
+        var block = new JsonObject();
+        block.addProperty("type", "resource_link");
+        block.addProperty("uri", uri);
+        block.addProperty("name", name);
+        return block;
+    }
+
+    private static CompletableFuture<JsonElement> handle(AcpListener listener, String method, JsonObject params) {
+        if (!"session/request_permission".equals(method)) {
+            return CompletableFuture.failedFuture(new JsonRpcError(JsonRpcError.METHOD_NOT_FOUND, "This client does not take " + method + "."));
+        }
+
+        var options = new ArrayList<PermissionOption>();
+        if (params.has("options") && params.get("options").isJsonArray()) {
+            for (var item : params.getAsJsonArray("options")) {
+                var option = item.getAsJsonObject();
+                options.add(new PermissionOption(string(option, "optionId"), string(option, "name"), string(option, "kind")));
+            }
+        }
+        var toolCall = params.has("toolCall") && params.get("toolCall").isJsonObject() ? params.getAsJsonObject("toolCall") : new JsonObject();
+        return listener.requestPermission(string(params, "sessionId"), toolCall, options).thenApply(chosen -> {
+            var outcome = new JsonObject();
+            if (chosen == null) {
+                outcome.addProperty("outcome", "cancelled");
+            } else {
+                outcome.addProperty("outcome", "selected");
+                outcome.addProperty("optionId", chosen);
+            }
+            var result = new JsonObject();
+            result.add("outcome", outcome);
+            return result;
+        });
+    }
+
+    static String string(JsonObject object, String property) {
+        return object != null && object.has(property) && object.get(property).isJsonPrimitive() ? object.get(property).getAsString() : null;
+    }
+
+    private static void drain(InputStream stream, Consumer<String> log) {
+        try (var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) log.accept(line);
+        } catch (IOException error) {
+            // The agent is gone; nothing more to read.
+        }
+    }
+}

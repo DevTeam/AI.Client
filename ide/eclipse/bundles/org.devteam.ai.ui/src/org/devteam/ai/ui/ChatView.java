@@ -1,0 +1,129 @@
+package org.devteam.ai.ui;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.core.runtime.FileLocator;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.browser.Browser;
+import org.eclipse.swt.browser.BrowserFunction;
+import org.eclipse.swt.browser.ProgressAdapter;
+import org.eclipse.swt.browser.ProgressEvent;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.part.ViewPart;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+
+/**
+ * The AI Client view: a page shipped in this bundle ({@code web/chat.html}) that draws the chat, and
+ * the bridge between it and {@link ChatController}. The page calls the {@code aiClient*} functions;
+ * Java hands it events through {@code window.aiChat.receive}.
+ */
+public final class ChatView extends ViewPart {
+
+    private static final Gson GSON = new Gson();
+
+    private Browser browser;
+    private ChatController controller;
+    private final List<JsonObject> waiting = new ArrayList<>();
+    private boolean loaded;
+
+    @Override
+    public void createPartControl(Composite parent) {
+        // Edge (WebView2) on Windows; the platform's own engine elsewhere.
+        browser = new Browser(parent, Platform.isWindows() ? SWT.EDGE : SWT.NONE);
+        controller = new ChatController(this::post, AgentPreferences::command);
+        new Function("aiClientSend", arguments -> {
+            controller.send(String.valueOf(arguments[0]), WorkspaceLocation.current(getSite().getWorkbenchWindow()));
+            return null;
+        });
+        new Function("aiClientCancel", arguments -> {
+            controller.cancel();
+            return null;
+        });
+        new Function("aiClientPermission", arguments -> {
+            controller.answerPermission(String.valueOf(arguments[0]), arguments[1] == null ? null : String.valueOf(arguments[1]));
+            return null;
+        });
+        new Function("aiClientNewChat", arguments -> {
+            controller.newChat();
+            return null;
+        });
+        browser.addProgressListener(new ProgressAdapter() {
+            @Override
+            public void completed(ProgressEvent event) {
+                loaded = true;
+                waiting.forEach(ChatView.this::deliver);
+                waiting.clear();
+            }
+        });
+        try {
+            var page = FileLocator.toFileURL(Activator.getDefault().getBundle().getEntry("web/chat.html"));
+            browser.setUrl(page.toString());
+        } catch (IOException error) {
+            Activator.log(IStatus.ERROR, "The chat page could not be loaded.", error);
+            browser.setText("<p>The chat page could not be loaded: " + error.getMessage() + "</p>");
+        }
+    }
+
+    @Override
+    public void setFocus() {
+        browser.setFocus();
+    }
+
+    @Override
+    public void dispose() {
+        if (controller != null) controller.dispose();
+        super.dispose();
+    }
+
+    /** From any thread: the event reaches the page on the UI thread, after the page has loaded. */
+    private void post(JsonObject event) {
+        var display = Display.getDefault();
+        display.asyncExec(() -> {
+            if (browser == null || browser.isDisposed()) return;
+            if (loaded) deliver(event);
+            else waiting.add(event);
+        });
+    }
+
+    private void deliver(JsonObject event) {
+        // The event travels as a JSON string literal, which the page parses: no Java string reaches
+        // the page as script.
+        browser.execute("window.aiChat && window.aiChat.receive(" + GSON.toJson(event.toString()) + ");");
+    }
+
+    @FunctionalInterface
+    private interface Body {
+        Object call(Object[] arguments);
+    }
+
+    private final class Function extends BrowserFunction {
+        private final Body body;
+
+        Function(String name, Body body) {
+            super(browser, name);
+            this.body = body;
+        }
+
+        @Override
+        public Object function(Object[] arguments) {
+            try {
+                return body.call(arguments);
+            } catch (RuntimeException error) {
+                Activator.log(IStatus.ERROR, "The chat page's call to " + getName() + " failed.", error);
+                return null;
+            }
+        }
+    }
+
+    private static final class Platform {
+        static boolean isWindows() {
+            return System.getProperty("os.name", "").startsWith("Windows");
+        }
+    }
+}

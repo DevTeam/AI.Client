@@ -1,0 +1,9 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: AI Client ACP client tests
+Bundle-SymbolicName: org.devteam.ai.acp.tests
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: DevTeam
+Fragment-Host: org.devteam.ai.acp
+Bundle-RequiredExecutionEnvironment: JavaSE-17
+Import-Package: org.junit.jupiter.api;version="[5.9.0,6.0.0)"

@@ -185,7 +185,8 @@ commands, reasoning and the rest of the table are still to come.
 ### Repository and build
 
 - `ide/eclipse/` in this repository, a Maven and Tycho build of its own, Java 17. It is not part of the
-  .NET solution or `build test-all`. CI runs it as a separate job.
+  .NET solution or `build test-all`. CI runs it as a separate `eclipse-plugin` job, which builds the
+  bundles, runs the test fragments and keeps the update-site zip as an artifact.
 - The target platform uses public repositories only: Eclipse 2023-12 and the public EDT 2025.1 update
   site. The internal Artifactory target of the Workmate repository is not used.
 - Provisional bundle ids under `org.devteam.ai` (the product's domain is `dev-team.org`):

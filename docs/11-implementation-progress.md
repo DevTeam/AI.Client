@@ -41,7 +41,13 @@ Checks: `mvn -f ide/eclipse/pom.xml verify` builds all eight modules and passes 
 view and ACP bundles (including the 2 new ones that read `mcpServers` off the wire and pin down that a
 workbench without Workmate sends an empty list) and 11 of the new `WorkmateServerTest`. The update site's
 jar was opened and listed: the workmate bundle carries its classes and manifest, the feature names all
-three plugins, and the zip holds them. `node --check` accepts the page's script.
+three plugins, and the zip holds them. `node --check` accepts the page's script. `AI.Acp.Tests` passes 56
+tests, and its `ClientMcpServersTests` sends exactly the entry the plugin builds — `edt`, `type: http`,
+`127.0.0.1:7425/mcp`, `Authorization: Bearer` — so the two sides of the protocol agree on the shape.
+
+CI gains an `eclipse-plugin` job: one Ubuntu runner with Temurin 17 runs the same `verify` and keeps the
+update-site zip as the `eclipse-update-site` artifact. It has not run yet — it will first run on the next
+push, and the workflow file was only checked for parsing here, not by GitHub.
 
 **Not verified:** no Eclipse or 1C:EDT is installed on this machine (only 1C:Enterprise itself is), so
 the plugin has still never been installed into a real IDE, and the Workmate server has never been

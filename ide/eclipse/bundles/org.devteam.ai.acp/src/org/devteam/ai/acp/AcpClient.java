@@ -58,7 +58,7 @@ public final class AcpClient implements AutoCloseable {
         return new AcpClient(fromAgent, toAgent, null, listener, log);
     }
 
-    /** {@code initialize}. The client takes permission requests only: it neither reads nor writes files nor runs terminals. */
+    /** {@code initialize}. The client takes permissions and forms: it neither reads nor writes files nor runs terminals. */
     public CompletableFuture<JsonObject> initialize(String clientName, String clientVersion) {
         var params = new JsonObject();
         params.addProperty("protocolVersion", PROTOCOL_VERSION);
@@ -72,6 +72,11 @@ public final class AcpClient implements AutoCloseable {
         var capabilities = new JsonObject();
         capabilities.add("fs", fs);
         capabilities.addProperty("terminal", false);
+        // Form elicitation: the agent sends ask_user questions as forms this client draws, and any
+        // question that a flat form cannot carry stays in the AI Client window.
+        var elicitation = new JsonObject();
+        elicitation.add("form", new JsonObject());
+        capabilities.add("elicitation", elicitation);
         params.add("clientCapabilities", capabilities);
         return connection.request("initialize", params).thenApply(JsonElement::getAsJsonObject);
     }
@@ -100,6 +105,26 @@ public final class AcpClient implements AutoCloseable {
         connection.notify("session/cancel", params);
     }
 
+    /** {@code session/set_mode}; the agent's answer carries no state, the caller keeps it. */
+    public CompletableFuture<JsonObject> setMode(String sessionId, String modeId) {
+        var params = new JsonObject();
+        params.addProperty("sessionId", sessionId);
+        params.addProperty("modeId", modeId);
+        return connection.request("session/set_mode", params).thenApply(JsonElement::getAsJsonObject);
+    }
+
+    /**
+     * {@code session/set_config_option}; the answer is the whole configuration again, so the caller takes
+     * the new values from it instead of guessing which one changed.
+     */
+    public CompletableFuture<JsonObject> setConfigOption(String sessionId, String configId, String value) {
+        var params = new JsonObject();
+        params.addProperty("sessionId", sessionId);
+        params.addProperty("configId", configId);
+        params.addProperty("value", value);
+        return connection.request("session/set_config_option", params).thenApply(JsonElement::getAsJsonObject);
+    }
+
     public boolean isAlive() {
         return process == null || process.isAlive();
     }
@@ -126,6 +151,9 @@ public final class AcpClient implements AutoCloseable {
     }
 
     private static CompletableFuture<JsonElement> handle(AcpListener listener, String method, JsonObject params) {
+        if ("elicitation/create".equals(method)) {
+            return listener.requestElicitation(string(params, "sessionId"), params).thenApply(result -> (JsonElement) result);
+        }
         if (!"session/request_permission".equals(method)) {
             return CompletableFuture.failedFuture(new JsonRpcError(JsonRpcError.METHOD_NOT_FOUND, "This client does not take " + method + "."));
         }

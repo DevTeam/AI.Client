@@ -90,6 +90,47 @@ body {
 
 .permission .buttons { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 
+.question {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font-size: var(--font-size-small);
+}
+
+.question .title { font-weight: 600; }
+.question.answered { border-color: var(--border); }
+.question .fields { margin-top: 6px; }
+
+.question .field { margin: 6px 0; }
+.question .field > label { display: block; color: var(--text-muted); }
+.question .description { color: var(--text-muted); margin-top: 2px; }
+
+.question input[type="text"],
+.question input:not([type]),
+.question input[type="number"],
+.question select,
+.question textarea {
+  width: 100%;
+  margin-top: 2px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.question .choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+
+.question .buttons { margin-top: 8px; display: flex; gap: 6px; }
+
 .failure {
   margin: 6px 0;
   padding: 8px 10px;
@@ -117,6 +158,36 @@ body {
 .failure .buttons { margin-top: 8px; display: flex; gap: 6px; }
 
 .note { color: var(--text-muted); border-style: dashed; }
+
+/* The session's settings: one labelled selector per setting, above the composer. */
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  font-size: var(--font-size-small);
+}
+
+.settings[hidden] { display: none; }
+
+.settings .setting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings .name { color: var(--text-muted); }
+
+.settings select {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
 
 #composer {
   border-top: 1px solid var(--border);

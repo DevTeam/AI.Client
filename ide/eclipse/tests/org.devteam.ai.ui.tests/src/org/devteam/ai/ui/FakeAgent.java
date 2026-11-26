@@ -30,24 +30,31 @@ final class FakeAgent implements AutoCloseable {
     private final PipedOutputStream toAgent = new PipedOutputStream();
     private final Writer writer = new OutputStreamWriter(new PipedOutputStream(fromAgent), StandardCharsets.UTF_8);
     private final BlockingQueue<JsonObject> sent = new LinkedBlockingQueue<>();
+    private final BlockingQueue<JsonObject> responses = new LinkedBlockingQueue<>();
     private final List<String> prompts = Collections.synchronizedList(new ArrayList<>());
     private final List<String> methods = Collections.synchronizedList(new ArrayList<>());
     private final BlockingQueue<String> cancellations = new LinkedBlockingQueue<>();
 
+    /** The result of {@code session/new}: what the agent offers besides the session id. */
+    volatile String sessionResult = "{\"sessionId\":\"s1\"}";
+    /** The result of {@code session/set_config_option}: the configuration after the change. */
+    volatile String configResult = "{\"configOptions\":[]}";
+    /** An error message for {@code session/set_mode} and {@code session/set_config_option}, or null. */
+    volatile String settingsError;
     /** The result of {@code session/prompt} unless a turn error is set. */
     volatile String promptResult = "{\"stopReason\":\"end_turn\"}";
     /** An error message for {@code session/prompt}, or null. */
     volatile String promptError;
     /** An error message for {@code initialize}, or null. */
     volatile String initializeError;
-    /** When true the agent closes its output instead of answering the turn: it "crashed". */
-    volatile boolean hangUpOnPrompt;
+    /** When true the agent closes its output instead of answering the turn: it "crashed". */    volatile boolean hangUpOnPrompt;
     /** When true the turn stays open until {@code session/cancel} arrives, which ends it as cancelled. */
     volatile boolean holdPrompt;
     /** Runs before the turn is answered, so a test can stream text or ask for permission first. */
     volatile Runnable beforePromptAnswer;
 
     private volatile JsonObject heldPrompt;
+    private final java.util.concurrent.atomic.AtomicLong nextId = new java.util.concurrent.atomic.AtomicLong(100);
 
     FakeAgent() throws IOException {
         var fromClient = new PipedInputStream(toAgent, 1 << 16);
@@ -77,9 +84,40 @@ final class FakeAgent implements AutoCloseable {
         return new ArrayList<>(prompts);
     }
 
+    /**
+     * Asks the client a question the way the agent does: an {@code elicitation/create} request whose
+     * answer is a response, not a request of its own.
+     */
+    void ask(String paramsJson) throws IOException {
+        var line = "{\"jsonrpc\":\"2.0\",\"id\":" + nextId.incrementAndGet() + ",\"method\":\"elicitation/create\",\"params\":"
+                + paramsJson + "}";
+        send(line);
+    }
+
+    /** The client's answer to the last question; fails the test after five seconds. */
+    JsonObject awaitResponse() throws InterruptedException {
+        var answer = responses.poll(5, TimeUnit.SECONDS);
+        if (answer == null) throw new AssertionError("The client never answered the question.");
+        return answer;
+    }
+
     /** The methods the client called, in order: {@code initialize}, {@code session/new}, ... */
     List<String> methods() {
         return new ArrayList<>(methods);
+    }
+
+    /** The last request the client sent with that method; fails the test after five seconds. */
+    JsonObject lastRequest(String method) throws InterruptedException {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            JsonObject found = null;
+            for (var message : sent) {
+                if (message.has("method") && method.equals(message.get("method").getAsString()) && message.has("id")) found = message;
+            }
+            if (found != null) return found;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("The client never sent " + method + ".");
     }
 
     /** The session id of the next {@code session/cancel}; fails the test after five seconds. */
@@ -111,7 +149,11 @@ final class FakeAgent implements AutoCloseable {
                 var message = JsonParser.parseString(line).getAsJsonObject();
                 sent.add(message);
                 var method = message.has("method") ? message.get("method").getAsString() : null;
-                if (method == null) continue;
+                if (method == null) {
+                    // An answer to a question this agent asked.
+                    responses.add(message);
+                    continue;
+                }
                 if (message.has("id")) {
                     answer(message, method);
                 } else if ("session/cancel".equals(method)) {
@@ -134,7 +176,15 @@ final class FakeAgent implements AutoCloseable {
                 }
                 break;
             case "session/new":
-                result(request, "{\"sessionId\":\"s1\"}");
+                result(request, sessionResult);
+                break;
+            case "session/set_mode":
+                if (settingsError != null) error(request, settingsError);
+                else result(request, "{}");
+                break;
+            case "session/set_config_option":
+                if (settingsError != null) error(request, settingsError);
+                else result(request, configResult);
                 break;
             case "session/prompt":
                 var content = request.getAsJsonObject("params").getAsJsonArray("prompt").get(0).getAsJsonObject();

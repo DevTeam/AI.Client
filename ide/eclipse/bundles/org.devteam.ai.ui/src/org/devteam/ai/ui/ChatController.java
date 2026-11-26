@@ -47,10 +47,13 @@ final class ChatController implements AcpListener {
     private final Supplier<List<String>> command;
     private final AgentStarter starter;
     private final Map<String, CompletableFuture<String>> permissions = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<JsonObject>> questions = new ConcurrentHashMap<>();
     private final Deque<String> agentOutput = new ArrayDeque<>();
     private AcpClient client;
     private String sessionId;
     private String sessionDirectory;
+    /** The settings the session offered, so a change can be sent without asking the agent for them again. */
+    private JsonObject sessionSettings;
     private String lastText;
     private String lastDirectory;
     private boolean busy;
@@ -113,19 +116,70 @@ final class ChatController implements AcpListener {
         if (pending != null) pending.complete(optionId);
     }
 
+    /**
+     * The person filled in a question card: {@code action} is {@code accept} with the form's content in
+     * {@code content}, or {@code decline} when they dismissed it and left the choice to the model.
+     */
+    void answerQuestion(String id, String action, JsonObject content) {
+        var pending = questions.remove(id);
+        if (pending == null) return;
+        var result = new JsonObject();
+        result.addProperty("action", content == null || "decline".equals(action) ? "decline" : "accept");
+        if (content != null && (action == null || !"decline".equals(action))) result.add("content", content);
+        pending.complete(result);
+    }
+
     /** The next message starts a new session; the agent keeps running. */
     synchronized void newChat() {
         if (busy) return;
         sessionId = null;
         sessionDirectory = null;
+        sessionSettings = null;
         lastText = null;
         lastDirectory = null;
         post(event("reset"));
     }
 
+    /**
+     * The person changed a setting of the session. {@code kind} is <em>mode</em> — the approval mode, which
+     * the protocol sends as {@code session/set_mode} — or <em>option</em>, a configuration option such as the
+     * model or the reasoning level. An agent that offers no such setting is one the person cannot change:
+     * this is a no-op then, not a failure.
+     */
+    void choose(String kind, String id, String value) {
+        if (kind == null || id == null || value == null) return;
+        AcpClient started;
+        String session;
+        synchronized (this) {
+            started = client;
+            session = sessionId;
+            if (started == null || session == null) return;
+        }
+        var change = "mode".equals(kind) ? started.setMode(session, value) : started.setConfigOption(session, id, value);
+        change.whenComplete((result, error) -> {
+            // A setting is small enough to wait for: its answer says whether the agent took it.
+            if (error != null) {
+                var cause = unwrap(error);
+                postFailure("settings", "The setting was not changed", friendly(causeMessage(cause)),
+                        "The agent refused it. The chat still uses what it had.", false, List.of(describe(cause)));
+                return;
+            }
+            synchronized (this) {
+                sessionSettings = result == null ? null : result.deepCopy();
+            }
+            post(event("settings").apply(e -> e.add("settings", sessionSettingsOrEmpty())));
+        });
+    }
+
+    /** The setting the session last described, or an empty object before one exists. */
+    private synchronized JsonObject sessionSettingsOrEmpty() {
+        return sessionSettings == null ? new JsonObject() : sessionSettings.deepCopy();
+    }
+
     synchronized void dispose() {
         permissions.values().forEach(pending -> pending.complete(null));
         permissions.clear();
+        declineQuestions();
         var ended = client;
         client = null;
         sessionId = null;
@@ -164,6 +218,27 @@ final class ChatController implements AcpListener {
     }
 
     @Override
+    public CompletableFuture<JsonObject> requestElicitation(String session, JsonObject request) {
+        var mode = request.has("mode") && request.get("mode").isJsonPrimitive() ? request.get("mode").getAsString() : null;
+        if (mode != null && !"form".equals(mode)) {
+            // Only forms were announced; anything else (a URL, a richer dialog) is declined at once
+            // instead of being drawn as an empty card.
+            var declined = new JsonObject();
+            declined.addProperty("action", "decline");
+            return CompletableFuture.completedFuture(declined);
+        }
+        var id = UUID.randomUUID().toString();
+        var answer = new CompletableFuture<JsonObject>();
+        questions.put(id, answer);
+        post(event("question").apply(e -> {
+            e.addProperty("id", id);
+            // The agent's own form: message, requestedSchema and anything else the page may want.
+            request.entrySet().forEach(field -> e.add(field.getKey(), field.getValue()));
+        }));
+        return answer;
+    }
+
+    @Override
     public void closed() {
         AcpClient ended;
         synchronized (this) {
@@ -174,11 +249,20 @@ final class ChatController implements AcpListener {
         }
         permissions.values().forEach(pending -> pending.complete(null));
         permissions.clear();
+        declineQuestions();
         if (ended != null) {
             // The turn in flight fails on its own and gets its own card; this line tells the person
             // what the next message will do, without taking the turn's place.
             post(event("status").apply(e -> e.addProperty("text", "The agent stopped. The next message starts it again.")));
         }
+    }
+
+    /** A question whose card can no longer be answered is declined, so the agent's turn does not wait forever. */
+    private void declineQuestions() {
+        var declined = new JsonObject();
+        declined.addProperty("action", "decline");
+        questions.values().forEach(pending -> pending.complete(declined));
+        questions.clear();
     }
 
     private void turn(String text, String directory) {
@@ -259,6 +343,7 @@ final class ChatController implements AcpListener {
                     synchronized (this) {
                         sessionId = result.get("sessionId").getAsString();
                         sessionDirectory = directory;
+                        sessionSettings = result.deepCopy();
                     }
                     post(event("session").apply(e -> {
                         e.addProperty("directory", directory);
@@ -274,6 +359,7 @@ final class ChatController implements AcpListener {
             client = null;
             sessionId = null;
             sessionDirectory = null;
+            sessionSettings = null;
         }
         used.close();
     }

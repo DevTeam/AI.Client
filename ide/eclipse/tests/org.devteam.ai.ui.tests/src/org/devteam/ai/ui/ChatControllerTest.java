@@ -37,6 +37,12 @@ class ChatControllerTest {
     private volatile boolean hangUpOnTurn;
     private volatile boolean holdTurn;
     private volatile Runnable beforeTurn;
+    /** The {@code session/new} result every agent the chat starts answers with. */
+    private volatile String sessionResult = "{\"sessionId\":\"s1\"}";
+    /** What {@code session/set_config_option} answers with, the configuration after the change. */
+    private volatile String configResult = "{\"configOptions\":[]}";
+    /** An error message for both setting requests, or null. */
+    private volatile String settingsError;
 
     @AfterEach
     void dispose() {
@@ -191,6 +197,160 @@ class ChatControllerTest {
         assertEquals("end_turn", page.await("turnEnd").get("stopReason").getAsString());
     }
 
+    @Test
+    void showsAQuestionAndSendsTheAnswerBack() throws Exception {
+        controller = controllerStartingAnAgent();
+        beforeTurn = () -> ask("{\"sessionId\":\"s1\",\"mode\":\"form\",\"message\":\"Which colour?\","
+                + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{"
+                + "\"q1\":{\"type\":\"string\",\"title\":\"Colour\",\"enum\":[\"Blue\",\"Red\"]}}}}");
+        holdTurn = true;
+
+        controller.send("Hello", directory());
+        var question = page.await("question");
+        assertEquals("Which colour?", question.get("message").getAsString());
+        assertTrue(question.getAsJsonObject("requestedSchema").getAsJsonObject("properties").has("q1"),
+                question.toString());
+        assertEquals("s1", question.get("sessionId").getAsString());
+
+        var content = new JsonObject();
+        content.addProperty("q1", "Red");
+        controller.answerQuestion(question.get("id").getAsString(), "accept", content);
+
+        var result = agent.awaitResponse().getAsJsonObject("result");
+        assertEquals("accept", result.get("action").getAsString());
+        assertEquals("Red", result.getAsJsonObject("content").get("q1").getAsString());
+    }
+
+    @Test
+    void aDismissedQuestionIsDeclinedAndNotAccepted() throws Exception {
+        controller = controllerStartingAnAgent();
+        beforeTurn = () -> ask("{\"sessionId\":\"s1\",\"mode\":\"form\",\"message\":\"Which colour?\","
+                + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{"
+                + "\"q1\":{\"type\":\"string\",\"enum\":[\"Blue\"]}}}}");
+        holdTurn = true;
+
+        controller.send("Hello", directory());
+        var question = page.await("question");
+        controller.answerQuestion(question.get("id").getAsString(), "decline", null);
+
+        var result = agent.awaitResponse().getAsJsonObject("result");
+        assertEquals("decline", result.get("action").getAsString());
+        assertFalse(result.has("content"), result.toString());
+    }
+
+    @Test
+    void anOpenQuestionIsDeclinedWhenTheViewGoesAway() throws Exception {
+        controller = controllerStartingAnAgent();
+        beforeTurn = () -> ask("{\"sessionId\":\"s1\",\"mode\":\"form\",\"message\":\"Which colour?\","
+                + "\"requestedSchema\":{\"type\":\"object\",\"properties\":{}}}");
+        holdTurn = true;
+
+        controller.send("Hello", directory());
+        page.await("question");
+
+        // Closing the view must not leave the agent's turn waiting for an answer nobody will give.
+        controller.dispose();
+        assertEquals("decline", agent.awaitResponse().getAsJsonObject("result").get("action").getAsString());
+    }
+
+    @Test
+    void aQuestionThatIsNotAFormIsDeclinedAndNotDrawn() throws Exception {
+        controller = controllerStartingAnAgent();
+        beforeTurn = () -> ask("{\"sessionId\":\"s1\",\"mode\":\"url\",\"message\":\"Sign in\","
+                + "\"url\":\"https://example.invalid\"}");
+        holdTurn = true;
+
+        controller.send("Hello", directory());
+
+        // The client announced forms only: a URL elicitation is declined at once, so the turn does not
+        // wait, and no empty card is drawn for something the page cannot show.
+        assertEquals("decline", agent.awaitResponse().getAsJsonObject("result").get("action").getAsString());
+        assertFalse(page.received("question"), "A question card was drawn for a request that is not a form.");
+    }
+
+    @Test
+    void changingTheModeSendsSetModeAndRedrawsTheSettings() throws Exception {
+        controller = controllerStartingAnAgent();
+        sessionResult = SESSION_WITH_SETTINGS;
+
+        controller.send("Hello", directory());
+        var session = page.await("session");
+        assertEquals("auto", session.getAsJsonObject("result").getAsJsonObject("modes").get("currentModeId").getAsString());
+
+        controller.choose("mode", "mode", "full-access");
+        assertEquals("session/set_mode", agent.methods().get(agent.methods().size() - 1));
+        var sent = agent.lastRequest("session/set_mode").getAsJsonObject("params");
+        assertEquals("full-access", sent.get("modeId").getAsString(), sent.toString());
+        assertEquals("s1", sent.get("sessionId").getAsString(), sent.toString());
+    }
+
+    @Test
+    void changingAnOptionTakesTheNewValuesFromTheAgentsAnswer() throws Exception {
+        controller = controllerStartingAnAgent();
+        sessionResult = SESSION_WITH_SETTINGS;
+        configResult = SESSION_WITH_SETTINGS.replace("\"currentValue\":\"auto\"", "\"currentValue\":\"ask\"")
+                .replace("\"currentValue\":\"default\"", "\"currentValue\":\"medium\"");
+
+        controller.send("Hello", directory());
+        page.await("session");
+
+        controller.choose("option", "reasoning", "medium");
+        var sent = agent.lastRequest("session/set_config_option").getAsJsonObject("params");
+        assertEquals("reasoning", sent.get("configId").getAsString(), sent.toString());
+        assertEquals("medium", sent.get("value").getAsString(), sent.toString());
+
+        // The page is told what the agent says the settings are now, not what was asked for.
+        var settings = page.awaitType("settings", "settings").getAsJsonObject("settings");
+        var options = settings.getAsJsonArray("configOptions");
+        var reasoning = options.get(2).getAsJsonObject();
+        assertEquals("medium", reasoning.get("currentValue").getAsString(), settings.toString());
+    }
+
+    @Test
+    void aSettingTheAgentRefusesIsACardAndNotASilentChange() throws Exception {
+        controller = controllerStartingAnAgent();
+        sessionResult = SESSION_WITH_SETTINGS;
+        settingsError = "'maximum' is not a reasoning level.";
+
+        controller.send("Hello", directory());
+        page.await("session");
+
+        controller.choose("option", "reasoning", "maximum");
+        var card = page.await("error");
+        assertEquals("settings", card.get("kind").getAsString());
+        assertTrue(card.get("text").getAsString().contains("not a reasoning level"), card.toString());
+        assertFalse(card.get("retry").getAsBoolean(), card.toString());
+    }
+
+    @Test
+    void aSettingBeforeTheSessionExistsChangesNothing() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        // No turn has started, so there is no session and no agent to send a setting to.
+        controller.choose("mode", "mode", "full-access");
+        assertEquals(0, starts, "A setting must not start the agent.");
+    }
+
+    /** A session that offers the three settings the Host sends: the mode, the model and the reasoning. */
+    private static final String SESSION_WITH_SETTINGS =
+            "{\"sessionId\":\"s1\",\"modes\":{\"currentModeId\":\"auto\",\"availableModes\":["
+            + "{\"id\":\"ask\",\"name\":\"Ask\"},{\"id\":\"auto\",\"name\":\"Auto\"},"
+            + "{\"id\":\"full-access\",\"name\":\"Full access\"}]},\"configOptions\":["
+            + "{\"id\":\"mode\",\"name\":\"Approval\",\"type\":\"select\",\"currentValue\":\"auto\","
+            + "\"options\":[{\"value\":\"ask\",\"name\":\"Ask\"},{\"value\":\"auto\",\"name\":\"Auto\"}]},"
+            + "{\"id\":\"model\",\"name\":\"Model\",\"type\":\"select\",\"currentValue\":\"default\","
+            + "\"options\":[{\"value\":\"default\",\"name\":\"Default (Local)\"}]},"
+            + "{\"id\":\"reasoning\",\"name\":\"Reasoning\",\"type\":\"select\",\"currentValue\":\"default\","
+            + "\"options\":[{\"value\":\"default\",\"name\":\"Default\"},{\"value\":\"medium\",\"name\":\"Medium\"}]}]}";
+
+    private void ask(String paramsJson) {
+        try {
+            agent.ask(paramsJson);
+        } catch (IOException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private ChatController controllerStartingAnAgent() {
         return new ChatController(page, () -> List.of("AI.Host.exe", "acp"),
                 (command, directory, listener, log) -> {
@@ -207,6 +367,9 @@ class ChatControllerTest {
         agent.hangUpOnPrompt = hangUpOnTurn;
         agent.holdPrompt = holdTurn;
         agent.beforePromptAnswer = beforeTurn;
+        agent.sessionResult = sessionResult;
+        agent.configResult = configResult;
+        agent.settingsError = settingsError;
         return AcpClient.connect(agent.toClient(), agent.fromClient(), listener, log);
     }
 
@@ -249,6 +412,21 @@ class ChatControllerTest {
                 if (type.equals(event.get("type").getAsString())) return event;
             }
             throw new AssertionError("No " + type + " event; the page saw " + events);
+        }
+
+        /** The first event of {@code type} that carries {@code field}; other events are passed over. */
+        JsonObject awaitType(String type, String field) {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                var event = next();
+                if (type.equals(event.get("type").getAsString()) && event.has(field)) return event;
+            }
+            throw new AssertionError("No " + type + " event with " + field + "; the page saw " + events);
+        }
+
+        /** Whether the page was told {@code type} in the events seen so far. */
+        boolean received(String type) {
+            return events.stream().anyMatch(event -> event.has("type") && type.equals(event.get("type").getAsString()));
         }
 
         /** Waits until the page is told the chat is free, or busy; fails after five seconds. */

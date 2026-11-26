@@ -17,6 +17,17 @@ public interface AcpListener {
      */
     CompletableFuture<String> requestPermission(String sessionId, JsonObject toolCall, List<PermissionOption> options);
 
+    /**
+     * An {@code elicitation/create} in form mode: the agent asks the person to fill in a small form.
+     * The future completes with the protocol's result — {@code action} {@code accept} with the filled
+     * {@code content}, or {@code decline} — and a client that draws no forms declines at once.
+     */
+    default CompletableFuture<JsonObject> requestElicitation(String sessionId, JsonObject request) {
+        var declined = new JsonObject();
+        declined.addProperty("action", "decline");
+        return CompletableFuture.completedFuture(declined);
+    }
+
     /** The agent process ended or closed its output. */
     default void closed() {
     }

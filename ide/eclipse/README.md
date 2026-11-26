@@ -12,6 +12,7 @@ An Eclipse plugin with a chat view that talks to an agent over the
 | `bundles/org.devteam.ai.acp` | The ACP client: JSON-RPC over the agent's standard streams, the agent process, permission requests. No Eclipse dependencies beyond Gson. |
 | `bundles/org.devteam.ai.ui` | The **AI Client** view, its page (`web/`), and the **AI Client** preference page. |
 | `tests/org.devteam.ai.acp.tests` | JUnit 5 tests of the ACP client against a fake agent on pipes. |
+| `tests/org.devteam.ai.ui.tests` | JUnit 5 tests of the view's controller against a fake agent on pipes. |
 | `features/org.devteam.ai.feature` | The feature that installs both bundles. |
 | `sites/org.devteam.ai.site` | The p2 update site. |
 
@@ -45,7 +46,9 @@ The page is plain HTML, CSS and JavaScript with no build step. The `eclipse-chat
 
 ## What this version does not do yet
 
-The view is the skeleton of increment 4 of the plan. It shows the answer as plain text, tool calls with
-their results, the plan and permission cards, and it can stop a turn and start a new chat. Markdown,
-diffs in the compare editor, context commands (selection, files), modes and options, form questions,
-JCEF in place of the SWT browser, and the Workmate MCP server come with the next increments.
+The view is the skeleton of increment 4 of the plan, with the question cards and the settings row of
+increment 5. It shows the answer as plain text, tool calls with their results, the plan, permission
+cards and `ask_user` forms, offers the session's approval mode, model and reasoning level as selectors,
+and it can stop a turn and start a new chat. Markdown, diffs in the compare editor, context commands
+(selection, files), JCEF in place of the SWT browser, and the Workmate MCP server come with the next
+increments.

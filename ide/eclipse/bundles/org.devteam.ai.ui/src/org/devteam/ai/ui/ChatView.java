@@ -17,6 +17,7 @@ import org.eclipse.ui.part.ViewPart;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 /**
  * The AI Client view: a page shipped in this bundle ({@code web/chat.html}) that draws the chat, and
@@ -57,6 +58,24 @@ public final class ChatView extends ViewPart {
             controller.retry();
             return null;
         });
+        new Function("aiClientAnswer", arguments -> {
+            var id = String.valueOf(arguments[0]);
+            var action = arguments[1] == null ? null : String.valueOf(arguments[1]);
+            JsonObject content = null;
+            if (arguments.length > 2 && arguments[2] != null) {
+                // The page sends the form's content as a JSON string, so no object crosses as script.
+                var json = String.valueOf(arguments[2]);
+                var parsed = JsonParser.parseString(json);
+                if (parsed.isJsonObject()) content = parsed.getAsJsonObject();
+            }
+            controller.answerQuestion(id, action, content);
+            return null;
+        });
+        new Function("aiClientChoose", arguments -> {
+            // A setting of the session: the approval mode, the model or the reasoning level.
+            controller.choose(argument(arguments, 0), argument(arguments, 1), argument(arguments, 2));
+            return null;
+        });
         browser.addProgressListener(new ProgressAdapter() {
             @Override
             public void completed(ProgressEvent event) {
@@ -90,6 +109,11 @@ public final class ChatView extends ViewPart {
     /** Text from an error goes into markup here, so it is escaped: it may quote any path or message. */
     private static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /** A value the page passed through its bridge; null for an argument that is absent or null. */
+    private static String argument(Object[] arguments, int index) {
+        return arguments.length > index && arguments[index] != null ? String.valueOf(arguments[index]) : null;
     }
 
     @Override

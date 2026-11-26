@@ -1187,3 +1187,45 @@ standard-error lines. The page was driven in headless Chrome through the same ev
 a light and in a dark theme: the card's parts, the retry callback, that a retried message is drawn
 once, that streamed text survives the card, that markup from the agent stays text, that a reset clears
 the cards and that the composer still sends afterwards.
+
+## 2026-11-26 — Questions in the chat view (ADR-016, increment 5)
+
+The ACP client now announces `clientCapabilities.elicitation.form` and routes `elicitation/create`
+to its listener, whose default declines at once so an agent never waits for a form nobody will draw.
+The Host sends `ask_user` as a flat form — one property per question, keyed by position (`q1`,
+`q1_other`, `q1_from`/`q1_to`) — so `ChatController` posts the request as a `question` event under a
+card of its own id, and `chat.js` builds one control per property from `requestedSchema` alone: a
+select for one choice, checkboxes for several (the list sits in `items.enum` there), number boxes
+with the schema's bounds, a text box, and an area for a path list. **Answer** sends `accept` with the
+agent's own keys and the option labels; **Let the agent decide** sends `decline` with no content,
+which the Host reads as "your choice". Empty fields are left out rather than sent as empty strings.
+The card answers once and then stops taking input; a card still open when the view closes or the
+connection drops is declined, so the turn does not hang on an answer that can never come. Text from
+the agent is never taken as markup, the card is styled from the page's tokens only, and Enter in a
+field answers a one-line question.
+
+Checks: `AcpElicitationTest` (2) reads the announced capability out of `initialize`, drives a form
+through the listener, and checks that a listener without forms declines; `ChatControllerTest` (12)
+adds a question shown and answered, a dismissed question declined, an open question declined on
+`dispose`, and a request that is not a form declined without a card. `mvn -f ide/eclipse/pom.xml
+clean verify` builds all seven modules and passes the 23 tests. The page was driven in headless
+Chrome, 34 checks in a light and in a dark theme, and the 25 checks of the failure cards still pass.
+Still not tried in a real Eclipse or 1C:EDT.
+
+## 2026-11-26 — The session's settings as selectors (ADR-016, increment 5)
+
+The approval mode, the model and the reasoning level are now changed from the view. The Host already
+answered `session/new` with `modes` and with three `configOptions` — `mode`, `model` and `reasoning` —
+and the page ignored both; it now draws one selector per setting in a row above the composer and
+hides the row when an agent offers none. The approval is drawn once: the agent repeats it as a
+configuration option, so the mode selector wins and the duplicate is skipped. A change of the mode
+goes as `session/set_mode`; every other setting goes as `session/set_config_option`, and the
+automatically redrawn selectors take their values from the agent's answer rather than from what was
+asked for, so a value the agent has to interpret — an effort it does not support — is shown as the
+agent understood it. A refused setting is a card of its own kind (`settings`), not a silent no-op;
+a setting chosen before a session exists changes nothing and does not start the agent.
+
+Checks: `ChatControllerTest` (16) covers the mode sent as a mode, an option whose new values come
+from the agent's answer, a refused setting as a card, and a setting before the session. The page was
+driven in headless Chrome, 22 checks in a light and in a dark theme, and the 34 checks of the question
+cards and the 25 of the failure cards still pass. Still not tried in a real Eclipse or 1C:EDT.

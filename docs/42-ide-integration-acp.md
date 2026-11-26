@@ -301,13 +301,21 @@ Each increment ends in something that can be tried.
 4. **Plugin skeleton.** Done. `ide/eclipse/` holds the Tycho build: `org.devteam.ai.acp` (JSON-RPC
    over the agent's streams, the agent process, permission requests), `org.devteam.ai.ui` (the chat
    view, its page, the preference page), `org.devteam.ai.acp.tests` (JUnit 5 against a fake agent on
-   pipes), the feature and the p2 site. `mvn -f ide/eclipse/pom.xml verify` builds all seven modules
-   and writes the update site; the 13 tests pass. The view shows text and tool calls and accepts
-   prompts, and every failure — a missing executable, a refused handshake, a failed turn, an agent
-   that goes away — is a card with its reason, what to do next, the folded details and a retry. Not
-   installed into a real Eclipse or EDT yet.
-5. **Plugin, complete.** Tool calls, diffs, permission and question cards, context commands, theme,
-   "Open in AI Client".
+   pipes), `org.devteam.ai.ui.tests` (JUnit 5 against a fake agent on pipes, driving the controller),
+   the feature and the p2 site. `mvn -f ide/eclipse/pom.xml verify` builds all seven modules and
+   writes the update site; the 23 tests pass. The view shows text and tool calls and accepts prompts,
+   and every failure — a missing executable, a refused handshake, a failed turn, an agent that goes
+   away — is a card with its reason, what to do next, the folded details and a retry. Not installed
+   into a real Eclipse or EDT yet.
+5. **Plugin, complete.** In progress: the ACP client announces `elicitation.form` and routes it, so an
+   `ask_user` question arrives as a card with one control per property of the agent's flat schema (a
+   select, checkboxes, number boxes, a range's two ends, a free-text box, an area for paths), an
+   **Answer** that sends the agent's own keys and a **Let the agent decide** that declines. The
+   session's settings are selectors above the composer, drawn from the `session/new` answer: the
+   approval mode (sent as `session/set_mode`), the model and the reasoning level (sent as
+   `session/set_config_option`, whose answer says what the settings are now), and a refused setting is
+   a card rather than a silent no-op. Still to do: Markdown, diffs in the compare editor, context
+   commands (selection, files, Project Explorer), theme, "Open in AI Client".
 6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
 7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),
    and [Implementation progress](11-implementation-progress.md).

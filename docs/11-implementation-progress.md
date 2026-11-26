@@ -1229,3 +1229,31 @@ Checks: `ChatControllerTest` (16) covers the mode sent as a mode, an option whos
 from the agent's answer, a refused setting as a card, and a setting before the session. The page was
 driven in headless Chrome, 22 checks in a light and in a dark theme, and the 34 checks of the question
 cards and the 25 of the failure cards still pass. Still not tried in a real Eclipse or 1C:EDT.
+
+## 2026-11-26 — Answers as Markdown (ADR-016, increment 5)
+
+An answer used to arrive in the view as its raw text, `**` and fence markers included. It is drawn as
+Markdown now: headings, paragraphs, fenced code, ordered and unordered lists, quotes, rules and
+tables, with inline code, bold, italic and links. The text of an answer is kept whole and the whole answer is drawn
+after each change, because a fenced block or a list is only right once the piece it was cut in has
+arrived; that drawing is coalesced on a short timer, since parsing the answer again for every piece
+would cost time quadratic in its length, and the last piece is drawn at `turnEnd`. Not
+`requestAnimationFrame`: it does not tick in a window that is not painted, and the tail of the answer
+would wait for something else to ask for a frame.
+
+The renderer builds DOM nodes and never markup, so an answer cannot become an element: HTML written by
+a model shows as its text, and a link is a styled span whose target is its tooltip rather than an
+anchor the page would follow. That is stricter than a sanitizer and needs no allowlist, because nothing
+the model writes reaches the parser. A `*` counts as emphasis only when text follows it and precedes
+its close, so `3 * 4` stays arithmetic; an unfinished fence is drawn as code to the end, which is what
+a streamed answer looks like for a moment.
+
+Checks: the page, its stylesheet and this script were assembled into one file and run in headless
+Chrome, so the page saw the events the controller posts: an answer streamed in pieces draws headings,
+the list, the fenced block, the rule and a table with its dashes' alignments, a model's
+`<img onerror=…>` stays text and executes nothing, `3 * 4` is not emphasis, a second answer is drawn
+mid-stream while the first stays whole, `reset` empties the feed, and the console reported no error.
+The computed colours were read back in a light theme, a dark one and a light theme with a brown
+accent: table heads and code take `--surface-raised`, quotes `--text-muted`, links `--accent`, and no
+rule outside the token block holds a colour. `mvn -f ide/eclipse/pom.xml clean verify` builds all
+seven modules; the 23 tests pass. Still not tried in a real Eclipse or 1C:EDT.

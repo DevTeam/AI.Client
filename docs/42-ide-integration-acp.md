@@ -227,6 +227,13 @@ commands, reasoning and the rest of the table are still to come.
 
 - A page shipped in `org.devteam.ai.ui`, made of plain HTML, CSS and JavaScript with no build step. It
   renders Markdown, tool calls with their status and diffs, plans, and permission and question cards.
+- **Markdown:** a streaming answer is kept as its source and drawn again as a block at a time —
+  headings, paragraphs, fenced code, lists, quotes, rules and tables, with inline code, bold, italic and
+  links.
+  It is built from DOM nodes and never from markup, so an answer cannot become an element: model HTML
+  shows as text, and a link shows its target in a tooltip instead of being followed, because the page
+  never reaches the network. The drawing waits for a moment of quiet, so an answer arriving in pieces
+  is not parsed again for every piece, and the last piece is drawn at `turnEnd`.
 - Java and the page exchange JSON messages through the browser bridge. The page never talks to the
   network.
 - The page takes the design tokens of [Styles and palette](33-styles-and-palette.md) (copied as one
@@ -314,7 +321,8 @@ Each increment ends in something that can be tried.
    session's settings are selectors above the composer, drawn from the `session/new` answer: the
    approval mode (sent as `session/set_mode`), the model and the reasoning level (sent as
    `session/set_config_option`, whose answer says what the settings are now), and a refused setting is
-   a card rather than a silent no-op. Still to do: Markdown, diffs in the compare editor, context
+   a card rather than a silent no-op. An answer is Markdown, drawn from DOM nodes rather than markup
+   and never followed out of the page. Still to do: diffs in the compare editor, context
    commands (selection, files, Project Explorer), theme, "Open in AI Client".
 6. **Workmate tools.** Discovery of the Workmate MCP server and its use in EDT.
 7. **Release.** The p2 update site, installation notes in [Public web and installers](26-public-web-and-installers.md),

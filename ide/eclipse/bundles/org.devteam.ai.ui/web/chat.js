@@ -11,6 +11,7 @@
   const status = document.getElementById("status");
   const settings = document.getElementById("settings");
   const messages = new Map();
+  const messageTexts = new Map();
   const tools = new Map();
   let plan = null;
   let busy = false;
@@ -41,16 +42,251 @@
       .join("\n\n");
   }
 
+  // --- Markdown -------------------------------------------------------------------------------
+  // An answer is Markdown, but it is written by a model: every part of it is set as text, built into
+  // DOM nodes here instead of as markup, so nothing it contains can become an element or run. A link
+  // shows its target without being followed: the page never reaches the network.
+
+  /** The inline spans of one line or block: code, bold, italic and links. */
+  function renderInline(text) {
+    const out = document.createDocumentFragment();
+    let pending = "";
+    let i = 0;
+    const flush = () => {
+      if (pending.length > 0) {
+        out.append(document.createTextNode(pending));
+        pending = "";
+      }
+    };
+    while (i < text.length) {
+      const char = text[i];
+      if (char === "`") {
+        const end = text.indexOf("`", i + 1);
+        if (end > i + 1) {
+          flush();
+          out.append(element("code", null, text.slice(i + 1, end)));
+          i = end + 1;
+          continue;
+        }
+      }
+      if (char === "*") {
+        // A marker only opens when the text follows at once and only closes before text: `3 * 4` and
+        // `* star *` are arithmetic and punctuation, not emphasis.
+        const marker = text.startsWith("**", i) ? "**" : "*";
+        const bodyStart = i + marker.length;
+        const end = text[bodyStart] !== " " ? text.indexOf(marker, bodyStart) : -1;
+        if (end > bodyStart && text[end - 1] !== " " && text[end + marker.length] !== marker[0]) {
+          flush();
+          const node = element(marker === "**" ? "strong" : "em");
+          node.append(renderInline(text.slice(bodyStart, end)));
+          out.append(node);
+          i = end + marker.length;
+          continue;
+        }
+      }
+      if (char === "[") {
+        const label = text.indexOf("](", i);
+        const end = label > i ? text.indexOf(")", label + 2) : -1;
+        if (label > i && end > label) {
+          flush();
+          const link = element("span", "link", text.slice(i + 1, label));
+          link.title = text.slice(label + 2, end);
+          out.append(link);
+          i = end + 1;
+          continue;
+        }
+      }
+      pending += char;
+      i++;
+    }
+    flush();
+    return out;
+  }
+
+  /**
+   * The blocks of an answer: fenced code, headings, lists, quotes, rules and paragraphs. An unfinished
+   * fence is rendered as code to the end, which is what a streamed answer looks like for a moment.
+   */
+  function renderMarkdown(text) {
+    const root = document.createDocumentFragment();
+    const lines = String(text).split("\n");
+    let paragraph = [];
+    let i = 0;
+    const flushParagraph = () => {
+      if (paragraph.length === 0) return;
+      const node = element("p");
+      node.append(renderInline(paragraph.join("\n")));
+      root.append(node);
+      paragraph = [];
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const fence = /^\s*```\s*(\S*)\s*$/.exec(line);
+      if (fence) {
+        flushParagraph();
+        const body = [];
+        i++;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+          body.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++;
+        const pre = element("pre");
+        pre.append(element("code", null, body.join("\n")));
+        root.append(pre);
+        continue;
+      }
+
+      if (/^\s*$/.test(line)) {
+        flushParagraph();
+        i++;
+        continue;
+      }
+
+      const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+      if (heading) {
+        flushParagraph();
+        const node = element("h" + Math.min(heading[1].length, 4));
+        node.append(renderInline(heading[2]));
+        root.append(node);
+        i++;
+        continue;
+      }
+
+      // A table is a row of cells, the row of dashes under it that says so, and the rows below.
+      const tableHead = /^\s{0,3}\|(.+)\|\s*$/.exec(line);
+      const tableRule = i + 1 < lines.length ? /^\s{0,3}\|?[\s:-]*-[\s:|-]*\|?\s*$/.exec(lines[i + 1]) : null;
+      if (tableHead && tableRule && lines[i + 1].includes("-")) {
+        flushParagraph();
+        const cells = row => {
+          const inner = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+          return inner.split("|").map(cell => cell.trim());
+        };
+        // The dashes say where each column asks to be lined up; the text itself stays the model's.
+        const alignments = cells(lines[i + 1]).map(cell => {
+          const left = cell.startsWith(":");
+          const right = cell.endsWith(":");
+          return left && right ? "center" : right ? "right" : left ? "left" : "";
+        });
+        const table = element("table");
+        const thead = element("thead");
+        const headRow = element("tr");
+        cells(line).forEach((cell, column) => {
+          const node = element("th", alignments[column] ? "align-" + alignments[column] : null);
+          node.append(renderInline(cell));
+          headRow.append(node);
+        });
+        thead.append(headRow);
+        table.append(thead);
+        i += 2;
+        const body = element("tbody");
+        while (i < lines.length && /^\s{0,3}\|.*\|\s*$/.test(lines[i])) {
+          const row = element("tr");
+          cells(lines[i]).forEach((cell, column) => {
+            // The first column is the row's name, so it stays at the start whatever the dashes say.
+            const alignment = column > 0 ? alignments[column] : "";
+            const node = element("td", alignment ? "align-" + alignment : null);
+            node.append(renderInline(cell));
+            row.append(node);
+          });
+          body.append(row);
+          i++;
+        }
+        table.append(body);
+        root.append(table);
+        continue;
+      }
+
+      if (/^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/.test(line)) {
+        flushParagraph();
+        root.append(element("hr"));
+        i++;
+        continue;
+      }
+
+      if (/^\s{0,3}>\s?/.test(line)) {
+        flushParagraph();
+        const body = [];
+        while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) {
+          body.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+          i++;
+        }
+        const quote = element("blockquote");
+        quote.append(renderInline(body.join(" ")));
+        root.append(quote);
+        continue;
+      }
+
+      const bullet = /^\s{0,4}[-*+]\s+(.*)$/.exec(line);
+      const numbered = /^\s{0,4}(\d{1,3})[.)]\s+(.*)$/.exec(line);
+      if (bullet || numbered) {
+        flushParagraph();
+        const ordered = numbered !== null;
+        const list = element(ordered ? "ol" : "ul");
+        const start = ordered ? Number(numbered[1]) : 0;
+        if (ordered && start !== 1) list.start = start;
+        while (i < lines.length) {
+          const item = ordered ? /^\s{0,4}(\d{1,3})[.)]\s+(.*)$/.exec(lines[i]) : /^\s{0,4}[-*+]\s+(.*)$/.exec(lines[i]);
+          if (!item) break;
+          // A line indented under an item belongs to it: it is the same text, on its own line.
+          const parts = [ordered ? item[2] : item[1]];
+          i++;
+          while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s{0,4}([-*+]|\d{1,3}[.)])\s+/.test(lines[i])) {
+            parts.push(lines[i].trim());
+            i++;
+          }
+          const entry = element("li");
+          entry.append(renderInline(parts.join(" ")));
+          list.append(entry);
+        }
+        root.append(list);
+        continue;
+      }
+
+      paragraph.push(line.replace(/^\s+/, ""));
+      i++;
+    }
+    flushParagraph();
+    return root;
+  }
+
+  // A drawn answer is kept whole so the next piece can be added to it, and the drawing waits for a
+  // moment of quiet: an answer arrives in pieces, a fenced block or a list is only right once the piece
+  // it was cut in has come, and drawing every piece again would cost time quadratic in the answer.
+  const pendingText = new Set();
+  let redrawScheduled = false;
+
+  function redraw() {
+    redrawScheduled = false;
+    for (const id of pendingText) {
+      const node = messages.get(id);
+      if (node) node.replaceChildren(renderMarkdown(messageTexts.get(id) || ""));
+    }
+    pendingText.clear();
+    log.scrollTop = log.scrollHeight;
+  }
+
   function agentText(update) {
     const id = update.messageId || "agent";
-    let node = messages.get(id);
-    if (!node) {
-      node = element("div", "message agent", "");
-      messages.set(id, node);
-      append(node);
+    if (!messages.has(id)) {
+      messages.set(id, element("div", "message agent"));
+      messageTexts.set(id, "");
+      append(messages.get(id));
     }
-    node.textContent += update.content && update.content.text ? update.content.text : "";
-    log.scrollTop = log.scrollHeight;
+    messageTexts.set(id, (messageTexts.get(id) || "") + (update.content && update.content.text ? update.content.text : ""));
+    pendingText.add(id);
+    if (!redrawScheduled) {
+      redrawScheduled = true;
+      // Not requestAnimationFrame: it does not tick while the page is not being painted, and the
+      // answer would then stay undrawn until something else asked for a frame.
+      setTimeout(redraw, 16);
+    }
+  }
+
+  /** Draws what is still waiting, before a turn ends or the page is cleared. */
+  function flushText() {
+    if (redrawScheduled) redraw();
   }
 
   function toolCall(update) {
@@ -324,6 +560,8 @@
         setBusy(event.value === true);
         break;
       case "turnEnd":
+        // The last piece of the answer is drawn now rather than a moment later: the turn is over.
+        flushText();
         if (event.stopReason === "cancelled") note("Stopped.");
         break;
       case "status":
@@ -349,11 +587,15 @@
       case "reset":
         log.replaceChildren();
         messages.clear();
+        messageTexts.clear();
+        pendingText.clear();
+        redrawScheduled = false;
         tools.clear();
         plan = null;
         failures = [];
         drawSettings(null);
-        break;    }
+        break;
+    }
   }
 
   /**

@@ -56,6 +56,11 @@ final class ChatController implements AcpListener {
     private JsonObject sessionSettings;
     private String lastText;
     private String lastDirectory;
+    /** The context items the last message carried, so a retry sends the same files and selections again. */
+    private List<JsonObject> lastContext = List.of();
+    /** Where the session's chat can be opened in full: the Host's address and the project the agent named. */
+    private String hostAddress;
+    private String projectId;
     private boolean busy;
     /** Set when the person stops the turn before the session is open; the cancel is sent once it is. */
     private boolean stopRequested;
@@ -76,15 +81,24 @@ final class ChatController implements AcpListener {
 
     /** Sends a message in a session for {@code directory}, starting the agent and the session when needed. */
     synchronized void send(String text, String directory) {
-        if (busy || text == null || text.isBlank()) return;
-        turn(text, directory);
+        send(text, directory, List.of());
+    }
+
+    /**
+     * Sends a message with the context the person added to it: files, directories and selections, as the
+     * items {@link ChatContext} offers. The text may be empty then — a selection alone is a message.
+     */
+    synchronized void send(String text, String directory, List<JsonObject> context) {
+        var items = context == null ? List.<JsonObject>of() : List.copyOf(context);
+        if (busy || (text == null || text.isBlank()) && items.isEmpty()) return;
+        turn(text == null ? "" : text, directory, items);
     }
 
     /** Sends the message of the failed turn again; the page drops the cards of that attempt. */
     synchronized void retry() {
         if (busy || lastText == null) return;
         post(event("retry"));
-        turn(lastText, lastDirectory);
+        turn(lastText, lastDirectory, lastContext);
     }
 
     void cancel() {
@@ -135,8 +149,11 @@ final class ChatController implements AcpListener {
         sessionId = null;
         sessionDirectory = null;
         sessionSettings = null;
+        hostAddress = null;
+        projectId = null;
         lastText = null;
         lastDirectory = null;
+        lastContext = List.of();
         post(event("reset"));
     }
 
@@ -184,8 +201,11 @@ final class ChatController implements AcpListener {
         client = null;
         sessionId = null;
         sessionDirectory = null;
+        hostAddress = null;
+        projectId = null;
         lastText = null;
         lastDirectory = null;
+        lastContext = List.of();
         // The client is dropped first, so closed() does not report this close as the agent's failure.
         if (ended != null) ended.close();
     }
@@ -265,15 +285,22 @@ final class ChatController implements AcpListener {
         questions.clear();
     }
 
-    private void turn(String text, String directory) {
+    private void turn(String text, String directory, List<JsonObject> context) {
         lastText = text;
         lastDirectory = directory;
+        lastContext = context;
         stopRequested = false;
         busy = true;
-        post(event("user").apply(e -> e.addProperty("text", text)));
+        post(event("user").apply(e -> {
+            e.addProperty("text", text);
+            // The items the message carries, so the page shows what was sent with it rather than only the text.
+            var items = new JsonArray();
+            context.forEach(items::add);
+            e.add("context", items);
+        }));
         post(event("busy").apply(e -> e.addProperty("value", true)));
         session(directory)
-                .thenCompose(session -> prompt(session, text))
+                .thenCompose(session -> prompt(session, text, context))
                 .whenComplete((stopReason, error) -> {
                     // The message is no longer in flight when the page hears about the failure, so the
                     // retry button it draws is already usable.
@@ -286,7 +313,7 @@ final class ChatController implements AcpListener {
                 });
     }
 
-    private CompletableFuture<String> prompt(String session, String text) {
+    private CompletableFuture<String> prompt(String session, String text, List<JsonObject> context) {
         AcpClient started;
         boolean stop;
         synchronized (this) {
@@ -297,7 +324,11 @@ final class ChatController implements AcpListener {
             return CompletableFuture.failedFuture(new IOException("The agent closed the connection."));
         }
         var content = new JsonArray();
-        content.add(AcpClient.text(text));
+        if (!text.isBlank()) content.add(AcpClient.text(text));
+        for (var item : context) {
+            var block = ChatContext.block(item);
+            if (block != null) content.add(block);
+        }
         var answer = started.prompt(session, content);
         if (stop) {
             // Stop was pressed while the session was opening: the turn is cancelled as soon as it exists.
@@ -344,13 +375,39 @@ final class ChatController implements AcpListener {
                         sessionId = result.get("sessionId").getAsString();
                         sessionDirectory = directory;
                         sessionSettings = result.deepCopy();
+                        // The agent's own additions: where this chat can be opened in full. A client that
+                        // does not send them is one without the action, not a failure.
+                        hostAddress = text(result, "hostAddress");
+                        projectId = text(result, "projectId");
                     }
                     post(event("session").apply(e -> {
                         e.addProperty("directory", directory);
                         e.add("result", result);
+                        // Left out rather than sent as null: the page hides the action when there is no page.
+                        if (openUrl() != null) e.addProperty("openUrl", openUrl());
                     }));
                     return sessionId;
                 });
+    }
+
+    /**
+     * Where the chat of this session is in AI Client's own window: the Web app of the Host it belongs to,
+     * at the project and chat. Null until a session exists, or for an agent that does not say where its
+     * Host is — the action is disabled then rather than opening a wrong page.
+     */
+    synchronized String openUrl() {
+        if (hostAddress == null || sessionId == null) return null;
+        var base = hostAddress.endsWith("/") ? hostAddress : hostAddress + "/";
+        // The chat always comes; the project only when the agent named one, which it does less often for a
+        // session loaded from another client. Each value is escaped, because an agent's answer is its own.
+        var query = projectId == null
+                ? "?chat=" + encode(sessionId)
+                : "?project=" + encode(projectId) + "&chat=" + encode(sessionId);
+        return base + query;
+    }
+
+    private static String encode(String value) {
+        return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private void discard(AcpClient used) {
@@ -360,6 +417,8 @@ final class ChatController implements AcpListener {
             sessionId = null;
             sessionDirectory = null;
             sessionSettings = null;
+            hostAddress = null;
+            projectId = null;
         }
         used.close();
     }
@@ -482,6 +541,13 @@ final class ChatController implements AcpListener {
 
     private static Throwable unwrap(Throwable error) {
         return error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+    }
+
+    /** A string field of a JSON object, or null when it is absent or not a string. */
+    private static String text(JsonObject object, String property) {
+        return object != null && object.has(property) && object.get(property).isJsonPrimitive()
+                ? object.get(property).getAsString()
+                : null;
     }
 
     private static String causeMessage(Throwable error) {

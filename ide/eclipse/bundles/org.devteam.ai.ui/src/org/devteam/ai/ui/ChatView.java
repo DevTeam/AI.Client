@@ -11,12 +11,16 @@ import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.browser.BrowserFunction;
 import org.eclipse.swt.browser.ProgressAdapter;
 import org.eclipse.swt.browser.ProgressEvent;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.IWorkbenchWindow;
+import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.part.ViewPart;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -29,10 +33,15 @@ public final class ChatView extends ViewPart {
 
     private static final Gson GSON = new Gson();
 
+    /** The view's id, as {@code plugin.xml} declares it. */
+    static final String VIEW_ID = "org.devteam.ai.ui.chatView";
+
     private Browser browser;
     private ChatController controller;
     private final List<JsonObject> waiting = new ArrayList<>();
     private boolean loaded;
+    /** The theme the page was last told about, so the same one is not sent again on every restyle. */
+    private String theme;
 
     @Override
     public void createPartControl(Composite parent) {
@@ -40,7 +49,8 @@ public final class ChatView extends ViewPart {
         browser = new Browser(parent, Platform.isWindows() ? SWT.EDGE : SWT.NONE);
         controller = new ChatController(this::post, AgentPreferences::command);
         new Function("aiClientSend", arguments -> {
-            controller.send(String.valueOf(arguments[0]), WorkspaceLocation.current(getSite().getWorkbenchWindow()));
+            controller.send(String.valueOf(arguments[0]), WorkspaceLocation.current(getSite().getWorkbenchWindow()),
+                    context(arguments));
             return null;
         });
         new Function("aiClientCancel", arguments -> {
@@ -88,6 +98,16 @@ public final class ChatView extends ViewPart {
             WorkspaceFiles.compare(page(), argument(arguments, 0), argument(arguments, 1));
             return null;
         });
+        new Function("aiClientOpenInClient", arguments -> {
+            // The chat in AI Client's own window, for what the view does not offer: history, branches,
+            // reviews and widgets. The controller says where, and is null before a session exists.
+            WorkspaceFiles.openInBrowser(controller.openUrl());
+            return null;
+        });
+        // The workbench restyles a widget when the theme changes, and the colour the view stands on is
+        // what the page must match. Reading the colour rather than the theme's name follows whatever
+        // theme is in force, including another product's; the skin event is how Eclipse reports it.
+        browser.addListener(SWT.Skin, event -> syncTheme());
         browser.addProgressListener(new ProgressAdapter() {
             @Override
             public void completed(ProgressEvent event) {
@@ -98,11 +118,40 @@ public final class ChatView extends ViewPart {
         });
         try {
             var page = FileLocator.toFileURL(Activator.getDefault().getBundle().getEntry("web/chat.html"));
-            browser.setUrl(page.toString());
+            // The theme goes with the address, so the first drawing already has the right colours: a
+            // dark workbench never shows the page light for a moment.
+            theme = ChatTheme.of(background());
+            browser.setUrl(page + (page.getQuery() == null ? "?" : "&") + "theme=" + theme);
         } catch (IOException error) {
             Activator.log(IStatus.ERROR, "The chat page could not be loaded.", error);
             showPageFailure(error);
         }
+    }
+
+    /**
+     * The colour the page stands on: the view's own container, which a theme paints, or the workbench's
+     * window background when nothing painted it.
+     */
+    private RGB background() {
+        var composite = browser.getParent();
+        if (composite != null && !composite.isDisposed() && composite.getBackground() != null) {
+            // A container that was never given a colour inherits one, so this answers for both.
+            return composite.getBackground().getRGB();
+        }
+        return browser.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
+    }
+
+    /** Brings the page to the theme of the workbench; an unchanged theme sends nothing. */
+    private void syncTheme() {
+        if (browser == null || browser.isDisposed()) return;
+        var decided = ChatTheme.of(background());
+        if (decided.equals(theme)) return;
+        theme = decided;
+        if (!loaded) return;
+        var event = new JsonObject();
+        event.addProperty("type", "theme");
+        event.addProperty("value", decided);
+        post(event);
     }
 
     /**
@@ -128,9 +177,57 @@ public final class ChatView extends ViewPart {
         return arguments.length > index && arguments[index] != null ? String.valueOf(arguments[index]) : null;
     }
 
+    /**
+     * The context items of a message: the page sends them as a JSON array string, so nothing crosses as
+     * script and the items are the ones it drew.
+     */
+    private static List<JsonObject> context(Object[] arguments) {
+        var json = argument(arguments, 1);
+        if (json == null || json.isBlank()) return List.of();
+        var parsed = JsonParser.parseString(json);
+        if (!parsed.isJsonArray()) return List.of();
+        var items = new ArrayList<JsonObject>();
+        for (var item : parsed.getAsJsonArray()) {
+            if (item != null && item.isJsonObject()) items.add(item.getAsJsonObject());
+        }
+        return items;
+    }
+
     /** The page of this view, for the editors and comparisons a link opens. */
     private IWorkbenchPage page() {
         return getSite() == null ? null : getSite().getWorkbenchWindow().getActivePage();
+    }
+
+    /**
+     * Opens the view of a window, or brings the open one forward, so what a command added is where the
+     * person is about to type. Null when the view cannot be opened: the workspace is closing, or the
+     * workbench has no page for it.
+     */
+    static ChatView open(IWorkbenchWindow window) {
+        var page = window == null ? null : window.getActivePage();
+        if (page == null) return null;
+        try {
+            var view = (ChatView) page.showView(VIEW_ID);
+            page.activate(view);
+            return view;
+        } catch (PartInitException | ClassCastException error) {
+            Activator.log(IStatus.ERROR, "The AI Client view could not be opened.", error);
+            return null;
+        }
+    }
+
+    /** The items a command added to the next message; the page shows them above the composer. */
+    void addContext(List<JsonObject> items) {
+        if (items == null || items.isEmpty()) return;
+        var event = new JsonObject();
+        event.addProperty("type", "context");
+        var list = new JsonArray();
+        items.forEach(list::add);
+        event.add("items", list);
+        post(event);
+        // A page that has not loaded yet holds the event until it has, so nothing is lost; a page that
+        // has takes the typing area, which is where the message is written.
+        if (browser != null && !browser.isDisposed()) browser.setFocus();
     }
 
     @Override

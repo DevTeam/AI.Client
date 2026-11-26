@@ -9,9 +9,11 @@
   <main id="log" aria-live="polite"></main>
   <div id="settings" class="settings" hidden></div>
   <form id="composer">
+    <div id="context" class="context" hidden></div>
     <textarea id="input" rows="3" placeholder="Ask AI Client. Enter sends, Shift+Enter starts a new line."></textarea>
     <div class="actions">
       <span id="status" class="status"></span>
+      <button id="openInClient" type="button" hidden>Open in AI Client</button>
       <button id="newChat" type="button">New chat</button>
       <button id="stop" type="button" hidden>Stop</button>
       <button id="send" type="submit" class="primary">Send</button>

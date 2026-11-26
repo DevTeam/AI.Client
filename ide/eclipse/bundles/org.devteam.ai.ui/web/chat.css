@@ -1,5 +1,10 @@
-/* Tokens first, components only through them; the same discipline as AI.Web's app.css. */
+/* Tokens first, components only through them; the same discipline as AI.Web's app.css.
+   The light set is the default, and `data-theme="dark"` on the root is the dark one: the view is
+   told which theme the workbench is in, so the page follows Eclipse rather than the operating
+   system. Without the attribute — the page opened in a browser of its own — chat.js takes the
+   system's preference and sets it. */
 :root {
+  color-scheme: light;
   --surface: #ffffff;
   --surface-raised: #f4f5f7;
   --text: #1f2328;
@@ -16,18 +21,17 @@
   --font-size-small: 12px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #1e1f22;
-    --surface-raised: #2b2d30;
-    --text: #dfe1e5;
-    --text-muted: #9aa0a6;
-    --border: #3c3f41;
-    --accent: #3d8bfd;
-    --accent-text: #ffffff;
-    --success-text: #57ab5a;
-    --danger-text: #f47067;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1e1f22;
+  --surface-raised: #2b2d30;
+  --text: #dfe1e5;
+  --text-muted: #9aa0a6;
+  --border: #3c3f41;
+  --accent: #3d8bfd;
+  --accent-text: #ffffff;
+  --success-text: #57ab5a;
+  --danger-text: #f47067;
 }
 
 * { box-sizing: border-box; }
@@ -272,6 +276,48 @@ body {
   border-top: 1px solid var(--border);
   padding: 8px 10px;
 }
+
+/* The files and selections of the next message: a chip each, with a way to take it back. */
+.context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.context[hidden] { display: none; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 4px 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.context .chip-name { min-width: 0; }
+
+.context .chip-remove {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.context .chip-remove:hover { color: var(--text); }
+
+/* The items a sent message carried, under its text. */
+.message.user .context.sent { margin-top: 4px; }
+.message.user .context.sent .chip { padding-right: 6px; }
 
 #input {
   width: 100%;

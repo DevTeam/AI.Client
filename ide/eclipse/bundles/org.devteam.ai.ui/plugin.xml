@@ -19,4 +19,57 @@
    <extension point="org.eclipse.core.runtime.preferences">
       <initializer class="org.devteam.ai.ui.AgentPreferences"/>
    </extension>
+   <!-- What a command adds goes to the next message, so a command opens the view and leaves the
+        message to the person: nothing is sent behind their back. -->
+   <extension point="org.eclipse.ui.commands">
+      <category id="org.devteam.ai.ui.commands" name="AI Client"/>
+      <command
+            id="org.devteam.ai.ui.addSelection"
+            categoryId="org.devteam.ai.ui.commands"
+            name="Add Selection to AI Client"/>
+      <command
+            id="org.devteam.ai.ui.addFile"
+            categoryId="org.devteam.ai.ui.commands"
+            name="Add File to AI Client"/>
+      <command
+            id="org.devteam.ai.ui.addResources"
+            categoryId="org.devteam.ai.ui.commands"
+            name="Add to AI Client"/>
+   </extension>
+   <extension point="org.eclipse.ui.handlers">
+      <handler commandId="org.devteam.ai.ui.addSelection" class="org.devteam.ai.ui.AddContextHandler"/>
+      <handler commandId="org.devteam.ai.ui.addFile" class="org.devteam.ai.ui.AddContextHandler"/>
+      <handler commandId="org.devteam.ai.ui.addResources" class="org.devteam.ai.ui.AddContextHandler"/>
+   </extension>
+   <extension point="org.eclipse.ui.menus">
+      <!-- The editor's context menu and its own menu bar: the two ways a person works in a file. -->
+      <menuContribution locationURI="popup:#TextEditorContext?after=additions">
+         <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to AI Client">
+            <visibleWhen checkEnabled="false">
+               <with variable="selection">
+                  <iterate ifEmpty="false">
+                     <instanceof value="org.eclipse.jface.text.ITextSelection"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command commandId="org.devteam.ai.ui.addFile" label="Add File to AI Client"/>
+      </menuContribution>
+      <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
+         <menu id="org.devteam.ai.ui.menu" label="AI Client">
+            <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to AI Client"/>
+            <command commandId="org.devteam.ai.ui.addFile" label="Add File to AI Client"/>
+         </menu>
+      </menuContribution>
+      <!-- The Project Explorer: a file, a folder or several of them, added in one go. -->
+      <menuContribution locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">
+         <command commandId="org.devteam.ai.ui.addResources" label="Add to AI Client">
+            <visibleWhen checkEnabled="false">
+               <with variable="selection">
+                  <count value="+"/>
+               </with>
+            </visibleWhen>
+         </command>
+      </menuContribution>
+   </extension>
 </plugin>

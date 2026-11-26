@@ -10,12 +10,37 @@
   const stop = document.getElementById("stop");
   const status = document.getElementById("status");
   const settings = document.getElementById("settings");
+  const contextRow = document.getElementById("context");
+  const openInClient = document.getElementById("openInClient");
   const messages = new Map();
   const messageTexts = new Map();
   const tools = new Map();
   let plan = null;
   let busy = false;
   let failures = [];
+  // What the person added to the next message: files, directories and selections, as Java sent them.
+  // Each has an id the view gave it, so the page never has to tell two items apart by their text.
+  let context = [];
+
+  // --- Theme ----------------------------------------------------------------------------------
+  // The view says which theme the workbench is in before the page is loaded and again whenever the
+  // Eclipse theme changes, so the chat follows the IDE rather than the operating system. Opened on
+  // its own — in a browser, while the page is being worked on — nothing says, so the system's own
+  // preference is the answer, and a change of it is followed live.
+  function applyTheme(theme) {
+    if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+  }
+
+  function preferredTheme() {
+    const asked = new URL(location.href).searchParams.get("theme");
+    if (asked === "dark" || asked === "light") return asked;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  applyTheme(preferredTheme());
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+    if (!document.documentElement.dataset.themeSet) applyTheme(preferredTheme());
+  });
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -602,7 +627,7 @@
     switch (event.type) {
       case "user":
         plan = null;
-        append(element("div", "message user", event.text));
+        showUserMessage(event.text, event.context);
         break;
       case "update":
         update(event.update || {});
@@ -627,12 +652,23 @@
       case "session":
         note("New chat in " + event.directory);
         drawSettings(event.result);
+        // Where the chat is in AI Client's own window; an agent that does not say leaves the action out.
+        openInClient.hidden = !event.openUrl;
         break;
       case "error":
         failure(event);
         break;
       case "settings":
         drawSettings(event.settings);
+        break;
+      case "context":
+        // The view added a file, a directory or a selection to the next message.
+        setContext(event.items);
+        break;
+      case "theme":
+        // Set by the view, so a later change of the system's preference leaves it alone.
+        document.documentElement.dataset.themeSet = "true";
+        applyTheme(event.value);
         break;
       case "retry":
         // The message is sent again: its bubble is drawn once more with the new turn, and the
@@ -650,6 +686,8 @@
         tools.clear();
         plan = null;
         failures = [];
+        setContext([]);
+        openInClient.hidden = true;
         drawSettings(null);
         break;
     }
@@ -717,11 +755,56 @@
     settings.hidden = false;
   }
 
+  // --- Context ---------------------------------------------------------------------------------
+  // What the person added to the message from the editor or the Project Explorer: the view sends an
+  // item for each, and the row above the composer shows them as chips that can be taken back. The
+  // item is Java's object as it came, so what the page shows is what the message will carry.
+  function setContext(items) {
+    context = items || [];
+    contextRow.replaceChildren();
+    for (const [index, item] of context.entries()) {
+      const chip = element("span", "chip");
+      chip.append(element("span", "chip-name", chipText(item)));
+      chip.title = item.path || item.name || "";
+      const remove = element("button", "chip-remove", "\u00d7");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove " + chipText(item));
+      remove.addEventListener("click", () => setContext(context.filter((_, at) => at !== index)));
+      chip.append(remove);
+      contextRow.append(chip);
+    }
+    contextRow.hidden = context.length === 0;
+  }
+
+  /** A chip says what was added and where in it: the file with its line, or the selection's range. */
+  function chipText(item) {
+    const name = item.name || item.path || "Item";
+    if (item.kind === "selection") return name + (item.line ? ":" + item.line : "") + " (selection)";
+    if (!item.line) return name;
+    return name + ":" + item.line + (item.endLine && item.endLine !== item.line ? "-" + item.endLine : "");
+  }
+
+  /** The bubble of a message the person sent, with what it carried besides its text. */
+  function showUserMessage(text, items) {
+    const bubble = element("div", "message user");
+    if (text) bubble.append(element("div", "text", text));
+    if (items && items.length > 0) {
+      const row = element("div", "context sent");
+      for (const item of items) row.append(element("span", "chip", chipText(item)));
+      bubble.append(row);
+    }
+    append(bubble);
+  }
+
   function submit() {
     const text = input.value;
-    if (busy || text.trim().length === 0) return;
+    // A selection or a file on its own is a message: the text may be empty then.
+    if (busy || (text.trim().length === 0 && context.length === 0)) return;
+    const items = context;
     input.value = "";
-    window.aiClientSend(text);
+    setContext([]);
+    // The items travel as a JSON string, so no object of the page crosses the bridge as script.
+    window.aiClientSend(text, JSON.stringify(items));
   }
   document.getElementById("composer").addEventListener("submit", event => {
     event.preventDefault();
@@ -735,6 +818,7 @@
   });
   stop.addEventListener("click", () => window.aiClientCancel());
   document.getElementById("newChat").addEventListener("click", () => window.aiClientNewChat());
+  openInClient.addEventListener("click", () => window.aiClientOpenInClient());
 
   window.aiChat = { receive };
   input.focus();

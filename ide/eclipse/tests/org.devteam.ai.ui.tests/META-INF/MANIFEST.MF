@@ -7,4 +7,5 @@ Bundle-Vendor: DevTeam
 Fragment-Host: org.devteam.ai.ui
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Import-Package: org.junit.jupiter.api;version="[5.9.0,6.0.0)",
- org.junit.jupiter.api.function;version="[5.9.0,6.0.0)"
+ org.junit.jupiter.api.function;version="[5.9.0,6.0.0)",
+ org.eclipse.swt.graphics

@@ -3,6 +3,7 @@ package org.devteam.ai.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -269,6 +270,84 @@ class ChatControllerTest {
     }
 
     @Test
+    void theContextOfAMessageTravelsWithItAndIsSentAgainOnRetry() throws Exception {
+        controller = controllerStartingAnAgent();
+        var selection = ChatContext.selection("Parser.cs", "C:\\App\\Parser.cs", 7, "int Read() => 0;");
+        var file = ChatContext.link("App", "C:\\App", null, null);
+
+        controller.send("What does this do?", directory(), List.of(selection, file));
+
+        // The text comes first, then one block per item, in the order the person added them.
+        var prompt = agent.lastRequest("session/prompt").getAsJsonObject("params").getAsJsonArray("prompt");
+        assertEquals(3, prompt.size(), prompt.toString());
+        assertEquals("text", prompt.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("resource", prompt.get(1).getAsJsonObject().get("type").getAsString());
+        assertEquals("resource_link", prompt.get(2).getAsJsonObject().get("type").getAsString());
+
+        // The page is told what the message carried, so the bubble shows the files as well as the text.
+        var user = page.await("user");
+        assertEquals(2, user.getAsJsonArray("context").size(), user.toString());
+    }
+
+    @Test
+    void aSelectionAloneIsAMessage() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        controller.send("", directory(), List.of(ChatContext.selection("Parser.cs", "C:\\App\\Parser.cs", 7, "x")));
+
+        // An empty text is not sent as an empty text block: the selection is the whole message.
+        var prompt = agent.lastRequest("session/prompt").getAsJsonObject("params").getAsJsonArray("prompt");
+        assertEquals(1, prompt.size(), prompt.toString());
+        assertEquals("resource", prompt.get(0).getAsJsonObject().get("type").getAsString());
+    }
+
+    @Test
+    void anEmptyMessageWithoutContextIsNotSent() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        controller.send("   ", directory());
+
+        // Nothing is asked of the agent: no turn, and no empty bubble on the page.
+        assertEquals(0, starts, "An empty message started the agent.");
+        assertFalse(page.received("user"), "An empty message was drawn.");
+    }
+
+    @Test
+    void theChatCanBeOpenedInAiClientAtItsProjectAndChat() throws Exception {
+        controller = controllerStartingAnAgent();
+        sessionResult = "{\"sessionId\":\"s1\",\"projectId\":\"p-1\","
+                + "\"hostAddress\":\"http://127.0.0.1:52173/\"}";
+
+        controller.send("Hello", directory());
+
+        // The page gets the address of the chat in AI Client's own window, so the action is one click.
+        assertEquals("http://127.0.0.1:52173/?project=p-1&chat=s1", page.await("session").get("openUrl").getAsString());
+    }
+
+    @Test
+    void anAgentThatDoesNotSayWhereItsHostIsLeavesTheActionOut() throws Exception {
+        controller = controllerStartingAnAgent();
+
+        controller.send("Hello", directory());
+
+        // No address means no action rather than a wrong page: the agent said nothing about a Host.
+        assertFalse(page.await("session").has("openUrl"), "An address was invented.");
+        assertNull(controller.openUrl());
+    }
+
+    @Test
+    void aSessionWithoutAProjectStillOpensItsChat() throws Exception {
+        controller = controllerStartingAnAgent();
+        sessionResult = "{\"sessionId\":\"s1\",\"hostAddress\":\"http://127.0.0.1:52173\"}";
+
+        controller.send("Hello", directory());
+
+        // A chat without its project is still readable in AI Client's window; the missing slash is added.
+        page.await("session");
+        assertEquals("http://127.0.0.1:52173/?chat=s1", controller.openUrl());
+    }
+
+    @Test
     void changingTheModeSendsSetModeAndRedrawsTheSettings() throws Exception {
         controller = controllerStartingAnAgent();
         sessionResult = SESSION_WITH_SETTINGS;
@@ -278,8 +357,10 @@ class ChatControllerTest {
         assertEquals("auto", session.getAsJsonObject("result").getAsJsonObject("modes").get("currentModeId").getAsString());
 
         controller.choose("mode", "mode", "full-access");
-        assertEquals("session/set_mode", agent.methods().get(agent.methods().size() - 1));
+        // Waiting for the request rather than reading the last one at once: the controller writes it on
+        // its own thread, so the call returns before the agent has it.
         var sent = agent.lastRequest("session/set_mode").getAsJsonObject("params");
+        assertEquals("session/set_mode", agent.methods().get(agent.methods().size() - 1));
         assertEquals("full-access", sent.get("modeId").getAsString(), sent.toString());
         assertEquals("s1", sent.get("sessionId").getAsString(), sent.toString());
     }
@@ -409,17 +490,21 @@ class ChatControllerTest {
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (System.nanoTime() < deadline) {
                 var event = next();
-                if (type.equals(event.get("type").getAsString())) return event;
+                if (type.equals(typeOf(event))) return event;
             }
             throw new AssertionError("No " + type + " event; the page saw " + events);
         }
 
+        /** The type of an event, or null for the empty object that stands for "nothing yet". */
+        private static String typeOf(JsonObject event) {
+            return event.has("type") ? event.get("type").getAsString() : null;
+        }
         /** The first event of {@code type} that carries {@code field}; other events are passed over. */
         JsonObject awaitType(String type, String field) {
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (System.nanoTime() < deadline) {
                 var event = next();
-                if (type.equals(event.get("type").getAsString()) && event.has(field)) return event;
+                if (type.equals(typeOf(event)) && event.has(field)) return event;
             }
             throw new AssertionError("No " + type + " event with " + field + "; the page saw " + events);
         }
@@ -434,7 +519,7 @@ class ChatControllerTest {
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (System.nanoTime() < deadline) {
                 var event = next();
-                if ("busy".equals(event.get("type").getAsString()) && event.get("value").getAsBoolean() == value) return;
+                if ("busy".equals(typeOf(event)) && event.get("value").getAsBoolean() == value) return;
             }
             throw new AssertionError("The chat never became " + (value ? "busy" : "free") + "; the page saw " + events);
         }
@@ -442,8 +527,8 @@ class ChatControllerTest {
         private JsonObject next() {
             try {
                 var event = events.poll(100, TimeUnit.MILLISECONDS);
-                if (event == null) return new JsonObject();
-                return event;
+                // An empty object stands for "nothing yet": a quiet moment is not an event of the page.
+                return event == null ? new JsonObject() : event;
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 throw new AssertionError("Interrupted while waiting for the page.", error);

@@ -23,6 +23,9 @@ import org.eclipse.swt.graphics.Image;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PartInitException;
+import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.browser.IWebBrowser;
+import org.eclipse.ui.browser.IWorkbenchBrowserSupport;
 import org.eclipse.ui.editors.text.TextEditor;
 import org.eclipse.ui.ide.IDE;
 import org.eclipse.ui.texteditor.ITextEditor;
@@ -84,6 +87,27 @@ final class WorkspaceFiles {
             return true;
         } catch (RuntimeException error) {
             Activator.log(IStatus.ERROR, "The change of " + name + " could not be compared.", error);
+            return false;
+        }
+    }
+
+    /**
+     * Opens a URL in the IDE's own browser, so the page appears inside the workbench rather than as
+     * another window of the system browser. A URL that is null or not one this platform accepts opens
+     * nothing: the action is disabled until there is a page to show.
+     */
+    static boolean openInBrowser(String url) {
+        if (url == null || url.isBlank()) return false;
+        try {
+            var support = PlatformUI.getWorkbench().getBrowserSupport();
+            // A fixed id for the one page of the plugin, so a second click brings it forward instead of
+            // opening another tab, and the editor area keeps it inside the workbench's layout.
+            IWebBrowser browser = support.createBrowser(IWorkbenchBrowserSupport.AS_EDITOR,
+                    "org.devteam.ai.ui.client", "AI Client", "The chat in AI Client's own window");
+            browser.openURL(java.net.URI.create(url).toURL());
+            return true;
+        } catch (java.io.IOException | PartInitException | IllegalArgumentException error) {
+            Activator.log(IStatus.ERROR, "The page " + url + " could not be opened.", error);
             return false;
         }
     }

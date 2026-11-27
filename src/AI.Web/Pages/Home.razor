@@ -4777,12 +4777,14 @@ else if (_guideInvitation is { } guideInvitation)
     /// </summary>
     private AI.Contracts.Plans.ChatPlan? GetLivePlan()
     {
-        if (_selectedChat is null || GetSelectedRun() is not { Status: ChatRunStatus.Generating or ChatRunStatus.Paused })
+        if (_selectedChat is null || GetSelectedRun() is not { Status: ChatRunStatus.Generating or ChatRunStatus.Paused } run)
             return null;
-        return Feed.LatestPlan(GetWidgetMessages(_selectedChat)) is { } sighting
-               && (sighting.InLastTurn || sighting.Plan.Steps.Any(step => !step.IsFinished))
-            ? sighting.Plan
-            : null;
+        // The run's own turn: a snapshot can arrive before its user message reaches the transcript,
+        // so the branch's last user message is not a stand-in for it. Comparing against the id the
+        // run carries keeps the previous turn's finished plan out of the dock meanwhile.
+        var runTurnId = run.ActiveMessageId
+            ?? run.Queue.FirstOrDefault(item => item.Stage == QueuedMessageStage.UserCommitted)?.Id;
+        return Feed.LivePlan(GetWidgetMessages(_selectedChat), runTurnId);
     }
 
     /// <summary>The run stands waiting for the person: an approval, a question, or a pause. The plan's clock stops.</summary>

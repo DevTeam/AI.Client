@@ -373,4 +373,25 @@ public sealed class ChatFeed : IChatFeedProjection
         }
         return null;
     }
+
+    public AI.Contracts.Plans.ChatPlan? LivePlan(IReadOnlyList<ChatMessageView> messages, Guid? runTurnId)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        for (var index = messages.Count - 1; index >= 0; index--)
+        {
+            if (messages[index].Plan is not { } plan) continue;
+            // An unfinished plan is work in hand wherever it was laid out: the run continues it.
+            if (plan.Steps.Any(step => !step.IsFinished)) return plan;
+            // A finished one is live only while the turn that set it is still to answer. Once the
+            // answer is in the transcript the turn's own card under it is the record, and docking
+            // the same plan again over the next message would show the previous turn's work.
+            var opener = -1;
+            for (var above = index; above >= 0; above--)
+                if (messages[above].StartsTurn) { opener = above; break; }
+            return opener >= 0 && messages[opener].Id == runTurnId && !LastTurnHasCompleteAnswer(messages)
+                ? plan
+                : null;
+        }
+        return null;
+    }
 }

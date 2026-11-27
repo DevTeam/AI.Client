@@ -88,6 +88,15 @@ public interface IChatFeedProjection
     /// <summary>The newest plan among <paramref name="messages"/>, oldest message first; null when none set one.</summary>
     PlanSighting? LatestPlan(IReadOnlyList<ChatMessageView> messages);
 
+    /// <summary>
+    /// The plan to dock above the composer while the branch's run works: the one its own turn is
+    /// still carrying, or one an earlier turn left unfinished for the run to continue. A finished
+    /// plan whose turn already holds it under the answer is that turn's record, not a live one.
+    /// </summary>
+    /// <param name="messages">The visible branch, root to leaf.</param>
+    /// <param name="runTurnId">The message that opened the turn the run is on; null when unknown.</param>
+    AI.Contracts.Plans.ChatPlan? LivePlan(IReadOnlyList<ChatMessageView> messages, Guid? runTurnId);
+
     /// <summary>The message holding the result of the tool call <paramref name="callId"/>; null when it is not among <paramref name="messages"/>.</summary>
     Guid? ToolResultOf(IReadOnlyList<ChatMessageView> messages, string callId);
 }

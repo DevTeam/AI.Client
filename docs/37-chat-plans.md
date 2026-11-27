@@ -148,7 +148,10 @@ It runs without approval (`ToolDefaultDecision`), is always among the offered to
   warning text colour.
 - **Above the composer** (`Home.razor`, `composer-dock`), while the branch's run is generating or
   paused, the card shows the branch's plan if the current turn moved it or an earlier turn left it
-  unfinished. It opens upward like the live file-changes card, and its clock ticks every second.
+  unfinished (`ChatFeed.LivePlan`). The turn is the one the run carries (`ActiveMessageId`), not the
+  branch's last user message, which can still be the previous turn while the new one is committed:
+  a finished plan whose turn already answered stays under its answer and is not docked again. It
+  opens upward like the live file-changes card, and its clock ticks every second.
 - **Under the turn**, once the run stops, `MessageFeed` adds the card after the answer of every turn
   that moved the plan, with the state that turn left it in.
 - The activity row of a call reads "Lay out plan · N steps" or "Update plan", with the result

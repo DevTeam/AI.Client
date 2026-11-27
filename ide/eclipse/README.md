@@ -19,11 +19,12 @@ The design is in
 
 ## Building
 
-JDK 17 or later and Maven 3.9:
+Run from the solution directory with Maven 3.9 on PATH and JDK 17 or later installed. The target uses
+a compatible `JAVA_HOME` when set, or looks for a JDK on PATH and in standard installation directories.
+Set `JAVA_HOME` explicitly for a JDK in a custom location.
 
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Java\<jdk-17>"
-mvn -f ide/eclipse/pom.xml verify
+dotnet run --project build -- build-eclipse-plugin
 ```
 
 The build resolves Eclipse 2023-12 from `download.eclipse.org`, runs the tests, and writes the update

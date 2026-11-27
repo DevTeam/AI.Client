@@ -6,6 +6,7 @@ using System.CommandLine;
 internal sealed class BuildApplication(
     string[] args,
     IBuildSolutionTarget buildSolutionTarget,
+    IBuildEclipsePluginTarget buildEclipsePluginTarget,
     ITestSolutionTarget testSolutionTarget,
     IVerifyTarget verifyTarget,
     IPublishTarget publishTarget,
@@ -27,6 +28,7 @@ internal sealed class BuildApplication(
     {
         var root = new RootCommand("AI build automation");
         RegisterBuild(root);
+        RegisterBuildEclipsePlugin(root);
         RegisterTest(root);
         RegisterTestAll(root);
         RegisterVerify(root);
@@ -48,6 +50,13 @@ internal sealed class BuildApplication(
     {
         var command = new Command("build", "Build the AI solution.");
         command.SetAction(_ => buildSolutionTarget.RunAsync(cancellationToken));
+        root.Subcommands.Add(command);
+    }
+
+    private void RegisterBuildEclipsePlugin(RootCommand root)
+    {
+        var command = new Command("build-eclipse-plugin", "Build and test the Eclipse and 1C:EDT plugin and package its p2 update site.");
+        command.SetAction(_ => buildEclipsePluginTarget.RunAsync(cancellationToken));
         root.Subcommands.Add(command);
     }
 

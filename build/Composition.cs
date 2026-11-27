@@ -20,7 +20,7 @@ internal sealed partial class Composition
             .Arg<string[]>("args")
             .Arg<CancellationToken>("cancellationToken")
             .Singleton(_ => new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
-            .Transient<PrepareTextCorrectionTarget, BuildPaths, ProcessRunner, BuildSolutionTarget, TestSolutionTarget,
+            .Transient<PrepareTextCorrectionTarget, BuildPaths, ProcessRunner, JdkLocator, BuildSolutionTarget, BuildEclipsePluginTarget, TestSolutionTarget,
                 VerifyTarget, PublishTarget, PublishDesktopTarget, PublishWebTarget, PackageReleaseTarget, RunTarget,
                 RunBothTarget, RunDesktopTarget, PrepareLocalAiTarget, ProfileDesktopTarget, DesktopStartupMeasurementTarget, RazorTemplateEngine, ReadmeTarget, ThirdPartyNoticesTarget>();
 }

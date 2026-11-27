@@ -23,10 +23,11 @@ First-release browser support is Chrome and Edge. Installer targets are Windows 
 ## Eclipse and 1C:EDT plugin
 
 The plugin is installed from its own p2 update site rather than from the installers above, because it
-lives inside someone else's IDE. `mvn -f ide/eclipse/pom.xml verify` builds it and writes the site to
-`ide/eclipse/sites/org.devteam.ai.site/target/repository`, with a zip of it beside the directory. CI
-runs that build as its own **Eclipse plugin** job and keeps the zip as the `eclipse-update-site`
-artifact, so a release can be installed from a workflow run before the site is published anywhere.
+lives inside someone else's IDE. Run `dotnet run --project build -- build-eclipse-plugin` to build it.
+The target writes the site to `ide/eclipse/sites/org.devteam.ai.site/target/repository`, with a zip
+beside the directory. CI runs the Maven build as its own **Eclipse plugin** job and keeps the zip as
+the `eclipse-update-site` artifact, so a release can be installed from a workflow run before the site
+is published anywhere.
 
 In Eclipse or 1C:EDT, **Help → Install New Software… → Add… → Archive** with that zip, choose **AI
 Client**, and restart. The **AI Client** view opens from **Window → Show View → Other… → AI Client**.

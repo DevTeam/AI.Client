@@ -89,6 +89,14 @@ public final class AcpClient implements AutoCloseable {
         return connection.request("session/new", params).thenApply(JsonElement::getAsJsonObject);
     }
 
+    /** AI Client's workspace setup, before the embedded web app opens. */
+    public CompletableFuture<JsonObject> openWorkspace(String root, JsonArray mcpServers) {
+        var params = new JsonObject();
+        params.addProperty("workspaceRoot", root);
+        params.add("mcpServers", mcpServers);
+        return connection.request("_ai-client/open_workspace", params).thenApply(JsonElement::getAsJsonObject);
+    }
+
     /** {@code session/prompt}; completes with the stop reason once the turn is over. */
     public CompletableFuture<String> prompt(String sessionId, JsonArray content) {
         var params = new JsonObject();

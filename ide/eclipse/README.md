@@ -1,8 +1,8 @@
 # AI Client for Eclipse and 1C:EDT
 
-An Eclipse plugin with a chat view that talks to an agent over the
-[Agent Client Protocol](https://agentclientprotocol.com). By default the agent is AI Client
-(`AI.Host acp`); any other ACP agent can be set in the preferences. The design is in
+The **AI Client** view embeds the regular AI.Web app served by the local Host. The **ACP Chat** view
+uses the [Agent Client Protocol](https://agentclientprotocol.com) with AI Client or another agent.
+The design is in
 [IDE integration over ACP](../../docs/42-ide-integration-acp.md).
 
 ## Layout
@@ -10,10 +10,11 @@ An Eclipse plugin with a chat view that talks to an agent over the
 | Module | What it is |
 | --- | --- |
 | `bundles/org.devteam.ai.acp` | The ACP client: JSON-RPC over the agent's standard streams, the agent process, permission requests. No Eclipse dependencies beyond Gson. |
-| `bundles/org.devteam.ai.ui` | The **AI Client** view, its page (`web/`), and the **AI Client** preference page. |
+| `bundles/org.devteam.ai.ui` | The embedded **AI Client** view, the **ACP Chat** view and its bundled page (`web/`), and their preferences. |
+| `bundles/org.devteam.ai.workmate` | Finds an enabled Workmate MCP server and its connection settings. |
 | `tests/org.devteam.ai.acp.tests` | JUnit 5 tests of the ACP client against a fake agent on pipes. |
 | `tests/org.devteam.ai.ui.tests` | JUnit 5 tests of the view's controller against a fake agent on pipes. |
-| `features/org.devteam.ai.feature` | The feature that installs both bundles. |
+| `features/org.devteam.ai.feature` | The feature that installs the plugin bundles. |
 | `sites/org.devteam.ai.site` | The p2 update site. |
 
 ## Building
@@ -26,29 +27,29 @@ mvn -f ide/eclipse/pom.xml verify
 ```
 
 The build resolves Eclipse 2023-12 from `download.eclipse.org`, runs the tests, and writes the update
-site to `sites/org.devteam.ai.site/target/repository` (and a zip beside it).
+site to `sites/org.devteam.ai.site/target/repository` (and a zip beside it). The site includes the
+Eclipse Orbit Gson bundle and its licensing information in `about.html` inside the bundle.
 
 ## Installing
 
 In Eclipse or EDT: **Help > Install New Software… > Add… > Local…**, pick the `repository` folder (or
 **Archive…** and the zip), and install **AI Client**. Then **Window > Show View > Other… > AI Client**.
 
-**Window > Preferences > AI Client** sets the agent. The default is the installed AI Client Host
-(`%LOCALAPPDATA%\Programs\AI Client Host\AI.Host.exe` with the argument `acp`). A chat works in the
-project of the active editor, or the first open project, and AI Client gives that directory a project
-of its own.
+Install the AI Client Host from the same version as the plugin. **Window > Preferences > AI Client**
+sets the Host executable and the separate ACP agent command. The Host defaults to
+`%LOCALAPPDATA%\Programs\AI Client Host\AI.Host.exe` on Windows when installed there, or to the
+executable on PATH. The embedded view needs WebView2 on Windows or the platform's SWT browser
+engine elsewhere.
 
-## Working on the chat page
+Opening the embedded view selects one AI Client project for the entire workspace. Its chats appear
+in the normal **Projects** sidebar. The workspace root receives one recursive Read/write grant.
+Access to external project directories can be granted in AI Client's project settings. An enabled
+Workmate MCP server is registered for the workspace project.
+For another agent, open **Window > Show View > Other… > AI Client > ACP Chat**. The editor context
+commands open and add attachments to that view.
+
+## Working on the ACP Chat page
 
 The page is plain HTML, CSS and JavaScript with no build step. The `eclipse-chat-page` configuration in
 `.claude/launch.json` serves `bundles/org.devteam.ai.ui/web` on port 52191; with stubs for the
 `aiClient*` functions, `window.aiChat.receive(JSON.stringify(event))` draws any event the view sends.
-
-## What this version does not do yet
-
-The view is the skeleton of increment 4 of the plan, with the question cards, the settings row and the
-file links of increment 5. It shows the answer as Markdown, tool calls with their results and links to
-the files they touched, the plan, permission cards and `ask_user` forms, offers the session's approval
-mode, model and reasoning level as selectors, opens a call's diff in the compare editor, and it can
-stop a turn and start a new chat. Context commands (selection, files), JCEF in place of the SWT
-browser, and the Workmate MCP server come with the next increments.

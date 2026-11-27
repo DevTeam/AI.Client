@@ -12,7 +12,8 @@ public sealed class Project
         ProjectId id,
         string name,
         string? description,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string? ideWorkspaceRoot = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -24,6 +25,7 @@ public sealed class Project
         Description = description?.Trim() ?? string.Empty;
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
+        IdeWorkspaceRoot = ideWorkspaceRoot;
     }
 
     public ProjectId Id { get; }
@@ -35,6 +37,9 @@ public sealed class Project
     public DateTimeOffset CreatedAt { get; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
+    public string? IdeWorkspaceRoot { get; private set; }
+
+    public void BindIdeWorkspace(string root) => IdeWorkspaceRoot ??= root;
 
     public IReadOnlyCollection<DirectoryGrant> DirectoryGrants => _directoryGrants.Values;
 

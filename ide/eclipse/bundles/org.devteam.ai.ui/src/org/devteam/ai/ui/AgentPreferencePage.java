@@ -11,8 +11,7 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
     public AgentPreferencePage() {
         super(GRID);
         setPreferenceStore(Activator.getDefault().getPreferenceStore());
-        setDescription("The agent the AI Client view starts. It speaks the Agent Client Protocol on its standard streams.\n"
-                + "A changed command takes effect with the next new chat.");
+        setDescription("AI Client Host supplies the embedded web app. The ACP Chat view can use any ACP agent.");
     }
 
     @Override
@@ -22,6 +21,7 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
 
     @Override
     protected void createFieldEditors() {
+        addField(new FileFieldEditor(AgentPreferences.HOST_EXECUTABLE, "AI Client &Host:", getFieldEditorParent()));
         addField(new FileFieldEditor(AgentPreferences.EXECUTABLE, "Agent &executable:", getFieldEditorParent()));
         addField(new StringFieldEditor(AgentPreferences.ARGUMENTS, "&Arguments:", getFieldEditorParent()));
     }

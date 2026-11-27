@@ -7,6 +7,12 @@
             id="org.devteam.ai.ui.chatView"
             name="AI Client"
             category="org.devteam.ai.ui.category"
+            class="org.devteam.ai.ui.WebChatView"
+            allowMultiple="false"/>
+      <view
+            id="org.devteam.ai.ui.acpChatView"
+            name="ACP Chat"
+            category="org.devteam.ai.ui.category"
             class="org.devteam.ai.ui.ChatView"
             allowMultiple="false"/>
    </extension>
@@ -26,15 +32,15 @@
       <command
             id="org.devteam.ai.ui.addSelection"
             categoryId="org.devteam.ai.ui.commands"
-            name="Add Selection to AI Client"/>
+            name="Add Selection to ACP Chat"/>
       <command
             id="org.devteam.ai.ui.addFile"
             categoryId="org.devteam.ai.ui.commands"
-            name="Add File to AI Client"/>
+            name="Add File to ACP Chat"/>
       <command
             id="org.devteam.ai.ui.addResources"
             categoryId="org.devteam.ai.ui.commands"
-            name="Add to AI Client"/>
+            name="Add to ACP Chat"/>
    </extension>
    <extension point="org.eclipse.ui.handlers">
       <handler commandId="org.devteam.ai.ui.addSelection" class="org.devteam.ai.ui.AddContextHandler"/>
@@ -44,7 +50,7 @@
    <extension point="org.eclipse.ui.menus">
       <!-- The editor's context menu and its own menu bar: the two ways a person works in a file. -->
       <menuContribution locationURI="popup:#TextEditorContext?after=additions">
-         <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to AI Client">
+         <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat">
             <visibleWhen checkEnabled="false">
                <with variable="selection">
                   <iterate ifEmpty="false">
@@ -53,17 +59,17 @@
                </with>
             </visibleWhen>
          </command>
-         <command commandId="org.devteam.ai.ui.addFile" label="Add File to AI Client"/>
+         <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
       </menuContribution>
       <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
          <menu id="org.devteam.ai.ui.menu" label="AI Client">
-            <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to AI Client"/>
-            <command commandId="org.devteam.ai.ui.addFile" label="Add File to AI Client"/>
+            <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat"/>
+            <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
          </menu>
       </menuContribution>
       <!-- The Project Explorer: a file, a folder or several of them, added in one go. -->
       <menuContribution locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">
-         <command commandId="org.devteam.ai.ui.addResources" label="Add to AI Client">
+         <command commandId="org.devteam.ai.ui.addResources" label="Add to ACP Chat">
             <visibleWhen checkEnabled="false">
                <with variable="selection">
                   <count value="+"/>

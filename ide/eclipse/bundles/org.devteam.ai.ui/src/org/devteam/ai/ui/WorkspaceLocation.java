@@ -16,6 +16,10 @@ final class WorkspaceLocation {
     private WorkspaceLocation() {
     }
 
+    static String root() {
+        return ResourcesPlugin.getWorkspace().getRoot().getLocation().toOSString();
+    }
+
     /** Call on the UI thread: it reads the active editor. */
     static String current(IWorkbenchWindow window) {
         var page = window == null ? null : window.getActivePage();

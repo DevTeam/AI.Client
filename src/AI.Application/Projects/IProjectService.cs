@@ -12,6 +12,7 @@ public interface IProjectService
     Task<ProjectDetails?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<ProjectDetails> CreateAsync(CreateProjectRequest request, CancellationToken cancellationToken);
+    Task<ProjectUpdateResult> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken);
 
     Task<ProjectUpdateResult> UpdateAsync(Guid id, UpdateProjectRequest request, CancellationToken cancellationToken);
 

@@ -12,6 +12,7 @@ public interface IHostApi : IDisposable
     Task<ProjectDetails> GetProjectAsync(Guid projectId, CancellationToken cancellationToken);
 
     Task<ProjectDetails> CreateProjectAsync(CreateProjectRequest request, CancellationToken cancellationToken);
+    Task<ProjectDetails> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken);
 
     Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken);
 

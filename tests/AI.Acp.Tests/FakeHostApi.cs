@@ -41,6 +41,9 @@ internal sealed class FakeHostApi : IHostApi
         return Task.FromResult(Projects[id]);
     }
 
+    public Task<ProjectDetails> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken)
     {
         Projects[projectId] = Projects[projectId] with

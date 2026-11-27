@@ -11,11 +11,14 @@ public sealed class WorkspaceProjects : IWorkspaceProjects
     public async Task<Guid> FindOrCreateAsync(IHostApi api, string workingDirectory, CancellationToken cancellationToken)
     {
         var root = Normalize(workingDirectory);
+        Guid? matchingProject = null;
         foreach (var summary in await api.ListProjectsAsync(cancellationToken))
         {
             var project = await api.GetProjectAsync(summary.Id, cancellationToken);
-            if (project.DirectoryGrants.Any(grant => SamePath(grant.CanonicalRoot, root))) return project.Id;
+            if (project.IdeWorkspaceRoot is { } workspace && SamePath(workspace, root)) return project.Id;
+            if (project.DirectoryGrants.Any(grant => SamePath(grant.CanonicalRoot, root))) matchingProject ??= project.Id;
         }
+        if (matchingProject is { } match) return match;
 
         var name = Path.GetFileName(root) is { Length: > 0 } leaf ? leaf : root;
         var created = await api.CreateProjectAsync(

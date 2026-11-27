@@ -30,14 +30,14 @@ artifact, so a release can be installed from a workflow run before the site is p
 
 In Eclipse or 1C:EDT, **Help → Install New Software… → Add… → Archive** with that zip, choose **AI
 Client**, and restart. The **AI Client** view opens from **Window → Show View → Other… → AI Client**.
-The **AI Client** preference page names the agent command; by default it starts the installed Host in
-ACP mode, so the Host installer from this page is needed as well. 1C:EDT additionally gets the 1C:EDT
-tools when Workmate's own MCP server is switched on; nothing else has to be installed.
+Install the matching Host as well. The **AI Client** view displays the regular AI.Web app, with a
+shared project and chat history for the entire workspace. **ACP Chat** is available in the same view
+category, and **Preferences > AI Client** sets its agent command separately from the Host executable.
+1C:EDT gets the IDE tools when Workmate's MCP server is enabled.
 
-The build is verified (eight Tycho modules, 57 tests), but the plugin has **not been installed into a
-real Eclipse or 1C:EDT**: the view, its commands, the preference page and the agent process have been
-checked only against test doubles. Treat the first installation as a trial, and see
-[IDE integration over ACP](42-ide-integration-acp.md) for what each part is expected to do.
+The update site was installed and the embedded view opened against a local Host on Eclipse 2023-12
+and 1C:EDT 2026.1 on Windows. See [IDE integration over ACP](42-ide-integration-acp.md) for the
+workspace binding and the ACP Chat workflow.
 
 ## Packages
 

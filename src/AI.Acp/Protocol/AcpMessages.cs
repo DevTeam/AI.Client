@@ -13,6 +13,7 @@ using System.Text.Json.Serialization;
 public static class AcpMethods
 {
     public const string Initialize = "initialize";
+    public const string OpenIdeWorkspace = "_ai-client/open_workspace";
     public const string NewSession = "session/new";
     public const string Prompt = "session/prompt";
     public const string Cancel = "session/cancel";
@@ -94,6 +95,9 @@ public sealed record InitializeResult(
     IReadOnlyList<JsonElement> AuthMethods);
 
 public sealed record NewSessionParams(string Cwd, IReadOnlyList<JsonElement>? McpServers = null);
+
+public sealed record OpenIdeWorkspaceParams(string WorkspaceRoot,
+    IReadOnlyList<JsonElement>? McpServers = null);
 
 /// <summary>
 /// The answer to <c>session/new</c>. <see cref="Modes"/> and <see cref="ConfigOptions"/> are the

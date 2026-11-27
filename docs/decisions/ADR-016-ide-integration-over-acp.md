@@ -32,10 +32,10 @@ Three existing pieces shape the decision:
 
 ## Decision
 
-### AI Client is an ACP agent; the IDE plugin is an ACP client
+### AI Client exposes ACP and embeds AI.Web in the IDE
 
-The IDE talks to AI Client only over ACP. The plugin is a general ACP client: it works with AI Client
-and with any other ACP agent.
+The **AI Client** view opens the regular AI.Web app served by the shared Host. The **ACP Chat** view
+remains a general ACP client that can use AI Client or another ACP agent.
 
 ### The agent is a thin adapter in front of the shared Host
 
@@ -53,19 +53,21 @@ Running the engine inside the adapter was rejected:
 The protocol code goes into a new project, `AI.Acp`, that depends on `AI.Contracts` only. `AI.Host`
 references it and registers the subcommand.
 
-### The chat UI belongs to the plugin
+### The embedded app uses the shared Host
 
-The plugin renders the ACP stream itself in a chat view built on JCEF, from a page shipped inside the
-plugin. The AI.Web chat is not embedded: embedding it would bypass ACP for everything except IDE
-tools. It would also need an embed mode and a bridge to open files in the editor. The chat in Desktop
-and the Web app stays the full-featured view of the same chats; the plugin offers "Open in AI Client"
-for that.
+The SWT browser loads the Host's own AI.Web URL. AI.Web reads and writes chats over its existing HTTP
+API and receives updates over SSE. On opening the view, the plugin uses the AI Client ACP extension
+`_ai-client/open_workspace` to prepare the workspace without creating a chat. The Host binds the
+workspace path to one project and grants recursive read/write access to its root. The project URL
+opens the normal chat list, shared with Desktop and
+the browser. The ACP Chat view still renders ACP messages in its bundled page and provides the editor
+context commands and the file and diff integration.
 
 ### IDE tools come from the Workmate MCP server
 
 The plugin does not implement or copy IDE tools. When the Workmate plugin is installed and its MCP
-server is enabled, the plugin passes that server's address and token to the agent in
-`session/new.mcpServers`. The Host connects to it like any other Streamable HTTP server, and its tool
+server is enabled, the plugin passes that server's address and token when preparing the embedded
+workspace or in `session/new.mcpServers` for an ACP chat. The Host connects to it like any other Streamable HTTP server, and its tool
 policies and approvals apply. Without Workmate, the model has AI Client's own tools: files, search and
 the sandboxed process runner.
 
@@ -79,15 +81,15 @@ connections the user configured. The Workmate server's OpenAI-compatible endpoin
 
 Positive:
 
-- One protocol between the IDE and AI Client, and one source of truth for chats.
+- One source of truth for chats and one implementation of the full chat UI.
 - Other ACP editors get AI Client for free. The Eclipse plugin works with other ACP agents.
 - The agent can be built and tested in an existing ACP client before any Eclipse code exists.
 - IDE tools are maintained once, by the Workmate plugin.
 
 Negative and accepted:
 
-- **The plugin's chat is a second, smaller chat UI.** Features such as branches, artifacts, widgets and
-  plans appear in it only as far as ACP carries them.
+- **ACP Chat renders the capabilities of the configured agent.** The full AI.Web view connects to
+  AI Client Host.
 - **The Host must be findable.** Desktop's embedded server listens on a random port. The process that
   holds the data directory lock has to publish its address (see the plan).
 - **Workmate's MCP server is experimental and off by default.** Its tool set and behaviour are outside

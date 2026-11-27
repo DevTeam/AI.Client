@@ -4,6 +4,8 @@ namespace AI.Application.Projects;
 using Settings;
 using AI.Contracts.Projects;
 using AI.Domain.Projects;
+using System.Security.Cryptography;
+using System.Text;
 
 public sealed class ProjectService(
     IProjectRepository repository,
@@ -12,6 +14,11 @@ public sealed class ProjectService(
     IGlobalSettingsRepository globalSettingsRepository,
     IProjectOrderRepository orderRepository) : IProjectService
 {
+    private static readonly string[] WorkspaceTools = ["read", "write", "edit", "delete"];
+    private static readonly StringComparer WorkspacePathComparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
     /// <summary>
     /// The projects in the order the person gave them; a project the order does not name yet (a
     /// new one) follows them, by name.
@@ -48,6 +55,85 @@ public sealed class ProjectService(
         var result = await repository.SaveAsync(project, 0, cancellationToken);
         return ToDetails(project, result.Revision);
     }
+
+    public async Task<ProjectUpdateResult> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken)
+    {
+        var root = request.WorkspaceRoot;
+        var projectId = new ProjectId(WorkspaceId("ide-workspace", root));
+        var stored = await repository.GetAsync(projectId, cancellationToken);
+        if (stored is null)
+        {
+            // An unambiguous existing project keeps its identity and its chats.
+            var candidates = (await repository.ListAsync(cancellationToken))
+                .Where(item => item.Project.IdeWorkspaceRoot is { } bound
+                    ? SameWorkspacePath(bound, root)
+                    : item.Project.DirectoryGrants.Any(grant => SameWorkspacePath(grant.CanonicalRoot, root)))
+                .ToArray();
+            stored = candidates.FirstOrDefault(item => item.Project.IdeWorkspaceRoot is not null)
+                ?? (candidates.Length == 1 ? candidates[0] : null);
+            projectId = stored?.Project.Id ?? projectId;
+        }
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var now = clock.UtcNow;
+            var project = stored?.Project ?? new Project(projectId, DirectoryName(root), null, now);
+            var grants = WorkspaceGrants(projectId, project.DirectoryGrants, root);
+            if (project.IdeWorkspaceRoot is { } bound && !SameWorkspacePath(bound, root))
+                return ProjectUpdateResult.Conflict(stored!.Revision);
+            if (project.IdeWorkspaceRoot is not null && grants.SequenceEqual(project.DirectoryGrants))
+                return ProjectUpdateResult.Updated(ToDetails(project, stored!.Revision));
+
+            project.BindIdeWorkspace(root);
+            project.ReplaceSecuritySettings(grants, project.McpServers, project.ToolPolicies,
+                now < project.UpdatedAt ? project.UpdatedAt : now);
+            var result = await repository.SaveAsync(project, stored?.Revision ?? 0, cancellationToken);
+            if (result.IsSaved) return ProjectUpdateResult.Updated(ToDetails(project, result.Revision));
+            stored = await repository.GetAsync(projectId, cancellationToken);
+        }
+
+        return ProjectUpdateResult.Conflict(stored?.Revision ?? 0);
+    }
+
+    private static List<DirectoryGrant> WorkspaceGrants(ProjectId projectId,
+        IReadOnlyCollection<DirectoryGrant> previous, string root)
+    {
+        var grants = new List<DirectoryGrant>();
+        var hasRootGrant = false;
+        foreach (var grant in previous)
+        {
+            if (SameWorkspacePath(grant.CanonicalRoot, root))
+            {
+                hasRootGrant = true;
+                grants.Add(grant.Recursive && WorkspaceTools.All(grant.ToolNames.Contains) ? grant
+                    : new DirectoryGrant(grant.Id, grant.DisplayName, grant.CanonicalRoot, true,
+                        grant.ToolNames.Union(WorkspaceTools)));
+            }
+            else if (grant.Id != WorkspaceGrantId(projectId, grant.CanonicalRoot))
+            {
+                // Keep manual grants. Older IDE clients generated separate grants for other folders.
+                grants.Add(grant);
+            }
+        }
+
+        if (!hasRootGrant)
+            grants.Add(new DirectoryGrant(WorkspaceGrantId(projectId, root), DirectoryName(root), root, true, WorkspaceTools));
+        return grants;
+    }
+
+    private static DirectoryGrantId WorkspaceGrantId(ProjectId projectId, string path) =>
+        new(WorkspaceId($"ide-workspace-grant:{projectId.Value:N}", path));
+
+    private static Guid WorkspaceId(string prefix, string path)
+    {
+        var key = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? path.ToUpperInvariant() : path;
+        return new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"{prefix}\n{key}")).AsSpan(0, 16));
+    }
+
+    private static bool SameWorkspacePath(string left, string right) =>
+        WorkspacePathComparer.Equals(Path.TrimEndingDirectorySeparator(left), Path.TrimEndingDirectorySeparator(right));
+
+    private static string DirectoryName(string path) => Path.GetFileName(path) is { Length: > 0 } name ? name : path;
 
     public async Task<ProjectUpdateResult> UpdateAsync(Guid id, UpdateProjectRequest request, CancellationToken cancellationToken)
     {
@@ -233,7 +319,8 @@ public sealed class ProjectService(
                 item.Decision.ToString(),
                 item.MaxCallsPerRun,
                 item.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
-            project.ConnectionId?.Value);
+            project.ConnectionId?.Value,
+            project.IdeWorkspaceRoot);
 
     private static McpTransportKind ParseTransport(string value) =>
         Enum.TryParse<McpTransportKind>(value, true, out var transport)

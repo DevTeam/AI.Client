@@ -1,16 +1,16 @@
 # IDE integration over ACP
 
-Status: Proposal. Increments 1–3, the discovery file and the ACP agent, are implemented (2026-11-25);
-the Eclipse plugin (increments 4–7) is not started. The decision is
+Status: Implemented in the ACP agent and the Eclipse plugin. The decision is
 [ADR-016](decisions/ADR-016-ide-integration-over-acp.md).
 
 This document plans two deliverables:
 
 - **the ACP agent**: `AI.Host acp`, an adapter between the Agent Client Protocol and the Host's HTTP API;
-- **the Eclipse plugin**: an ACP client with its own chat view for Eclipse and 1C:EDT.
+- **the Eclipse plugin**: the embedded AI.Web app and a general ACP chat for Eclipse and 1C:EDT.
 
 ```
-Eclipse / EDT (ACP client, chat view in JCEF)
+Eclipse / EDT (AI.Web in SWT Browser) ──HTTP + SSE──► AI.Host
+Eclipse / EDT (workspace setup and ACP Chat)
    │  ACP: JSON-RPC over stdio
    ▼
 AI.Host acp (adapter) ──HTTP + SSE──► AI.Host (shared, owns the data directory) ──OpenAI-compatible──► models
@@ -22,6 +22,22 @@ AI.Host acp (adapter) ──HTTP + SSE──► AI.Host (shared, owns the data d
 ACP method and field names below follow the published specification. Its version is pinned when work
 starts, and methods the specification marks unstable (model selection, session listing, configuration
 options) are used only behind the capability the other side advertises.
+
+## Opening the workspace in AI.Web
+
+The **AI Client** view starts `AI.Host acp` on demand and requests
+`_ai-client/open_workspace` with the workspace root and an optional Workmate MCP server.
+The adapter finds the shared Host and asks it to prepare the project. The
+extension returns the project id and a local URL with `?project=…`. The view opens that URL in SWT
+Browser (Edge/WebView2 on Windows). Chat history and future conversations use the same project as in
+the desktop and browser clients.
+
+The Host saves the workspace binding alongside the project. An unambiguous existing project with a
+grant for the workspace root is adopted with its chats. The Host creates one recursive Read/write
+grant over the workspace root, which covers all subdirectories. When the workspace is reopened, the
+Host removes any legacy IDE-generated grants for other directories and keeps manual grants. The
+embedded page uses AI.Web's existing components and HTTP/SSE
+interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor context commands.
 
 ## Part 1: the ACP agent
 
@@ -187,19 +203,18 @@ commands, reasoning and the rest of the table are still to come.
 - `ide/eclipse/` in this repository, a Maven and Tycho build of its own, Java 17. It is not part of the
   .NET solution or `build test-all`. CI runs it as a separate `eclipse-plugin` job, which builds the
   bundles, runs the test fragments and keeps the update-site zip as an artifact.
-- The target platform uses public repositories only: Eclipse 2023-12 and the public EDT 2025.1 update
-  site. The internal Artifactory target of the Workmate repository is not used.
+- The plugin builds against the public Eclipse 2023-12 repository and uses standard Eclipse APIs in
+  both Eclipse and EDT.
 - Provisional bundle ids under `org.devteam.ai` (the product's domain is `dev-team.org`):
 
 | Bundle | Purpose | Depends on |
 | --- | --- | --- |
 | `org.devteam.ai.acp` | ACP types, JSON-RPC over stdio, starting and supervising the agent process. No UI. | Gson |
-| `org.devteam.ai.ui` | Chat view, commands, editor context, diff preview, preferences | Eclipse platform, JFace text, compare |
-| `org.devteam.ai.browser` and natives fragments | JCEF in SWT | JCEF (jcefmaven) |
-| `org.devteam.ai.workmate` | Finds the Workmate MCP server. Optional; resolves only when Workmate is installed. | Equinox preferences and secure storage |
+| `org.devteam.ai.ui` | Embedded AI.Web, ACP Chat, editor context, diff preview, preferences | Eclipse platform, SWT Browser, JFace text, compare |
+| `org.devteam.ai.workmate` | Finds the Workmate MCP server when Workmate is installed | Equinox preferences and secure storage |
 
-- Features: `org.devteam.ai.feature` (all bundles); the Workmate bundle is optional inside it. One p2
-  update site, built as a zip and published next to the installers.
+- The `org.devteam.ai.feature` feature packages the three plugin bundles and the Gson bundle in
+  one p2 update site.
 - ACP types are generated from the specification's JSON schema and committed. LSP4J's JSON-RPC is not
   used: it frames messages with `Content-Length` headers, and ACP sends one message per line.
 
@@ -215,8 +230,9 @@ commands, reasoning and the rest of the table are still to come.
 
 ### Sessions and context
 
-- **One session per Eclipse project.** `cwd` is the project's location. The view shows the session of
-  the project of the active editor and lets the user pick another project or start a new chat in it.
+- **ACP working directory.** With the configured AI Client Host, `cwd` is the workspace root so
+  chats can use the workspace project. With other agents it is the active Eclipse project's location,
+  falling back to the first open project or the workspace root.
 - **Context the user adds:** the selection (`resource` with the selected text and a `file:` URI with a
   line range), the current file (`resource_link`), files from the Project Explorer, and images pasted
   into the input. A selection is sent as its text rather than as a file the agent reads later, because
@@ -224,8 +240,8 @@ commands, reasoning and the rest of the table are still to come.
   sent as a `resource_link`, so the agent reads it itself and sees the disk as it is; a directory is one
   item, not one item per file inside it. What was added shows as chips above the composer, each one can
   be taken back before the message is sent, and a message may consist of context alone.
-- **Commands:** "Add Selection to AI Client" and "Add File to AI Client" on the editor's context menu and
-  under the AI Client menu of the menu bar, and "Add to AI Client" for a selection in the Project
+- **Commands:** "Add Selection to ACP Chat" and "Add File to ACP Chat" on the editor's context menu and
+  under the AI Client menu of the menu bar, and "Add to ACP Chat" for a selection in the Project
   Explorer. A command brings the view forward and fills its context row; nothing is sent, because the
   person is about to write the message. A command run with nothing selected adds nothing.
 - **Open in AI Client** opens the chat in AI Client's own window, in the IDE's internal browser, at the
@@ -342,11 +358,11 @@ Each increment ends in something that can be tried.
    view, its page, the preference page), `org.devteam.ai.acp.tests` (JUnit 5 against a fake agent on
    pipes), `org.devteam.ai.ui.tests` (JUnit 5 against a fake agent on pipes, driving the controller),
    the feature and the p2 site. `mvn -f ide/eclipse/pom.xml verify` builds all seven modules and
-   writes the update site; the tests pass. The view shows text and tool calls and accepts prompts,
+   writes the update site; the tests pass. The ACP view shows text and tool calls and accepts prompts,
    and every failure — a missing executable, a refused handshake, a failed turn, an agent that goes
    away — is a card with its reason, what to do next, the folded details and a retry. Not installed
-   into a real Eclipse or EDT yet.
-5. **Plugin, complete.** Done in the view, not yet tried in a real Eclipse or EDT. The ACP client
+   into a real Eclipse or EDT during this increment.
+5. **ACP Chat.** The ACP client
    announces `elicitation.form` and routes it, so an `ask_user` question arrives as a card with one
    control per property of the agent's flat schema (a select, checkboxes, number boxes, a range's two
    ends, a free-text box, an area for paths), an **Answer** that sends the agent's own keys and a
@@ -373,17 +389,14 @@ Each increment ends in something that can be tried.
    of the view show the list on the wire. Discovery of the *tools* themselves is the Host's: the first
    session that gets the server lists them, which the Workmate installation itself is needed for.
 7. **Release.** Done as the p2 update site and its installation notes: `verify` writes
-   `sites/org.devteam.ai.site/target/repository` and a zip of it holding the three plugins and the
-   feature, and [Public web and installers](26-public-web-and-installers.md) gains the Eclipse and
+   `sites/org.devteam.ai.site/target/repository` and a zip of it, and
+   [Public web and installers](26-public-web-and-installers.md) describes the Eclipse and
    1C:EDT route — the zip through **Install New Software → Add → Archive**, **Show View → Other… →
-   AI Client**, the preference page for the agent command, and the Host installer it needs. The site
-   is not published anywhere, because the plugin has not been tried in a real IDE yet; publishing an
-   untried update site would invite installs that nobody has supported.
+   AI Client**, the preferences for the Host and ACP agent, and the Host installer. The update site
+   was installed in Eclipse 2023-12 and 1C:EDT 2026.1 on Windows.
 
 ## Open questions
 
 - Whether coalesced snapshots stream text smoothly enough, or the Host needs a text-delta event
   (to be measured with a real model in an ACP client).
-- The size of the JCEF natives in the update site, and whether one site per platform is better than
-  one site with all fragments.
 - The final bundle ids and the plugin's name in the Eclipse Marketplace.

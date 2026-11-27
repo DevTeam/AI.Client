@@ -3,6 +3,7 @@ namespace AI.Acp.Agent;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using AI.Contracts.Chats;
+using AI.Contracts.Projects;
 using Host;
 using JsonRpc;
 using Protocol;
@@ -33,6 +34,7 @@ internal sealed class AcpAgent(
         var api = _api ?? throw new JsonRpcException(JsonRpcException.InvalidRequest, "Call initialize first.");
         return method switch
         {
+            AcpMethods.OpenIdeWorkspace => await OpenIdeWorkspaceAsync(api, Read<OpenIdeWorkspaceParams>(parameters), cancellationToken),
             AcpMethods.NewSession => await NewSessionAsync(api, peer, Read<NewSessionParams>(parameters), cancellationToken),
             AcpMethods.LoadSession => await LoadSessionAsync(api, peer, Read<LoadSessionParams>(parameters), cancellationToken),
             AcpMethods.Prompt => await PromptAsync(api, peer, Read<PromptParams>(parameters), cancellationToken),
@@ -40,6 +42,24 @@ internal sealed class AcpAgent(
             AcpMethods.SetConfigOption => await SetConfigOptionAsync(api, Read<SetConfigOptionParams>(parameters), cancellationToken),
             _ => throw new JsonRpcException(JsonRpcException.MethodNotFound, $"Method '{method}' is not supported.")
         };
+    }
+
+    private async Task<object> OpenIdeWorkspaceAsync(IHostApi api, OpenIdeWorkspaceParams request, CancellationToken cancellationToken)
+    {
+        if (_hostAddress is not { IsLoopback: true } address)
+            throw new JsonRpcException(JsonRpcException.InvalidRequest, "The IDE requires a local AI Client Host.");
+
+        try
+        {
+            var project = await api.OpenIdeWorkspaceAsync(new OpenIdeWorkspaceRequest(request.WorkspaceRoot),
+                cancellationToken);
+            await mcpServers.ApplyAsync(api, project.Id, request.McpServers ?? [], log, cancellationToken);
+            return new { ProjectId = project.Id, Url = new Uri(address, $"/?project={project.Id:D}") };
+        }
+        catch (HostApiException error)
+        {
+            throw new JsonRpcException(error.Message, error);
+        }
     }
 
     public async Task HandleNotificationAsync(IJsonRpcPeer peer, string method, JsonElement parameters, CancellationToken cancellationToken)

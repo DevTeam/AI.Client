@@ -3,6 +3,7 @@ using AI.Contracts.Settings;
 using AI.Domain.Projects;
 using AI.Infrastructure.Settings;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 // ReSharper disable UseCollectionExpression
 
 namespace AI.Infrastructure.Storage;
@@ -43,7 +44,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
                 policy.Decision,
                 policy.MaxCallsPerRun,
                 policy.Timeout?.Ticks)).ToArray(),
-            project.ConnectionId?.Value),
+            project.ConnectionId?.Value,
+            project.IdeWorkspaceRoot),
             Options);
     }
 
@@ -66,7 +68,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
             new ProjectId(document.Id),
             document.Name,
             document.Description,
-            document.CreatedAt);
+            document.CreatedAt,
+            document.IdeWorkspaceRoot);
         if (document.UpdatedAt != document.CreatedAt)
         {
             project.UpdateDetails(document.Name, document.Description, document.UpdatedAt);
@@ -144,7 +147,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         DirectoryGrantDocument[] DirectoryGrants,
         McpServerDocument[] McpServers,
         ToolPolicyDocument[] ToolPolicies,
-        Guid? ConnectionId = null);
+        Guid? ConnectionId = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdeWorkspaceRoot = null);
 
     private sealed record DirectoryGrantDocument(
         Guid Id,

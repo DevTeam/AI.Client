@@ -24,6 +24,9 @@ public sealed class HostApi(HttpClient http) : IHostApi
     public Task<ProjectDetails> CreateProjectAsync(CreateProjectRequest request, CancellationToken cancellationToken) =>
         SendAsync<ProjectDetails>(HttpMethod.Post, "api/projects", request, cancellationToken);
 
+    public Task<ProjectDetails> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken) =>
+        SendAsync<ProjectDetails>(HttpMethod.Post, "api/projects/ide-workspace", request, cancellationToken);
+
     public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken) =>
         SendAsync<ProjectDetails>(HttpMethod.Put, $"api/projects/{projectId}/security", request, cancellationToken);
 

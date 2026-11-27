@@ -40,6 +40,7 @@ internal sealed class HostProcess : IHostProcess
             // The fixed public address belongs to the installed Host; another directory gets any port.
             start.ArgumentList.Add("--data-dir");
             start.ArgumentList.Add(dataDirectory);
+            start.ArgumentList.Add("--serve-web");
             start.ArgumentList.Add("--urls");
             start.ArgumentList.Add("http://127.0.0.1:0");
         }

@@ -3,6 +3,7 @@ namespace AI.Server.Hosting.Endpoints;
 using Application.Projects;
 using Application.Runs;
 using Contracts.Projects;
+using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -39,6 +40,8 @@ public sealed class ProjectEndpoints : IEndpointModule
                 var project = await service.CreateAsync(request, cancellationToken);
                 return Results.Created($"/api/projects/{project.Id}", project);
             });
+
+        routes.MapPost("/api/projects/ide-workspace", OpenIdeWorkspaceAsync);
 
         routes.MapPut(
             "/api/projects/{id:guid}",
@@ -92,5 +95,25 @@ public sealed class ProjectEndpoints : IEndpointModule
                     ? Results.NoContent()
                     : result.Revision == 0 ? Results.NotFound() : Results.Conflict(result);
             });
+    }
+
+    private static async Task<IResult> OpenIdeWorkspaceAsync(HttpContext context, OpenIdeWorkspaceRequest request,
+        IProjectService service, IDirectoryBrowser browser, CancellationToken cancellationToken)
+    {
+        // Only a native local IDE may opt its workspace into automatic write access.
+        var remote = context.Connection.RemoteIpAddress;
+        if (remote is null || !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote)
+            || context.Request.Headers.ContainsKey("Origin") || context.Request.Headers.ContainsKey("Sec-Fetch-Site"))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+        if (string.IsNullOrWhiteSpace(request.WorkspaceRoot) || !Path.IsPathFullyQualified(request.WorkspaceRoot))
+            return Results.BadRequest("The IDE workspace must be an absolute directory.");
+        var workspace = await browser.ResolveAsync(request.WorkspaceRoot, cancellationToken);
+        if (!workspace.IsFullyQualified || !workspace.DirectoryExists)
+            return Results.BadRequest("The IDE workspace directory is unavailable.");
+
+        var result = await service.OpenIdeWorkspaceAsync(new OpenIdeWorkspaceRequest(workspace.CanonicalPath),
+            cancellationToken);
+        return result.Status == ProjectUpdateStatus.Updated ? Results.Ok(result.Project) : Results.Conflict(result);
     }
 }

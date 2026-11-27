@@ -10,4 +10,5 @@ public sealed record ProjectDetails(
     IReadOnlyList<DirectoryGrantSettings> DirectoryGrants,
     IReadOnlyList<McpServerSettings> McpServers,
     IReadOnlyList<ToolPolicySettings> ToolPolicies,
-    Guid? ConnectionId = null);
+    Guid? ConnectionId = null,
+    string? IdeWorkspaceRoot = null);

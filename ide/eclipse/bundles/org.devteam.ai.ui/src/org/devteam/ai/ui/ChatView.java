@@ -34,7 +34,7 @@ public final class ChatView extends ViewPart {
     private static final Gson GSON = new Gson();
 
     /** The view's id, as {@code plugin.xml} declares it. */
-    static final String VIEW_ID = "org.devteam.ai.ui.chatView";
+    static final String VIEW_ID = "org.devteam.ai.ui.acpChatView";
 
     private Browser browser;
     private ChatController controller;
@@ -49,8 +49,9 @@ public final class ChatView extends ViewPart {
         browser = new Browser(parent, Platform.isWindows() ? SWT.EDGE : SWT.NONE);
         controller = new ChatController(this::post, AgentPreferences::command);
         new Function("aiClientSend", arguments -> {
-            controller.send(String.valueOf(arguments[0]), WorkspaceLocation.current(getSite().getWorkbenchWindow()),
-                    context(arguments));
+            var workingDirectory = AgentPreferences.usesHostAgent() ? WorkspaceLocation.root()
+                    : WorkspaceLocation.current(getSite().getWorkbenchWindow());
+            controller.send(String.valueOf(arguments[0]), workingDirectory, context(arguments));
             return null;
         });
         new Function("aiClientCancel", arguments -> {

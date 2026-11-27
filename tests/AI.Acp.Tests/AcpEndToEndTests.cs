@@ -2,12 +2,15 @@ namespace AI.Acp.Tests;
 
 using System.IO.Pipelines;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AI.Acp.Host;
 using AI.Contracts.Chats;
 using AI.Contracts.Projects;
+using AI.Contracts.Resources;
+using AI.Contracts.Runs;
 using AI.Contracts.Settings;
 using AI.Server.Hosting;
 using Shouldly;
@@ -58,6 +61,144 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         {
             // A log file the Host just closed can stay locked for a moment on Windows.
         }
+    }
+
+    [Fact]
+    public async Task OpensOneIdeProjectForTheWorkspaceAndSharesItsChatsWithAcp()
+    {
+        var external = Directory.CreateDirectory(Path.Combine(_root, "external")).FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(Workspace, "nested")).FullName;
+        await using var first = await AcpClient.StartAsync(_server!.Address);
+        await using var second = await AcpClient.StartAsync(_server.Address);
+        await Task.WhenAll(first.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 }),
+            second.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 }));
+        var request = new JsonObject { ["workspaceRoot"] = Workspace, ["projectDirectories"] = new JsonArray(external, nested) };
+        // An older IDE client can still send project directories; they have no effect on the grant.
+        var opened = await Task.WhenAll(first.RequestAsync("_ai-client/open_workspace", request),
+            second.RequestAsync("_ai-client/open_workspace", new JsonObject { ["workspaceRoot"] = Workspace }));
+
+        var id = Guid.Parse(opened[0]["projectId"]!.GetValue<string>());
+        opened[1]["projectId"]!.GetValue<string>().ShouldBe(id.ToString());
+        opened[0]["url"]!.GetValue<string>().ShouldBe(new Uri(_server.Address, $"/?project={id:D}").AbsoluteUri);
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldHaveSingleItem();
+        var project = (await http.GetFromJsonAsync<ProjectDetails>($"api/projects/{id}", Token))!;
+        project.IdeWorkspaceRoot.ShouldBe(Workspace);
+        var grant = project.DirectoryGrants.ShouldHaveSingleItem();
+        grant.CanonicalRoot.ShouldBe(Workspace);
+        grant.Recursive.ShouldBeTrue();
+        grant.ToolNames.ShouldBe(["delete", "edit", "read", "write"]);
+        (await http.GetFromJsonAsync<ChatSummary[]>($"api/projects/{id}/chats", Token)).ShouldBeEmpty();
+        var session = await first.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace });
+        session["projectId"]!.GetValue<string>().ShouldBe(id.ToString());
+        (await http.GetFromJsonAsync<ChatSummary[]>($"api/projects/{id}/chats", Token))
+            .ShouldHaveSingleItem().Id.ToString().ShouldBe(session["sessionId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task SharesWebChatHistoryAndRestrictsFileAccessToTheWorkspace()
+    {
+        var external = Directory.CreateDirectory(Path.Combine(_root, "external")).FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(Workspace, "nested", "project")).FullName;
+        var target = Path.Combine(nested, "shared.txt");
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var workspace = await client.RequestAsync("_ai-client/open_workspace",
+            new JsonObject { ["workspaceRoot"] = Workspace });
+        var projectId = Guid.Parse(workspace["projectId"]!.GetValue<string>());
+        var session = await client.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace });
+        var sessionId = session["sessionId"]!.GetValue<string>();
+        await client.RequestAsync("session/prompt", Prompt(sessionId, "Chat created through ACP"));
+
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        using var host = new HostApiFactory().Create(_server.Address);
+        var chat = await host.CreateChatAsync(projectId,
+            new CreateChatRequest("Web chat", ApprovalMode: ToolApprovalMode.FullAccess), Token);
+        var prompt = $"{FakeModel.WriteMarker}{target}";
+        await host.SubmitAsync(projectId, chat.Id,
+            new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), prompt), Token);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        await foreach (var update in host.SubscribeRunsAsync(timeout.Token))
+        {
+            var completed = update.Runs.FirstOrDefault(run => run.ChatId == chat.Id
+                && run.Status is ChatRunStatus.Completed or ChatRunStatus.Failed or ChatRunStatus.Interrupted);
+            if (completed is null) continue;
+            completed.Status.ShouldBe(ChatRunStatus.Completed, completed.Error);
+            break;
+        }
+
+        var chats = await http.GetFromJsonAsync<ChatSummary[]>($"api/projects/{projectId}/chats", Token);
+        chats.ShouldNotBeNull().Select(item => item.Id).Order().ShouldBe(new[] { Guid.Parse(sessionId), chat.Id }.Order());
+        (await host.GetTranscriptAsync(projectId, Guid.Parse(sessionId), Token)).Messages
+            .ShouldContain(message => message.Content == "Chat created through ACP");
+        await client.RequestAsync("session/load", new JsonObject { ["sessionId"] = chat.Id.ToString(), ["cwd"] = Workspace });
+        client.Updates(chat.Id.ToString()).ShouldContain(update => update["sessionUpdate"]!.GetValue<string>() == "user_message_chunk"
+            && update["content"]!["text"]!.GetValue<string>() == prompt);
+
+        (await File.ReadAllTextAsync(target, Token)).ShouldBe(FakeModel.WrittenText);
+        var previewUrl = $"api/projects/{projectId}/resources/preview-text?path={Uri.EscapeDataString(target)}";
+        (await http.GetFromJsonAsync<FilePreviewText>(previewUrl, Token)).ShouldNotBeNull().Text.ShouldBe(FakeModel.WrittenText);
+
+        var externalFile = Path.Combine(external, "outside.txt");
+        await File.WriteAllTextAsync(externalFile, "Existing file outside the workspace", Token);
+        using var denied = await http.GetAsync(
+            $"api/projects/{projectId}/resources/preview-text?path={Uri.EscapeDataString(externalFile)}", Token);
+        denied.StatusCode.ShouldBe(System.Net.HttpStatusCode.Forbidden);
+
+        client.PermissionAnswer = "allow";
+        var deniedPath = Path.Combine(external, "denied.txt");
+        await client.RequestAsync("session/prompt", Prompt(sessionId, $"{FakeModel.WriteMarker}{deniedPath}"));
+        var failedWrite = client.Updates(sessionId).Any(update => update["toolCallId"]?.GetValue<string>() == "call_write"
+            && update["status"]?.GetValue<string>() == "failed");
+        failedWrite.ShouldBeTrue();
+        File.Exists(deniedPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AdoptsAnExistingWorkspaceAndRemovesOnlyLegacyAutomaticGrants()
+    {
+        using var http = new HttpClient { BaseAddress = _server!.Address };
+        using var created = await http.PostAsJsonAsync("api/projects", new CreateProjectRequest("Existing workspace", ""), Token);
+        created.EnsureSuccessStatusCode();
+        var existing = (await created.Content.ReadFromJsonAsync<ProjectDetails>(Token))!;
+        var manual = Directory.CreateDirectory(Path.Combine(_root, "manual")).FullName;
+        var external = Directory.CreateDirectory(Path.Combine(_root, "external")).FullName;
+        var manualGrant = new DirectoryGrantSettings(Guid.NewGuid(), "Personal", manual, true, ["read"]);
+        var rootGrant = new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", Workspace, false, ["read"]);
+        // Earlier versions derived a stable grant id for each automatically granted directory.
+        var key = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? external.ToUpperInvariant() : external;
+        var legacyId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"ide-workspace-grant:{existing.Id:N}\n{key}")).AsSpan(0, 16));
+        var legacyGrant = new DirectoryGrantSettings(legacyId, "External", external, true, ["delete", "edit", "read", "write"]);
+        using var updated = await http.PutAsJsonAsync($"api/projects/{existing.Id}/security",
+            new UpdateProjectSecurityRequest(existing.Revision, [rootGrant, legacyGrant, manualGrant], [], []), Token);
+        updated.EnsureSuccessStatusCode();
+
+        await using var client = await AcpClient.StartAsync(_server.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var opened = await client.RequestAsync("_ai-client/open_workspace", new JsonObject { ["workspaceRoot"] = Workspace });
+        opened["projectId"]!.GetValue<string>().ShouldBe(existing.Id.ToString());
+        var project = (await http.GetFromJsonAsync<ProjectDetails>($"api/projects/{existing.Id}", Token))!;
+        project.DirectoryGrants.Count.ShouldBe(2);
+        var workspaceGrant = project.DirectoryGrants.Single(grant => grant.Id == rootGrant.Id);
+        workspaceGrant.Recursive.ShouldBeTrue();
+        workspaceGrant.ToolNames.ShouldContain("write");
+        project.DirectoryGrants.Single(grant => grant.Id == manualGrant.Id).ToolNames.ShouldBe(["read"]);
+    }
+
+    [Fact]
+    public async Task RejectsAutomaticWorkspaceGrantsFromABrowser()
+    {
+        using var http = new HttpClient { BaseAddress = _server!.Address };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/projects/ide-workspace")
+        {
+            Content = JsonContent.Create(new OpenIdeWorkspaceRequest(Workspace))
+        };
+        request.Headers.Referrer = _server.Address;
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Site", "same-origin");
+        using var response = await http.SendAsync(request, Token);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Forbidden);
+        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldBeEmpty();
     }
 
     [Fact]

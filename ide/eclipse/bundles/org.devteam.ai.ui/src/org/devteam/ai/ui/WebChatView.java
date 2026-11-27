@@ -37,6 +37,7 @@ public final class WebChatView extends ViewPart {
     private Composite status;
     private Label message;
     private Button retry;
+    private Composite browserArea;
     private Browser browser;
     private URI webUrl;
     private URI resumeUrl;
@@ -99,7 +100,7 @@ public final class WebChatView extends ViewPart {
                 }
                 resumeUrl = null;
                 failedHealthChecks = 0;
-                layout.topControl = browser;
+                layout.topControl = browserArea;
                 content.layout();
                 display.timerExec(HEALTH_INTERVAL_MS, hostCheck);
             } catch (SWTError | IllegalStateException openError) {
@@ -147,7 +148,19 @@ public final class WebChatView extends ViewPart {
     }
 
     private void createBrowser() {
-        browser = new Browser(content, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.NONE);
+        browserArea = new Composite(content, SWT.NONE);
+        var browserLayout = new GridLayout(1, false);
+        browserLayout.marginWidth = 0;
+        browserLayout.marginHeight = 0;
+        browserLayout.verticalSpacing = 0;
+        browserArea.setLayout(browserLayout);
+        browser = new Browser(browserArea, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.NONE);
+        browser.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        // The native browser owns its own OS drop target. An SWT sibling also accepts Eclipse selections.
+        var dropZone = new Label(browserArea, SWT.CENTER | SWT.BORDER);
+        dropZone.setText("Drop files or folders here");
+        dropZone.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        new WorkspaceFileDrop(dropZone, browser);
         browser.addLocationListener(new LocationAdapter() {
             @Override
             public void changing(LocationEvent event) {
@@ -188,7 +201,7 @@ public final class WebChatView extends ViewPart {
 
     @Override
     public void setFocus() {
-        if (browser != null && layout.topControl == browser) browser.setFocus();
+        if (browser != null && layout.topControl == browserArea) browser.setFocus();
         else if (retry.isVisible()) retry.setFocus();
         openWorkspace();
     }

@@ -53,11 +53,13 @@ interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor co
   name and `HostProtocol.ApiVersion`) before it uses it. `/api/bridge/session` exists only in
   `--public-web` mode, so it does not serve this check.
 - **Starting the Host.** When no live Host is found, `HostConnector` (in `AI.Host`) starts one through
-  `IHostProcess` and waits up to 30 seconds for it to publish its address. For the shared data
-  directory that is the installed Host with `--public-web`; for any other `--data-dir` it is a Host for
-  that directory on `--urls http://127.0.0.1:0`. When none comes up, `initialize` fails with a message
-  that says so. For the shared directory, a Host older than the address file is also found on
-  `HostProtocol.PublicHostAddress`.
+  `IHostProcess` and waits for it to publish its address. Concurrent ACP adapters for the same data
+  directory serialize startup with `.host-startup.lock`. Each rechecks the address before starting
+  a process, so two IDEs can share the one Host and still open their own workspace projects. With
+  `--embedded-host` or a separate `--data-dir`, the adapter starts a web Host on
+  `http://127.0.0.1:0`. Otherwise it uses the installed Host with `--public-web` and can also discover
+  older installed Hosts at `HostProtocol.PublicHostAddress`. Initialization reports an incompatible
+  API version explicitly and times out if no Host becomes ready.
 - **The started Host does not hold the adapter's streams.** It outlives the adapter, and an editor
   waits for the adapter's stdout to close. On Windows it is started through ShellExecute, which
   inherits no handle; elsewhere its standard streams are pipes the adapter closes at once.

@@ -1,5 +1,6 @@
 namespace AI.Host;
 
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http.Json;
 using Acp.Host;
@@ -13,21 +14,64 @@ internal sealed class HostConnector(string dataDirectory, IPublishedHostFile pub
     : IHostConnector
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(500);
 
     public async Task<Uri> ConnectAsync(CancellationToken cancellationToken)
     {
         if (await FindAsync(cancellationToken) is { } running) return running;
 
-        hostProcess.StartInBackground(!embeddedHost && IsShared(dataDirectory) ? null : dataDirectory);
         var waiting = Stopwatch.StartNew();
+        using var startup = await ClaimStartupAsync(waiting, cancellationToken);
+        if (await FindAsync(cancellationToken) is { } ready) return ready;
+        if (startup is not null)
+        {
+            try
+            {
+                hostProcess.StartInBackground(!embeddedHost && IsShared(dataDirectory) ? null : dataDirectory);
+            }
+            catch (Win32Exception error)
+            {
+                throw new HostUnavailableException($"Could not start AI Client for '{dataDirectory}': {error.Message}", error);
+            }
+        }
+
         while (waiting.Elapsed < StartTimeout)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+            await Task.Delay(RetryInterval, cancellationToken);
             if (await FindAsync(cancellationToken) is { } started) return started;
         }
 
         throw new HostUnavailableException(
-            $"AI Client did not start for the data directory '{dataDirectory}'. Start AI Client Host or AI Client Desktop and try again.");
+            $"No compatible AI Client Host became ready for '{dataDirectory}'. Check the running Host and its logs, then try again.");
+    }
+
+    private async Task<FileStream?> ClaimStartupAsync(Stopwatch waiting, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Directory.CreateDirectory(dataDirectory);
+            var path = Path.Combine(dataDirectory, ".host-startup.lock");
+            while (waiting.Elapsed < StartTimeout)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    // Keep the file so every launcher locks the same inode on Unix. The server
+                    // independently holds the data-directory lock for the lifetime of the store.
+                    return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException)
+                {
+                    await Task.Delay(RetryInterval, cancellationToken);
+                }
+            }
+
+            return null;
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            throw new HostUnavailableException($"Cannot access the AI Client data directory '{dataDirectory}'.", error);
+        }
     }
 
     private async Task<Uri?> FindAsync(CancellationToken cancellationToken)
@@ -49,7 +93,11 @@ internal sealed class HostConnector(string dataDirectory, IPublishedHostFile pub
         try
         {
             var health = await client.GetFromJsonAsync<Health>("api/health", cancellationToken);
-            return health is { ProductName: HostProtocol.ProductName, ApiVersion: HostProtocol.ApiVersion };
+            if (health is not { ProductName: HostProtocol.ProductName }) return false;
+            if (health.ApiVersion != HostProtocol.ApiVersion)
+                throw new HostUnavailableException(
+                    $"AI Client Host at {address} uses API version {health.ApiVersion}. This ACP adapter requires version {HostProtocol.ApiVersion}.");
+            return true;
         }
         // A timeout is a Host that does not answer; the caller's own cancellation is not.
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException

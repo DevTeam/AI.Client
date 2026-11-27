@@ -41,10 +41,10 @@ final class BundledHost {
     }
 
     static Path executable(Bundle bundle, String runtime, Path cache) throws IOException {
-        var payload = bundle.getEntry("host/" + runtime + ".zip");
-        var digest = bundle.getEntry("host/" + runtime + ".sha256");
+        var payload = bundle.getResource("host/" + runtime + ".zip");
+        var digest = bundle.getResource("host/" + runtime + ".sha256");
         if (payload == null || digest == null)
-            throw new IOException("This update site has no AI Client Host for " + runtime + ". Install the matching p2 archive.");
+            throw new IOException("The AI Client Host fragment for " + runtime + " is missing. Install the complete p2 update site.");
 
         final String hash;
         try (var stream = digest.openStream()) {

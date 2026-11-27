@@ -25,6 +25,7 @@
     <module>bundles/org.devteam.ai.acp</module>
     <module>bundles/org.devteam.ai.ui</module>
     <module>bundles/org.devteam.ai.workmate</module>
+    <module>host-fragments</module>
     <module>tests/org.devteam.ai.acp.tests</module>
     <module>tests/org.devteam.ai.ui.tests</module>
     <module>tests/org.devteam.ai.workmate.tests</module>

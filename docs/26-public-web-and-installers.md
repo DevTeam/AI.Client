@@ -24,16 +24,17 @@ First-release browser support is Chrome and Edge. Installer targets are Windows 
 
 The plugin is installed from its own p2 update site rather than from the installers above, because it
 lives inside someone else's IDE. Run `dotnet run --project build -- build-eclipse-plugin` to build it.
-The target writes the site to `ide/eclipse/sites/org.devteam.ai.site/target/repository`, with a zip
-beside the directory. CI runs the Maven build as its own **Eclipse plugin** job and keeps the zip as
+The target writes one site to `ide/eclipse/sites/org.devteam.ai.site/target/repository`, with a zip
+beside the directory. It includes filtered Host fragments for Windows x64, Linux x64, macOS Intel
+and macOS Apple silicon. CI builds it in the **Eclipse plugin** job and keeps the zip as
 the `eclipse-update-site` artifact, so a release can be installed from a workflow run before the site
 is published anywhere.
 
 In Eclipse or 1C:EDT, **Help → Install New Software… → Add… → Archive** with that zip, choose **AI
 Client**, and restart. The **AI** view opens from **Window → Show View → Other… → AI Client > AI**.
-Install the matching Host as well. The **AI** view displays the regular AI.Web app, with a
-shared project and chat history for the entire workspace. **ACP Chat** is available in the same view
-category, and **Preferences > AI Client** sets its agent command separately from the Host executable.
+Eclipse selects and installs its platform's Host fragment. The **AI** view starts the bundled Host
+and displays AI.Web with shared workspace chat history. **ACP Chat** uses that Host by default and
+can use another agent configured under **Preferences > AI Client**.
 1C:EDT gets the IDE tools when Workmate's MCP server is enabled.
 
 The update site was installed and the embedded view opened against a local Host on Eclipse 2023-12

@@ -25,7 +25,7 @@ options) are used only behind the capability the other side advertises.
 
 ## Opening the workspace in AI.Web
 
-The **AI** view starts `AI.Host acp` on demand and requests
+The **AI** view starts its bundled `AI.Host acp --embedded-host` on demand and requests
 `_ai-client/open_workspace` with the workspace root and an optional Workmate MCP server.
 The adapter finds the shared Host and asks it to prepare the project. The
 extension returns the project id and a local URL with `?project=…`. The view opens that URL in SWT
@@ -213,18 +213,16 @@ commands, reasoning and the rest of the table are still to come.
 | `org.devteam.ai.ui` | Embedded AI.Web, ACP Chat, editor context, diff preview, preferences | Eclipse platform, SWT Browser, JFace text, compare |
 | `org.devteam.ai.workmate` | Finds the Workmate MCP server when Workmate is installed | Equinox preferences and secure storage |
 
-- The `org.devteam.ai.feature` feature packages the three plugin bundles and the Gson bundle in
-  one p2 update site.
+- The `org.devteam.ai.feature` feature packages the three plugin bundles, Gson and one filtered
+  fragment per supported Host runtime in a single p2 update site. p2 selects the fragment that matches
+  the workbench platform.
 - ACP types are generated from the specification's JSON schema and committed. LSP4J's JSON-RPC is not
   used: it frames messages with `Content-Length` headers, and ACP sends one message per line.
 
 ### Starting the agent
 
-- The agent command is a preference. The default is the installed Host
-  (`%LOCALAPPDATA%\Programs\AI Client Host\AI.Host.exe acp` on Windows, the `DefaultDirName` of
-  `build/Packaging/windows/Host.iss`, and the equivalent paths of the other installers in
-  [Public web and installers](26-public-web-and-installers.md)). Because the
-  command is a setting, the same plugin can start any other ACP agent.
+- The default agent is the bundled Host. In **ACP Chat**, an executable in **Preferences > AI Client**
+  selects a custom ACP agent.
 - One agent process per workbench, started on first use and restarted on failure with backoff. Its
   stderr goes to the Eclipse error log at debug level.
 

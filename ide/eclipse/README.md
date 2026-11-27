@@ -12,6 +12,7 @@ The design is in
 | `bundles/org.devteam.ai.acp` | The ACP client: JSON-RPC over the agent's standard streams, the agent process, permission requests. No Eclipse dependencies beyond Gson. |
 | `bundles/org.devteam.ai.ui` | The embedded **AI Client** view, the **ACP Chat** view and its bundled page (`web/`), and their preferences. |
 | `bundles/org.devteam.ai.workmate` | Finds an enabled Workmate MCP server and its connection settings. |
+| `host-fragments/` | Self-contained Host fragments for Windows x64, Linux x64 and macOS Intel and Apple silicon. |
 | `tests/org.devteam.ai.acp.tests` | JUnit 5 tests of the ACP client against a fake agent on pipes. |
 | `tests/org.devteam.ai.ui.tests` | JUnit 5 tests of the view's controller against a fake agent on pipes. |
 | `features/org.devteam.ai.feature` | The feature that installs the plugin bundles. |
@@ -27,9 +28,11 @@ Set `JAVA_HOME` explicitly for a JDK in a custom location.
 dotnet run --project build -- build-eclipse-plugin
 ```
 
-The build resolves Eclipse 2023-12 from `download.eclipse.org`, runs the tests, and writes the update
-site to `sites/org.devteam.ai.site/target/repository` (and a zip beside it). The site includes the
-Eclipse Orbit Gson bundle and its licensing information in `about.html` inside the bundle.
+The build publishes all four Host runtimes, runs the Tycho tests against Eclipse 2023-12 and writes
+one update site to `sites/org.devteam.ai.site/target/repository`, with a zip beside it. Eclipse p2
+installs the Host fragment matching its OS and architecture. Direct Maven builds can run the Java
+tests. The command above supplies the native payloads for installation.
+The site includes the Eclipse Orbit Gson bundle and its licensing information in `about.html`.
 
 ## Installing
 
@@ -38,11 +41,9 @@ In Eclipse or EDT: **Help > Install New Software… > Add… > Local…**, pick 
 The **AI** view and **ACP Chat** carry the product's own icon, the mark the desktop window and the Web
 app show.
 
-Install the AI Client Host from the same version as the plugin. **Window > Preferences > AI Client**
-sets the Host executable and the separate ACP agent command. The Host defaults to
-`%LOCALAPPDATA%\Programs\AI Client Host\AI.Host.exe` on Windows when installed there, or to the
-executable on PATH. The embedded view needs WebView2 on Windows or the platform's SWT browser
-engine elsewhere.
+The **AI** view starts the bundled Host on demand or connects to an already running compatible
+Host. **ACP Chat** uses the bundled Host by default. **Preferences > AI Client** can specify a custom
+ACP agent. The embedded view uses WebView2 on Windows and the platform's SWT browser engine elsewhere.
 
 Opening the embedded view selects one AI Client project for the entire workspace. Its chats appear
 in the normal **Projects** sidebar. The workspace root receives one recursive Read/write grant.

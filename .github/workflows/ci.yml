@@ -93,18 +93,10 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: ignore
 
-  # Each update site includes a self-contained Host for its operating system and architecture.
+  # The same update site contains filtered Host fragments for all supported platforms.
   eclipse-plugin:
-    name: Eclipse plugin (${{ matrix.runtime }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, runtime: win-x64 }
-          - { os: ubuntu-latest, runtime: linux-x64 }
-          - { os: macos-15-intel, runtime: osx-x64 }
-          - { os: macos-latest, runtime: osx-arm64 }
-    runs-on: ${{ matrix.os }}
+    name: Eclipse plugin
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -121,6 +113,6 @@ jobs:
       - name: Upload update site
         uses: actions/upload-artifact@v7
         with:
-          name: eclipse-update-site-${{ matrix.runtime }}
-          path: ide/eclipse/sites/org.devteam.ai.site/target/org.devteam.ai.site-*-${{ matrix.runtime }}.zip
+          name: eclipse-update-site
+          path: ide/eclipse/sites/org.devteam.ai.site/target/org.devteam.ai.site-*.zip
           if-no-files-found: error

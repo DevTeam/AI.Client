@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: AI Client Host (osx-arm64)
+Bundle-SymbolicName: org.devteam.ai.host.osx-arm64
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: DevTeam
+Fragment-Host: org.devteam.ai.ui;bundle-version="[0.1.0,0.2.0)"
+Eclipse-PlatformFilter: (& (osgi.os=macosx) (osgi.ws=cocoa) (osgi.arch=aarch64))

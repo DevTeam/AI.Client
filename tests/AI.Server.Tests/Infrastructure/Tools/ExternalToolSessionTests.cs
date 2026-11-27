@@ -2,6 +2,7 @@ using AI.Contracts.FileSystem;
 namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Settings;
+using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;
@@ -268,7 +269,7 @@ public sealed class ExternalToolSessionTests
         new(secrets, new SystemFileSystem(), new SystemPath(), environment ?? new LocalToolEnvironment());
 
     private static ExternalToolSessionFactory NewFactory(IGlobalSecretStore secrets,
-        IToolResultModelProjector projector) => new(NewConnector(secrets), projector);
+        IToolResultModelProjector projector) => new(NewConnector(secrets), projector, new JsonSchemaCache());
 
     private static ExternalMcpServerPool NewPool(IGlobalSecretStore secrets) => NewPool(NewConnector(secrets));
 
@@ -285,7 +286,8 @@ public sealed class ExternalToolSessionTests
     private static CompositeToolSessionFactory NewComposite(IGlobalSettingsRepository settings, IExternalMcpConnector connector,
         ExternalMcpServerPool pool, IMcpToolListCache lists) =>
         new([], settings, connector, pool, lists, Mock.Of<AI.Application.Resources.IResourceAssetService>(),
-            new ToolResultModelProjector(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CompositeToolSessionFactory>.Instance);
+            new ToolResultModelProjector(), new JsonSchemaCache(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CompositeToolSessionFactory>.Instance);
 
     /// <summary>Starts processes as the Host does and counts them.</summary>
     private sealed class CountingEnvironment : IToolEnvironment

@@ -8,6 +8,7 @@ using AI.Application.Settings;
 using AI.Contracts.Chat;
 using AI.Contracts.Skills;
 using Json.Schema;
+using Schemas;
 
 /// <summary>Runs a declarative skill on caller-supplied data; it has no application tools.</summary>
 public sealed class GenericSkillExecutor(IProjectService projects, IGlobalSettingsRepository settings,
@@ -46,7 +47,7 @@ public sealed class GenericSkillExecutor(IProjectService projects, IGlobalSettin
             JsonElement output;
             try { output = JsonSerializer.Deserialize<JsonElement>(content.ToString()); }
             catch (JsonException) { return new("Failed", "The model returned invalid JSON."); }
-            if (skill.ResultSchema is { } schema && !JsonSchema.Build(schema).Evaluate(output).IsValid)
+            if (skill.ResultSchema is { } schema && !JsonSchema.Build(schema, JsonSchemas.Isolated()).Evaluate(output).IsValid)
                 return new("Failed", "The model result does not match the skill result schema.");
             return new("Completed", "Skill returned a result.", Output: output);
         }

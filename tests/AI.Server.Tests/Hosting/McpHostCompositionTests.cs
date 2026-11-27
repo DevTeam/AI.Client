@@ -2,6 +2,7 @@ using AI.Contracts.FileSystem;
 namespace AI.Infrastructure.Tests.Hosting;
 
 using AI.Application.Settings;
+using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;
@@ -63,5 +64,5 @@ public sealed class McpHostCompositionTests
 
     private static ExternalToolSessionFactory Factory() =>
         new(new ExternalMcpConnector(Mock.Of<IGlobalSecretStore>(), new SystemFileSystem(), new SystemPath(),
-            new LocalToolEnvironment()), new ToolResultModelProjector());
+            new LocalToolEnvironment()), new ToolResultModelProjector(), new JsonSchemaCache());
 }

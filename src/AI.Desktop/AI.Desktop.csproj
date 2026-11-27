@@ -10,6 +10,14 @@
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!--
+      The Web SDK turns Server GC on, which suits a server holding one large workload but not this
+      process: it creates a heap per core, keeps the segments it grew and collects almost never while
+      the app is idle, so a run that once used several gigabytes kept that memory long after it was
+      live. The window and one chat session do not need parallel heaps; Workstation GC collects on
+      the thread that allocates and returns what it freed.
+    -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AI.Mcp.BuiltIn\AI.Mcp.BuiltIn.csproj" ReferenceOutputAssembly="false" Private="false" />

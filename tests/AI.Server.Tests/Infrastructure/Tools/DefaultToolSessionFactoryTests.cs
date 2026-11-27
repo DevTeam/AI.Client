@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using System.Text.Json;
+using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.Tools;
 using AI.Infrastructure.Tools;
@@ -19,7 +20,8 @@ public sealed class DefaultToolSessionFactoryTests
     {
         var temporary = new Mock<IChatTemporaryDirectory>();
         temporary.Setup(item => item.GetOrCreate(It.IsAny<Guid>(), It.IsAny<Guid>())).Returns(@"C:\temp\chat");
-        var factory = new DefaultToolSessionFactory(Mock.Of<IToolResultModelProjector>(), temporary.Object, new LocalToolEnvironment());
+        var factory = new DefaultToolSessionFactory(Mock.Of<IToolResultModelProjector>(), new JsonSchemaCache(),
+            temporary.Object, new LocalToolEnvironment());
         var run = ToolRunContext.None with { ProjectId = Guid.NewGuid(), ChatId = Guid.NewGuid() };
 
         var environment = factory.CreateEnvironment([new ToolDirectoryGrant(@"C:\work", true, ["read"])], run);

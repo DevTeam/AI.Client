@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Settings;
+using AI.Application.Schemas;
 using AI.Contracts.FileSystem;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;
@@ -19,7 +20,7 @@ public sealed class ToolEnvironmentTests
         var environment = new RecordingEnvironment();
         var factory = new ExternalToolSessionFactory(
             new ExternalMcpConnector(Mock.Of<IGlobalSecretStore>(), new SystemFileSystem(), new SystemPath(), environment),
-            new ToolResultModelProjector());
+            new ToolResultModelProjector(), new JsonSchemaCache());
         var server = new McpServerSettings(Guid.NewGuid(), "Tools", "Stdio", true, "Ask", null, "tool-server",
             ["--flag"], null, [new McpEnvironmentVariableSettings("MODE", "fast", false, false)], false);
 
@@ -36,7 +37,7 @@ public sealed class ToolEnvironmentTests
     public async Task TheBuiltInServerIsLaunchedThroughTheEnvironmentWithoutTheHostsEnvironment()
     {
         var environment = new RecordingEnvironment();
-        var factory = new DefaultToolSessionFactory(Mock.Of<IToolResultModelProjector>(),
+        var factory = new DefaultToolSessionFactory(Mock.Of<IToolResultModelProjector>(), new JsonSchemaCache(),
             Mock.Of<AI.Application.Tools.IChatTemporaryDirectory>(), environment);
 
         await Should.ThrowAsync<LaunchRefusedException>(() => factory.OpenAsync([],

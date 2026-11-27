@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tools;
 
 using Application.Chat;
+using Application.Schemas;
 using Application.Tools;
 using Contracts.Tools;
 using Json.Pointer;
@@ -25,16 +26,11 @@ public sealed class McpToolSession : IToolSession
     /// something applied to every server's arguments.
     /// </summary>
     private static readonly string[] PathProperties = ["workingDirectory", "path", "paths", "source", "destination"];
-    // MCP schemas may include extension annotations such as x-mcp-header. They do not change
-    // argument validation, but must remain in the schema passed to the model and MCP client.
-    private static readonly BuildOptions McpSchemaBuildOptions = new()
-    {
-        Dialect = Dialect.Draft202012.With([], allowUnknownKeywords: true)
-    };
 
     private readonly Func<IProgress<ToolProgress>?, CancellationToken, ValueTask<McpClient>> _connect;
     private readonly Dictionary<string, ModelContextProtocol.Protocol.Tool> _descriptors;
     private readonly bool _canonicalizePaths;
+    private readonly IJsonSchemaCache _schemas;
     private readonly IToolResultModelProjector _modelProjector;
     private readonly Func<ValueTask> _close;
 
@@ -45,6 +41,7 @@ public sealed class McpToolSession : IToolSession
         string namePrefix,
         bool canonicalizePaths,
         IToolResultModelProjector modelProjector,
+        IJsonSchemaCache schemas,
         Func<ValueTask>? shutdown = null)
         : this((_, _) => ValueTask.FromResult(client), async () =>
             {
@@ -52,7 +49,7 @@ public sealed class McpToolSession : IToolSession
                 // An in-process server has to be torn down with its client; a child process ends on
                 // its own when the transport closes, so it supplies nothing here.
                 if (shutdown is not null) await shutdown();
-            }, descriptors, serverId, namePrefix, canonicalizePaths, modelProjector)
+            }, descriptors, serverId, namePrefix, canonicalizePaths, modelProjector, schemas)
     {
     }
 
@@ -68,18 +65,23 @@ public sealed class McpToolSession : IToolSession
         Guid serverId,
         string namePrefix,
         bool canonicalizePaths,
-        IToolResultModelProjector modelProjector)
+        IToolResultModelProjector modelProjector,
+        IJsonSchemaCache schemas)
     {
         ArgumentNullException.ThrowIfNull(descriptors);
+        ArgumentNullException.ThrowIfNull(schemas);
         _connect = connect;
         _close = close;
         _canonicalizePaths = canonicalizePaths;
         _modelProjector = modelProjector;
+        _schemas = schemas;
         _descriptors = descriptors.ToDictionary(tool => tool.Name);
         Tools = descriptors.Select(tool =>
         {
-            _ = BuildSchema(tool.InputSchema);
-            if (tool.OutputSchema is { } outputSchema) _ = BuildSchema(outputSchema);
+            // Built once here, so a schema that does not compile is reported against the tool that
+            // declares it rather than at the first call of a turn, and so the calls below reuse it.
+            _ = _schemas.GetOrBuildServerSchema(tool.InputSchema);
+            if (tool.OutputSchema is { } outputSchema) _ = _schemas.GetOrBuildServerSchema(outputSchema);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 tool.InputSchema.GetRawText() + tool.OutputSchema?.GetRawText())));
             var name = ModelName(namePrefix, tool.Name);
@@ -134,7 +136,7 @@ public sealed class McpToolSession : IToolSession
         var input = canonical is null
             ? JsonSerializer.Deserialize<JsonElement>(arguments)
             : JsonSerializer.SerializeToElement(canonical);
-        var evaluation = BuildSchema(schema)
+        var evaluation = _schemas.GetOrBuildServerSchema(schema)
             .Evaluate(input, new EvaluationOptions { OutputFormat = OutputFormat.List });
         if (!evaluation.IsValid || canonical is null)
             throw new ArgumentException("Tool arguments do not match the input schema. " + Explain(evaluation, "the arguments"), nameof(arguments));
@@ -271,10 +273,10 @@ public sealed class McpToolSession : IToolSession
     }
 
     /// <summary>Why a successful result breaks the tool's output schema, or null when it does not.</summary>
-    private static string? OutputMismatch(JsonElement outputSchema, JsonElement? structured)
+    private string? OutputMismatch(JsonElement outputSchema, JsonElement? structured)
     {
         if (structured is not { } content) return "It returned no structured content.";
-        var evaluation = BuildSchema(outputSchema).Evaluate(content, new EvaluationOptions { OutputFormat = OutputFormat.List });
+        var evaluation = _schemas.GetOrBuildServerSchema(outputSchema).Evaluate(content, new EvaluationOptions { OutputFormat = OutputFormat.List });
         return evaluation.IsValid ? null : Explain(evaluation, "the result");
     }
 
@@ -284,8 +286,6 @@ public sealed class McpToolSession : IToolSession
             throw new ArgumentException($"Path must be absolute: {path}", nameof(path));
         return Path.GetFullPath(path);
     }
-
-    private static JsonSchema BuildSchema(JsonElement schema) => JsonSchema.Build(schema, McpSchemaBuildOptions);
 
     public async Task<ToolCallResult> CallAsync(
         AgentTool tool,

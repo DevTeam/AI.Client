@@ -3,6 +3,7 @@ namespace AI.Application.Skills;
 using System.Text.Json;
 using AI.Contracts.Skills;
 using Json.Schema;
+using Schemas;
 
 public static class SkillMarkdown
 {
@@ -97,7 +98,7 @@ public static class SkillMarkdown
         var element = JsonSerializer.Deserialize<JsonElement>(text);
         if (element.ValueKind != JsonValueKind.Object)
             throw new ArgumentException("A skill schema must be a JSON object.");
-        try { _ = JsonSchema.Build(element); }
+        try { _ = JsonSchema.Build(element, JsonSchemas.Isolated()); }
         catch (JsonSchemaException error)
         {
             throw new ArgumentException($"SKILL.md {field} must be a valid JSON Schema. {error.Message} "

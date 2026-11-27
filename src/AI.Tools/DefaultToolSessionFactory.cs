@@ -1,5 +1,6 @@
 namespace AI.Infrastructure.Tools;
 
+using Application.Schemas;
 using Application.Tools;
 using Contracts.Settings;
 using Contracts.Tools;
@@ -12,6 +13,7 @@ using System.Text.Json;
 /// </summary>
 public sealed class DefaultToolSessionFactory(
     IToolResultModelProjector modelProjector,
+    IJsonSchemaCache schemas,
     IChatTemporaryDirectory temporaryDirectory,
     IToolEnvironment toolEnvironment) : IMcpServerConnection
 {
@@ -44,7 +46,7 @@ public sealed class DefaultToolSessionFactory(
         {
             var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
             return new McpToolSession(client, tools.Select(tool => tool.ProtocolTool).ToArray(),
-                DefaultMcpServer.Id, ToolRef.BuiltInPrefix, canonicalizePaths: true, modelProjector);
+                DefaultMcpServer.Id, ToolRef.BuiltInPrefix, canonicalizePaths: true, modelProjector, schemas);
         }
         catch { await client.DisposeAsync(); throw; }
     }

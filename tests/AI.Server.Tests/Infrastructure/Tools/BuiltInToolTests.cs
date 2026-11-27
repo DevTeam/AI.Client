@@ -6,6 +6,7 @@ using AI.Mcp.BuiltIn.Web;
 namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Settings;
+using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.FileSystem;
 using AI.Sandbox;
@@ -284,7 +285,8 @@ public sealed class BuiltInToolTests
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            await using (var session = await new DefaultToolSessionFactory(new ToolResultModelProjector(), temporary, new LocalToolEnvironment())
+            await using (var session = await new DefaultToolSessionFactory(new ToolResultModelProjector(),
+                             new JsonSchemaCache(), temporary, new LocalToolEnvironment())
                              .OpenAsync([], new ToolRunContext(projectId, chatId, chatId, true), timeout.Token))
             {
                 var description = session.Tools.Single(item => item.OriginalName == "list_allowed_directories")
@@ -1158,7 +1160,7 @@ public sealed class BuiltInToolTests
     }
 
     private static DefaultToolSessionFactory CreateFactory() =>
-        new(new ToolResultModelProjector(), NewTemporaryDirectory(), new LocalToolEnvironment());
+        new(new ToolResultModelProjector(), new JsonSchemaCache(), NewTemporaryDirectory(), new LocalToolEnvironment());
 
     /// <summary>The scratch directory over the real file system, as these integration tests drive it.</summary>
     private static ChatTemporaryDirectory NewTemporaryDirectory() =>

@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tools;
 
 using AI.Mcp.App;
+using Application.Schemas;
 using Application.Tools;
 using Application.Users;
 using Contracts.Settings;
@@ -18,6 +19,7 @@ using System.IO.Pipelines;
 public sealed class AppToolSessionFactory(
     IAppMcpServerHost host,
     IToolResultModelProjector modelProjector,
+    IJsonSchemaCache schemas,
     IUserContext users,
     IUserScope userScope) : IMcpServerConnection
 {
@@ -49,7 +51,7 @@ public sealed class AppToolSessionFactory(
         {
             var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
             return new McpToolSession(client, tools.Select(tool => tool.ProtocolTool).ToArray(),
-                AppMcpServer.Id, ToolRef.AppPrefix, canonicalizePaths: false, modelProjector,
+                AppMcpServer.Id, ToolRef.AppPrefix, canonicalizePaths: false, modelProjector, schemas,
                 shutdown: async () =>
                 {
                     await server.DisposeAsync();

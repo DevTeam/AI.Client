@@ -12,6 +12,7 @@ using Application.Plans;
 using Application.Projects;
 using Application.Runs;
 using Application.Schedules;
+using Application.Schemas;
 using Application.Search;
 using Application.Resources;
 using Application.Settings;
@@ -73,7 +74,7 @@ internal sealed class Composition
                 TokenUsageMeter, JsonLinesTokenUsageLedger, PromptPrefixTracker, UsageCostEstimator, ConnectionRateLimits,
                 JsonHistoryCheckpointRepository, SkillCatalog, SkillRunner, ContextTextTokenizer, ChatScheduler, JsonCommandRuleRepository,
                 ChatKindPolicyRegistry, ConnectionContextWindowDetector, JsonLineFileLoggerProvider, ChatReplySuggestions, ChatRepositoryRouter,
-                ExternalMcpServerPool, JsonMcpToolListCache>()
+                ExternalMcpServerPool, JsonMcpToolListCache, JsonSchemaCache>()
             .Bind<IPersistentChatRepository>().As(Lifetime.Singleton).To<JsonChatRepository>()
             .Bind<IHostLifetimeChatRepository>().As(Lifetime.Singleton).To<HostLifetimeChatRepository>()
             .Bind<IPersistentChatRunRepository>().As(Lifetime.Singleton).To<JsonChatRunRepository>()

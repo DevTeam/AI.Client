@@ -1,5 +1,6 @@
 namespace AI.Infrastructure.Tools;
 
+using Application.Schemas;
 using Application.Tools;
 using Application.Settings;
 using Application.Resources;
@@ -31,6 +32,7 @@ public sealed class CompositeToolSessionFactory(
     IMcpToolListCache toolLists,
     IResourceAssetService images,
     IToolResultModelProjector projector,
+    IJsonSchemaCache schemas,
     ILogger<CompositeToolSessionFactory> logger) : IToolSessionFactory
 {
     private static readonly Action<ILogger, string, string, Exception?> ServerUnavailable =
@@ -102,7 +104,7 @@ public sealed class CompositeToolSessionFactory(
             try
             {
                 return new McpToolSession(lazy.ConnectAsync, lazy.CloseAsync, cached.Tools, server.Id, prefix,
-                    canonicalizePaths: false, projector);
+                    canonicalizePaths: false, projector, schemas);
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
@@ -116,7 +118,7 @@ public sealed class CompositeToolSessionFactory(
         {
             await StoreAsync(server.Id, fingerprint, lease.Tools, null);
             return new McpToolSession((_, _) => ValueTask.FromResult(lease.Client), lease.DisposeAsync, lease.Tools,
-                server.Id, prefix, canonicalizePaths: false, projector);
+                server.Id, prefix, canonicalizePaths: false, projector, schemas);
         }
         catch
         {

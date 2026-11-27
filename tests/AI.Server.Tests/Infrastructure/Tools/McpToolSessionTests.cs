@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Tools;
+using AI.Application.Schemas;
 using AI.Application.Users;
 using AI.Domain.Users;
 using AI.Contracts.Tools;
@@ -88,7 +89,7 @@ public sealed class McpToolSessionTests
     }
 
     private static AppToolSessionFactory Factory(IAppTool tool, AppToolReply reply, AmbientUserContext users) =>
-        new(new AppMcpServerHost([tool], reply), new ToolResultModelProjector(), users, users);
+        new(new AppMcpServerHost([tool], reply), new ToolResultModelProjector(), new JsonSchemaCache(), users, users);
 
     private sealed class WhoAmITool(IUserContext users) : IAppTool
     {

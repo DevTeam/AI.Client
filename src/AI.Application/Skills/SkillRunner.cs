@@ -5,14 +5,17 @@ using Json.Schema;
 using Pure.DI;
 using AI.Contracts.Skills;
 using AI.Contracts.Usage;
+using AI.Application.Schemas;
 using AI.Application.Usage;
 
 /// <summary>Validates a skill's declared parameters before dispatching to its implementation.</summary>
 public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISkillExecutor chatRenameSkill,
     IGenericSkillExecutor? genericExecutor = null, [Tag("chat-reply-suggest")] ISkillExecutor? chatReplySuggestSkill = null,
     [Tag("skill-route")] ISkillExecutor? skillRouteSkill = null, [Tag("chat-tool-risk-assess")] ISkillExecutor? chatToolRiskAssessSkill = null,
-    ITokenUsageMeter? usageMeter = null, [Tag("chat-comment-suggest")] ISkillExecutor? chatCommentSuggestSkill = null) : ISkillRunner
+    ITokenUsageMeter? usageMeter = null, [Tag("chat-comment-suggest")] ISkillExecutor? chatCommentSuggestSkill = null,
+    IJsonSchemaCache? schemas = null) : ISkillRunner
 {
+    private readonly IJsonSchemaCache _schemas = schemas ?? new JsonSchemaCache();
     private readonly object _gate = new();
     private readonly List<SkillRunRecord> _recent = [];
     private readonly Dictionary<string, ISkillExecutor> _executors =
@@ -53,7 +56,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
             if (skill is not { Enabled: true })
                 throw new ArgumentException($"Skill '{invocation.SkillId}' is unavailable.");
             invocation = invocation with { Parameters = Coerce(Normalize(invocation.Parameters), skill.ParametersSchema) };
-            var evaluation = JsonSchema.Build(skill.ParametersSchema).Evaluate(invocation.Parameters,
+            var evaluation = _schemas.GetOrBuild(skill.ParametersSchema).Evaluate(invocation.Parameters,
                 new EvaluationOptions { OutputFormat = OutputFormat.List });
             if (!evaluation.IsValid)
                 throw new ArgumentException($"Parameters for skill '{skill.Id}' do not match its schema: {Describe(evaluation)}. "

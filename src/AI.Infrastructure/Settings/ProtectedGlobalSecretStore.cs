@@ -13,7 +13,13 @@ public sealed class ProtectedGlobalSecretStore(
 {
     public async Task<string?> GetAsync(string scope, Guid id, CancellationToken cancellationToken)
     {
-        var value = await fileSystem.ReadTextAsync(paths.GetSecretPath(scope, id), cancellationToken);
+        var path = paths.GetSecretPath(scope, id);
+        // Asking whether the secret was ever saved before reading it is not a shortcut: a read of an
+        // absent document is what the storage layer retries, so a caller that asks for a secret that
+        // most configurations do not have — the environment of each stdio MCP server, say — paid that
+        // retry for nothing, several times per turn.
+        if (!await fileSystem.FileExistsAsync(path, cancellationToken)) return null;
+        var value = await fileSystem.ReadTextAsync(path, cancellationToken);
         return value is null ? null : Encoding.UTF8.GetString(protector.Unprotect(Convert.FromBase64String(value)));
     }
 

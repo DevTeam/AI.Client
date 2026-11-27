@@ -1,5 +1,6 @@
 namespace AI.Infrastructure.Tools;
 
+using Application.Schemas;
 using Application.Tools;
 using Contracts.Settings;
 using Contracts.Tools;
@@ -11,13 +12,14 @@ using Contracts.Tools;
 /// </summary>
 public sealed class ExternalToolSessionFactory(
     IExternalMcpConnector connector,
-    IToolResultModelProjector modelProjector) : IExternalToolSessionFactory
+    IToolResultModelProjector modelProjector,
+    IJsonSchemaCache schemas) : IExternalToolSessionFactory
 {
     public async Task<IToolSession> OpenAsync(
         McpServerSettings server, CancellationToken cancellationToken, string? credential = null)
     {
         var connection = await connector.ConnectAsync(server, credential, cancellationToken);
         return new McpToolSession(connection.Client, connection.Tools,
-            server.Id, McpToolSession.ExternalPrefix(server.Id), canonicalizePaths: false, modelProjector);
+            server.Id, McpToolSession.ExternalPrefix(server.Id), canonicalizePaths: false, modelProjector, schemas);
     }
 }

@@ -9,6 +9,7 @@ import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
+import org.eclipse.swt.SWTException;
 import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.browser.LocationAdapter;
 import org.eclipse.swt.browser.LocationEvent;
@@ -26,6 +27,10 @@ import com.google.gson.JsonArray;
 
 /** Shows the Host's regular AI.Web app for the Eclipse workspace. */
 public final class WebChatView extends ViewPart {
+    private static final int HEALTH_INTERVAL_MS = 5000;
+    private static final int RECOVERY_RETRY_MS = 15000;
+
+    private final Runnable hostCheck = this::checkHost;
     private Composite content;
     private Display display;
     private StackLayout layout;
@@ -34,7 +39,10 @@ public final class WebChatView extends ViewPart {
     private Button retry;
     private Browser browser;
     private URI webUrl;
+    private URI resumeUrl;
+    private int failedHealthChecks;
     private boolean connecting;
+    private boolean disposed;
 
     @Override
     public void createPartControl(Composite parent) {
@@ -53,10 +61,11 @@ public final class WebChatView extends ViewPart {
     }
 
     private void openWorkspace() {
-        if (content == null || content.isDisposed() || connecting || webUrl != null) return;
+        if (disposed || content == null || content.isDisposed() || connecting || webUrl != null) return;
+        display.timerExec(-1, hostCheck);
         var workspaceRoot = WorkspaceLocation.root();
         connecting = true;
-        showStatus("Opening AI Client…", false);
+        showStatus(resumeUrl == null ? "Opening AI Client…" : "Reconnecting to AI Client…", false);
 
         var servers = new JsonArray();
         var workmate = WorkmateServers.entry();
@@ -79,17 +88,20 @@ public final class WebChatView extends ViewPart {
     }
 
     private void finished(URI url, Throwable error) {
-        if (content.isDisposed()) return;
+        if (disposed || content.isDisposed()) return;
         connecting = false;
         if (error == null) {
             try {
                 if (browser == null) createBrowser();
-                webUrl = url;
-                if (!browser.setUrl(url.toString())) {
+                webUrl = WorkspaceHost.restoreLocation(url, resumeUrl);
+                if (!browser.setUrl(webUrl.toString())) {
                     throw new IllegalStateException("The embedded browser could not open the Host.");
                 }
+                resumeUrl = null;
+                failedHealthChecks = 0;
                 layout.topControl = browser;
                 content.layout();
+                display.timerExec(HEALTH_INTERVAL_MS, hostCheck);
             } catch (SWTError | IllegalStateException openError) {
                 webUrl = null;
                 connectionFailed(openError);
@@ -99,12 +111,48 @@ public final class WebChatView extends ViewPart {
         }
     }
 
+    private void checkHost() {
+        if (disposed || content.isDisposed()) return;
+        var address = webUrl;
+        if (address == null) {
+            openWorkspace();
+            return;
+        }
+        CompletableFuture.supplyAsync(() -> WorkspaceHost.isHealthy(address)).thenAccept(healthy -> {
+            if (display.isDisposed()) return;
+            display.asyncExec(() -> {
+                if (disposed || content.isDisposed() || webUrl != address) return;
+                failedHealthChecks = healthy ? 0 : failedHealthChecks + 1;
+                if (failedHealthChecks < 2) {
+                    display.timerExec(HEALTH_INTERVAL_MS, hostCheck);
+                    return;
+                }
+                resumeUrl = currentLocation();
+                webUrl = null;
+                openWorkspace();
+            });
+        });
+    }
+
+    private URI currentLocation() {
+        try {
+            // Blazor updates its history without loading a page, so the SWT URL may lag behind.
+            var value = browser.evaluate("return window.location.href;");
+            var location = URI.create(value instanceof String href ? href : browser.getUrl());
+            if (WorkspaceHost.sameOrigin(webUrl, location)) return location;
+        } catch (SWTException | IllegalArgumentException ignored) {
+            // The workspace URL remains available if the engine has already left the page.
+        }
+        return webUrl;
+    }
+
     private void createBrowser() {
         browser = new Browser(content, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.NONE);
         browser.addLocationListener(new LocationAdapter() {
             @Override
             public void changing(LocationEvent event) {
-                if (!event.top || webUrl == null) return;
+                var address = webUrl == null ? resumeUrl : webUrl;
+                if (!event.top || address == null) return;
                 final URI target;
                 try {
                     target = URI.create(event.location);
@@ -112,8 +160,7 @@ public final class WebChatView extends ViewPart {
                     event.doit = false;
                     return;
                 }
-                if (webUrl.getScheme().equalsIgnoreCase(target.getScheme())
-                        && webUrl.getAuthority().equalsIgnoreCase(target.getAuthority())) return;
+                if (WorkspaceHost.sameOrigin(address, target)) return;
                 event.doit = false;
                 var scheme = target.getScheme();
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) || "mailto".equalsIgnoreCase(scheme)) {
@@ -128,6 +175,7 @@ public final class WebChatView extends ViewPart {
         var failure = "Could not open the AI Client workspace." + (detail == null ? "" : " " + detail);
         Activator.log(IStatus.WARNING, failure, error);
         showStatus(failure, true);
+        if (resumeUrl != null) display.timerExec(RECOVERY_RETRY_MS, hostCheck);
     }
 
     private void showStatus(String text, boolean canRetry) {
@@ -143,5 +191,12 @@ public final class WebChatView extends ViewPart {
         if (browser != null && layout.topControl == browser) browser.setFocus();
         else if (retry.isVisible()) retry.setFocus();
         openWorkspace();
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+        if (display != null && !display.isDisposed()) display.timerExec(-1, hostCheck);
+        super.dispose();
     }
 }

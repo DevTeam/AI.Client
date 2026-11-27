@@ -36,6 +36,11 @@ The main project stays at the top level without changing the user's project pins
 deletion of projects linked to an IDE workspace. Chat history and future conversations use the same
 project as in the desktop and browser clients.
 
+While the **AI** view is open, it checks the Host's health. After two failed checks it opens the
+workspace again over ACP, reusing a compatible Host or starting the bundled one for the same data
+directory. If the address changes, the view opens the previously selected project, chat and branch
+on the new address. Failed recovery attempts are retried while the view is open.
+
 The Host saves the workspace binding alongside the project. An unambiguous existing project with a
 grant for the workspace root is adopted with its chats. The Host creates one recursive Read/write
 grant over the workspace root, which covers all subdirectories. When the workspace is reopened, the

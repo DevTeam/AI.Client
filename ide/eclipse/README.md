@@ -42,11 +42,12 @@ The **AI** view and **ACP Chat** carry the product's own icon, the mark the desk
 app show.
 
 The **AI** view starts the bundled Host on demand or connects to an already running compatible
-Host. **ACP Chat** uses the bundled Host by default. **Preferences > AI Client** can specify a custom
+Host. It reconnects automatically if the Host stops, reopening the selected chat and branch.
+**ACP Chat** uses the bundled Host by default. **Preferences > AI Client** can specify a custom
 ACP agent. The embedded view uses WebView2 on Windows and the platform's SWT browser engine elsewhere.
 
 Opening the embedded view selects one AI Client project for the entire workspace. Its chats appear
-in the normal **Projects** sidebar. The workspace root receives one recursive Read/write grant.
+directly in the sidebar above **Other projects**. The workspace root receives one recursive Read/write grant.
 Access to external project directories can be granted in AI Client's project settings. An enabled
 Workmate MCP server is registered for the workspace project.
 For another agent, open **Window > Show View > Other… > AI Client > ACP Chat**. The editor context

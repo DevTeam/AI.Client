@@ -75,66 +75,15 @@
                 aria-keyshortcuts="Control+K" aria-expanded="@(_isSearchOpen ? "true" : "false")" aria-controls="search-drawer" @onclick="ToggleSearchPanelAsync">
             <AppIcon Name="search" /><span class="nav-item-label">Search</span><kbd class="nav-item-shortcut" aria-hidden="true">Ctrl+K</kbd>
         </button>
-        <div id="projects-nav">
-        @* Projects get a heading like the sections below them, so the sidebar reads as labelled
-           groups; creating one is the heading's own action rather than a row competing with them. *@
-        <div class="sidebar-section-header sidebar-projects-header">
-            <span class="sidebar-section-title">Projects</span>
-            <button @attributes="@(ControlHints.Attributes("projects.create", "New project (Alt+Shift+N)"))" class="icon-action sidebar-section-icon-action new-project-action" type="button" data-hotkey="Alt+Shift+KeyN" aria-keyshortcuts="Alt+Shift+N" aria-label="New project" @onclick="BeginProjectCreation"><AppIcon Name="plus" /></button>
-        </div>
-        @if (ProjectsBusy.IsVisible)
-        {
-            <div class="sidebar-skeleton" role="status" aria-label="Loading projects">
-                @for (var row = 0; row < SkeletonProjectRows; row++)
-                {
-                    <div class="sidebar-skeleton-row" aria-hidden="true"><span class="sidebar-skeleton-mark"></span><span class="sidebar-skeleton-label"></span></div>
-                }
-            </div>
-        }
-        @if (_isCreatingProject)
-        {
-            <div class="project-nav-row project-nav-row-new">
-                <input class="sidebar-inline-editor" @ref="_editingInput" value="@_newProjectName" @oninput="e => _newProjectName = e.Value?.ToString() ?? string.Empty" @onkeydown="HandleNewProjectKeyDownAsync" @onblur="SaveNewProjectAsync" placeholder="Project name" aria-label="Project name" />
-            </div>
-        }
-        @foreach (var project in _projects)
-        {
-            var isOpenProject = project.Id == _selectedProject?.Id;
-            var isExpanded = IsProjectExpanded(project.Id);
-            <div @key="project.Id" data-project-id="@project.Id" class="project-nav-row @(isOpenProject ? "selected" : string.Empty) @(isExpanded ? "expanded" : string.Empty) @(_draggedProjectId == project.Id ? "dragging" : string.Empty)" title="@GetProjectRunTitle(project.Id)" draggable="true" @ondragstart="() => OnProjectDragStart(project.Id)" @ondragover="OnDragOver" @ondragover:preventDefault="true" @ondrop="() => OnProjectDrop(project)" @oncontextmenu="() => OnProjectContextMenu(project)" @oncontextmenu:preventDefault="true">
-                @if (_editingProjectId == project.Id)
-                {
-                    <input class="sidebar-inline-editor" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty" @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveProjectTitleAsync(project))" @onblur="() => SaveProjectTitleAsync(project)" aria-label="Project name" />
-                }
-                else
-                {
-                    @* A project row behaves like a tree node: clicking another project opens it on the
-                       chat it was left on and unfolds it, leaving the other projects as they are;
-                       clicking the open project folds or unfolds it. The chevron over the tile folds
-                       or unfolds any project without opening it. A new chat is the "+" (Alt+N). *@
-                    <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")"
-                            title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
-                            @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
-                    <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(isExpanded ? "true" : "false")" aria-keyshortcuts="ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown F2" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project)" @onclick="() => HandleProjectItemClickAsync(project)"><span class="project-monogram" aria-hidden="true">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span></button>
-                }
-                <button @attributes="@(ControlHints.Attributes((isOpenProject ? "chat.new" : null), (isOpenProject ? "New chat (Alt+N)" : "New chat")))" class="icon-action project-action-button project-new-chat-button" type="button" aria-label="New chat"
-                        data-hotkey="@(isOpenProject ? "Alt+KeyN" : null)" aria-keyshortcuts="@(isOpenProject ? "Alt+N" : null)" @onclick="() => CreateChatForProjectAsync(project)"><AppIcon Name="plus" /></button>
-                <button @attributes="@(ControlHints.Attributes((isOpenProject ? "project.menu" : null), "Project menu"))" class="icon-action project-action-button project-menu-button @(_isProjectMenuOpen && isOpenProject ? "menu-open" : string.Empty)" type="button" aria-label="Project menu" @onclick="() => ToggleProjectMenuAsync(project)"><AppIcon Name="more" /></button>
-            </div>
-            @if (isExpanded)
-            {
-                RenderProjectTree(__builder, project, isOpenProject);
-            }
-        }
-        </div>
+        @* Recents leads the sidebar: the latest chats of every project are the shortest way back into
+           the work, so they come before the project tree rather than after it. The sections follow
+           Settings → Sidebar top to bottom: Recents, Projects, Upcoming. *@
         @if (RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
         {
             @* The latest chats of every project, as shortcuts: a chat stays here whether or not its
                project is unfolded, with its project named after its title, and the open chat is
                highlighted here as in its project. Opening a row opens the chat in its project,
-               which keeps its fold, and lists the chat's branches under the row itself. The
-               sections under the project list follow Settings → Sidebar top to bottom: Recents,
-               Upcoming. *@
+               which keeps its fold, and lists the chat's branches under the row itself. *@
             var visibleRecents = GetVisibleRecentChats(recentChats);
             var resumableRecents = GetRecentResumableTasks(visibleRecents);
             <section class="sidebar-recents" aria-labelledby="sidebar-recents-toggle">
@@ -185,6 +134,63 @@
                 }
             </section>
         }
+        <div id="projects-nav">
+        @* Projects get a heading like the sections below them, so the sidebar reads as labelled
+           groups; creating one is the heading's own action rather than a row competing with them. *@
+        @* A pinned project is a shortcut to its chats, so it leads the sidebar above the Projects
+           heading and stays there while the list below is folded. Its row is the project row itself:
+           it unfolds its chats in place, and its menu turns the pin off again. *@
+        @if (GetPinnedProjects() is { Count: > 0 } pinnedProjects)
+        {
+            <div class="sidebar-pinned-projects" role="group" aria-label="Pinned projects">
+                @foreach (var pinnedProject in pinnedProjects)
+                {
+                    @* Not draggable: dragging reorders the list under the Projects heading, while the
+                       pinned ones keep the order they were pinned in. *@
+                    RenderProjectRow(__builder, pinnedProject, draggable: false);
+                    @if (IsProjectExpanded(pinnedProject.Id))
+                    {
+                        RenderProjectTree(__builder, pinnedProject, pinnedProject.Id == _selectedProject?.Id);
+                    }
+                }
+            </div>
+        }
+        <div class="sidebar-section-header sidebar-projects-header">
+            <button id="sidebar-projects-toggle" class="sidebar-section-toggle" type="button" aria-expanded="@(_projectsFolded ? "false" : "true")"
+                    aria-controls="sidebar-projects-list" title="@(_projectsFolded ? "Show projects" : "Hide projects")" @onclick="ToggleProjectsFoldedAsync">
+                <span>Projects</span><AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
+            </button>
+            <button @attributes="@(ControlHints.Attributes("projects.create", "New project (Alt+Shift+N)"))" class="icon-action sidebar-section-icon-action new-project-action" type="button" data-hotkey="Alt+Shift+KeyN" aria-keyshortcuts="Alt+Shift+N" aria-label="New project" @onclick="BeginProjectCreation"><AppIcon Name="plus" /></button>
+        </div>
+        @if (!_projectsFolded)
+        {
+        <div id="sidebar-projects-list">
+        @if (ProjectsBusy.IsVisible)
+        {
+            <div class="sidebar-skeleton" role="status" aria-label="Loading projects">
+                @for (var row = 0; row < SkeletonProjectRows; row++)
+                {
+                    <div class="sidebar-skeleton-row" aria-hidden="true"><span class="sidebar-skeleton-mark"></span><span class="sidebar-skeleton-label"></span></div>
+                }
+            </div>
+        }
+        @if (_isCreatingProject)
+        {
+            <div class="project-nav-row project-nav-row-new">
+                <input class="sidebar-inline-editor" @ref="_editingInput" value="@_newProjectName" @oninput="e => _newProjectName = e.Value?.ToString() ?? string.Empty" @onkeydown="HandleNewProjectKeyDownAsync" @onblur="SaveNewProjectAsync" placeholder="Project name" aria-label="Project name" />
+            </div>
+        }
+        @foreach (var project in GetUnpinnedProjects())
+        {
+            RenderProjectRow(__builder, project);
+            @if (IsProjectExpanded(project.Id))
+            {
+                RenderProjectTree(__builder, project, project.Id == _selectedProject?.Id);
+            }
+        }
+        </div>
+        }
+        </div>
         @if (SoonChatsShown > 0 && GetSoonChats() is { Count: > 0 } allSoonChats)
         {
             @* The scheduled chats that come due within the next day, across projects, and under them
@@ -1058,6 +1064,7 @@
     {
         <div class="context-menu-backdrop" @onclick="CloseContextMenus" @oncontextmenu="OnBackdropContextMenu" @oncontextmenu:preventDefault="true"></div>
         <div class="project-menu" role="menu" style="@GetProjectMenuStyle()" @onclick:stopPropagation="true">
+            <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
             <button type="button" role="menuitem" @onclick="() => BeginProjectRenameAsync(_selectedProject!)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
             <button type="button" role="menuitem" @onclick="OpenProjectSettings"><AppIcon Name="sliders" />Project settings</button>
             <button type="button" role="menuitem" @onclick='() => OpenGlobalSection("ProjectMemory")'>
@@ -1502,6 +1509,38 @@ else if (_guideInvitation is { } guideInvitation)
         || chat.Kind == AI.Contracts.Schedules.ChatSchedule.Kind
             ? "stopwatch"
             : chat.IsPinned ? "pin" : "message-circle";
+
+    /// <summary>
+    /// One project row: its tile, name, a new chat and its menu. The pinned projects above the
+    /// Projects heading and the projects inside it share it, so a project looks the same in both;
+    /// only a row in the list may be dragged, since dragging reorders that list rather than the
+    /// pins.
+    /// </summary>
+    private void RenderProjectRow(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ProjectSummary project, bool draggable = true)
+    {
+        var isOpenProject = project.Id == _selectedProject?.Id;
+        var isExpanded = IsProjectExpanded(project.Id);
+        <div @key="project.Id" data-project-id="@project.Id" data-pinned="@(project.IsPinned ? "true" : null)" class="project-nav-row @(isOpenProject ? "selected" : string.Empty) @(isExpanded ? "expanded" : string.Empty) @(_draggedProjectId == project.Id ? "dragging" : string.Empty) @(project.IsPinned ? "pinned" : string.Empty)" title="@GetProjectRunTitle(project.Id)" draggable="@(draggable ? "true" : null)" @ondragstart="() => OnProjectDragStart(project.Id)" @ondragover="OnDragOver" @ondragover:preventDefault="true" @ondrop="() => OnProjectDrop(project)" @oncontextmenu="() => OnProjectContextMenu(project)" @oncontextmenu:preventDefault="true">
+            @if (_editingProjectId == project.Id)
+            {
+                <input class="sidebar-inline-editor" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty" @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveProjectTitleAsync(project))" @onblur="() => SaveProjectTitleAsync(project)" aria-label="Project name" />
+            }
+            else
+            {
+                @* A project row behaves like a tree node: clicking another project opens it on the
+                   chat it was left on and unfolds it, leaving the other projects as they are;
+                   clicking the open project folds or unfolds it. The chevron over the tile folds
+                   or unfolds any project without opening it. A new chat is the "+" (Alt+N). *@
+                <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")"
+                        title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
+                        @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
+                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(isExpanded ? "true" : "false")" aria-keyshortcuts="ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project)" @onclick="() => HandleProjectItemClickAsync(project)"><span class="project-monogram" aria-hidden="true">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
+            }
+            <button @attributes="@(ControlHints.Attributes((isOpenProject ? "chat.new" : null), (isOpenProject ? "New chat (Alt+N)" : "New chat")))" class="icon-action project-action-button project-new-chat-button" type="button" aria-label="New chat"
+                    data-hotkey="@(isOpenProject ? "Alt+KeyN" : null)" aria-keyshortcuts="@(isOpenProject ? "Alt+N" : null)" @onclick="() => CreateChatForProjectAsync(project)"><AppIcon Name="plus" /></button>
+            <button @attributes="@(ControlHints.Attributes((isOpenProject ? "project.menu" : null), "Project menu"))" class="icon-action project-action-button project-menu-button @(_isProjectMenuOpen && isOpenProject ? "menu-open" : string.Empty)" type="button" aria-label="Project menu" @onclick="() => ToggleProjectMenuAsync(project)"><AppIcon Name="more" /></button>
+        </div>
+    }
 
     /// <summary>
     /// The list under an unfolded project, drawn the same for the open project and any other: its
@@ -3150,6 +3189,9 @@ else if (_guideInvitation is { } guideInvitation)
     private void BeginProjectCreation()
     {
         CancelInlineEdit();
+        // The new project's row is the first of the list under the heading, so a folded section has
+        // to open before there is anywhere to type the name.
+        _projectsFolded = false;
         _isCreatingProject = true;
         _newProjectName = string.Empty;
         _focusEditingInputPending = true;
@@ -5905,6 +5947,13 @@ else if (_guideInvitation is { } guideInvitation)
             return;
         }
 
+        // Alt+P pins the project or takes the pin off, as it does for a chat.
+        if (args.AltKey && args.Key is "p" or "P")
+        {
+            await ToggleProjectPinAsync(project);
+            return;
+        }
+
         // As in any tree: Right unfolds a project, Left folds it, neither opens it.
         if (!args.AltKey && args.Key is "ArrowRight" or "ArrowLeft"
             && IsProjectExpanded(project.Id) != (args.Key == "ArrowRight"))
@@ -5937,6 +5986,13 @@ else if (_guideInvitation is { } guideInvitation)
         var draggedIndex = _projects.FindIndex(p => p.Id == id);
         var targetIndex = _projects.FindIndex(p => p.Id == targetProject.Id);
         if (draggedIndex < 0 || targetIndex < 0)
+        {
+            return;
+        }
+
+        // Dragging reorders the projects under the Projects heading; a pinned project has no place
+        // there, and dropping onto one would silently unpin it.
+        if (_projects[draggedIndex].IsPinned || targetProject.IsPinned)
         {
             return;
         }
@@ -6163,8 +6219,15 @@ else if (_guideInvitation is { } guideInvitation)
     private async Task<bool> MoveProjectAsync(Guid id, int direction)
     {
         var currentIndex = _projects.FindIndex(item => item.Id == id);
+        if (currentIndex < 0 || _projects[currentIndex].IsPinned)
+        {
+            return false;
+        }
+
+        // The pinned projects lead the list, so a move stays among the ones under the Projects
+        // heading: a pinned neighbour is not a place to step into.
         var targetIndex = currentIndex + direction;
-        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= _projects.Count)
+        if (targetIndex < 0 || targetIndex >= _projects.Count || _projects[targetIndex].IsPinned)
         {
             return false;
         }
@@ -6202,8 +6265,12 @@ else if (_guideInvitation is { } guideInvitation)
 
         if (order.Count > 0)
         {
-            var ordered = ApplyOrder(_projects, order, p => p.Id);
+            // The order is the order of the list under the Projects heading: the pinned projects are
+            // not part of it and keep their places at the top.
+            var pinned = _projects.Where(project => project.IsPinned).ToList();
+            var ordered = ApplyOrder(_projects.Where(project => !project.IsPinned).ToList(), order, p => p.Id);
             _projects.Clear();
+            _projects.AddRange(pinned);
             _projects.AddRange(ordered);
             if (!await SaveProjectOrderAsync()) return;
         }
@@ -6216,7 +6283,10 @@ else if (_guideInvitation is { } guideInvitation)
     {
         try
         {
-            await ProjectApi.ReorderAsync([.. _projects.Select(project => project.Id)], CancellationToken.None);
+            // Only the projects under the heading: the pinned ones keep the order they were pinned in,
+            // and the Host would ignore their place in this list anyway.
+            await ProjectApi.ReorderAsync([.. _projects.Where(project => !project.IsPinned).Select(project => project.Id)],
+                CancellationToken.None);
             return true;
         }
         catch (HttpRequestException)

@@ -12,7 +12,7 @@ the file once its port is bound and removes it when it stops. A crash leaves the
 reader checks `/api/health` at that address before relying on it ([IDE integration over ACP](42-ide-integration-acp.md)). Everything
 a user stores lives under `users/<user id>/` and is reached through `IUserStorageLocation`, which reads
 the user of the current scope on every call ([ADR-014](decisions/ADR-014-replaceable-boundaries-and-user-scope.md)):
-`settings.json`, `command-rules.json`, `mcp-tools.json`, `credentials/`, `project-order.json`, `projects/`, `memory/`,
+`settings.json`, `command-rules.json`, `mcp-tools.json`, `credentials/`, `project-order.json`, `project-pins.json`, `projects/`, `memory/`,
 `instructions/`, `resources/`, `assets/`, `usage/` and `skills/`. The paths below are relative to that
 user directory. A Host without sign-in has one user, whose id is `00000000-0000-0000-0000-000000000001`.
 
@@ -104,5 +104,7 @@ creation time a single tool reports — is listed with its exact sites in
 Connections and MCP settings are written to a single `settings.json`. Secrets are protected by the user account.
 
 The order the person gave the projects is `project-order.json` beside the `projects` directory (whose every `*.json` is read as a project): a JSON array of project ids, first to last. It is not part of a project, so moving one does not change its revision. `GET /api/projects` lists the projects in that order and the ones it does not name after them, by name; `PUT /api/projects/order` replaces it. A missing or damaged file reads as no order.
+
+The projects pinned to the top of the sidebar are `project-pins.json` beside it: a JSON array of project ids in the order they were pinned. They are kept apart from the projects for the same reason as the order — pinning is not an edit of the project, so it changes no revision and cannot race an edit in progress. `GET /api/projects` lists the pinned projects first, in pin order, and the rest after them in the order above, with `IsPinned` set on each summary; `PUT /api/projects/{id}/pin` with `{ "isPinned": true|false }` adds the project last among the pinned ones or removes it, and answers `404` for a project that does not exist. A pin of a deleted project is ignored when the list is read. A missing or damaged file reads as nothing pinned.
 
 A command remains in the queue until the response is committed. Retries reuse the original message ID and a deterministic response ID. This prevents duplication of saved history but does not guarantee a single external HTTP request in case of failure.

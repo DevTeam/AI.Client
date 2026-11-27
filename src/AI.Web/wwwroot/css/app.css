@@ -771,18 +771,31 @@ body {
 .project-nav-row .nav-item-label { color: var(--color-text-secondary); }
 .project-nav-row.selected .nav-item-label { color: var(--color-text-strong); font-weight: 600; }
 
-/* Section headings (Projects, Recents, Notifications, Scheduled) share one quiet, letter-spaced
-   label, so the sidebar reads as a few labelled groups rather than one long list. */
-.sidebar-section-title {
-    padding: 0.25rem 0.55rem;
-    color: var(--color-text-faint);
-    font-size: var(--font-size-2xs);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+/* Section headings (Recents, Projects, Notifications, Scheduled) share one quiet, letter-spaced
+   label, so the sidebar reads as a few labelled groups rather than one long list; each is a fold
+   toggle, so the label and its chevron are one control. */
+.sidebar-projects-header { margin-top: 0.7rem; margin-bottom: 0.1rem; }
+
+/* Pinned projects above the Projects heading: the same rows as the list below them, set off by a
+   hairline so the two groups read as two places rather than one longer list. */
+.sidebar-pinned-projects {
+    display: grid;
+    gap: var(--sidebar-row-gap);
+    margin-top: 0.15rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.sidebar-projects-header { margin-top: 0.7rem; margin-bottom: 0.1rem; }
+/* The pin mark says why the row is up there; it sits where the branch count sits on a chat row. */
+.project-pin-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-left: auto;
+    color: var(--color-text-faint);
+}
+
+.project-pin-mark .app-icon { width: 0.75rem; height: 0.75rem; }
 
 /* The heading's own action: present but quiet, so the list below it stays what the eye lands on. */
 .sidebar-section-icon-action {

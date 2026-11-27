@@ -16,6 +16,14 @@ public sealed class ProjectApi(HttpClient httpClient) : IProjectApi
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task<bool> PinAsync(Guid id, bool isPinned, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/projects/{id}/pin", new PinProjectRequest(isPinned), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
     public async Task<ProjectDetails?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         using var response = await httpClient.GetAsync($"api/projects/{id}", cancellationToken);

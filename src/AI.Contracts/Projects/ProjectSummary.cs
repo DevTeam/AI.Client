@@ -2,4 +2,5 @@
 
 namespace AI.Contracts.Projects;
 
-public sealed record ProjectSummary(Guid Id, string Name, string Description, DateTimeOffset UpdatedAt, long Revision, Guid? ConnectionId = null);
+public sealed record ProjectSummary(Guid Id, string Name, string Description, DateTimeOffset UpdatedAt, long Revision,
+    Guid? ConnectionId = null, bool IsPinned = false);

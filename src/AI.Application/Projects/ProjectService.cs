@@ -12,7 +12,8 @@ public sealed class ProjectService(
     IIdGenerator idGenerator,
     IClock clock,
     IGlobalSettingsRepository globalSettingsRepository,
-    IProjectOrderRepository orderRepository) : IProjectService
+    IProjectOrderRepository orderRepository,
+    IProjectPinRepository pinRepository) : IProjectService
 {
     private static readonly string[] WorkspaceTools = ["read", "write", "edit", "delete"];
     private static readonly StringComparer WorkspacePathComparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
@@ -20,22 +21,44 @@ public sealed class ProjectService(
         : StringComparer.Ordinal;
 
     /// <summary>
-    /// The projects in the order the person gave them; a project the order does not name yet (a
-    /// new one) follows them, by name.
+    /// The pinned projects first, in the order they were pinned, then the rest in the order the
+    /// person gave them; a project the order does not name yet (a new one) follows them, by name.
     /// </summary>
     public async Task<IReadOnlyList<ProjectSummary>> ListAsync(CancellationToken cancellationToken)
     {
         var positions = (await orderRepository.LoadAsync(cancellationToken)).Distinct()
             .Select((id, index) => (id, index)).ToDictionary(item => item.id, item => item.index);
+        // A pin of a deleted project is ignored rather than listed as a hole in the group.
+        var pins = (await pinRepository.LoadAsync(cancellationToken)).Distinct()
+            .Select((id, index) => (id, index)).ToDictionary(item => item.id, item => item.index);
         return (await repository.ListAsync(cancellationToken))
-            .OrderBy(item => positions.GetValueOrDefault(item.Project.Id.Value, int.MaxValue))
+            .OrderBy(item => pins.ContainsKey(item.Project.Id.Value) ? 0 : 1)
+            .ThenBy(item => pins.GetValueOrDefault(item.Project.Id.Value, int.MaxValue))
+            .ThenBy(item => positions.GetValueOrDefault(item.Project.Id.Value, int.MaxValue))
             .ThenBy(item => item.Project.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(item => ToSummary(item.Project, item.Revision))
+            .Select(item => ToSummary(item.Project, item.Revision, pins.ContainsKey(item.Project.Id.Value)))
             .ToArray();
     }
 
     public Task ReorderAsync(ReorderProjectsRequest request, CancellationToken cancellationToken) =>
         orderRepository.SaveAsync(request.ProjectIds, cancellationToken);
+
+    public async Task<bool> PinAsync(Guid id, PinProjectRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var projectId = new ProjectId(id);
+        if (await repository.GetAsync(projectId, cancellationToken) is null) return false;
+
+        // Whole list in, whole list out: pinning twice is the same list, and unpinning a project
+        // that is not pinned leaves the others as they are.
+        var pins = (await pinRepository.LoadAsync(cancellationToken)).Distinct().ToList();
+        pins.Remove(id);
+        // A newly pinned project goes last among the pinned ones, so the order already in force
+        // does not change under the person who made it.
+        if (request.IsPinned) pins.Add(id);
+        await pinRepository.SaveAsync(pins, cancellationToken);
+        return true;
+    }
 
     public async Task<ProjectDetails?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -290,8 +313,9 @@ public sealed class ProjectService(
         return result.IsSaved ? ToDetails(stored.Project, result.Revision) : null;
     }
 
-    private static ProjectSummary ToSummary(Project project, long revision) =>
-        new(project.Id.Value, project.Name, project.Description, project.UpdatedAt, revision, project.ConnectionId?.Value);
+    private static ProjectSummary ToSummary(Project project, long revision, bool isPinned = false) =>
+        new(project.Id.Value, project.Name, project.Description, project.UpdatedAt, revision, project.ConnectionId?.Value,
+            isPinned);
 
     private static ProjectDetails ToDetails(Project project, long revision) =>
         new(

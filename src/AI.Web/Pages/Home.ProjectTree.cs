@@ -25,6 +25,50 @@ public partial class Home
 
     private bool IsProjectExpanded(Guid projectId) => _expandedProjectIds.Contains(projectId);
 
+    /// <summary>The pinned projects, in the order they were pinned: they lead the sidebar.</summary>
+    private List<ProjectSummary> GetPinnedProjects() =>
+        _projects.Where(project => project.IsPinned).ToList();
+
+    /// <summary>The projects of the list under the Projects heading: every project that is not pinned.</summary>
+    private List<ProjectSummary> GetUnpinnedProjects() =>
+        _projects.Where(project => !project.IsPinned).ToList();
+
+    /// <summary>
+    /// Pins a project to the top of the sidebar or unpins it. The Host keeps the pins beside the
+    /// project order and lists the pinned ones first, so the list is read back rather than patched
+    /// here: the row moves to the other group, and the open chat and its composer stay untouched.
+    /// </summary>
+    private async Task ToggleProjectPinAsync(ProjectSummary project)
+    {
+        CloseContextMenus();
+        try
+        {
+            if (!await ProjectApi.PinAsync(project.Id, !project.IsPinned, CancellationToken.None))
+            {
+                Notifications.ShowError("This project no longer exists.");
+                return;
+            }
+
+            var projects = await ProjectApi.ListAsync(CancellationToken.None);
+            _projects.Clear();
+            _projects.AddRange(projects);
+            // The open project is part of the list that was just replaced, so the selection has to
+            // follow it rather than keep pointing at the row that is no longer drawn.
+            if (_selectedProject is { } selected)
+            {
+                _selectedProject = _projects.FirstOrDefault(item => item.Id == selected.Id) ?? selected;
+            }
+
+            _sidebarAnnouncement = project.IsPinned
+                ? $"Unpinned project {project.Name}."
+                : $"Pinned project {project.Name}.";
+        }
+        catch (HttpRequestException)
+        {
+            Notifications.ShowError("The project pin was not saved. Try again.");
+        }
+    }
+
     private void ExpandProject(Guid projectId)
     {
         if (_expandedProjectIds.Add(projectId) && _recentsStateLoaded) _ = SaveRecentsStateAsync();

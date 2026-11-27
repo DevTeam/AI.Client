@@ -65,7 +65,7 @@ internal sealed class Composition
             // The ambient user context is one instance so that a scope entered by a request is the
             // one every service of that request reads.
             .Singleton<AmbientUserContext, FilePreviewService, ResourceAssetService, HostUpdateService, BrowserAccessService,
-                JsonProjectRepository, JsonProjectOrderRepository, ChatSynchronization, ChatTransportActivity,
+                JsonProjectRepository, JsonProjectOrderRepository, JsonProjectPinRepository, ChatSynchronization, ChatTransportActivity,
                 JsonGlobalSettingsRepository, JsonResourceRepository, JsonReviewRepository, JsonMemoryRepository,
                 JsonProjectInstructionsRepository, ChatRunDispatcher,
                 ModelContentCheckpointService, ModelInstructionRegistry, ToolCatalogRegistry, ToolConcepts, WorkspaceChangeTracker, ChatPlans,

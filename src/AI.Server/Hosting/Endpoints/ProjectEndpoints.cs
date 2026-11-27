@@ -25,6 +25,11 @@ public sealed class ProjectEndpoints : IEndpointModule
                 return Results.NoContent();
             });
 
+        routes.MapPut(
+            "/api/projects/{id:guid}/pin",
+            async (Guid id, PinProjectRequest request, IProjectService service, CancellationToken cancellationToken) =>
+                await service.PinAsync(id, request, cancellationToken) ? Results.NoContent() : Results.NotFound());
+
         routes.MapGet(
             "/api/projects/{id:guid}",
             async (Guid id, IProjectService service, CancellationToken cancellationToken) =>

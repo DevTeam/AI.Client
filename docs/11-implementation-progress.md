@@ -55,6 +55,43 @@ reached over HTTP from a real session. Both remain the first thing to try by han
 IDE boundary is covered by tests.
 
 
+## 2026-11-27 — Pinned projects, and the sidebar sections in a new order
+
+The sidebar can pin a project to its top, the Projects list folds like Recents, and Recents now leads
+the sidebar instead of following the project tree.
+
+**Pins are the Host's, kept beside the project order.** `IProjectPinRepository` and
+`JsonProjectPinRepository` keep `project-pins.json` beside `project-order.json` (a JSON array of project
+ids in pin order; a missing or damaged file reads as nothing pinned), so the pins are shared by every
+device and by the browser and do not touch a project's revision: pinning is not an edit of a project
+and cannot conflict with one. `ProjectService.PinAsync` adds a project last among the pinned ones or
+removes it, and answers false for a project that does not exist; `ProjectService.ListAsync` lists the
+pinned ones first in pin order and the rest after them in the manual order, with `IsPinned` on every
+`ProjectSummary`. The endpoint is `PUT /api/projects/{id}/pin` with `{ "isPinned": true|false }`
+(`404` for an unknown project), reached from the client through `IProjectApi.PinAsync`.
+
+**One row per project.** `Home.RenderProjectRow` draws a project row for both groups, and the Projects
+heading lists only the projects that are not pinned (`GetUnpinnedProjects`, `GetPinnedProjects`), so no
+project is drawn twice: the selectors that find a project row by its id in `js/navigationCue.js` and
+`js/appGuide.js` still match exactly one. Dragging and `Alt+Up/Down` stay inside the list under the
+heading; a pinned project neither moves nor serves as a drag target. The pin is offered in the project
+menu (`Pin project` / `Unpin project`) and on `Alt+P` on a focused project row, and a toggled pin
+re-reads the project list instead of patching it.
+
+**Recents above Projects, Projects folding.** `Home.razor` renders the Recents section first, then the
+Projects section, then Upcoming, matching Settings → Sidebar. The Projects heading is a
+`.sidebar-section-toggle` like the others and keeps its `+` action beside it; its fold is remembered
+with the other sidebar folds in `ai-client.sidebar-recents.v1` (`ProjectsFolded`).
+
+Styling uses existing tokens only: `.sidebar-pinned-projects` separates the pinned group from the list
+with `--color-border-subtle` and `--sidebar-row-gap`, and `.project-pin-mark` marks a pinned row in
+`--color-text-faint`. The now-unused `.sidebar-section-title` rule is gone, since every section heading
+is a toggle.
+
+Checks: `dotnet build AI.slnx` is clean (no warnings, no errors); `ProjectServiceTests` gained coverage
+for the pin order in `ListAsync`, for pinning last among the pinned, for unpinning while the other pins
+stay, and for an unknown project (`dotnet test tests/AI.Server.Tests`).
+
 ## Open TODOs
 
 Cross-cutting items that are not yet increments but must be picked up before they become silent behaviour gaps.

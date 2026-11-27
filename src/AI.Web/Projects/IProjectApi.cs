@@ -9,6 +9,9 @@ public interface IProjectApi
     /// <summary>Remembers the order of the projects on the Host, for every client.</summary>
     Task ReorderAsync(IReadOnlyList<Guid> projectIds, CancellationToken cancellationToken);
 
+    /// <summary>Pins or unpins a project on the Host, so the pinned ones lead the sidebar everywhere.</summary>
+    Task<bool> PinAsync(Guid id, bool isPinned, CancellationToken cancellationToken);
+
     Task<ProjectDetails?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<ProjectDetails> CreateAsync(CreateProjectRequest request, CancellationToken cancellationToken);

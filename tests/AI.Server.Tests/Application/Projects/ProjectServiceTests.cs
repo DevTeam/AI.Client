@@ -17,6 +17,7 @@ public class ProjectServiceTests
     private readonly Mock<IClock> _clock = new(MockBehavior.Strict);
     private readonly Mock<IGlobalSettingsRepository> _globalSettingsRepository = new(MockBehavior.Strict);
     private readonly Mock<IProjectOrderRepository> _orderRepository = new(MockBehavior.Strict);
+    private readonly Mock<IProjectPinRepository> _pinRepository = new(MockBehavior.Strict);
     private readonly DateTimeOffset _now = new(2026, 8, 12, 10, 0, 0, TimeSpan.Zero);
     private readonly ProjectId _projectId = new(Guid.Parse("019f0000-0000-7000-8000-000000000001"));
 
@@ -79,6 +80,7 @@ public class ProjectServiceTests
         // Given
         var service = CreateInstance();
         _orderRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([]);
+        _pinRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([]);
         _repository
             .Setup(i => i.ListAsync(CancellationToken.None))
             .ReturnsAsync([
@@ -106,6 +108,7 @@ public class ProjectServiceTests
             .Setup(i => i.ListAsync(CancellationToken.None))
             .ReturnsAsync([new StoredProject(alpha, 1), new StoredProject(created, 1), new StoredProject(zulu, 1)]);
         _orderRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([zulu.Id.Value, alpha.Id.Value]);
+        _pinRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([]);
 
         // When
         var projects = await service.ListAsync(CancellationToken.None);
@@ -292,12 +295,84 @@ public class ProjectServiceTests
         _repository.Verify(i => i.SaveAsync(It.IsAny<Project>(), It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task ShouldListPinnedProjectsFirstInTheOrderTheyWerePinned()
+    {
+        // Given — the manual order says alpha, zulu, beta; zulu was pinned last.
+        var service = CreateInstance();
+        var zulu = new Project(new ProjectId(Guid.NewGuid()), "zulu", string.Empty, _now);
+        var alpha = new Project(new ProjectId(Guid.NewGuid()), "Alpha", string.Empty, _now);
+        var beta = new Project(new ProjectId(Guid.NewGuid()), "Beta", string.Empty, _now);
+        _repository
+            .Setup(i => i.ListAsync(CancellationToken.None))
+            .ReturnsAsync([new StoredProject(alpha, 1), new StoredProject(beta, 1), new StoredProject(zulu, 1)]);
+        _orderRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([alpha.Id.Value, zulu.Id.Value]);
+        _pinRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([beta.Id.Value, zulu.Id.Value]);
+
+        // When
+        var projects = await service.ListAsync(CancellationToken.None);
+
+        // Then — the pins lead in pin order, then the rest in their own order.
+        projects.Select(i => i.Name).ShouldBe(["Beta", "zulu", "Alpha"]);
+        projects.Select(i => i.IsPinned).ShouldBe([true, true, false]);
+    }
+
+    [Fact]
+    public async Task PinningAProjectPutsItLastAmongThePinnedOnes()
+    {
+        // Given
+        var otherId = Guid.NewGuid();
+        _repository.Setup(i => i.GetAsync(_projectId, CancellationToken.None)).ReturnsAsync(new StoredProject(CreateProject("Project"), 1));
+        _pinRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([otherId]);
+        _pinRepository.Setup(i => i.SaveAsync(new[] { otherId, _projectId.Value }, CancellationToken.None))
+            .Returns(Task.CompletedTask);
+
+        // When
+        var pinned = await CreateInstance().PinAsync(_projectId.Value, new PinProjectRequest(true), CancellationToken.None);
+
+        // Then
+        pinned.ShouldBeTrue();
+        _pinRepository.VerifyAll();
+    }
+
+    [Fact]
+    public async Task UnpinningAProjectLeavesTheOtherPinsAsTheyWere()
+    {
+        // Given
+        var otherId = Guid.NewGuid();
+        _repository.Setup(i => i.GetAsync(_projectId, CancellationToken.None)).ReturnsAsync(new StoredProject(CreateProject("Project"), 1));
+        _pinRepository.Setup(i => i.LoadAsync(CancellationToken.None)).ReturnsAsync([_projectId.Value, otherId]);
+        _pinRepository.Setup(i => i.SaveAsync(new[] { otherId }, CancellationToken.None)).Returns(Task.CompletedTask);
+
+        // When
+        var pinned = await CreateInstance().PinAsync(_projectId.Value, new PinProjectRequest(false), CancellationToken.None);
+
+        // Then
+        pinned.ShouldBeTrue();
+        _pinRepository.VerifyAll();
+    }
+
+    [Fact]
+    public async Task PinningAnUnknownProjectSavesNothing()
+    {
+        // Given
+        _repository.Setup(i => i.GetAsync(_projectId, CancellationToken.None)).ReturnsAsync((StoredProject?)null);
+
+        // When
+        var pinned = await CreateInstance().PinAsync(_projectId.Value, new PinProjectRequest(true), CancellationToken.None);
+
+        // Then
+        pinned.ShouldBeFalse();
+        _pinRepository.Verify(i => i.SaveAsync(It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private ProjectService CreateInstance() => new(
         _repository.Object,
         _idGenerator.Object,
         _clock.Object,
         _globalSettingsRepository.Object,
-        _orderRepository.Object);
+        _orderRepository.Object,
+        _pinRepository.Object);
 
     private Project CreateProject(string name) => new(_projectId, name, string.Empty, _now);
 }

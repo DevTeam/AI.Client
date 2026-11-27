@@ -25,7 +25,7 @@ public partial class Home
     // before them read as unfolded and as no project remembered. Fields an older entry still carries
     // (the removed Notifications section's) are ignored when it is read.
     private sealed record RecentsState(bool Folded, bool ShowMore, bool SoonFolded = false, bool SoonShowMore = false,
-        Guid[]? ExpandedProjects = null);
+        Guid[]? ExpandedProjects = null, bool ProjectsFolded = false);
 
     /// <summary>
     /// Where in the sidebar a chat row stands: the open project's list, the list of another unfolded
@@ -41,6 +41,9 @@ public partial class Home
     private bool _recentsFolded;
     private bool _recentsShowMore;
     private bool _recentsStateLoaded;
+    // The Projects list folds like Recents; the pinned projects above its heading stay listed, since
+    // a pin is a shortcut to a project rather than a place in the list.
+    private bool _projectsFolded;
 
     /// <summary>
     /// The row the open chat was opened from, which lists its branches: a Recents or Upcoming row
@@ -293,6 +296,12 @@ public partial class Home
         return SaveRecentsStateAsync();
     }
 
+    private Task ToggleProjectsFoldedAsync()
+    {
+        _projectsFolded = !_projectsFolded;
+        return SaveRecentsStateAsync();
+    }
+
     private async Task LoadRecentsStateAsync()
     {
         if (_recentsStateLoaded) return;
@@ -305,6 +314,7 @@ public partial class Home
             _recentsShowMore = state.ShowMore;
             _soonFolded = state.SoonFolded;
             _soonShowMore = state.SoonShowMore;
+            _projectsFolded = state.ProjectsFolded;
             // Joined, not replaced: the project opened before the entry was read stays unfolded.
             if (state.ExpandedProjects is { } expanded) _expandedProjectIds.UnionWith(expanded);
         }
@@ -317,5 +327,5 @@ public partial class Home
     private Task SaveRecentsStateAsync() =>
         JsRuntime.InvokeVoidAsync("localStorage.setItem", RecentsStateKey,
             JsonSerializer.Serialize(new RecentsState(_recentsFolded, _recentsShowMore, _soonFolded, _soonShowMore,
-                [.. _expandedProjectIds]))).AsTask();
+                [.. _expandedProjectIds], _projectsFolded))).AsTask();
 }

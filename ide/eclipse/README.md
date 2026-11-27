@@ -34,7 +34,9 @@ Eclipse Orbit Gson bundle and its licensing information in `about.html` inside t
 ## Installing
 
 In Eclipse or EDT: **Help > Install New Software… > Add… > Local…**, pick the `repository` folder (or
-**Archive…** and the zip), and install **AI Client**. Then **Window > Show View > Other… > AI Client**.
+**Archive…** and the zip), and install **AI Client**. Then **Window > Show View > Other… > AI Client > AI**.
+The **AI** view and **ACP Chat** carry the product's own icon, the mark the desktop window and the Web
+app show.
 
 Install the AI Client Host from the same version as the plugin. **Window > Preferences > AI Client**
 sets the Host executable and the separate ACP agent command. The Host defaults to

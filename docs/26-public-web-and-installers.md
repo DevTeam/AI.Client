@@ -30,8 +30,8 @@ the `eclipse-update-site` artifact, so a release can be installed from a workflo
 is published anywhere.
 
 In Eclipse or 1C:EDT, **Help → Install New Software… → Add… → Archive** with that zip, choose **AI
-Client**, and restart. The **AI Client** view opens from **Window → Show View → Other… → AI Client**.
-Install the matching Host as well. The **AI Client** view displays the regular AI.Web app, with a
+Client**, and restart. The **AI** view opens from **Window → Show View → Other… → AI Client > AI**.
+Install the matching Host as well. The **AI** view displays the regular AI.Web app, with a
 shared project and chat history for the entire workspace. **ACP Chat** is available in the same view
 category, and **Preferences > AI Client** sets its agent command separately from the Host executable.
 1C:EDT gets the IDE tools when Workmate's MCP server is enabled.

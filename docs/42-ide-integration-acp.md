@@ -25,7 +25,7 @@ options) are used only behind the capability the other side advertises.
 
 ## Opening the workspace in AI.Web
 
-The **AI Client** view starts `AI.Host acp` on demand and requests
+The **AI** view starts `AI.Host acp` on demand and requests
 `_ai-client/open_workspace` with the workspace root and an optional Workmate MCP server.
 The adapter finds the shared Host and asks it to prepare the project. The
 extension returns the project id and a local URL with `?project=…`. The view opens that URL in SWT
@@ -392,7 +392,7 @@ Each increment ends in something that can be tried.
    `sites/org.devteam.ai.site/target/repository` and a zip of it, and
    [Public web and installers](26-public-web-and-installers.md) describes the Eclipse and
    1C:EDT route — the zip through **Install New Software → Add → Archive**, **Show View → Other… →
-   AI Client**, the preferences for the Host and ACP agent, and the Host installer. The update site
+   AI Client → AI**, the preferences for the Host and ACP agent, and the Host installer. The update site
    was installed in Eclipse 2023-12 and 1C:EDT 2026.1 on Windows.
 
 ## Open questions

@@ -3,17 +3,21 @@
 <plugin>
    <extension point="org.eclipse.ui.views">
       <category id="org.devteam.ai.ui.category" name="AI Client"/>
+      <!-- The product's own icon, so the views are AI Client at a glance among the workbench's
+           others: the same mark the desktop window and the Web app show. -->
       <view
             id="org.devteam.ai.ui.chatView"
-            name="AI Client"
+            name="AI"
             category="org.devteam.ai.ui.category"
             class="org.devteam.ai.ui.WebChatView"
+            icon="icons/ai-client.png"
             allowMultiple="false"/>
       <view
             id="org.devteam.ai.ui.acpChatView"
             name="ACP Chat"
             category="org.devteam.ai.ui.category"
             class="org.devteam.ai.ui.ChatView"
+            icon="icons/ai-client.png"
             allowMultiple="false"/>
    </extension>
    <extension point="org.eclipse.ui.preferencePages">

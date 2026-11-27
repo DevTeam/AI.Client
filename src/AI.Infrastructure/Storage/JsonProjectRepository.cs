@@ -119,7 +119,12 @@ public sealed class JsonProjectRepository(
             return ProjectDeleteResult.NotFound();
         }
 
-        var currentRevision = serializer.Deserialize(currentJson).Revision;
+        var current = serializer.Deserialize(currentJson);
+        var currentRevision = current.Revision;
+        if (current.Project.IdeWorkspaceRoot is not null)
+        {
+            return ProjectDeleteResult.WorkspaceBound(currentRevision);
+        }
         if (currentRevision != expectedRevision)
         {
             return ProjectDeleteResult.Conflict(currentRevision);

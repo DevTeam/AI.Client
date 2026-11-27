@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -51,7 +52,8 @@ final class WorkspaceHost {
             } finally {
                 connection.disconnect();
             }
-            return url;
+            var projectId = UUID.fromString(result.get("projectId").getAsString());
+            return url.resolve("/?mainProjectId=" + projectId + "&project=" + projectId);
         }
     }
 

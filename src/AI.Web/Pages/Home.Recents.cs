@@ -20,6 +20,7 @@ public partial class Home
         Settings.ClientSettings.MinRecentChatCount, Settings.ClientSettings.MaxRecentChatCount);
     private int RecentChatsMore => Math.Max(10, RecentChatsShown * 2);
     private const string RecentsStateKey = "ai-client.sidebar-recents.v1";
+    private string SidebarStateKey => MainProject is { } main ? $"{RecentsStateKey}.{main.Id:D}" : RecentsStateKey;
 
     // Scheduled's fold and page and the unfolded projects are kept with Recents': entries written
     // before them read as unfolded and as no project remembered. Fields an older entry still carries
@@ -308,7 +309,7 @@ public partial class Home
         _recentsStateLoaded = true;
         try
         {
-            var json = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", RecentsStateKey);
+            var json = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", SidebarStateKey);
             if (string.IsNullOrEmpty(json) || JsonSerializer.Deserialize<RecentsState>(json) is not { } state) return;
             _recentsFolded = state.Folded;
             _recentsShowMore = state.ShowMore;
@@ -325,7 +326,7 @@ public partial class Home
     }
 
     private Task SaveRecentsStateAsync() =>
-        JsRuntime.InvokeVoidAsync("localStorage.setItem", RecentsStateKey,
+        JsRuntime.InvokeVoidAsync("localStorage.setItem", SidebarStateKey,
             JsonSerializer.Serialize(new RecentsState(_recentsFolded, _recentsShowMore, _soonFolded, _soonShowMore,
                 [.. _expandedProjectIds], _projectsFolded))).AsTask();
 }

@@ -1606,6 +1606,7 @@ public sealed class ChatRunDispatcher(
         {
             var project = await projects.GetAsync(projectId, cancellationToken);
             if (project is null) return ProjectDeleteResult.NotFound();
+            if (project.IdeWorkspaceRoot is not null) return ProjectDeleteResult.WorkspaceBound(project.Revision);
             if (project.Revision != revision) return ProjectDeleteResult.Conflict(project.Revision);
             foreach (var chat in await chats.ListAsync(projectId, cancellationToken))
                 await PauseWorkersAsync(projectId, chat.Id, cancellationToken);

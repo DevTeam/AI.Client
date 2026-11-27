@@ -1140,7 +1140,10 @@ body {
     border-left: 1px solid var(--color-border);
 }
 
-.project-tree > .workspace-chat-list { margin-left: 0; }
+.project-tree > .workspace-chat-list,
+.workspace-project-tree > .workspace-chat-list { margin-left: 0; }
+
+.sidebar-workspace-project .sidebar-section-header { padding-inline-start: 0.55rem; }
 
 /* Reordering pinned chats (chatListDrag.js). The whole row is the handle; a long press starts the
    drag on touch, so the platform's own long-press callout has to stay out of the way. */

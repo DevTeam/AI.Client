@@ -11,6 +11,7 @@ public sealed class WorkspaceStateService(IJSRuntime jsRuntime) : IWorkspaceStat
     private const string ComposerResourceDraftKey = "ai-client.composer-resource-drafts.v1";
     private const string ComposerHistoryKey = "ai-client.composer-history.v1";
     private const string LastBrowsedDirectoryKey = "ai-client.last-browsed-directory.v1";
+    private string _projectContextStorageKey = ProjectContextKey;
 
     // Enough to reach anything a user would still recognise, small enough that the whole blob
     // stays cheap to serialize on every send.
@@ -50,7 +51,7 @@ public sealed class WorkspaceStateService(IJSRuntime jsRuntime) : IWorkspaceStat
 
     public string? LastBrowsedDirectory { get; private set; }
 
-    public async Task InitializeAsync()
+    public async Task InitializeAsync(Guid? mainProjectId = null)
     {
         if (_initialized) return;
         _initialized = true;
@@ -58,7 +59,8 @@ public sealed class WorkspaceStateService(IJSRuntime jsRuntime) : IWorkspaceStat
         var lastProjectRaw = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", LastProjectKey);
         LastProjectId = Guid.TryParse(lastProjectRaw, out var id) ? id : null;
 
-        _projectContexts = await LoadDictionaryAsync<Guid, ProjectContextEntry>(ProjectContextKey);
+        if (mainProjectId is { } main) _projectContextStorageKey = $"{ProjectContextKey}.{main:D}";
+        _projectContexts = await LoadDictionaryAsync<Guid, ProjectContextEntry>(_projectContextStorageKey);
         _composerDrafts = await LoadDictionaryAsync<string, string>(ComposerDraftKey);
         _composerResourceDrafts = await LoadDictionaryAsync<string, AI.Contracts.Resources.ChatResource[]>(ComposerResourceDraftKey);
         _composerHistory = await LoadDictionaryAsync<Guid, List<string>>(ComposerHistoryKey);
@@ -104,7 +106,7 @@ public sealed class WorkspaceStateService(IJSRuntime jsRuntime) : IWorkspaceStat
         var next = new ProjectContextEntry(chatId, branchLeafId, chatId is null ? null : branchId);
         if (_projectContexts.TryGetValue(projectId, out var current) && current == next) return;
         _projectContexts[projectId] = next;
-        await jsRuntime.InvokeVoidAsync("localStorage.setItem", ProjectContextKey, JsonSerializer.Serialize(_projectContexts));
+        await jsRuntime.InvokeVoidAsync("localStorage.setItem", _projectContextStorageKey, JsonSerializer.Serialize(_projectContexts));
     }
 
     public string GetComposerDraft(string draftKey) =>

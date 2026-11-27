@@ -75,10 +75,35 @@
                 aria-keyshortcuts="Control+K" aria-expanded="@(_isSearchOpen ? "true" : "false")" aria-controls="search-drawer" @onclick="ToggleSearchPanelAsync">
             <AppIcon Name="search" /><span class="nav-item-label">Search</span><kbd class="nav-item-shortcut" aria-hidden="true">Ctrl+K</kbd>
         </button>
+        @if (MainProject is { } mainProject && _selectedProject is { } workspaceProject)
+        {
+            <section class="sidebar-workspace-project" aria-labelledby="sidebar-workspace-name">
+                <div class="sidebar-section-header">
+                    <span id="sidebar-workspace-name" class="nav-item-label" title="@workspaceProject.Name">@workspaceProject.Name</span>
+                    <button @attributes="@(ControlHints.Attributes("project.menu", "Project menu"))" class="icon-action sidebar-section-icon-action" type="button"
+                            aria-label="Project menu" @onclick="OpenProjectMenuAtAsync"><AppIcon Name="more" /></button>
+                </div>
+                @if (workspaceProject.Id != mainProject.Id)
+                {
+                    <button class="workspace-nav-item" type="button" @onclick="() => SelectProjectAsync(mainProject)"><AppIcon Name="chevron-left" /><span class="nav-item-label">Back to Workspace</span></button>
+                }
+                @if (_editingProjectId == workspaceProject.Id)
+                {
+                    <input class="sidebar-inline-editor" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty"
+                           @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveProjectTitleAsync(workspaceProject))" @onblur="() => SaveProjectTitleAsync(workspaceProject)" aria-label="Project name" />
+                }
+                <div class="sidebar-section-header">
+                    <span>Chats</span>
+                    <button @attributes="@(ControlHints.Attributes("chat.new", "New chat (Alt+N)"))" class="icon-action sidebar-section-icon-action" type="button"
+                            data-hotkey="Alt+KeyN" aria-keyshortcuts="Alt+N" aria-label="New chat" @onclick="CreateChatAsync"><AppIcon Name="plus" /></button>
+                </div>
+                @{ RenderProjectTree(__builder, workspaceProject, isOpen: true, rootLevel: true); }
+            </section>
+        }
         @* Recents leads the sidebar: the latest chats of every project are the shortest way back into
            the work, so they come before the project tree rather than after it. The sections follow
            Settings → Sidebar top to bottom: Recents, Projects, Upcoming. *@
-        @if (RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
+        @if (MainProject is null && RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
         {
             @* The latest chats of every project, as shortcuts: a chat stays here whether or not its
                project is unfolded, with its project named after its title, and the open chat is
@@ -140,7 +165,7 @@
         @* A pinned project is a shortcut to its chats, so it leads the sidebar above the Projects
            heading and stays there while the list below is folded. Its row is the project row itself:
            it unfolds its chats in place, and its menu turns the pin off again. *@
-        @if (GetPinnedProjects() is { Count: > 0 } pinnedProjects)
+        @if (MainProject is null && GetPinnedProjects() is { Count: > 0 } pinnedProjects)
         {
             <div class="sidebar-pinned-projects" role="group" aria-label="Pinned projects">
                 @foreach (var pinnedProject in pinnedProjects)
@@ -158,7 +183,7 @@
         <div class="sidebar-section-header sidebar-projects-header">
             <button id="sidebar-projects-toggle" class="sidebar-section-toggle" type="button" aria-expanded="@(_projectsFolded ? "false" : "true")"
                     aria-controls="sidebar-projects-list" title="@(_projectsFolded ? "Show projects" : "Hide projects")" @onclick="ToggleProjectsFoldedAsync">
-                <span>Projects</span><AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
+                <span>@(MainProject is null ? "Projects" : "Other projects")</span><AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
             </button>
             <button @attributes="@(ControlHints.Attributes("projects.create", "New project (Alt+Shift+N)"))" class="icon-action sidebar-section-icon-action new-project-action" type="button" data-hotkey="Alt+Shift+KeyN" aria-keyshortcuts="Alt+Shift+N" aria-label="New project" @onclick="BeginProjectCreation"><AppIcon Name="plus" /></button>
         </div>
@@ -180,10 +205,11 @@
                 <input class="sidebar-inline-editor" @ref="_editingInput" value="@_newProjectName" @oninput="e => _newProjectName = e.Value?.ToString() ?? string.Empty" @onkeydown="HandleNewProjectKeyDownAsync" @onblur="SaveNewProjectAsync" placeholder="Project name" aria-label="Project name" />
             </div>
         }
-        @foreach (var project in GetUnpinnedProjects())
+        @foreach (var project in GetProjectsUnderHeading())
         {
-            RenderProjectRow(__builder, project);
-            @if (IsProjectExpanded(project.Id))
+            var showTree = MainProject is null || project.Id != _selectedProject?.Id;
+            RenderProjectRow(__builder, project, draggable: !project.IsPinned, showTree: showTree);
+            @if (showTree && IsProjectExpanded(project.Id))
             {
                 RenderProjectTree(__builder, project, project.Id == _selectedProject?.Id);
             }
@@ -1064,7 +1090,10 @@
     {
         <div class="context-menu-backdrop" @onclick="CloseContextMenus" @oncontextmenu="OnBackdropContextMenu" @oncontextmenu:preventDefault="true"></div>
         <div class="project-menu" role="menu" style="@GetProjectMenuStyle()" @onclick:stopPropagation="true">
-            <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
+            @if (_selectedProject.Id != _mainProjectId)
+            {
+                <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
+            }
             <button type="button" role="menuitem" @onclick="() => BeginProjectRenameAsync(_selectedProject!)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
             <button type="button" role="menuitem" @onclick="OpenProjectSettings"><AppIcon Name="sliders" />Project settings</button>
             <button type="button" role="menuitem" @onclick='() => OpenGlobalSection("ProjectMemory")'>
@@ -1092,13 +1121,16 @@
                 }
             </button>
             <button type="button" role="menuitem" @onclick="() => OpenArchiveAsync(true)"><AppIcon Name="archive" />Archive old chats…</button>
-            @if (_isConfirmingProjectDelete)
+            @if (CanDeleteProject(_selectedProject))
             {
-                <div class="project-menu-confirm"><span>Are you sure?</span><button class="danger compact-action" type="button" @onclick="DeleteProjectAsync">Delete</button><button class="confirm-cancel" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelProjectDelete"><AppIcon Name="x" /></button></div>
-            }
-            else
-            {
-                <button class="menu-danger" type="button" role="menuitem" @onclick="ConfirmProjectDelete"><AppIcon Name="trash" />Delete project</button>
+                @if (_isConfirmingProjectDelete)
+                {
+                    <div class="project-menu-confirm"><span>Are you sure?</span><button class="danger compact-action" type="button" @onclick="DeleteProjectAsync">Delete</button><button class="confirm-cancel" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelProjectDelete"><AppIcon Name="x" /></button></div>
+                }
+                else
+                {
+                    <button class="menu-danger" type="button" role="menuitem" @onclick="ConfirmProjectDelete"><AppIcon Name="trash" />Delete project</button>
+                }
             }
         </div>
     }
@@ -1516,12 +1548,12 @@ else if (_guideInvitation is { } guideInvitation)
     /// only a row in the list may be dragged, since dragging reorders that list rather than the
     /// pins.
     /// </summary>
-    private void RenderProjectRow(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ProjectSummary project, bool draggable = true)
+    private void RenderProjectRow(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ProjectSummary project, bool draggable = true, bool showTree = true)
     {
         var isOpenProject = project.Id == _selectedProject?.Id;
-        var isExpanded = IsProjectExpanded(project.Id);
+        var isExpanded = showTree && IsProjectExpanded(project.Id);
         <div @key="project.Id" data-project-id="@project.Id" data-pinned="@(project.IsPinned ? "true" : null)" class="project-nav-row @(isOpenProject ? "selected" : string.Empty) @(isExpanded ? "expanded" : string.Empty) @(_draggedProjectId == project.Id ? "dragging" : string.Empty) @(project.IsPinned ? "pinned" : string.Empty)" title="@GetProjectRunTitle(project.Id)" draggable="@(draggable ? "true" : null)" @ondragstart="() => OnProjectDragStart(project.Id)" @ondragover="OnDragOver" @ondragover:preventDefault="true" @ondrop="() => OnProjectDrop(project)" @oncontextmenu="() => OnProjectContextMenu(project)" @oncontextmenu:preventDefault="true">
-            @if (_editingProjectId == project.Id)
+            @if (showTree && _editingProjectId == project.Id)
             {
                 <input class="sidebar-inline-editor" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty" @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveProjectTitleAsync(project))" @onblur="() => SaveProjectTitleAsync(project)" aria-label="Project name" />
             }
@@ -1531,14 +1563,20 @@ else if (_guideInvitation is { } guideInvitation)
                    chat it was left on and unfolds it, leaving the other projects as they are;
                    clicking the open project folds or unfolds it. The chevron over the tile folds
                    or unfolds any project without opening it. A new chat is the "+" (Alt+N). *@
-                <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")"
+                @if (showTree)
+                {
+                    <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")"
                         title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
                         @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
-                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(isExpanded ? "true" : "false")" aria-keyshortcuts="ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project)" @onclick="() => HandleProjectItemClickAsync(project)"><span class="project-monogram" aria-hidden="true">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
+                }
+                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(showTree ? isExpanded ? "true" : "false" : null)" aria-keyshortcuts="@(showTree ? "ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+ArrowUp Alt+ArrowDown Alt+P F2")" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project)" @onclick="() => HandleProjectItemClickAsync(project)"><span class="project-monogram" aria-hidden="true">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
             }
-            <button @attributes="@(ControlHints.Attributes((isOpenProject ? "chat.new" : null), (isOpenProject ? "New chat (Alt+N)" : "New chat")))" class="icon-action project-action-button project-new-chat-button" type="button" aria-label="New chat"
+            @if (showTree)
+            {
+                <button @attributes="@(ControlHints.Attributes((isOpenProject ? "chat.new" : null), (isOpenProject ? "New chat (Alt+N)" : "New chat")))" class="icon-action project-action-button project-new-chat-button" type="button" aria-label="New chat"
                     data-hotkey="@(isOpenProject ? "Alt+KeyN" : null)" aria-keyshortcuts="@(isOpenProject ? "Alt+N" : null)" @onclick="() => CreateChatForProjectAsync(project)"><AppIcon Name="plus" /></button>
-            <button @attributes="@(ControlHints.Attributes((isOpenProject ? "project.menu" : null), "Project menu"))" class="icon-action project-action-button project-menu-button @(_isProjectMenuOpen && isOpenProject ? "menu-open" : string.Empty)" type="button" aria-label="Project menu" @onclick="() => ToggleProjectMenuAsync(project)"><AppIcon Name="more" /></button>
+                <button @attributes="@(ControlHints.Attributes((isOpenProject ? "project.menu" : null), "Project menu"))" class="icon-action project-action-button project-menu-button @(_isProjectMenuOpen && isOpenProject ? "menu-open" : string.Empty)" type="button" aria-label="Project menu" @onclick="() => ToggleProjectMenuAsync(project)"><AppIcon Name="more" /></button>
+            }
         </div>
     }
 
@@ -1548,7 +1586,7 @@ else if (_guideInvitation is { } guideInvitation)
     /// the highlight and the open chat's branches. The open project's list is live in <c>_chats</c>
     /// and takes drags; another project lists its chats as last read from the Host.
     /// </summary>
-    private void RenderProjectTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ProjectSummary project, bool isOpen)
+    private void RenderProjectTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ProjectSummary project, bool isOpen, bool rootLevel = false)
     {
         var surface = isOpen ? ChatListSurface.Project : ChatListSurface.OtherProject;
         var loadedChats = isOpen ? GetOrderedChats() : GetOtherProjectChats(project.Id);
@@ -1565,7 +1603,7 @@ else if (_guideInvitation is { } guideInvitation)
            next project starts clearly after them. Chat and branch rows carry the shared help as data
            attributes for the guide but no tooltip: explaining what a chat is would cover the list on
            every hover, while the row's own title already says something about this chat. *@
-        <div class="project-tree">
+        <div class="@(rootLevel ? "workspace-project-tree" : "project-tree")">
             <nav class="workspace-chat-list" aria-label="Chats in @project.Name" @onkeydown="OnChatListKeyDown"
                  @onpointerenter="args => { if (isOpen) OnChatListPointerEnter(args); }"
                  @onpointerleave="args => isOpen ? OnChatListPointerLeave(args) : Task.CompletedTask">
@@ -1854,7 +1892,7 @@ else if (_guideInvitation is { } guideInvitation)
     private Guid? _targetMessageId;
     private readonly Dictionary<Guid, string> _notificationChatTitles = [];
 
-    private sealed record WorkspaceTarget(Guid? ProjectId, Guid? ChatId, Guid? BranchId, Guid? MessageId, bool NotificationsOpen);
+    private sealed record WorkspaceTarget(Guid? ProjectId, Guid? ChatId, Guid? BranchId, Guid? MessageId, bool NotificationsOpen, Guid? MainProjectId = null);
     public sealed record NavigationButtons(bool CanBack, bool CanForward);
     private GlobalSettingsPanel? _globalSettingsPanel;
     private readonly List<ConnectionSettings> _connections = [];
@@ -2061,7 +2099,7 @@ else if (_guideInvitation is { } guideInvitation)
         }
         Guid? ReadId(string key) => values.TryGetValue(key, out var value) && Guid.TryParse(value, out var id) ? id : null;
         return new WorkspaceTarget(ReadId("project"), ReadId("chat"), ReadId("branch"), ReadId("message"),
-            values.TryGetValue("panel", out var panel) && panel == "notifications");
+            values.TryGetValue("panel", out var panel) && panel == "notifications", ReadId("mainProjectId"));
     }
 
     private string GetWorkspaceLocation()
@@ -2251,6 +2289,9 @@ else if (_guideInvitation is { } guideInvitation)
 
     protected override async Task OnInitializedAsync()
     {
+        var target = ParseWorkspaceTarget(Navigation.Uri);
+        _mainProjectId = target.MainProjectId;
+        _projectsFolded = _mainProjectId is not null;
         var clientSettings = await ClientSettings.GetAsync();
         _ = PrepareTextCorrectionAsync();
         _textCorrection = await CorrectionLanguages.GetStateAsync();
@@ -2270,13 +2311,12 @@ else if (_guideInvitation is { } guideInvitation)
         await Notifications.InitializeAsync();
         await LoadGlobalSettingsAsync();
         foreach (var run in await ChatRunsApi.GetAsync(CancellationToken.None)) StoreRun(run);
-        await WorkspaceStateService.InitializeAsync();
+        await WorkspaceStateService.InitializeAsync(_mainProjectId);
         await Updates.InitializeAsync();
-        var target = ParseWorkspaceTarget(Navigation.Uri);
         var projectId = target.ProjectId ?? (target.ChatId is { } chatId
             ? RunState.Runs.Values.FirstOrDefault(run => run.ChatId == chatId)?.ProjectId
             : null);
-        await LoadProjectsAsync(projectId ?? WorkspaceStateService.LastProjectId,
+        await LoadProjectsAsync(projectId ?? _mainProjectId ?? WorkspaceStateService.LastProjectId,
             restoreLastChat: target.ChatId is null);
         if (target.ProjectId is not null && _selectedProject?.Id != target.ProjectId)
             Notifications.ShowError("The project in this link is unavailable.");
@@ -3252,7 +3292,7 @@ else if (_guideInvitation is { } guideInvitation)
         // The open project folds and unfolds like any node of a tree; a new chat is its "+".
         if (_selectedProject?.Id == project.Id)
         {
-            await ToggleProjectExpandedAsync(project);
+            if (MainProject is null) await ToggleProjectExpandedAsync(project);
             return;
         }
         // Another project opens on the chat/branch the user last left on — flipping from A → B → A
@@ -3379,7 +3419,7 @@ else if (_guideInvitation is { } guideInvitation)
         }
 
         await LoadReviewsAsync();
-        await WorkspaceStateService.SetLastProjectIdAsync(project.Id);
+        if (MainProject is null) await WorkspaceStateService.SetLastProjectIdAsync(project.Id);
         // The project just left now counts among the others, whose chats Recents reads from the Host.
         RefreshRecentChatsInBackground();
     }
@@ -3439,7 +3479,7 @@ else if (_guideInvitation is { } guideInvitation)
 
     private async Task DeleteProjectAsync()
     {
-        if (_selectedProject is null)
+        if (_selectedProject is not { } project || !CanDeleteProject(project))
         {
             return;
         }
@@ -3448,13 +3488,13 @@ else if (_guideInvitation is { } guideInvitation)
         ProjectDeleteResult result;
         try
         {
-            var current = await ProjectApi.GetAsync(_selectedProject.Id, CancellationToken.None);
+            var current = await ProjectApi.GetAsync(project.Id, CancellationToken.None);
             if (current is null)
             {
                 _error = "This project no longer exists.";
                 return;
             }
-            result = await ProjectApi.DeleteAsync(_selectedProject.Id, current.Revision, CancellationToken.None);
+            result = await ProjectApi.DeleteAsync(project.Id, current.Revision, CancellationToken.None);
         }
         finally
         {
@@ -3470,7 +3510,8 @@ else if (_guideInvitation is { } guideInvitation)
             return;
         }
 
-        _error = result.Revision > 0
+        _error = result.IsWorkspaceBound ? "A project linked to an IDE workspace cannot be deleted."
+            : result.Revision > 0
             ? "This project was changed elsewhere. Reload it before deleting."
             : "This project no longer exists.";
     }
@@ -3488,13 +3529,17 @@ else if (_guideInvitation is { } guideInvitation)
             var projects = await ProjectApi.ListAsync(CancellationToken.None);
             _projects.Clear();
             _projects.AddRange(projects);
+            if (!_projectsLoaded && _mainProjectId is not null && MainProject is null)
+            {
+                _mainProjectId = null;
+                _projectsFolded = false;
+            }
             await ApplyProjectOrderAsync();
             // The project list can be shown — and clicked — now. Its chats arrive later, under
             // their own placeholder, instead of holding this one up.
             ProjectsBusy.End();
-            var project = selectedId is null
-                ? _projects.FirstOrDefault()
-                : _projects.SingleOrDefault(item => item.Id == selectedId) ?? _projects.FirstOrDefault();
+            var project = _projects.FirstOrDefault(item => item.Id == selectedId)
+                ?? MainProject ?? _projects.FirstOrDefault();
             if (project is not null)
             {
                 await SelectProjectAsync(project, restoreLastChat);
@@ -5955,7 +6000,8 @@ else if (_guideInvitation is { } guideInvitation)
         }
 
         // As in any tree: Right unfolds a project, Left folds it, neither opens it.
-        if (!args.AltKey && args.Key is "ArrowRight" or "ArrowLeft"
+        if ((MainProject is null || project.Id != _selectedProject?.Id)
+            && !args.AltKey && args.Key is "ArrowRight" or "ArrowLeft"
             && IsProjectExpanded(project.Id) != (args.Key == "ArrowRight"))
         {
             await ToggleProjectExpandedAsync(project);

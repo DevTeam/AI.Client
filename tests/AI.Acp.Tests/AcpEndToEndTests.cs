@@ -81,7 +81,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         opened[1]["projectId"]!.GetValue<string>().ShouldBe(id.ToString());
         opened[0]["url"]!.GetValue<string>().ShouldBe(new Uri(_server.Address, $"/?project={id:D}").AbsoluteUri);
         using var http = new HttpClient { BaseAddress = _server.Address };
-        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldHaveSingleItem();
+        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldHaveSingleItem().IsIdeWorkspace.ShouldBeTrue();
         var project = (await http.GetFromJsonAsync<ProjectDetails>($"api/projects/{id}", Token))!;
         project.IdeWorkspaceRoot.ShouldBe(Workspace);
         var grant = project.DirectoryGrants.ShouldHaveSingleItem();
@@ -91,6 +91,9 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         (await http.GetFromJsonAsync<ChatSummary[]>($"api/projects/{id}/chats", Token)).ShouldBeEmpty();
         var session = await first.RequestAsync("session/new", new JsonObject { ["cwd"] = Workspace });
         session["projectId"]!.GetValue<string>().ShouldBe(id.ToString());
+        using var delete = await http.DeleteAsync($"api/projects/{id}?revision={project.Revision}", Token);
+        delete.StatusCode.ShouldBe(System.Net.HttpStatusCode.Conflict);
+        (await delete.Content.ReadFromJsonAsync<ProjectDeleteResult>(Token)).ShouldBe(ProjectDeleteResult.WorkspaceBound(project.Revision));
         (await http.GetFromJsonAsync<ChatSummary[]>($"api/projects/{id}/chats", Token))
             .ShouldHaveSingleItem().Id.ToString().ShouldBe(session["sessionId"]!.GetValue<string>());
     }

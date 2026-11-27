@@ -315,7 +315,7 @@ public sealed class ProjectService(
 
     private static ProjectSummary ToSummary(Project project, long revision, bool isPinned = false) =>
         new(project.Id.Value, project.Name, project.Description, project.UpdatedAt, revision, project.ConnectionId?.Value,
-            isPinned);
+            isPinned, project.IdeWorkspaceRoot is not null);
 
     private static ProjectDetails ToDetails(Project project, long revision) =>
         new(

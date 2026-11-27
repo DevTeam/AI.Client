@@ -13,6 +13,9 @@ using AI.Contracts.Projects;
 /// </summary>
 public partial class Home
 {
+    private Guid? _mainProjectId;
+    private ProjectSummary? MainProject => _projects.FirstOrDefault(project => project.Id == _mainProjectId);
+
     private readonly HashSet<Guid> _expandedProjectIds = [];
 
     // The chat lists of the unfolded projects other than the open one. The open project's list is
@@ -33,6 +36,12 @@ public partial class Home
     private List<ProjectSummary> GetUnpinnedProjects() =>
         _projects.Where(project => !project.IsPinned).ToList();
 
+    private IEnumerable<ProjectSummary> GetProjectsUnderHeading() => MainProject is { } main
+        ? _projects.Where(project => project.Id != main.Id)
+        : GetUnpinnedProjects();
+
+    private bool CanDeleteProject(ProjectSummary project) => !project.IsIdeWorkspace && project.Id != _mainProjectId;
+
     /// <summary>
     /// Pins a project to the top of the sidebar or unpins it. The Host keeps the pins beside the
     /// project order and lists the pinned ones first, so the list is read back rather than patched
@@ -40,6 +49,7 @@ public partial class Home
     /// </summary>
     private async Task ToggleProjectPinAsync(ProjectSummary project)
     {
+        if (project.Id == _mainProjectId) return;
         CloseContextMenus();
         try
         {

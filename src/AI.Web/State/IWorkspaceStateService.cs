@@ -8,8 +8,8 @@ namespace AI.Web.State;
 /// </summary>
 public interface IWorkspaceStateService : IAsyncDisposable
 {
-    /// <summary>Loads everything from localStorage. Safe to call more than once; only the first call does any work.</summary>
-    Task InitializeAsync();
+    /// <summary>Loads local state. An IDE window keeps its remembered chat selection under its main project.</summary>
+    Task InitializeAsync(Guid? mainProjectId = null);
 
     /// <summary>The project id last selected, or null if none was ever recorded.</summary>
     Guid? LastProjectId { get; }

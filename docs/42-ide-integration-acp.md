@@ -29,8 +29,12 @@ The **AI** view starts its bundled `AI.Host acp --embedded-host` on demand and r
 `_ai-client/open_workspace` with the workspace root and an optional Workmate MCP server.
 The adapter finds the shared Host and asks it to prepare the project. The
 extension returns the project id and a local URL with `?project=…`. The view opens that URL in SWT
-Browser (Edge/WebView2 on Windows). Chat history and future conversations use the same project as in
-the desktop and browser clients.
+Browser (Edge/WebView2 on Windows) with `mainProjectId` set to the workspace project. AI.Web shows
+the selected project's chats directly in the sidebar, with other projects folded into **Other
+projects** by default. **Back to Workspace** returns to the main project from any other project.
+The main project stays at the top level without changing the user's project pins. The Host rejects
+deletion of projects linked to an IDE workspace. Chat history and future conversations use the same
+project as in the desktop and browser clients.
 
 The Host saves the workspace binding alongside the project. An unambiguous existing project with a
 grant for the workspace root is adopted with its chats. The Host creates one recursive Read/write

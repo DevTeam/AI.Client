@@ -58,13 +58,12 @@ public final class WebChatView extends ViewPart {
         connecting = true;
         showStatus("Opening AI Client…", false);
 
-        var executable = AgentPreferences.hostExecutable();
         var servers = new JsonArray();
         var workmate = WorkmateServers.entry();
         if (workmate != null) servers.add(workmate);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return WorkspaceHost.open(executable, workspaceRoot, servers);
+                return WorkspaceHost.open(workspaceRoot, servers);
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 throw new CompletionException(error);

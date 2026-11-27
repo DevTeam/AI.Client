@@ -9,7 +9,8 @@ using AI.Contracts;
 /// Finds the server that holds a data directory by the address it published, and starts a Host
 /// for the directory when none runs.
 /// </summary>
-internal sealed class HostConnector(string dataDirectory, IPublishedHostFile publishedHost, IHostProcess hostProcess) : IHostConnector
+internal sealed class HostConnector(string dataDirectory, IPublishedHostFile publishedHost, IHostProcess hostProcess, bool embeddedHost)
+    : IHostConnector
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
 
@@ -17,7 +18,7 @@ internal sealed class HostConnector(string dataDirectory, IPublishedHostFile pub
     {
         if (await FindAsync(cancellationToken) is { } running) return running;
 
-        hostProcess.StartInBackground(IsShared(dataDirectory) ? null : dataDirectory);
+        hostProcess.StartInBackground(!embeddedHost && IsShared(dataDirectory) ? null : dataDirectory);
         var waiting = Stopwatch.StartNew();
         while (waiting.Elapsed < StartTimeout)
         {
@@ -39,7 +40,7 @@ internal sealed class HostConnector(string dataDirectory, IPublishedHostFile pub
 
         // An installed Host older than the address file still listens where it always has.
         var installed = new Uri(HostProtocol.PublicHostAddress);
-        return IsShared(dataDirectory) && await IsLiveAsync(installed, cancellationToken) ? installed : null;
+        return !embeddedHost && IsShared(dataDirectory) && await IsLiveAsync(installed, cancellationToken) ? installed : null;
     }
 
     private static async Task<bool> IsLiveAsync(Uri address, CancellationToken cancellationToken)

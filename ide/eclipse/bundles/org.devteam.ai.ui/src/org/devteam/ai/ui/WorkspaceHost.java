@@ -33,9 +33,9 @@ final class WorkspaceHost {
     private WorkspaceHost() {
     }
 
-    static URI open(String executable, String workspaceRoot, JsonArray servers)
+    static URI open(String workspaceRoot, JsonArray servers)
             throws IOException, ExecutionException, InterruptedException, TimeoutException {
-        try (var client = AcpClient.start(List.of(executable, "acp"), new File(workspaceRoot), NO_SESSION, ignored -> { })) {
+        try (var client = AcpClient.start(BundledHost.command(), new File(workspaceRoot), NO_SESSION, ignored -> { })) {
             client.initialize("eclipse-ai-client", "0.1.0").get(40, TimeUnit.SECONDS);
             var result = client.openWorkspace(workspaceRoot, servers).get(30, TimeUnit.SECONDS);
             var url = URI.create(result.get("url").getAsString());

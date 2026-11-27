@@ -18,6 +18,11 @@ internal sealed class AcpCommand(
     public Task InitializeAsync(CancellationToken cancellationToken)
     {
         var command = new Command("acp", "Serve the Agent Client Protocol on stdin and stdout for an editor, using the Host of the data directory.");
+        var embedded = new Option<bool>("--embedded-host")
+        {
+            Description = "Start a local web Host without a tray icon if the data directory does not already have a Host."
+        };
+        command.Options.Add(embedded);
         serverCommandLine.AddDataDirectoryTo(command);
         command.SetAction(async (result, token) =>
         {
@@ -25,7 +30,7 @@ internal sealed class AcpCommand(
             var log = Console.Error;
             try
             {
-                await server.RunAsync(connectors.Create(serverCommandLine.DataDirectory(result)),
+                await server.RunAsync(connectors.Create(serverCommandLine.DataDirectory(result), result.GetValue(embedded)),
                     Console.OpenStandardInput(), Console.OpenStandardOutput(), log, token);
                 return 0;
             }

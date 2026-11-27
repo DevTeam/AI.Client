@@ -363,6 +363,7 @@ final class ChatController implements AcpListener {
             var line = command.get();
             forgetAgentOutput();
             try {
+                if (line.isEmpty()) line = BundledHost.command();
                 client = starter.start(line, new File(directory), this, this::agentLog);
             } catch (IOException error) {
                 return CompletableFuture.failedFuture(new StartFailure(line, error));

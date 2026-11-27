@@ -24,8 +24,13 @@ public sealed class HostApi(HttpClient http) : IHostApi
     public Task<ProjectDetails> CreateProjectAsync(CreateProjectRequest request, CancellationToken cancellationToken) =>
         SendAsync<ProjectDetails>(HttpMethod.Post, "api/projects", request, cancellationToken);
 
-    public Task<ProjectDetails> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken) =>
-        SendAsync<ProjectDetails>(HttpMethod.Post, "api/projects/ide-workspace", request, cancellationToken);
+    public async Task<ProjectDetails> OpenIdeWorkspaceAsync(OpenIdeWorkspaceRequest request, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync("api/projects/ide-workspace", request, Json, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new HostApiException("The running Host does not support IDE workspaces. Update or stop it, then reopen AI Client.");
+        return await ReadAsync<ProjectDetails>(response, cancellationToken);
+    }
 
     public Task<ProjectDetails> UpdateSecurityAsync(Guid projectId, UpdateProjectSecurityRequest request, CancellationToken cancellationToken) =>
         SendAsync<ProjectDetails>(HttpMethod.Put, $"api/projects/{projectId}/security", request, cancellationToken);

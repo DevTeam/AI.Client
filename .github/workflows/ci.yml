@@ -93,26 +93,34 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: ignore
 
-  # The Eclipse and 1C:EDT plugin is a Maven and Tycho build of its own, in another language, so it
-  # is not part of the solution above. One operating system is enough: Tycho resolves the target
-  # platform for every configuration the parent POM names, whatever machine it runs on.
+  # Each update site includes a self-contained Host for its operating system and architecture.
   eclipse-plugin:
-    name: Eclipse plugin
-    runs-on: ubuntu-latest
+    name: Eclipse plugin (${{ matrix.runtime }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, runtime: win-x64 }
+          - { os: ubuntu-latest, runtime: linux-x64 }
+          - { os: macos-15-intel, runtime: osx-x64 }
+          - { os: macos-latest, runtime: osx-arm64 }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
           cache: maven
-      # verify compiles the bundles, runs the JUnit 5 fragments and writes the p2 update site.
       - name: Build and test
-        run: mvn -B -q -f ide/eclipse/pom.xml verify
+        run: dotnet run --project build -- build-eclipse-plugin
       - name: Upload update site
         uses: actions/upload-artifact@v7
         with:
-          name: eclipse-update-site
-          path: ide/eclipse/sites/org.devteam.ai.site/target/org.devteam.ai.site-*.zip
+          name: eclipse-update-site-${{ matrix.runtime }}
+          path: ide/eclipse/sites/org.devteam.ai.site/target/org.devteam.ai.site-*-${{ matrix.runtime }}.zip
           if-no-files-found: error

@@ -89,10 +89,9 @@
                 }
             </section>
         }
-        @* Recents leads the sidebar: the latest chats of every project are the shortest way back into
-           the work, so they come before the project tree rather than after it. The sections follow
-           Settings → Sidebar top to bottom: Recents, Projects, Upcoming. *@
-        @if (MainProject is null && RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
+        @* The workspace project stays above Recents in IDE mode. Recents and Upcoming include
+           chats across every project in both sidebar modes. *@
+        @if (RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
         {
             @* The latest chats of every project, as shortcuts: a chat stays here whether or not its
                project is unfolded, with its project named after its title, and the open chat is

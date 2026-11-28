@@ -50,8 +50,8 @@ Opening the embedded view selects one AI Client project for the entire workspace
 directly in the sidebar above **Other projects**. The workspace root receives one recursive Read/write grant.
 Access to external project directories can be granted in AI Client's project settings. An enabled
 Workmate MCP server is registered for the workspace project.
-Drop local files or folders from the system file manager or Eclipse Project Explorer onto
-**Drop files or folders here** below the AI view to attach them to the current message.
+Drop files from Eclipse Project Explorer onto the message composer to attach them to the
+current message.
 For another agent, open **Window > Show View > Other… > AI Client > ACP Chat**. The editor context
 commands open and add attachments to that view.
 

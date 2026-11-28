@@ -542,6 +542,7 @@ export function watchResourceDrop(dotNetReference) {
     let unsupportedTimer = 0;
     let disposed = false;
     let pendingNames = null;
+    let eclipseDragPaths = [];
 
     const hasFiles = transfer => Array.from(transfer?.types ?? []).some(type =>
         type === "Files" || type === "text/uri-list" || type === "application/x-moz-file");
@@ -628,28 +629,37 @@ export function watchResourceDrop(dotNetReference) {
 
     const clearHighlight = () => {
         dragDepth = 0;
+        eclipseDragPaths = [];
         composer.classList.remove("resource-drop-active");
+    };
+    const rememberEclipseDrag = () => {
+        if (eclipseDragPaths.length || typeof globalThis.aiClientEclipseDropPaths !== "function") return;
+        const uris = globalThis.aiClientEclipseDropPaths();
+        if (Array.isArray(uris)) eclipseDragPaths = uris.map(toPath).filter(Boolean);
     };
     const onEnter = event => {
         if (!hasFiles(event.dataTransfer)) return;
+        rememberEclipseDrag();
         event.preventDefault();
         dragDepth++;
         composer.classList.add("resource-drop-active");
     };
     const onOver = event => {
         if (!hasFiles(event.dataTransfer)) return;
+        rememberEclipseDrag();
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
         composer.classList.add("resource-drop-active");
     };
     const onLeave = event => {
-        if (!hasFiles(event.dataTransfer)) return;
         if (conversation.contains(event.relatedTarget)) return;
         clearHighlight();
     };
     const onDrop = event => {
         if (!hasFiles(event.dataTransfer)) return;
         event.preventDefault();
+        rememberEclipseDrag();
+        const eclipsePaths = eclipseDragPaths;
         clearHighlight();
         const imageFiles = Array.from(event.dataTransfer?.files ?? [])
             .filter(file => file.type.startsWith("image/"));
@@ -667,6 +677,14 @@ export function watchResourceDrop(dotNetReference) {
         }
         const files = event.dataTransfer?.files ?? [];
         const names = Array.from(files).map(file => file.name).filter(Boolean);
+        // Eclipse's active native drag selection carries workspace paths even when WebView2
+        // exposes just file names. Only use it when the received file list matches the selection.
+        const eclipseNames = eclipsePaths.map(path => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop()).sort();
+        if (names.length && names.length === eclipseNames.length
+            && [...names].sort().every((name, index) => name === eclipseNames[index])) {
+            void dotNetReference.invokeMethodAsync("OnComposerFilesDropped", [...new Set(eclipsePaths)]);
+            return;
+        }
         const unavailable = () => {
             pendingNames = null;
             if (!disposed) void dotNetReference.invokeMethodAsync("OnComposerFileDropUnavailable", names);
@@ -675,7 +693,12 @@ export function watchResourceDrop(dotNetReference) {
         const desktop = globalThis.chrome?.webview;
         if (files.length && typeof desktop?.postMessageWithAdditionalObjects === "function") {
             pendingNames = names;
-            desktop.postMessageWithAdditionalObjects(JSON.stringify({ type: "dropped-files" }), files);
+            try {
+                desktop.postMessageWithAdditionalObjects(JSON.stringify({ type: "dropped-files" }), files);
+            } catch {
+                unavailable();
+                return;
+            }
             // A host without the bridge never answers; say so rather than drop the files silently.
             unsupportedTimer = window.setTimeout(unavailable, 2000);
             return;

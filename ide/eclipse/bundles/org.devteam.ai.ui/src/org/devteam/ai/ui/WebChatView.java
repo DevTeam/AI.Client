@@ -1,16 +1,22 @@
 package org.devteam.ai.ui;
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.jface.util.LocalSelectionTransfer;
+import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
 import org.eclipse.swt.SWTException;
 import org.eclipse.swt.browser.Browser;
+import org.eclipse.swt.browser.BrowserFunction;
 import org.eclipse.swt.browser.LocationAdapter;
 import org.eclipse.swt.browser.LocationEvent;
 import org.eclipse.swt.custom.StackLayout;
@@ -37,7 +43,6 @@ public final class WebChatView extends ViewPart {
     private Composite status;
     private Label message;
     private Button retry;
-    private Composite browserArea;
     private Browser browser;
     private URI webUrl;
     private URI resumeUrl;
@@ -100,7 +105,7 @@ public final class WebChatView extends ViewPart {
                 }
                 resumeUrl = null;
                 failedHealthChecks = 0;
-                layout.topControl = browserArea;
+                layout.topControl = browser;
                 content.layout();
                 display.timerExec(HEALTH_INTERVAL_MS, hostCheck);
             } catch (SWTError | IllegalStateException openError) {
@@ -148,19 +153,20 @@ public final class WebChatView extends ViewPart {
     }
 
     private void createBrowser() {
-        browserArea = new Composite(content, SWT.NONE);
-        var browserLayout = new GridLayout(1, false);
-        browserLayout.marginWidth = 0;
-        browserLayout.marginHeight = 0;
-        browserLayout.verticalSpacing = 0;
-        browserArea.setLayout(browserLayout);
-        browser = new Browser(browserArea, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.NONE);
-        browser.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-        // The native browser owns its own OS drop target. An SWT sibling also accepts Eclipse selections.
-        var dropZone = new Label(browserArea, SWT.CENTER | SWT.BORDER);
-        dropZone.setText("Drop files or folders here");
-        dropZone.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        new WorkspaceFileDrop(dropZone, browser);
+        boolean edge = Platform.OS_WIN32.equals(Platform.getOS());
+        browser = new Browser(content, edge ? SWT.EDGE : SWT.NONE);
+        new BrowserFunction(browser, "aiClientEclipseDropPaths", true, null) {
+            @Override
+            public Object function(Object[] arguments) {
+                if (webUrl == null || !(LocalSelectionTransfer.getTransfer().getSelection()
+                        instanceof IStructuredSelection selection)) return new Object[0];
+                return Arrays.stream(selection.toArray()).limit(20)
+                        .map(item -> Adapters.adapt(item, IResource.class))
+                        .filter(resource -> resource != null && resource.isAccessible() && resource.getLocation() != null)
+                        .map(resource -> resource.getLocation().toFile().toURI().toASCIIString())
+                        .toArray();
+            }
+        };
         browser.addLocationListener(new LocationAdapter() {
             @Override
             public void changing(LocationEvent event) {
@@ -201,7 +207,7 @@ public final class WebChatView extends ViewPart {
 
     @Override
     public void setFocus() {
-        if (browser != null && layout.topControl == browserArea) browser.setFocus();
+        if (browser != null && layout.topControl == browser) browser.setFocus();
         else if (retry.isVisible()) retry.setFocus();
         openWorkspace();
     }

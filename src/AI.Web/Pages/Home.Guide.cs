@@ -114,6 +114,7 @@ public partial class Home
     {
         if (_selectedProject is null) return;
         _chatWidgetsOpen = true;
+        _chatWidgetsReveal++;
         _chatWidgets = WidgetLayout.Update(_chatWidgets, ChatWidgetCatalog.AppGuide,
             item => item with { Hidden = false, Collapsed = false });
         await ClientSettings.UpdateAsync(current => current with { ChatWidgetsOpen = true, ChatWidgets = _chatWidgets });
@@ -344,7 +345,7 @@ public partial class Home
                 throw new InvalidOperationException("Close the current drawer before showing widgets.");
             if (target.ProjectId != _selectedProject?.Id)
                 await NavigateToTargetAsync(new WorkspaceTarget(target.ProjectId, target.ChatId, target.BranchId, null, false));
-            if (!_chatWidgetsOpen) await ToggleChatWidgetsAsync();
+            await ShowChatWidgetsAsync();
         }
         else if (definition?.Section is "ProjectPermissions" or "ChatPermissions")
         {

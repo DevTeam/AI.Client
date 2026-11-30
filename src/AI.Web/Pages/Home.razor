@@ -63,7 +63,8 @@
 
 @* The shell's classes belong to workspaceLayout.js; the widget column's state is passed as data
    instead, since a re-rendered class attribute would wipe the classes the script has set. *@
-<main class="workspace-shell" data-widgets="@GetChatWidgetsState()" @ref="_workspace">
+<main class="workspace-shell" data-panel-mode="compact" data-widgets="@GetChatWidgetsState()"
+      data-widgets-reveal="@_chatWidgetsReveal" @ref="_workspace">
     <aside @attributes="@(ControlHints.Attributes("workspace.sidebar", nativeTooltip: false))" class="workspace-sidebar" id="workspace-sidebar">
         <div class="sidebar-projects">
         @* The projects list is the sidebar's top level now, so it has no heading of its own and
@@ -280,7 +281,7 @@
         <header class="workspace-header">
             @* Hiding the sidebar is a layout preference kept by workspaceLayout.js, which also
                handles this button; the edge of a hidden sidebar is easy to miss, this is not. *@
-            <button @attributes="@(ControlHints.Attributes("workspace.sidebar.toggle", "Toggle sidebar (Ctrl+B)"))" class="icon-action sidebar-toggle-button" type="button" data-sidebar-toggle
+            <button @attributes="@(ControlHints.Attributes("workspace.sidebar.toggle", "Toggle sidebar (Ctrl+B)"))" class="icon-action sidebar-toggle-button" type="button" data-panel-toggle="left"
                     aria-controls="workspace-sidebar" aria-label="Toggle sidebar">
                 <AppIcon Name="panel-left" />
             </button>
@@ -315,9 +316,8 @@
             <span class="workspace-location" title="@GetWorkspaceLocation()">@GetWorkspaceLocation()</span>
             @if (_selectedProject is not null)
             {
-                <button @attributes="@(ControlHints.Attributes("chat.widgets", (_chatWidgetsOpen ? "Hide chat widgets" : "Show chat widgets")))" class="icon-action workspace-widgets-toggle" type="button"
-                        aria-label="Chat widgets" aria-pressed="@(_chatWidgetsOpen ? "true" : "false")"
-                        @onclick="ToggleChatWidgetsAsync">
+                <button @attributes="@(ControlHints.Attributes("chat.widgets", "Toggle chat widgets"))" class="icon-action workspace-widgets-toggle" type="button"
+                        data-panel-toggle="right" aria-label="Chat widgets" aria-controls="chat-widgets">
                     <AppIcon Name="panel-right" />
                 </button>
             }
@@ -912,7 +912,7 @@
              aria-label="Resize chat widgets" aria-controls="chat-widgets" aria-valuemin="0"
              title="Drag to resize, drag to the edge to hide · Double-click to hide or show"></div>
     }
-    @* Phone width only: the shade behind an open drawer, which closes it when tapped. *@
+    @* Compact layout: the shade behind an open drawer, which closes it when tapped. *@
     <div class="workspace-phone-scrim" aria-hidden="true"></div>
     @if (IsChatWidgetsVisible())
     {
@@ -921,7 +921,7 @@
         var widgetRun = GetSelectedRun();
         var widgetUsage = widgetChat is null ? null : ChatUsage.Find(widgetChat.Id);
         var widgetMessages = widgetChat is null ? [] : GetWidgetMessages(widgetChat);
-        <ChatWidgetRail Widgets="@_chatWidgets" GuideExpandedWidgetId="@_guideExpandedWidgetId" GuideExpansionDismissed="() => _guideExpandedWidgetId = null" WidgetsChanged="SaveChatWidgetsAsync" OnClose="ToggleChatWidgetsAsync" Actions="@WidgetActions">
+        <ChatWidgetRail Widgets="@_chatWidgets" GuideExpandedWidgetId="@_guideExpandedWidgetId" GuideExpansionDismissed="() => _guideExpandedWidgetId = null" WidgetsChanged="SaveChatWidgetsAsync" OnClose="() => SetChatWidgetsOpen(false)" Actions="@WidgetActions">
             <WidgetTemplate Context="widget">
                 @switch (widget.Definition.Id)
                 {
@@ -3935,6 +3935,8 @@ else if (_guideInvitation is { } guideInvitation)
     // The widget column: open or closed, and the person's order of what it holds. Both are this
     // device's preferences, kept with the other client settings.
     private bool _chatWidgetsOpen;
+    // A workspace action can reveal the rail even when its open preference is already set.
+    private int _chatWidgetsReveal;
     private IReadOnlyList<ChatWidgetPreference> _chatWidgets = [];
     private bool _showTurnTokens;
     private int _liveNoteCount = AI.Web.Settings.ClientSettings.DefaultLiveNoteCount;
@@ -3959,12 +3961,15 @@ else if (_guideInvitation is { } guideInvitation)
 
     private string GetChatWidgetsState() => _selectedProject is null ? "unavailable" : _chatWidgetsOpen ? "open" : "closed";
 
-    private Task ToggleChatWidgetsAsync() => SetChatWidgetsOpen(!_chatWidgetsOpen);
+    private async Task ShowChatWidgetsAsync()
+    {
+        _chatWidgetsReveal++;
+        await SetChatWidgetsOpen(true);
+        StateHasChanged();
+    }
 
     /// <summary>
-    /// Opens or closes the widget column. Besides the header button, workspaceLayout.js calls it
-    /// when the column's divider is dragged, clicked or swiped, so the column follows the pointer
-    /// before the preference is saved.
+    /// Updates the widget column preference. The workspace controls how the column is displayed at each width.
     /// </summary>
     [JSInvokable]
     public async Task SetChatWidgetsOpen(bool open)
@@ -5150,8 +5155,7 @@ else if (_guideInvitation is { } guideInvitation)
         // Asked for by the person, so the widget is shown and unfolded for good, not for a moment.
         await SaveChatWidgetsAsync(WidgetLayout.Update(_chatWidgets, ChatWidgetCatalog.ChatSchedule,
             item => item with { Hidden = false, Collapsed = false }));
-        await SetChatWidgetsOpen(true);
-        StateHasChanged();
+        await ShowChatWidgetsAsync();
     }
 
     private async Task<string?> SaveScheduleAsync(AI.Contracts.Schedules.SetChatScheduleRequest request)
@@ -6811,8 +6815,7 @@ else if (_guideInvitation is { } guideInvitation)
             await NavigateToTargetAsync(new WorkspaceTarget(chat.ProjectId, chat.Id, branchId, null, false));
         await SaveChatWidgetsAsync(WidgetLayout.Update(_chatWidgets, ChatWidgetCatalog.ChatSchedule,
             item => item with { Hidden = false, Collapsed = false }));
-        await SetChatWidgetsOpen(true);
-        StateHasChanged();
+        await ShowChatWidgetsAsync();
     }
 
     private async Task SaveBranchSettingsAsync(Guid branchId, AI.Contracts.Chats.BranchSettings settings)

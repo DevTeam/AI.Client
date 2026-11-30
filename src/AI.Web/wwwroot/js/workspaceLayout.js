@@ -39,10 +39,9 @@ export function revealElement(id, block = "nearest") {
 // Both side panels share one behaviour; they differ in the edge they grow from and in their limits.
 // A panel may grow up to its cap, as long as the conversation keeps conversationMin beside it.
 const panels = {
-    left: { min: 220, cap: 640, widthVar: "--sidebar-width", name: "Sidebar" },
-    right: { min: 260, cap: 960, widthVar: "--widgets-width", name: "Chat widgets" }
+    left: { minVar: "--sidebar-min", cap: 640, widthVar: "--sidebar-width", selector: ".workspace-sidebar" },
+    right: { minVar: "--widgets-min", cap: 960, widthVar: "--widgets-width", selector: ".chat-widgets" }
 };
-const conversationMin = 400;
 // Dragging this far past the minimum hides a panel; the stop at the minimum comes first, so a
 // narrow panel is not lost by overshooting it.
 const collapseOvershoot = 70;
@@ -50,8 +49,6 @@ const keyboardStep = 16;
 // A press that moves less than this is a click on the divider, not a drag.
 const dragSlop = 3;
 const toggleDuration = 150;
-// The phone layout has no room beside the conversation: both panels slide over it as drawers.
-const phoneQuery = "(max-width: 900px)";
 // A swipe has to travel this far, mostly sideways, to open or close a drawer.
 const swipeDistance = 60;
 // On phone width a mouse resting this close to the window's edge for peekDelay brings that drawer
@@ -86,8 +83,14 @@ export function attach(workspace, callbacks, saved) {
     }
     try { localStorage.removeItem(legacyStorageKey); } catch { /* storage unavailable */ }
     stored ??= {};
-    if (stored.sidebarWidth) workspace.style.setProperty(panels.left.widthVar, `${stored.sidebarWidth}px`);
-    if (stored.chatWidgetsWidth) workspace.style.setProperty(panels.right.widthVar, `${stored.chatWidgetsWidth}px`);
+    const layoutStyle = getComputedStyle(workspace);
+    const conversationMin = parseFloat(layoutStyle.getPropertyValue("--conversation-min"));
+    const minOf = side => parseFloat(layoutStyle.getPropertyValue(panels[side].minVar));
+    const storeWidth = (side, width) => {
+        workspace.style.setProperty(panels[side].widthVar, `${Math.max(minOf(side), Math.min(panels[side].cap, width))}px`);
+    };
+    if (stored.sidebarWidth) storeWidth("left", stored.sidebarWidth);
+    if (stored.chatWidgetsWidth) storeWidth("right", stored.chatWidgetsWidth);
 
     // A layout taken over from the old entry is saved as soon as the panels are set up.
     let savedJson = saved ? JSON.stringify(stored) : null;
@@ -106,31 +109,35 @@ export function attach(workspace, callbacks, saved) {
     const widthOf = side => {
         const value = getComputedStyle(workspace).getPropertyValue(panels[side].widthVar).trim();
         const scale = value.endsWith("rem") ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1;
-        return parseFloat(value) * scale || panels[side].min;
+        return parseFloat(value) * scale || minOf(side);
     };
     const isOpen = side => side === "left"
         ? !workspace.classList.contains("sidebar-collapsed")
         : workspace.dataset.widgets === "open";
+    const isCompact = () => workspace.dataset.panelMode === "compact";
+    const isSplit = () => workspace.dataset.panelMode === "split";
+    let preferredSide = isOpen("right") ? "right" : "left";
+    const isShown = side => isCompact()
+        ? workspace.classList.contains(`phone-${side}-open`) && (side === "left" || isOpen(side))
+        : isOpen(side) && (!isSplit() || workspace.dataset.splitPanel === side);
+    const renderedWidth = side => workspace.querySelector(panels[side].selector)?.getBoundingClientRect().width ?? 0;
     const maxOf = side => {
         const other = side === "left" ? "right" : "left";
-        const taken = isOpen(other) ? widthOf(other) : 0;
-        return Math.max(panels[side].min, Math.min(panels[side].cap, workspace.clientWidth - taken - conversationMin));
+        const taken = isShown(other) ? renderedWidth(other) : 0;
+        return Math.max(minOf(side), Math.min(panels[side].cap, workspace.clientWidth - taken - conversationMin));
     };
     const describe = () => {
+        workspace.dataset.splitPanel = isOpen(preferredSide) ? preferredSide : (preferredSide === "left" ? "right" : "left");
         for (const separator of workspace.querySelectorAll(".workspace-resizer")) {
             const side = separator.dataset.side;
-            const open = isOpen(side);
-            const width = Math.round(widthOf(side));
+            const open = isShown(side);
+            const width = Math.round(renderedWidth(side));
             separator.setAttribute("aria-valuemax", String(Math.round(maxOf(side))));
             separator.setAttribute("aria-valuenow", open ? String(width) : "0");
-            separator.setAttribute("aria-valuetext", open ? `${width} pixels` : `${panels[side].name} hidden`);
+            separator.setAttribute("aria-valuetext", open ? `${width} pixels` : "Hidden");
         }
-        // At phone width the same button brings the sidebar out as a drawer, so it reports the drawer.
-        const sidebarShown = window.matchMedia(phoneQuery).matches
-            ? workspace.classList.contains("phone-left-open")
-            : isOpen("left");
-        for (const button of workspace.querySelectorAll("[data-sidebar-toggle]")) {
-            button.setAttribute("aria-pressed", String(sidebarShown));
+        for (const button of workspace.querySelectorAll("[data-panel-toggle]")) {
+            button.setAttribute("aria-pressed", String(isShown(button.dataset.panelToggle)));
         }
     };
 
@@ -152,10 +159,17 @@ export function attach(workspace, callbacks, saved) {
     const animate = () => {
         workspace.classList.add("panels-animating");
         clearTimeout(animation);
-        animation = setTimeout(() => workspace.classList.remove("panels-animating"), toggleDuration + 50);
+        animation = setTimeout(() => {
+            workspace.classList.remove("panels-animating");
+            describe();
+        }, toggleDuration + 50);
     };
     const toggle = (side, open) => {
-        if (open === isOpen(side)) return;
+        if (open) preferredSide = side;
+        if (open === isOpen(side)) {
+            describe();
+            return;
+        }
         // The widget column animates when the page renders it, see the observer below.
         if (side === "left") animate();
         setOpen(side, open);
@@ -164,21 +178,28 @@ export function attach(workspace, callbacks, saved) {
     };
 
     workspace.classList.toggle("sidebar-collapsed", stored.sidebarCollapsed === true);
-    describe();
     if (!saved && Object.keys(stored).length) save();
 
     let widgetsState = workspace.dataset.widgets;
+    let widgetsReveal = workspace.dataset.widgetsReveal;
     const observer = new MutationObserver(() => {
         const state = workspace.dataset.widgets;
-        if (state === widgetsState) return;
-        const changedOpen = (widgetsState === "open") !== (state === "open");
-        widgetsState = state;
-        requestedWidgets = null;
-        if (changedOpen && !workspace.classList.contains("is-resizing")) animate();
+        const reveal = workspace.dataset.widgetsReveal;
+        if (state !== widgetsState) {
+            const changedOpen = (widgetsState === "open") !== (state === "open");
+            widgetsState = state;
+            requestedWidgets = null;
+            if (changedOpen && !isCompact() && !workspace.classList.contains("is-resizing")) animate();
+        }
+        if (reveal !== widgetsReveal) {
+            widgetsReveal = reveal;
+            preferredSide = "right";
+            if (isCompact()) openDrawer("right");
+        }
         if (state !== "open" && workspace.classList.contains("phone-right-open")) openDrawer(null);
         else describe();
     });
-    observer.observe(workspace, { attributes: true, attributeFilter: ["data-widgets"] });
+    observer.observe(workspace, { attributes: true, attributeFilter: ["data-widgets", "data-widgets-reveal"] });
 
     // A row's menu drops below the row, inside the sidebar's scrolling list; near the bottom of
     // that list it was cut off by the list's edge and hidden under the settings row. The menu opens
@@ -227,11 +248,12 @@ export function attach(workspace, callbacks, saved) {
         const separator = separatorOf(event);
         if (!separator || event.button !== 0) return;
         const side = separator.dataset.side;
-        const panel = panels[side];
+        const minimum = minOf(side);
         separator.setPointerCapture(event.pointerId);
         const startX = event.clientX;
         // Hiding by drag passes the minimum on the way; the panel comes back at the width it had.
         const startWidth = widthOf(side);
+        const startRenderedWidth = Math.round(renderedWidth(side));
         const max = maxOf(side);
         let dragged = false;
         workspace.classList.add("is-resizing");
@@ -240,10 +262,11 @@ export function attach(workspace, callbacks, saved) {
             dragged = true;
             const bounds = workspace.getBoundingClientRect();
             const reach = side === "left" ? moveEvent.clientX - bounds.left : bounds.right - moveEvent.clientX;
-            const open = reach >= panel.min - collapseOvershoot;
+            const open = reach >= minimum - collapseOvershoot;
+            if (open) preferredSide = side;
             setOpen(side, open);
-            const width = open ? Math.max(panel.min, Math.min(max, reach)) : startWidth;
-            workspace.style.setProperty(panel.widthVar, `${width}px`);
+            const width = Math.max(minimum, Math.min(max, reach));
+            storeWidth(side, open && Math.round(width) !== startRenderedWidth ? width : startWidth);
             describe();
         };
         const up = () => {
@@ -273,7 +296,7 @@ export function attach(workspace, callbacks, saved) {
         const separator = separatorOf(event);
         if (!separator) return;
         const side = separator.dataset.side;
-        const panel = panels[side];
+        const minimum = minOf(side);
         const open = isOpen(side);
         if (event.key === "Enter" || event.key === " ") {
             toggle(side, !open);
@@ -282,13 +305,16 @@ export function attach(workspace, callbacks, saved) {
             const grow = (event.key === "ArrowRight") === (side === "left");
             if (!open) {
                 if (grow) toggle(side, true);
-            } else if (!grow && widthOf(side) <= panel.min) {
+            } else if (!grow && renderedWidth(side) <= minimum) {
                 toggle(side, false);
             } else {
-                const value = Math.max(panel.min, Math.min(maxOf(side), widthOf(side) + (grow ? keyboardStep : -keyboardStep)));
-                workspace.style.setProperty(panel.widthVar, `${value}px`);
-                describe();
-                save();
+                const current = renderedWidth(side);
+                const width = Math.max(minimum, Math.min(maxOf(side), current + (grow ? keyboardStep : -keyboardStep)));
+                if (Math.round(width) !== Math.round(current)) {
+                    storeWidth(side, width);
+                    describe();
+                    save();
+                }
             }
         } else {
             return;
@@ -296,14 +322,14 @@ export function attach(workspace, callbacks, saved) {
         event.preventDefault();
     });
 
-    // Phone width: both panels start folded each time the window gets there, whatever they were
-    // on a wide screen, and come out as drawers over the conversation. The wide-screen layout is
-    // left as it was, so widening the window again brings it back.
-    const phone = window.matchMedia(phoneQuery);
+    // Compact drawers are temporary. A deliberately opened drawer takes priority when the
+    // workspace grows into the split layout. A hover peek never changes that priority.
     let peeking = null;
     let pendingPeek = null;
     let peekTimer = 0;
     const drawerOpen = () => workspace.classList.contains("phone-left-open") || workspace.classList.contains("phone-right-open");
+    const drawerSide = () => workspace.classList.contains("phone-left-open") ? "left"
+        : workspace.classList.contains("phone-right-open") ? "right" : null;
     const watchEclipsePointer = () => window.aiClientEclipseWatchPointer?.(drawerOpen() || pendingPeek !== null);
     const openDrawer = side => {
         if (side === "right" && workspace.dataset.widgets === "unavailable") return;
@@ -317,7 +343,30 @@ export function attach(workspace, callbacks, saved) {
         watchEclipsePointer();
         describe();
     };
-    listen(phone, "change", () => openDrawer(null));
+    const updateLayout = () => {
+        const width = workspace.clientWidth;
+        const splitMin = conversationMin + Math.max(minOf("left"), minOf("right"));
+        const wideMin = conversationMin + minOf("left") + minOf("right");
+        const mode = width < splitMin ? "compact" : width < wideMin ? "split" : "wide";
+        if (mode !== workspace.dataset.panelMode) {
+            const drawer = drawerSide();
+            if (isCompact() && drawer && !peeking) preferredSide = drawer;
+            clearTimeout(animation);
+            workspace.classList.remove("panels-animating");
+            workspace.dataset.panelMode = mode;
+            openDrawer(null);
+        } else {
+            describe();
+        }
+    };
+    const sizeObserver = new ResizeObserver(updateLayout);
+    sizeObserver.observe(workspace);
+    updateLayout();
+
+    const togglePanel = side => {
+        if (isCompact()) openDrawer(drawerSide() === side ? null : side);
+        else toggle(side, !isShown(side));
+    };
     const finishSwipe = (dx, dy) => {
         if (Math.abs(dx) < swipeDistance || Math.abs(dy) > Math.abs(dx) * 0.6) return;
         const towardsRight = dx > 0;
@@ -339,11 +388,11 @@ export function attach(workspace, callbacks, saved) {
     let swipe = null;
     listen(workspace, "touchstart", event => {
         swipe = null;
-        if (!phone.matches || event.touches.length !== 1 || scrollsSideways(event.target)) return;
+        if (!isCompact() || event.touches.length !== 1 || scrollsSideways(event.target)) return;
         swipe = { x: event.touches[0].clientX, y: event.touches[0].clientY };
     }, { passive: true });
     listen(workspace, "touchend", event => {
-        if (!swipe) return;
+        if (!swipe || !isCompact()) return;
         const touch = event.changedTouches[0];
         finishSwipe(touch.clientX - swipe.x, touch.clientY - swipe.y);
         swipe = null;
@@ -359,7 +408,7 @@ export function attach(workspace, callbacks, saved) {
         return null;
     };
     listen(workspace, "pointermove", event => {
-        if (!phone.matches || event.pointerType !== "mouse" || event.buttons !== 0) return;
+        if (!isCompact() || event.pointerType !== "mouse" || event.buttons !== 0) return;
         const edge = edgeOf(event);
         if (!drawerOpen()) {
             if (edge === pendingPeek) return;
@@ -388,7 +437,7 @@ export function attach(workspace, callbacks, saved) {
         }
     });
     const closeDrawersOnExit = () => {
-        if (phone.matches && (drawerOpen() || pendingPeek)) openDrawer(null);
+        if (isCompact() && (peeking || pendingPeek)) openDrawer(null);
     };
     listen(document.documentElement, "pointerleave", event => {
         if (event.pointerType === "mouse") closeDrawersOnExit();
@@ -398,12 +447,12 @@ export function attach(workspace, callbacks, saved) {
     listen(workspace, "click", event => {
         if (!(event.target instanceof Element)) return;
         // The header button re-renders with Blazor, so its clicks are picked up here by delegation.
-        if (event.target.closest("[data-sidebar-toggle]")) {
-            if (phone.matches) openDrawer(workspace.classList.contains("phone-left-open") ? null : "left");
-            else toggle("left", !isOpen("left"));
+        const button = event.target.closest("[data-panel-toggle]");
+        if (button) {
+            togglePanel(button.dataset.panelToggle);
         } else if (event.target.closest(".workspace-phone-scrim")) {
             openDrawer(null);
-        } else if (phone.matches && event.target.closest(".workspace-sidebar") && event.target.closest(navigationSelector)
+        } else if (isCompact() && event.target.closest(".workspace-sidebar") && event.target.closest(navigationSelector)
             && !event.target.closest(staysInDrawerSelector)) {
             openDrawer(null);
         }
@@ -412,8 +461,7 @@ export function attach(workspace, callbacks, saved) {
         const ctrlOnly = event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
         if (ctrlOnly && event.code === "KeyB") {
             event.preventDefault();
-            if (phone.matches) openDrawer(workspace.classList.contains("phone-left-open") ? null : "left");
-            else toggle("left", !isOpen("left"));
+            togglePanel("left");
         } else if (ctrlOnly && event.code === "KeyK") {
             // An open search panel takes the focus back; a closed one is opened through its
             // sidebar button (which works while the sidebar is hidden), and Blazor focuses it.
@@ -425,7 +473,7 @@ export function attach(workspace, callbacks, saved) {
             } else {
                 workspace.querySelector("[data-search-open]")?.click();
             }
-        } else if (event.key === "Escape" && phone.matches && drawerOpen() && !document.querySelector('[aria-modal="true"], dialog[open]')) {
+        } else if (event.key === "Escape" && isCompact() && drawerOpen() && !document.querySelector('[aria-modal="true"], dialog[open]')) {
             openDrawer(null);
         } else {
             pressHotkey(event);
@@ -466,6 +514,7 @@ export function attach(workspace, callbacks, saved) {
             clearTimeout(peekTimer);
             window.aiClientEclipseWatchPointer?.(false);
             observer.disconnect();
+            sizeObserver.disconnect();
             menuObserver.disconnect();
             listeners.forEach(([element, type, listener, options]) => element.removeEventListener(type, listener, options));
         }

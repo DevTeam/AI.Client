@@ -602,8 +602,12 @@ body {
 .workspace-shell {
     position: relative;
     display: grid;
+    --conversation-min: 480px;
+    --sidebar-min: 240px;
+    --widgets-min: 320px;
     --sidebar-width: 18rem;
-    --sidebar-track: var(--sidebar-width);
+    --widgets-reserve: 0px;
+    --sidebar-track: min(max(var(--sidebar-min), var(--sidebar-width)), calc(100% - var(--conversation-min) - var(--widgets-reserve)));
     /* The divider takes no column of its own: the sidebar's border is the resting line, and the
        grab strip overlaps both sides of it. */
     --left-divider: 0px;
@@ -658,6 +662,13 @@ body {
 .workspace-shell.sidebar-collapsed .workspace-resizer { width: 6px; margin-left: 0; }
 .workspace-shell.sidebar-collapsed .workspace-resizer::after { inset: 0 auto 0 0; }
 .workspace-shell.sidebar-collapsed .workspace-resizer:hover::after { transition-delay: 250ms; }
+
+.workspace-shell[data-panel-mode="split"][data-split-panel="right"] { --sidebar-track: 0px; }
+.workspace-shell[data-panel-mode="split"][data-split-panel="right"] .workspace-sidebar { visibility: hidden; }
+.workspace-shell[data-panel-mode="split"][data-split-panel="right"] .workspace-resizer[data-side="left"],
+.workspace-shell[data-panel-mode="split"][data-split-panel="left"] :is(.chat-widgets, .workspace-resizer[data-side="right"]) {
+    visibility: hidden;
+}
 
 /* The widget column's divider mirrors the sidebar's: it straddles the column's left border and,
    while the column is closed, leaves a narrower strip at the right edge, kept thin because the
@@ -6167,80 +6178,71 @@ textarea {
     .workspace-shell { --sidebar-width: 15rem; }
 }
 
-/* Phone width: the conversation takes the whole screen and both panels are drawers over it,
-   folded until a swipe (or Ctrl+B) brings one out; workspaceLayout.js owns the phone-*-open classes.
-   The sidebar's header button stays: a narrow desktop window is this layout too, and there a
-   swipe does not exist. The wide-screen collapse state and widths are left alone and come back
-   with a wider window. */
-@media (width <= 900px) {
-    .workspace-shell { grid-template-columns: minmax(0, 1fr); }
-    .workspace-conversation { --chat-content-inset: 1rem; grid-column: 1; grid-row: 1; }
+/* The layout script measures the shell itself, including space taken by docked drawers. */
+.workspace-shell[data-panel-mode="compact"] { grid-template-columns: minmax(0, 1fr); }
+.workspace-shell[data-panel-mode="compact"] .workspace-conversation { --chat-content-inset: 1rem; grid-column: 1; grid-row: 1; }
 
-    .workspace-resizer,
-    .workspace-widgets-toggle {
-        display: none;
-    }
+.workspace-shell[data-panel-mode="compact"] .workspace-resizer { display: none; }
 
-    .workspace-sidebar,
-    .workspace-shell.sidebar-collapsed .workspace-sidebar {
-        position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        z-index: var(--z-drawer);
-        width: min(20rem, 85vw);
-        border-right: 1px solid var(--color-border-subtle);
-        box-shadow: var(--shadow-drawer-start);
-        transform: translateX(-100%);
-        visibility: hidden;
-        transition: transform var(--duration-slow) ease, visibility 0s linear var(--duration-slow);
-    }
-    .workspace-shell.phone-left-open .workspace-sidebar {
-        transform: none;
-        visibility: visible;
-        transition: transform var(--duration-slow) ease;
-    }
-
-    .workspace-shell .chat-widgets {
-        width: min(var(--widgets-width), 85vw);
-        transform: translateX(100%);
-        visibility: hidden;
-        transition: transform var(--duration-slow) ease, visibility 0s linear var(--duration-slow);
-    }
-    .workspace-shell.phone-right-open .chat-widgets {
-        transform: none;
-        visibility: visible;
-        transition: transform var(--duration-slow) ease;
-    }
-
-    .workspace-phone-scrim {
-        display: block;
-        position: fixed;
-        inset: 0;
-        z-index: var(--z-drawer-scrim);
-        background: var(--color-scrim-soft);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--duration-slow) ease;
-    }
-    .workspace-shell:is(.phone-left-open, .phone-right-open) .workspace-phone-scrim {
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    .workspace-messages {
-        padding-bottom: 1rem;
-    }
-
-    .history-markers {
-        display: none;
-    }
+.workspace-shell[data-panel-mode="compact"] .workspace-sidebar,
+.workspace-shell[data-panel-mode="compact"] .chat-widgets {
+    position: absolute;
+    grid-area: auto;
+    top: 0;
+    bottom: 0;
+    z-index: var(--z-drawer);
+    visibility: hidden;
+    transition: transform var(--duration-slow) ease, visibility 0s linear var(--duration-slow);
 }
 
-@media (width <= 900px) and (prefers-reduced-motion: reduce) {
-    .workspace-sidebar,
-    .workspace-shell .chat-widgets,
-    .workspace-phone-scrim {
+.workspace-shell[data-panel-mode="compact"] .workspace-sidebar {
+    left: 0;
+    width: min(20rem, 85%);
+    border-right-color: var(--color-border-subtle);
+    box-shadow: var(--shadow-drawer-start);
+    transform: translateX(-100%);
+}
+
+.workspace-shell[data-panel-mode="compact"] .chat-widgets {
+    right: 0;
+    width: min(max(var(--widgets-min), var(--widgets-width)), 85%);
+    box-shadow: var(--shadow-drawer-end);
+    transform: translateX(100%);
+}
+
+.workspace-shell[data-panel-mode="compact"].phone-left-open .workspace-sidebar,
+.workspace-shell[data-panel-mode="compact"].phone-right-open .chat-widgets {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--duration-slow) ease;
+}
+
+.workspace-shell[data-panel-mode="compact"] .workspace-phone-scrim {
+    display: block;
+    position: absolute;
+    grid-area: auto;
+    inset: 0;
+    z-index: var(--z-drawer-scrim);
+    background: var(--color-scrim-soft);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-slow) ease;
+}
+.workspace-shell[data-panel-mode="compact"]:is(.phone-left-open, .phone-right-open) .workspace-phone-scrim {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.workspace-shell[data-panel-mode="compact"] .workspace-messages {
+    padding-bottom: 1rem;
+}
+
+.workspace-shell[data-panel-mode="compact"] .history-markers {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-shell[data-panel-mode="compact"] :is(.workspace-sidebar, .chat-widgets, .workspace-phone-scrim) {
         transition: none !important;
     }
 }
@@ -9737,7 +9739,10 @@ button.is-auto-pressed { filter: brightness(1.15); }
    with a drag handle, a title that folds the widget, the widget's own actions and a hide button,
    then the body. Every widget uses these classes and adds only what its content needs, so new
    widgets look like they belong to the set without styling a frame of their own. */
-.workspace-shell[data-widgets="open"] { --widgets-track: var(--widgets-width); }
+.workspace-shell[data-widgets="open"]:is([data-panel-mode="wide"], [data-panel-mode="split"][data-split-panel="right"]) {
+    --widgets-track: min(max(var(--widgets-min), var(--widgets-width)), calc(100% - var(--conversation-min) - var(--sidebar-track)));
+}
+.workspace-shell[data-widgets="open"][data-panel-mode="wide"] { --widgets-reserve: var(--widgets-min); }
 .workspace-widgets-toggle { flex: none; margin-left: auto; pointer-events: auto; }
 
 .chat-widgets {
@@ -9941,20 +9946,6 @@ button.is-auto-pressed { filter: brightness(1.15); }
 
 @media (hover: none) {
     .chat-widget-handle, .chat-widget-header .chat-widget-hide { opacity: 1; }
-}
-
-@media (width <= 900px) {
-    /* Too narrow to share: the column is a drawer over the conversation, below the other drawers. */
-    .workspace-shell[data-widgets="open"] { --widgets-track: 0px; }
-    .chat-widgets {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        z-index: var(--z-drawer);
-        width: min(var(--widgets-width), 100vw);
-        box-shadow: var(--shadow-drawer-end);
-    }
 }
 
 /* The usage widget. */

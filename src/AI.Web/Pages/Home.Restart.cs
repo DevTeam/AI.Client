@@ -212,7 +212,6 @@ public partial class Home
         _guideExpandedWidgetId = ChatWidgetCatalog.ChatUnfinished;
         // Scrolled to once the column has rendered it; see OnAfterRenderAsync.
         _revealRestartWork = true;
-        if (!_chatWidgetsOpen) await SetChatWidgetsOpen(true);
-        StateHasChanged();
+        await ShowChatWidgetsAsync();
     }
 }

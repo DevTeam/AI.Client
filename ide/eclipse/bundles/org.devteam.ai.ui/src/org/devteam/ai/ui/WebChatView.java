@@ -33,6 +33,8 @@ import com.google.gson.JsonArray;
 
 /** Shows the Host's regular AI.Web app for the Eclipse workspace. */
 public final class WebChatView extends ViewPart {
+    static final String VIEW_ID = "org.devteam.ai.ui.chatView";
+
     private static final int HEALTH_INTERVAL_MS = 5000;
     private static final int RECOVERY_RETRY_MS = 15000;
 

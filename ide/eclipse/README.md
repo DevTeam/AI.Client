@@ -37,7 +37,8 @@ The site includes the Eclipse Orbit Gson bundle and its licensing information in
 ## Installing
 
 In Eclipse or EDT: **Help > Install New Software… > Add… > Local…**, pick the `repository` folder (or
-**Archive…** and the zip), and install **AI Client**. Then **Window > Show View > Other… > AI Client > AI**.
+**Archive…** and the zip), and install **AI Client**. Then choose **AI Client > Open AI** from the
+main menu.
 The **AI** view and **ACP Chat** carry the product's own icon, the mark the desktop window and the Web
 app show.
 
@@ -50,8 +51,9 @@ ACP agent. The embedded view uses WebView2 on Windows and the platform's SWT bro
 The bundled Host keeps its data in `.metadata/.plugins/org.devteam.ai.ui/ai-client` under the
 workspace. A new workspace store starts empty, with its own settings and model connections. When
 the plugin starts a Host for that store, the operating system assigns an available loopback port.
-Changes to the preference apply to the next new **ACP Chat** session or after reopening the **AI**
-view. Turning it off switches to the shared store. Re-enabling it reuses the workspace store.
+When you save a change, Eclipse offers to open or reopen **AI** and connect to the Host for the
+selected store. **ACP Chat** applies the change when it starts a new session. Turning the preference
+off switches to the shared store. Re-enabling it reuses the workspace store.
 
 Opening the embedded view selects one AI Client project for the entire workspace. Its chats appear
 directly in the sidebar above **Other projects**. The workspace root receives one recursive Read/write grant.

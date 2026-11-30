@@ -67,6 +67,10 @@
       </menuContribution>
       <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
          <menu id="org.devteam.ai.ui.menu" label="AI Client">
+            <command commandId="org.eclipse.ui.views.showView" label="Open AI" icon="icons/ai-client.png">
+               <parameter name="org.eclipse.ui.views.showView.viewId" value="org.devteam.ai.ui.chatView"/>
+            </command>
+            <separator name="chatActions" visible="true"/>
             <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat"/>
             <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
          </menu>

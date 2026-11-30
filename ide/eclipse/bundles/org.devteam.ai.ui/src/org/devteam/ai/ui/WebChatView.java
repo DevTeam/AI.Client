@@ -37,8 +37,10 @@ public final class WebChatView extends ViewPart {
 
     private static final int HEALTH_INTERVAL_MS = 5000;
     private static final int RECOVERY_RETRY_MS = 15000;
+    private static final int POINTER_CHECK_INTERVAL_MS = 50;
 
     private final Runnable hostCheck = this::checkHost;
+    private final Runnable pointerCheck = this::checkPointer;
     private Composite content;
     private Display display;
     private StackLayout layout;
@@ -52,6 +54,8 @@ public final class WebChatView extends ViewPart {
     private boolean workspaceData;
     private boolean connecting;
     private boolean disposed;
+    private boolean watchingPointer;
+    private boolean pointerWasInside;
 
     @Override
     public void createPartControl(Composite parent) {
@@ -159,6 +163,13 @@ public final class WebChatView extends ViewPart {
     private void createBrowser() {
         boolean edge = Platform.OS_WIN32.equals(Platform.getOS());
         browser = new Browser(content, edge ? SWT.EDGE : SWT.NONE);
+        new BrowserFunction(browser, "aiClientEclipseWatchPointer", true, null) {
+            @Override
+            public Object function(Object[] arguments) {
+                watchPointer(arguments.length == 1 && Boolean.TRUE.equals(arguments[0]));
+                return null;
+            }
+        };
         new BrowserFunction(browser, "aiClientEclipseDropPaths", true, null) {
             @Override
             public Object function(Object[] arguments) {
@@ -183,7 +194,10 @@ public final class WebChatView extends ViewPart {
                     event.doit = false;
                     return;
                 }
-                if (WorkspaceHost.sameOrigin(address, target)) return;
+                if (WorkspaceHost.sameOrigin(address, target)) {
+                    watchPointer(false);
+                    return;
+                }
                 event.doit = false;
                 var scheme = target.getScheme();
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) || "mailto".equalsIgnoreCase(scheme)) {
@@ -191,6 +205,33 @@ public final class WebChatView extends ViewPart {
                 }
             }
         });
+    }
+
+    private void watchPointer(boolean watch) {
+        if (watch == watchingPointer) return;
+        watchingPointer = watch;
+        if (watch) pointerWasInside = isPointerInside();
+        display.timerExec(watch ? POINTER_CHECK_INTERVAL_MS : -1, pointerCheck);
+    }
+
+    private boolean isPointerInside() {
+        return browser.isVisible() && browser.getClientArea().contains(browser.toControl(display.getCursorLocation()));
+    }
+
+    private void checkPointer() {
+        if (disposed || browser.isDisposed() || webUrl == null) {
+            watchingPointer = false;
+            return;
+        }
+        // The embedded engine can miss DOM exit events when the pointer moves into Eclipse chrome.
+        boolean inside = isPointerInside();
+        if (pointerWasInside && !inside) {
+            watchingPointer = false;
+            browser.execute("document.dispatchEvent(new Event('ai-client-eclipse-pointer-exit'));");
+            return;
+        }
+        pointerWasInside = inside;
+        display.timerExec(POINTER_CHECK_INTERVAL_MS, pointerCheck);
     }
 
     private void connectionFailed(Throwable error) {
@@ -219,7 +260,10 @@ public final class WebChatView extends ViewPart {
     @Override
     public void dispose() {
         disposed = true;
-        if (display != null && !display.isDisposed()) display.timerExec(-1, hostCheck);
+        if (display != null && !display.isDisposed()) {
+            display.timerExec(-1, hostCheck);
+            watchPointer(false);
+        }
         super.dispose();
     }
 }

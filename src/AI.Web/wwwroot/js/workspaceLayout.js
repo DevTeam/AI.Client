@@ -175,8 +175,8 @@ export function attach(workspace, callbacks, saved) {
         widgetsState = state;
         requestedWidgets = null;
         if (changedOpen && !workspace.classList.contains("is-resizing")) animate();
-        if (state !== "open") workspace.classList.remove("phone-right-open");
-        describe();
+        if (state !== "open" && workspace.classList.contains("phone-right-open")) openDrawer(null);
+        else describe();
     });
     observer.observe(workspace, { attributes: true, attributeFilter: ["data-widgets"] });
 
@@ -300,15 +300,21 @@ export function attach(workspace, callbacks, saved) {
     // on a wide screen, and come out as drawers over the conversation. The wide-screen layout is
     // left as it was, so widening the window again brings it back.
     const phone = window.matchMedia(phoneQuery);
+    let peeking = null;
+    let pendingPeek = null;
+    let peekTimer = 0;
     const drawerOpen = () => workspace.classList.contains("phone-left-open") || workspace.classList.contains("phone-right-open");
+    const watchEclipsePointer = () => window.aiClientEclipseWatchPointer?.(drawerOpen() || pendingPeek !== null);
     const openDrawer = side => {
         if (side === "right" && workspace.dataset.widgets === "unavailable") return;
         // Whatever opens or closes a drawer ends a hover peek; the peek sets itself again after.
         peeking = null;
+        pendingPeek = null;
         clearTimeout(peekTimer);
         workspace.classList.toggle("phone-left-open", side === "left");
         workspace.classList.toggle("phone-right-open", side === "right");
         if (side === "right") requestWidgets(true);
+        watchEclipsePointer();
         describe();
     };
     listen(phone, "change", () => openDrawer(null));
@@ -346,9 +352,6 @@ export function attach(workspace, callbacks, saved) {
     // A mouse resting at the window's left or right edge brings that drawer out over the chat for
     // as long as the pointer stays on it. The rest comes first, so a pointer only passing the edge
     // does not; leaving the drawer puts it away after a moment, unless one of its menus is open.
-    let peeking = null;
-    let pendingPeek = null;
-    let peekTimer = 0;
     const edgeOf = event => {
         const bounds = workspace.getBoundingClientRect();
         if (event.clientX - bounds.left < peekEdge) return "left";
@@ -362,10 +365,14 @@ export function attach(workspace, callbacks, saved) {
             if (edge === pendingPeek) return;
             clearTimeout(peekTimer);
             pendingPeek = edge;
+            watchEclipsePointer();
             if (edge) {
                 peekTimer = setTimeout(() => {
                     pendingPeek = null;
-                    if (drawerOpen()) return;
+                    if (drawerOpen() || (edge === "right" && workspace.dataset.widgets === "unavailable")) {
+                        watchEclipsePointer();
+                        return;
+                    }
                     openDrawer(edge);
                     peeking = edge;
                 }, peekDelay);
@@ -380,6 +387,13 @@ export function attach(workspace, callbacks, saved) {
             peekTimer = setTimeout(() => { if (peeking) openDrawer(null); }, peekLeaveDelay);
         }
     });
+    const closeDrawersOnExit = () => {
+        if (phone.matches && (drawerOpen() || pendingPeek)) openDrawer(null);
+    };
+    listen(document.documentElement, "pointerleave", event => {
+        if (event.pointerType === "mouse") closeDrawersOnExit();
+    });
+    listen(document, "ai-client-eclipse-pointer-exit", closeDrawersOnExit);
 
     listen(workspace, "click", event => {
         if (!(event.target instanceof Element)) return;
@@ -449,6 +463,8 @@ export function attach(workspace, callbacks, saved) {
     return {
         dispose: () => {
             clearTimeout(animation);
+            clearTimeout(peekTimer);
+            window.aiClientEclipseWatchPointer?.(false);
             observer.disconnect();
             menuObserver.disconnect();
             listeners.forEach(([element, type, listener, options]) => element.removeEventListener(type, listener, options));

@@ -24,7 +24,7 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
     @Override
     protected void createFieldEditors() {
         addField(new BooleanFieldEditor(AgentPreferences.WORKSPACE_DATA,
-                "Store bundled Host data in this &workspace", getFieldEditorParent()));
+                "Save data in &workspace", getFieldEditorParent()));
         var executable = new FileFieldEditor(AgentPreferences.EXECUTABLE, "Custom agent &executable:", getFieldEditorParent());
         executable.setEmptyStringAllowed(true);
         addField(executable);

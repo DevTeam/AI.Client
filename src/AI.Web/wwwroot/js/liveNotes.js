@@ -1,8 +1,8 @@
 // The running turn's notes window (MessageFeed.razor, .live-notes; docs/18-compact-turn-view.md).
 // Blazor renders the notes; this script only measures them. It keeps the window as tall as the
 // newest notes, at most two lines for each note the settings keep but never less than the newest
-// note whole, never lower than it has been during the turn, and glides the track up whenever text arrives below what is shown, so the reader
-// sees one movement, always upwards, and nothing around the window moves with it.
+// note whole. It keeps its previous height while mounted notes can fill it and glides the track
+// up when text arrives below what is shown.
 (() => {
     const LinesPerNote = 2;
 
@@ -53,12 +53,12 @@
         const newestTop = newest ? newest.offsetTop : trackHeight;
         const limit = Math.max(1, Number(root.dataset.liveLimit) || 1);
         const line = lineOf(track);
-        // The kept notes up to the cap, but never less than the newest note, which is always whole,
-        // and never lower than before during the turn, unless the person now keeps fewer notes.
+        // Keep the newest note whole. Preserve the previous height only while the mounted notes
+        // can fill it: an old long note can be dropped, or the same text can reflow at a wider width.
         if (limit < state.limit) state.height = 0;
         state.limit = limit;
         const cap = line ? capOf(track, limit, line) : kept;
-        state.height = Math.max(state.height, Math.min(kept, cap), trackHeight - newestTop);
+        state.height = Math.min(trackHeight, Math.max(state.height, Math.min(kept, cap), trackHeight - newestTop));
         view.style.setProperty("--live-notes-height", `${state.height}px`);
         // The top dissolves only where the window's edge cuts through a note, not when a note
         // starts right at it, and never into the newest note.

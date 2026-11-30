@@ -255,8 +255,8 @@
                 else if (entry.LiveNotes is { } liveNotes)
                 {
                     @* The running turn's latest notes, newest at the bottom, in a window whose height
-                       only grows during the turn; js/liveNotes.js sizes it and glides the track up as
-                       text arrives, so nothing around it moves. Notes are keyed by the note, not the
+                       holds its height while the mounted notes can fill it. js/liveNotes.js sizes it
+                       and glides the track up as text arrives. Notes are keyed by the note, not the
                        turn: a new note mounts a fresh element, which plays the entry animation, while
                        growth of the same text only patches it. *@
                     var notesKey = (entry.TurnId, entry.Segment?.Index, "live-notes");
@@ -1800,11 +1800,10 @@
 
     /// <summary>
     /// The turn's notes in one window, sized for the newest <see cref="LiveNoteCount"/> of them. The
-    /// older ones the live text still remembers stay mounted above: the window never shrinks during
-    /// the turn, so they fill whatever room the newest leave, under its dissolving top edge, and one
-    /// is unmounted only far above it rather than vanishing in sight. The window is there from the
-    /// start of the turn, empty, so the first note grows it. While the answer streams, the whole
-    /// window folds away under it.
+    /// older ones the live text still remembers stay mounted above and fill the room the newest
+    /// leave under the dissolving top edge. The window shrinks when the mounted notes can no
+    /// longer fill it. It starts empty and grows with the first note. While the answer streams,
+    /// the window folds away under it.
     /// </summary>
     private void AddLiveNotes(List<RenderedFeedEntry> entries, FeedTurn turn, TurnSegment segment, bool answerStreaming)
     {

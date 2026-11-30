@@ -6938,13 +6938,11 @@ textarea {
     }
 }
 
-/* The running turn's latest notes under its row, newest at the bottom, in a window that never
-   shrinks during the turn (docs/18-compact-turn-view.md, "Notes window"). js/liveNotes.js sets
-   --live-notes-height: the newest notes' height, up to two lines per note the settings keep, and
-   never less than before. The track is pinned to the window's bottom, so a note dropped above
-   moves nothing; text arriving below is glided up by the script (one transform, always upwards)
-   while the window grows by the same amount on the same curve, so what is already there stays
-   put and the new line is uncovered beneath it. */
+/* The running turn's latest notes under its row, newest at the bottom
+   (docs/18-compact-turn-view.md, "Notes window"). js/liveNotes.js sets --live-notes-height,
+   retaining the previous height while the mounted notes can fill it. The track is pinned to
+   the window's bottom. When text arrives below, the track glides up and the window can grow
+   on the same curve, uncovering the new line beneath the text already on screen. */
 .live-notes {
     /* An empty window must not let its margins collapse through it, or its top would shift when
        the first note gives it height. */

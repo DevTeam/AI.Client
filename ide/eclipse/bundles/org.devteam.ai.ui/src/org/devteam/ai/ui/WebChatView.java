@@ -47,11 +47,13 @@ public final class WebChatView extends ViewPart {
     private URI webUrl;
     private URI resumeUrl;
     private int failedHealthChecks;
+    private boolean workspaceData;
     private boolean connecting;
     private boolean disposed;
 
     @Override
     public void createPartControl(Composite parent) {
+        workspaceData = AgentPreferences.usesWorkspaceData();
         display = parent.getDisplay();
         content = new Composite(parent, SWT.NONE);
         layout = new StackLayout();
@@ -78,7 +80,7 @@ public final class WebChatView extends ViewPart {
         if (workmate != null) servers.add(workmate);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return WorkspaceHost.open(workspaceRoot, servers);
+                return WorkspaceHost.open(workspaceRoot, servers, workspaceData);
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 throw new CompletionException(error);

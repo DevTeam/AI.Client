@@ -19,14 +19,16 @@ final class BundledHost {
     private BundledHost() {
     }
 
-    static List<String> command() throws IOException {
+    static List<String> command(boolean workspaceData) throws IOException {
         var platform = Platform.getOS();
         var architecture = Platform.getOSArch();
         var runtime = runtime(platform, architecture);
         if (runtime == null)
             throw new IOException("AI Client Host is unavailable for " + platform + "/" + architecture + ".");
         var path = executable(Activator.getDefault().getBundle(), runtime, cache(platform));
-        return List.of(path.toString(), "acp", "--embedded-host");
+        if (!workspaceData) return List.of(path.toString(), "acp", "--embedded-host");
+        var directory = Activator.getDefault().getStateLocation().append("ai-client").toOSString();
+        return List.of(path.toString(), "acp", "--embedded-host", "--data-dir", directory);
     }
 
     static String runtime(String platform, String architecture) {

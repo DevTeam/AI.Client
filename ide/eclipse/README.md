@@ -46,6 +46,13 @@ Host. It reconnects automatically if the Host stops, reopening the selected chat
 **ACP Chat** uses the bundled Host by default. **Preferences > AI Client** can specify a custom
 ACP agent. The embedded view uses WebView2 on Windows and the platform's SWT browser engine elsewhere.
 
+**Store bundled Host data in this workspace** under **Preferences > AI Client** is on by default.
+The bundled Host keeps its data in `.metadata/.plugins/org.devteam.ai.ui/ai-client` under the
+workspace. A new workspace store starts empty, with its own settings and model connections. When
+the plugin starts a Host for that store, the operating system assigns an available loopback port.
+Changes to the preference apply to the next new **ACP Chat** session or after reopening the **AI**
+view. Turning it off switches to the shared store. Re-enabling it reuses the workspace store.
+
 Opening the embedded view selects one AI Client project for the entire workspace. Its chats appear
 directly in the sidebar above **Other projects**. The workspace root receives one recursive Read/write grant.
 Access to external project directories can be granted in AI Client's project settings. An enabled

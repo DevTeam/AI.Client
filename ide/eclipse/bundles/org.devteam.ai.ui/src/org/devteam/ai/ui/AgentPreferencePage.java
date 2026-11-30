@@ -1,5 +1,6 @@
 package org.devteam.ai.ui;
 
+import org.eclipse.jface.preference.BooleanFieldEditor;
 import org.eclipse.jface.preference.FieldEditorPreferencePage;
 import org.eclipse.jface.preference.FileFieldEditor;
 import org.eclipse.jface.preference.StringFieldEditor;
@@ -11,7 +12,8 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
     public AgentPreferencePage() {
         super(GRID);
         setPreferenceStore(Activator.getDefault().getPreferenceStore());
-        setDescription("Leave the executable empty to use the bundled Host in ACP Chat.");
+        setDescription("Storage changes apply to the next new ACP chat or when reopening the AI view."
+                + " Leave the executable empty to use the bundled Host in ACP Chat.");
     }
 
     @Override
@@ -21,6 +23,8 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
 
     @Override
     protected void createFieldEditors() {
+        addField(new BooleanFieldEditor(AgentPreferences.WORKSPACE_DATA,
+                "Store bundled Host data in this &workspace", getFieldEditorParent()));
         var executable = new FileFieldEditor(AgentPreferences.EXECUTABLE, "Custom agent &executable:", getFieldEditorParent());
         executable.setEmptyStringAllowed(true);
         addField(executable);

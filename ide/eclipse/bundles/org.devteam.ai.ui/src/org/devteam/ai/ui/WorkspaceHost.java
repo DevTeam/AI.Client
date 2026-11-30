@@ -24,7 +24,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
-/** Opens the workspace in the shared Host without starting or prompting a chat session. */
+/** Opens the workspace in the selected Host without starting or prompting a chat session. */
 final class WorkspaceHost {
     private static final AcpListener NO_SESSION = new AcpListener() {
         @Override
@@ -40,9 +40,10 @@ final class WorkspaceHost {
     private WorkspaceHost() {
     }
 
-    static URI open(String workspaceRoot, JsonArray servers)
+    static URI open(String workspaceRoot, JsonArray servers, boolean workspaceData)
             throws IOException, ExecutionException, InterruptedException, TimeoutException {
-        try (var client = AcpClient.start(BundledHost.command(), new File(workspaceRoot), NO_SESSION, ignored -> { })) {
+        try (var client = AcpClient.start(BundledHost.command(workspaceData), new File(workspaceRoot),
+                NO_SESSION, ignored -> { })) {
             client.initialize("eclipse-ai-client", "0.1.0").get(40, TimeUnit.SECONDS);
             var result = client.openWorkspace(workspaceRoot, servers).get(30, TimeUnit.SECONDS);
             var url = URI.create(result.get("url").getAsString());

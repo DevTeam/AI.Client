@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -39,6 +40,11 @@ final class ChatController implements AcpListener {
         AcpClient start(List<String> command, File directory, AcpListener listener, Consumer<String> log) throws IOException;
     }
 
+    @FunctionalInterface
+    interface HostCommand {
+        List<String> command(boolean workspaceData) throws IOException;
+    }
+
     /** How much of the agent's standard error is kept for the details of a card. */
     private static final int KEPT_AGENT_LINES = 8;
     private static final int MAX_DETAIL_CHARS = 400;
@@ -46,10 +52,13 @@ final class ChatController implements AcpListener {
     private final Consumer<JsonObject> page;
     private final Supplier<List<String>> command;
     private final AgentStarter starter;
+    private final BooleanSupplier workspaceData;
+    private final HostCommand hostCommand;
     private final Map<String, CompletableFuture<String>> permissions = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<JsonObject>> questions = new ConcurrentHashMap<>();
     private final Deque<String> agentOutput = new ArrayDeque<>();
     private AcpClient client;
+    private Boolean clientWorkspaceData;
     private String sessionId;
     private String sessionDirectory;
     /** The settings the session offered, so a change can be sent without asking the agent for them again. */
@@ -74,9 +83,16 @@ final class ChatController implements AcpListener {
     }
 
     ChatController(Consumer<JsonObject> page, Supplier<List<String>> command, AgentStarter starter) {
+        this(page, command, starter, AgentPreferences::usesWorkspaceData, BundledHost::command);
+    }
+
+    ChatController(Consumer<JsonObject> page, Supplier<List<String>> command, AgentStarter starter,
+            BooleanSupplier workspaceData, HostCommand hostCommand) {
         this.page = page;
         this.command = command;
         this.starter = starter;
+        this.workspaceData = workspaceData;
+        this.hostCommand = hostCommand;
     }
 
     /** Sends a message in a session for {@code directory}, starting the agent and the session when needed. */
@@ -143,7 +159,7 @@ final class ChatController implements AcpListener {
         pending.complete(result);
     }
 
-    /** The next message starts a new session; the agent keeps running. */
+    /** The next message starts a new session and can select a different Host data directory. */
     synchronized void newChat() {
         if (busy) return;
         sessionId = null;
@@ -358,13 +374,22 @@ final class ChatController implements AcpListener {
             return CompletableFuture.completedFuture(sessionId);
         }
 
+        if (client != null && clientWorkspaceData != null && clientWorkspaceData != workspaceData.getAsBoolean()) {
+            discard(client);
+        }
+
         CompletableFuture<Void> ready;
         if (client == null || !client.isAlive()) {
             var line = command.get();
             forgetAgentOutput();
             try {
-                if (line.isEmpty()) line = BundledHost.command();
+                Boolean selectedWorkspaceData = null;
+                if (line.isEmpty()) {
+                    selectedWorkspaceData = workspaceData.getAsBoolean();
+                    line = hostCommand.command(selectedWorkspaceData);
+                }
                 client = starter.start(line, new File(directory), this, this::agentLog);
+                clientWorkspaceData = selectedWorkspaceData;
             } catch (IOException error) {
                 return CompletableFuture.failedFuture(new StartFailure(line, error));
             }

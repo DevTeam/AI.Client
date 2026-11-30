@@ -8,10 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import org.devteam.ai.acp.AcpClient;
@@ -77,6 +79,39 @@ class ChatControllerTest {
         controller.retry();
         page.await("error");
         assertEquals(2, starts, "a retry must start the agent again");
+    }
+
+    @Test
+    void switchesBundledHostStorageOnlyForANewChat() {
+        var workspaceData = new AtomicBoolean();
+        var shared = List.of("AI.Host.exe", "acp", "--embedded-host");
+        var isolated = List.of("AI.Host.exe", "acp", "--embedded-host", "--data-dir", "workspace data");
+        var commands = new ArrayList<List<String>>();
+        controller = new ChatController(page, List::of, (command, directory, listener, log) -> {
+            commands.add(command);
+            return connect(listener, log);
+        }, workspaceData::get, selected -> selected ? isolated : shared);
+
+        controller.send("Start in shared storage", directory());
+        page.awaitBusy(false);
+        workspaceData.set(true);
+        controller.send("Keep the current chat", directory());
+        page.awaitBusy(false);
+        assertEquals(List.of(shared), commands);
+
+        controller.newChat();
+        controller.send("Start in workspace storage", directory());
+        page.awaitBusy(false);
+        controller.newChat();
+        controller.send("Reuse the workspace Host", directory());
+        page.awaitBusy(false);
+        assertEquals(List.of(shared, isolated), commands);
+
+        workspaceData.set(false);
+        controller.newChat();
+        controller.send("Return to shared storage", directory());
+        page.awaitBusy(false);
+        assertEquals(List.of(shared, isolated, shared), commands);
     }
 
     @Test

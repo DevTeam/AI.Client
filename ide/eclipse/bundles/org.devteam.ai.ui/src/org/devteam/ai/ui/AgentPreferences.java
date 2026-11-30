@@ -13,16 +13,22 @@ public final class AgentPreferences extends AbstractPreferenceInitializer {
 
     public static final String EXECUTABLE = "agentExecutable";
     public static final String ARGUMENTS = "agentArguments";
+    public static final String WORKSPACE_DATA = "workspaceData";
 
     @Override
     public void initializeDefaultPreferences() {
         var store = Activator.getDefault().getPreferenceStore();
         store.setDefault(EXECUTABLE, "");
         store.setDefault(ARGUMENTS, "acp");
+        store.setDefault(WORKSPACE_DATA, true);
     }
 
     static boolean usesHostAgent() {
         return Activator.getDefault().getPreferenceStore().getString(EXECUTABLE).isBlank();
+    }
+
+    static boolean usesWorkspaceData() {
+        return Activator.getDefault().getPreferenceStore().getBoolean(WORKSPACE_DATA);
     }
 
     /** The executable and its arguments as the preferences say; arguments are split on white space. */

@@ -142,7 +142,9 @@ public sealed class AdaptiveContextPolicyTests
     [InlineData(262_144, SkillCatalogForm.Full)]
     [InlineData(196_608, SkillCatalogForm.Full)]
     [InlineData(131_072, SkillCatalogForm.Brief)]
-    [InlineData(65_536, SkillCatalogForm.Brief)]
+    // The catalog grows with the product: past this weight a 64K window only fits the ids.
+    [InlineData(98_304, SkillCatalogForm.Brief)]
+    [InlineData(65_536, SkillCatalogForm.Ids)]
     [InlineData(49_152, SkillCatalogForm.Ids)]
     [InlineData(32_768, SkillCatalogForm.Families)]
     public void ShouldShowTheWholeSkillCatalogInTheMostDetailedFormTheWindowAllows(long window, SkillCatalogForm expected)

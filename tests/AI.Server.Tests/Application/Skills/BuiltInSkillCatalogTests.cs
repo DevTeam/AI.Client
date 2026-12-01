@@ -7,7 +7,7 @@ using Xunit;
 
 public class BuiltInSkillCatalogTests
 {
-    private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "mermaid", "svg", "settings", "mcp", "app", "team"];
+    private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "app", "team"];
 
     // An abbreviation keeps its official spelling in the name (docs/27-skills.md, skill-create).
     private static readonly Dictionary<string, string> Abbreviations = new(StringComparer.Ordinal)
@@ -277,13 +277,12 @@ public class BuiltInSkillCatalogTests
             .Where(skill => skill.Id.StartsWith("debug-", StringComparison.Ordinal)).ToArray();
 
         debug.Select(skill => skill.Id).Order(StringComparer.Ordinal).ShouldBe(
-            ["debug-dump-analyze", "debug-logging-configure", "debug-logs-analyze", "debug-stacktrace-analyze", "debug-trace-analyze"]);
+            ["debug-dump-analyze", "debug-logging-configure", "debug-logs-analyze", "debug-memory-analyze", "debug-stacktrace-analyze", "debug-trace-analyze"]);
         foreach (var skill in debug)
         {
             // A model's sense of the date is not evidence; relative windows need the real clock.
             skill.Content.ShouldContain("[DateTimeOffset]::Now", customMessage: skill.Id);
             skill.AllowedTools.ShouldNotBeNull().ShouldContain("process_run", skill.Id);
-            skill.AllowedTools.ShouldNotContain("write_file", skill.Id);
         }
 
         // Only the configure skill edits, and only after confirmation; the analyses change nothing.
@@ -292,6 +291,10 @@ public class BuiltInSkillCatalogTests
             skill.Description.ShouldContain("changes nothing", customMessage: skill.Id);
             skill.AllowedTools.ShouldNotBeNull().ShouldNotContain("edit_file", skill.Id);
         }
+
+        // A diagnosis writes nothing, not even a scratch file: the answer carries the evidence.
+        foreach (var skill in debug.Where(skill => skill.Id != "debug-logging-configure"))
+            skill.AllowedTools.ShouldNotBeNull().ShouldNotContain("write_file", skill.Id);
 
         var logs = debug.Single(skill => skill.Id == "debug-logs-analyze");
         logs.Content.ShouldContain("Reconstruct the rolling set");

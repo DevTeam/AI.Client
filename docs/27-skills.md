@@ -68,7 +68,8 @@ The selected skill's Copy action copies its SKILL.md.
 ## Naming
 
 - `id` is `<domain>-<action>[-<object>]` in lowercase kebab case. The domains are `chat`,
-  `project`, `memory`, `skill`, `instructions`, `code`, `git`, `devops`, `qa`, `debug`, `mermaid`, `svg`, `settings`, `mcp` and `team`; a new area gets a new domain. The
+  `project`, `memory`, `skill`, `instructions`, `code`, `git`, `devops`, `qa`, `debug`, `doc`,
+  `disk`, `mermaid`, `svg`, `settings`, `mcp` and `team`; a new area gets a new domain. The
   action is a verb: create, rename, compact, fork, add, remove, review, save, edit, suggest,
   implement, fix, run, commit.
 - `name` is the id in words with the first letter capitalized (`project-directory-add` →
@@ -119,6 +120,7 @@ deletes a chat the user asked for by name.
 | `chat-plan` (`/todo`, `/progress`) | Keeps a visible weighted progress checklist for a multi-step task while doing it; every loaded playbook of three or more steps keeps one too; see [plans](37-chat-plans.md) | `plan_update` |
 | `chat-fork` | Starts a branch from an earlier user message with a new prompt, and opens it | `app_runs` Fork, `app_chats` RenameBranch, `app_navigate` |
 | `chat-summary` | Summarizes this or another chat; read-only, the safe example for testing skills | `app_read` |
+| `chat-continue-cli` (`/continue-session`) | Recovers the state of a Claude Code or Codex session from its own transcript — goal, decisions, touched files, commands and open tasks — verifies it against the working tree and continues the work here without repeating what is done; reads only | `list_directory`, `grep_files`, `read_text_file`, `process_run`, `ask_user`, `run_skill` |
 | `chat-branch-cleanup` | Deletes branches the user picks; never the main or current branch | `app_chats` DeleteBranch |
 | `chat-schedule-create` | Turns this or a new chat into a scheduled chat, asking through `ask_user` pickers for every missing time, success, retry and cleanup rule, and allowing the chat tools and directories its runs need so a run never waits for a person | `app_read`, `app_schedule`, `app_chats`, `app_security`, `ask_user`, `app_navigate` |
 | `chat-schedule-edit` | Changes, pauses or resumes a schedule, asking only for values not named, and re-allowing what a changed task needs | `app_read`, `app_schedule`, `app_security`, `ask_user`, `run_skill` |
@@ -153,6 +155,8 @@ deletes a chat the user asked for by name.
 | `code-dependencies-update` | Updates chosen package versions and lockfiles, adapts APIs and verifies compatibility | file tools, `process_run`, path picker, version choices |
 | `code-security-review` | Traces trust boundaries and reports supported vulnerabilities and mitigations; changes nothing | file readers, `process_run`, path picker |
 | `code-docs-update` | Updates documentation and examples from inspected behavior and verifies applicable links/examples | file tools, `process_run`, path picker |
+| `code-release-notes-create` (`/release-notes`) | Resolves a Git range and its previous tag, collects commits and merged pull requests, groups them by type and impact for the reader and writes the notes only after confirmation; never commits, tags or pushes | `process_run`, `read_text_file`, `write_file`, `ask_user` |
+| `doc-edit-text` (`/edit-text`) | Edits a post, article or document for correctness, clarity, structure and voice with a quoted diagnosis, a change log and measured before/after numbers; keeps the author's voice, invents nothing and writes a file only after confirmation | `read_text_file`, `cs_run`, `write_file`, `edit_file`, `ask_user` |
 | `devops-ci-create` | Creates and validates CI workflows with the existing platform, checks, caches and artifacts; does not trigger remote jobs | file tools, `process_run`, `ask_user` |
 | `devops-ci-fix` | Diagnoses failed CI jobs and repairs their demonstrated pipeline cause; remote reruns require explicit authorization | file tools, `process_run`, `ask_user` |
 | `devops-container-create` | Creates a Dockerfile/ignore rules, builds a local image and verifies isolated startup; never pushes images | file tools, `process_run`, `ask_user` |
@@ -165,6 +169,7 @@ deletes a chat the user asked for by name.
 | `devops-observability-configure` | Configures and tests useful logs, metrics, tracing, health checks and alerts; remote settings/notifications need specific authorization | file tools, `process_run`, `ask_user` |
 | `devops-infrastructure-change` | Edits and validates existing IaC, generates the actual plan/change set and applies only authorized reviewed changes | file tools, `process_run`, environment/workspace choices |
 | `devops-backup-verify` | Checks backup metadata/integrity and verifies restoration at an explicitly isolated authorized destination; never overwrites live data | file tools, `process_run`, backup/destination choices |
+| `disk-review` (`/disk`) | Measures what fills a Windows drive, separates safe deletions from moves onto another disk with their cost in speed, and applies only the actions the user confirms one at a time, then reports the freed space | `process_run`, `trigger_wait`, `ask_user` |
 | `qa-plan` | Creates a risk-based QA plan with scope, layers, dependencies, environments and exit criteria | file readers, `process_run`, `ask_user` |
 | `qa-acceptance-define` | Defines observable acceptance criteria and identifies unresolved requirements | file readers, `ask_user` |
 | `qa-cases-create` | Produces traceable positive, negative and boundary test cases with setup and cleanup | file readers, `ask_user` |
@@ -225,6 +230,7 @@ deletes a chat the user asked for by name.
 | `debug-trace-analyze` (`/trace`) | Finds the critical path and the failing or slow span in distributed or runtime traces, noting sampling gaps; changes nothing | file readers, `zip_read`, `process_run`, `run_skill` |
 | `debug-stacktrace-analyze` (`/stacktrace`) | Orders the exception chain, maps frames to the source of the revision that ran and explains the root cause with a suggested fix; changes nothing | file readers, `process_run`, `run_skill` |
 | `debug-dump-analyze` (`/dump`) | Analyzes crash, hang and memory dumps with installed debuggers and matching symbols; a new capture of a live process needs an explicit yes | file readers, `process_run`, `ask_user`, `run_skill` |
+| `debug-memory-analyze` (`/memory-leak`) | Diagnoses why a running .NET process grows its memory: measures it over time, separates a managed leak, allocation pressure, native memory and normal retention, then proves the growing types on a heap dump; changes nothing and never restarts or stops the process | `process_run`, `trigger_wait`, `cs_run`, file readers, `ask_user`, `run_skill` |
 | `debug-logging-configure` (`/log-level`) | Works out the effective levels, sinks and rolling policy, raises or restores chosen categories with matching retention after confirmation and records how to revert | file readers, `edit_file`, `process_run`, `trigger_wait`, `ask_user` |
 | `settings-add-connections` | Discovers models from API URLs and adds or merges Connections by URL + model, preserving credentials and unrelated settings; offers comparison | `app_read`, `app_security`, `ask_user`, `run_skill` |
 | `settings-transfer` (`/transfer-settings`) | Finds default, custom and IDE data directories. Previews and copies selected Connections, MCP servers, access rules, skills, chat automation or desktop preferences while preserving existing destination values | `cs_run`, `list_allowed_directories`, `list_directory`, `get_file_info`, `ask_user`, `app_read`, `app_security`, `app_skills` |

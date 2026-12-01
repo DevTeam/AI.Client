@@ -89,6 +89,7 @@ public sealed class BrowserAccessEndpoints(ServerOptions options) : IEndpointMod
         {
             host.ProductName,
             host.Version,
+            host.BuildId,
             HostProtocol.ApiVersion,
             DesktopInstalled = desktop.IsInstalled
         }));

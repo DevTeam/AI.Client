@@ -4,6 +4,46 @@ Status: Active
 
 This document is the log of actually completed work. It is updated after each finished increment together with the corresponding architecture and operations documents.
 
+## 2026-12-01 — A Host of another build is not reused, and the plugin can stop its own
+
+A stale `AI.Host.exe` outlived a plugin update: the ACP adapter found it through `host.json`, accepted it
+because the API version matched, and the workspace kept showing the previous build's UI. The API version
+cannot tell builds apart — every plugin build carries Host `1.0.0.0`, and a UI-only change alters no
+assembly version at all.
+
+`HostBuildId` (in `AI.Contracts`) now names a build by the stamps of its files: the product's own
+`AI*.dll`, `appsettings*.json` and everything under `wwwroot`. `HostDescriptor.BuildId` reads it once,
+`PublishedHost` carries it in `host.json`, and `/api/health` (and `/api/bridge/session`) answer it.
+`HostConnector` takes its own value from the files beside the adapter and refuses a live Host whose
+`BuildId` differs, with the process id and the instruction to stop it; a Host too old to answer a
+`BuildId` is refused the same way. Stamps rather than content hashes: the check runs on every connect and
+must not read 60 MB.
+
+`POST /api/host/stop` (`HostLifecycleEndpoints`) is a graceful stop for a local program: runs in progress
+are recorded as interrupted by a shutdown, the address file is withdrawn and the data directory is
+released. A request that carries `Sec-Fetch-Site` or a foreign `Origin` is refused, so no page can stop a
+Host.
+
+The Eclipse plugin asks once per workbench run — in `IWorkbenchListener.preShutdown`, with the display
+alive — whether to stop the Host of its own data directory (`HostShutdown`, `Activator`). A declined or
+dismissed question leaves it running; the shared Host of the desktop app and the browser client is never
+asked. `BundledHost.dataDirectory()` now names that directory once, so the offer finds the same
+`host.json`.
+
+Checks: solution builds without warnings; `HostBuildIdTests`, `HostAddressFileTests` and
+`ServerStartupTests` pass (19 tests); `mvn -f ide/eclipse/pom.xml verify` builds all fourteen modules
+and passes its tests (67 across the three test bundles; run with JDK 17: Tycho 4 refuses the Java 11 that
+is first on `PATH`). The fast
+suite has one unrelated failure,
+`AdaptiveContextPolicyTests.ShouldShowTheWholeSkillCatalogInTheMostDetailedFormTheWindowAllows`, whose
+expected skill-catalog text differs from the tool description the composition builds. A real workbench
+run was not performed.
+
+The plugin build found a defect of its own: `Activator.start` asked `PlatformUI.getWorkbench()`, which
+throws when no workbench exists, so the bundle could not start in the headless test runtime and would
+have failed the same way anywhere a UI was not up yet. The listener is now registered in a try block
+that treats a missing workbench as "nothing to ask".
+
 ## 2026-11-26 — Workmate tools and the release (ADR-016, increments 6 and 7)
 
 Increment 5 is committed as three changes (the `projectId`/`hostAddress` answer, the theme with context

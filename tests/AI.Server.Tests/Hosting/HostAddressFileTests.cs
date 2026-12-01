@@ -33,6 +33,7 @@ public sealed class HostAddressFileTests : IDisposable
         published.ProcessId.ShouldBe(Environment.ProcessId);
         published.ProductName.ShouldBe(HostProtocol.ProductName);
         published.ApiVersion.ShouldBe(HostProtocol.ApiVersion);
+        published.BuildId.ShouldBe(new HostDescriptor().BuildId);
         await publication.DisposeAsync();
         File.Exists(FilePath).ShouldBeFalse();
     }
@@ -55,7 +56,7 @@ public sealed class HostAddressFileTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var publication = await NewFile().PublishAsync(new Uri("http://127.0.0.1:52190/"), token);
         var other = new PublishedHost(new Uri("http://127.0.0.1:52191/"), Environment.ProcessId + 1,
-            HostProtocol.ProductName, HostProtocol.ApiVersion, "1.0.0");
+            HostProtocol.ProductName, HostProtocol.ApiVersion, "1.0.0", "0123456789abcdef0123456789abcdef");
         await File.WriteAllTextAsync(FilePath, System.Text.Json.JsonSerializer.Serialize(other,
             System.Text.Json.JsonSerializerOptions.Web), token);
 

@@ -61,6 +61,15 @@ interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor co
   same way. The file outlives a crash, so the adapter checks the address with `/api/health` (product
   name and `HostProtocol.ApiVersion`) before it uses it. `/api/bridge/session` exists only in
   `--public-web` mode, so it does not serve this check.
+- **A Host of another build is not reused.** `HostProtocol.ApiVersion` covers the contract, not the
+  build: two builds of the plugin carry the same Host version, and a build that changes only the UI
+  changes no assembly version at all. `/api/health` therefore also answers `BuildId`, from
+  `HostBuildId.Of`: the stamps of the product's own `AI*.dll`, of `appsettings*.json` and of everything
+  under `wwwroot`. `HostConnector` takes its own `BuildId` from the files beside the adapter — the
+  same publish output — and answers a Host whose `BuildId` differs with `HostUnavailableException`
+  instead of opening the previous build's UI in the workspace. It is a provenance mark rather than a
+  security check, and it is read from stamps so that a start costs one directory walk. A Host older
+  than this field answers no `BuildId` and is not reused either.
 - **Starting the Host.** When no live Host is found, `HostConnector` (in `AI.Host`) starts one through
   `IHostProcess` and waits for it to publish its address. Concurrent ACP adapters for the same data
   directory serialize startup with `.host-startup.lock`. Each rechecks the address before starting
@@ -74,6 +83,15 @@ interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor co
   inherits no handle; elsewhere its standard streams are pipes the adapter closes at once.
 - **Lifetime.** The adapter is the IDE's child process and ends with it. Runs belong to the Host and
   keep going when the adapter exits. A reloaded session shows how they finished.
+- **Stopping the workspace Host.** The Host outlives the workbench, so an upgraded plugin would find
+  the previous build's Host and refuse it (above). The Eclipse plugin therefore offers, once per
+  workbench run, to stop the Host of its own data directory — the state location's `ai-client`
+  directory, which only `Save data in workspace` uses. `Activator` asks in
+  `IWorkbenchListener.preShutdown`, while the display is still alive, and `POST /api/host/stop` is a
+  graceful stop: runs in progress are recorded as interrupted by a shutdown, the address file is
+  withdrawn and the data directory is released, as the tray icon's Quit does. Declining or dismissing
+  the question leaves the Host running; the shared Host of the desktop app and of the browser client
+  is never asked.
 
 ### Lifecycle mapping
 

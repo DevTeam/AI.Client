@@ -124,10 +124,14 @@ public sealed class ServerStartupTests
                     System.Text.Json.JsonSerializerOptions.Web);
 
                 published.ShouldNotBeNull().Address.ShouldBe(server.Address);
+                published.BuildId.ShouldBe(new HostDescriptor().BuildId);
                 server.Address.Port.ShouldNotBe(0);
                 using var http = new HttpClient { BaseAddress = published.Address };
                 using var health = await http.GetAsync("/api/health", token);
                 health.EnsureSuccessStatusCode();
+                var reported = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+                    await health.Content.ReadAsStringAsync(token), System.Text.Json.JsonSerializerOptions.Web);
+                reported.GetProperty("buildId").GetString().ShouldBe(published.BuildId);
             }
             finally
             {
@@ -135,6 +139,33 @@ public sealed class ServerStartupTests
             }
 
             File.Exists(path).ShouldBeFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RefusesToStopTheHostForAForeignOrigin()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var directory = Path.Combine(AppContext.BaseDirectory, "startup-stop-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false));
+            await using var server = await composition.Server.StartAsync(composition, token);
+            using var http = new HttpClient { BaseAddress = server.Address };
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/host/stop");
+            request.Headers.Add("Origin", "https://untrusted.invalid");
+
+            using var denied = await http.SendAsync(request, token);
+
+            // A page that the Host has never opened must not be able to end a run in progress.
+            denied.StatusCode.ShouldBe(System.Net.HttpStatusCode.Forbidden);
+            using var health = await http.GetAsync("/api/health", token);
+            health.EnsureSuccessStatusCode();
         }
         finally
         {

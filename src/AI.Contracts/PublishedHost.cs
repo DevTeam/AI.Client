@@ -15,4 +15,9 @@ namespace AI.Contracts;
 /// <param name="ProductName">Always <see cref="HostProtocol.ProductName"/>.</param>
 /// <param name="ApiVersion">The <see cref="HostProtocol.ApiVersion"/> the server speaks.</param>
 /// <param name="Version">The server's own version.</param>
-public sealed record PublishedHost(Uri Address, int ProcessId, string ProductName, int ApiVersion, string Version);
+/// <param name="BuildId">
+/// The build the server runs, from <see cref="HostBuildId.Of"/>; null for a server that does not
+/// publish one.
+/// </param>
+public sealed record PublishedHost(Uri Address, int ProcessId, string ProductName, int ApiVersion, string Version,
+    string? BuildId = null);

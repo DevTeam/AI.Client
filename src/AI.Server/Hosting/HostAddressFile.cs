@@ -20,7 +20,7 @@ public sealed class HostAddressFile(
     public async Task<IAsyncDisposable> PublishAsync(Uri address, CancellationToken cancellationToken)
     {
         var published = new PublishedHost(Connectable(address), Environment.ProcessId, host.ProductName,
-            HostProtocol.ApiVersion, host.Version);
+            HostProtocol.ApiVersion, host.Version, host.BuildId);
         // Atomic, because a reader may look at any moment and must see either no file or a whole one.
         await atomic.WriteTextAsync(FilePath, JsonSerializer.Serialize(published, Json), cancellationToken);
         return new Publication(this, published.ProcessId);

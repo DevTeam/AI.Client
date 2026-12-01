@@ -9,6 +9,8 @@ public sealed class HealthEndpoints : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder routes)
     {
+        // A client that bundles its own Host reads BuildId to tell a running server of another build
+        // from its own instead of reusing it (docs/42-ide-integration-acp.md).
         routes.MapGet(
             "/api/health",
             (IHostDescriptor metadata) => Results.Ok(
@@ -16,6 +18,7 @@ public sealed class HealthEndpoints : IEndpointModule
                 {
                     metadata.ProductName,
                     metadata.Version,
+                    metadata.BuildId,
                     HostProtocol.ApiVersion,
                     Status = "ready"
                 }));

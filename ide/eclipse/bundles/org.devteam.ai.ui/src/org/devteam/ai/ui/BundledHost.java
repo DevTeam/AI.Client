@@ -27,8 +27,15 @@ final class BundledHost {
             throw new IOException("AI Client Host is unavailable for " + platform + "/" + architecture + ".");
         var path = executable(Activator.getDefault().getBundle(), runtime, cache(platform));
         if (!workspaceData) return List.of(path.toString(), "acp", "--embedded-host");
-        var directory = Activator.getDefault().getStateLocation().append("ai-client").toOSString();
-        return List.of(path.toString(), "acp", "--embedded-host", "--data-dir", directory);
+        return List.of(path.toString(), "acp", "--embedded-host", "--data-dir", dataDirectory());
+    }
+
+    /**
+     * The data directory of a Host that keeps its data in the workspace: the plugin's own store, so
+     * that stopping the workbench leaves the shared Host alone.
+     */
+    static String dataDirectory() {
+        return Activator.getDefault().getStateLocation().append("ai-client").toOSString();
     }
 
     static String runtime(String platform, String architecture) {

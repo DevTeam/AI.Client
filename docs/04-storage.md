@@ -8,7 +8,10 @@ The data directory keeps what belongs to the installation — `keys/`, `logs/`, 
 `browser-access.txt`, the `.lock` file and `host.json` — and reaches it through `IInstanceStorageLocation`.
 `host.json` names the address and process of the server that holds `.lock` (`PublishedHost`). That
 server is the installed Host or the desktop app's embedded server on a port the system chose. It writes
-the file once its port is bound and removes it when it stops. A crash leaves the file behind, so a
+the file once its port is bound and removes it when it stops. The record also carries `BuildId`, the
+stamp of the files the server was built from (`HostBuildId`), which a client that bundles its own Host
+uses to tell a running server of another build from its own; `/api/health` answers the same value. A
+crash leaves the file behind, so a
 reader checks `/api/health` at that address before relying on it ([IDE integration over ACP](42-ide-integration-acp.md)). Everything
 a user stores lives under `users/<user id>/` and is reached through `IUserStorageLocation`, which reads
 the user of the current scope on every call ([ADR-014](decisions/ADR-014-replaceable-boundaries-and-user-scope.md)):

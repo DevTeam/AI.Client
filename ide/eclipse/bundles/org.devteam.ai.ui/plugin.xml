@@ -32,6 +32,14 @@
    <extension point="org.eclipse.core.runtime.preferences">
       <initializer class="org.devteam.ai.ui.AgentPreferences"/>
    </extension>
+   <extension point="org.eclipse.core.expressions.propertyTesters">
+      <propertyTester
+            id="org.devteam.ai.ui.workmateToolbar"
+            namespace="org.devteam.ai.ui"
+            properties="hasWorkmateToolbar"
+            type="org.eclipse.ui.IWorkbenchWindow"
+            class="org.devteam.ai.ui.WorkmateToolbarTester"/>
+   </extension>
    <!-- ACP Chat commands stage context for the next message without sending it.
    <extension point="org.eclipse.ui.commands">
       <category id="org.devteam.ai.ui.commands" name="AI Client"/>
@@ -69,17 +77,27 @@
          <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
       </menuContribution>
       -->
-      <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
-         <menu id="org.devteam.ai.ui.menu" label="AI Client">
-            <command commandId="org.eclipse.ui.views.showView" label="Open AI" icon="icons/ai-client.png">
+      <menuContribution locationURI="toolbar:org.eclipse.ui.main.toolbar?after=com.e1c.edt.ai.ui.chatView.ai">
+         <toolbar id="org.devteam.ai.ui.toolbar">
+            <command commandId="org.eclipse.ui.views.showView" label="AI" tooltip="Open AI" icon="icons/ai-client.png">
                <parameter name="org.eclipse.ui.views.showView.viewId" value="org.devteam.ai.ui.chatView"/>
             </command>
-            <!-- ACP Chat entry points in the AI Client menu.
-            <separator name="chatActions" visible="true"/>
-            <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat"/>
-            <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
-            -->
-         </menu>
+         </toolbar>
+      </menuContribution>
+      <!-- Eclipse skips a toolbar contribution when its insertion anchor is missing. -->
+      <menuContribution locationURI="toolbar:org.eclipse.ui.main.toolbar?after=additions">
+         <toolbar id="org.devteam.ai.ui.standaloneToolbar">
+            <command commandId="org.eclipse.ui.views.showView" label="AI" tooltip="Open AI" icon="icons/ai-client.png">
+               <parameter name="org.eclipse.ui.views.showView.viewId" value="org.devteam.ai.ui.chatView"/>
+               <visibleWhen checkEnabled="false">
+                  <with variable="activeWorkbenchWindow">
+                     <not>
+                        <test property="org.devteam.ai.ui.hasWorkmateToolbar" forcePluginActivation="true"/>
+                     </not>
+                  </with>
+               </visibleWhen>
+            </command>
+         </toolbar>
       </menuContribution>
       <!-- ACP Chat entry point for files and folders in Project Explorer.
       <menuContribution locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">

@@ -37,8 +37,8 @@ The site includes the Eclipse Orbit Gson bundle and its licensing information in
 ## Installing
 
 In Eclipse or EDT: **Help > Install New Software… > Add… > Local…**, pick the `repository` folder (or
-**Archive…** and the zip), and install **AI Client**. Then choose **AI Client > Open AI** from the
-main menu.
+**Archive…** and the zip), and install **AI Client**. Then click **AI** on the main toolbar.
+In EDT, the button appears immediately after **Workmate** when that toolbar is available.
 The **AI** view and **ACP Chat** carry the product's own icon, the mark the desktop window and the Web
 app show.
 

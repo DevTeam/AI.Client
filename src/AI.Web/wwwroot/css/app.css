@@ -175,7 +175,9 @@
     --color-overlay-hover: rgb(255 255 255 / 6%);
     --color-overlay-active: rgb(255 255 255 / 9%);
     --color-overlay-sunken: rgb(0 0 0 / 28%);
-    /* The one high-contrast control (Send) and what sits on it. */
+    /* The inverse pair: a surface turned against the page and what sits on it. What stands out
+       without borrowing the accent — the answer row's send arrow — is painted from it; the
+       composer's Send is an accent block instead (--color-accent-fill). */
     --color-inverse: #f2f2f2;
     --color-inverse-hover: #ffffff;
     --color-inverse-active: #d4d4d4;
@@ -5293,29 +5295,32 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
     font-size: var(--font-size-xs);
 }
 
+/* The composer's one primary action, while it sends and while it stops the generating turn: a solid
+   accent block under --color-on-accent, like every other primary button, so the corner wears the
+   accent the person picked instead of turning the page against itself. */
 .composer-send {
     display: inline-grid;
     width: 2.5rem;
     height: 2.5rem;
     padding: 0;
     place-items: center;
-    border: 1px solid var(--color-inverse);
+    border: 1px solid var(--color-accent-strong);
     border-radius: 50%;
-    background: var(--color-inverse);
-    color: var(--color-on-inverse);
+    background: var(--color-accent-fill);
+    color: var(--color-on-accent);
 }
 
 .composer-send:hover:not(:disabled) {
-    border-color: var(--color-inverse-hover);
-    background: var(--color-inverse-hover);
-    color: var(--color-on-inverse);
+    border-color: var(--color-accent-strong);
+    background: color-mix(in srgb, var(--color-accent-fill) 88%, var(--color-text-strong));
+    color: var(--color-on-accent);
     transform: translateY(-1px);
 }
 
 .composer-send:active:not(:disabled) {
-    border-color: var(--color-inverse-active);
-    background: var(--color-inverse-active);
-    color: var(--color-on-inverse);
+    border-color: var(--color-accent-strong);
+    background: color-mix(in srgb, var(--color-accent-fill) 85%, var(--color-text-strong));
+    color: var(--color-on-accent);
     transform: translateY(0);
 }
 
@@ -6347,7 +6352,7 @@ textarea {
 .user-prompt-actions > button:not(.secondary-action) kbd { display: inline-block; margin-left: .35rem; padding: .2rem .3rem; border-color: var(--color-border-translucent); box-shadow: 0 1px 0 var(--color-border-translucent); background: var(--color-overlay-sunken); line-height: 1; }
 .user-prompt-error { margin: 0; color: var(--color-danger-text-strong); font-size: var(--font-size-md); }
 /* Reply buttons: each option is the answer and sends on a click. Every row ends in the composer's
-   send arrow, which fills in the send button's own colours under the pointer, so the row reads as
+   send arrow, which fills in its solid inverse block under the pointer, so the row reads as
    "send this" rather than "select this"; the number on its other edge is the key that does the same. */
 .user-prompt-replies { display: grid; gap: .4rem; }
 .user-prompt-reply {

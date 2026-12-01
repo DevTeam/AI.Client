@@ -102,7 +102,7 @@ confirmation:
 | Cue | Behavior |
 |---|---|
 | Shape | each option is a full-width button, not a radio row; the recommended one has an accent edge, nothing is preselected |
-| Send arrow | every button ends in the composer's send arrow, which fills in the send button's colours on hover and focus |
+| Send arrow | every button ends in the composer's send arrow, which fills as a solid inverted block on hover and focus |
 | No `Answer` | the action row keeps only `Decline` and `Decide yourself`; there is no submit button to look for |
 | Hint | the note under the question says "Click an answer to send it right away, or press 1–N" |
 | Keys | digits 1–9 send the matching option while focus is in the card; Enter on a focused button sends it |

@@ -130,7 +130,8 @@ A theme is stored as `CustomTheme` in the same place as the other client prefere
 | Status icons and dots | `--color-danger`, `--color-warning`, `--color-success` |
 | Status words | `--color-danger-text`, `--color-warning-text`, `--color-success-text` |
 | Status tints and borders | `--color-danger-bg*`, `--color-danger-border*`, `--color-success-border` |
-| Send button | `--color-inverse*` under `--color-on-inverse` |
+| Send button of the composer, which sends and stops the turn: a primary action wearing the accent the person picked | `--color-accent-fill` under `--color-on-accent` (hover and press: a mix of the fill towards `--color-text-strong`) |
+| An inverted block: a surface turned against the page, as the answer row's send arrow | `--color-inverse*` under `--color-on-inverse` |
 
 A one-off tint is `color-mix(in srgb, var(--color-…) N%, transparent)` over an existing token rather than a new literal.
 

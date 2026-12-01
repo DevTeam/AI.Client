@@ -29,7 +29,8 @@ public static class ThemeToken
     public const string FillStrong = "fill-strong";
     public const string FillStronger = "fill-stronger";
 
-    // The one high-contrast control (Send) and what sits on it.
+    // The inverse pair: a surface turned against the page and what sits on it (the answer row's send
+    // arrow). The composer's Send is an accent block, painted from --color-accent-fill instead.
     public const string Inverse = "inverse";
     public const string InverseHover = "inverse-hover";
     public const string InverseActive = "inverse-active";

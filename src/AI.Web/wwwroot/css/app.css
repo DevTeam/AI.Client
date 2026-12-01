@@ -880,8 +880,12 @@ body {
     opacity: 0.5;
 }
 
+/* The fade under the row's buttons ends in whatever the row paints at that moment: the sidebar's
+   own background at rest, so it shows only where the name runs under the buttons, and the filled
+   row once the pointer arrives. */
 .project-nav-row {
     --row-fade-width: 5.5rem;
+    --row-bg: var(--color-bg-sunken);
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 1.6rem 1.6rem;
@@ -938,7 +942,9 @@ body {
 .project-nav-row.selected > .project-expand-toggle { background: var(--color-accent-fill); color: var(--color-on-accent); }
 .project-nav-row:has(> .sidebar-inline-editor) > .project-expand-toggle { display: none; }
 
-/* Higher specificity than the generic .icon-action size, which is declared later in this file. */
+/* Higher specificity than the generic .icon-action size, which is declared later in this file.
+   Both of a project's actions are always there: a project is the row a person reaches for most,
+   and waiting for the pointer made the row look as if it had nothing to offer. */
 .project-nav-row > .project-action-button {
     width: 1.6rem;
     height: 1.6rem;
@@ -946,22 +952,16 @@ body {
     border-color: transparent;
     background: transparent;
     color: var(--color-text-secondary);
-    opacity: 0;
-    transition: opacity var(--duration-fast) ease, background-color var(--duration-fast) ease, color var(--duration-fast) ease;
-}
-
-.project-nav-row:hover > .project-action-button,
-.project-nav-row:focus-within > .project-action-button,
-.project-action-button:focus-visible,
-.project-menu-button.menu-open {
-    opacity: 1;
+    transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
 }
 
 /* Sidebar rows give the name the whole row and let the actions arrive on top of its right end.
    Three reserved button columns cost about five rem of every row to buttons that are invisible
    most of the time, so names were clipped long before they had to be. The name now spans every
    column; the buttons keep their own tracks and paint above it, over a gradient that dissolves
-   the text beneath them. Nothing reflows when they appear — only opacity changes. */
+   the text beneath them. Nothing reflows when they appear — only opacity changes. A project's
+   buttons are always visible, so its gradient is always there and ends in the row's own
+   background; a chat's and a directory's arrive with their buttons. */
 .project-nav-row::after,
 .chat-nav-row::after,
 .directory-nav-row::after {
@@ -977,10 +977,10 @@ body {
     transition: opacity var(--duration-base) ease;
 }
 
-/* The same states that reveal the buttons, so the fade never shows without them or vice versa. */
-.project-nav-row:hover::after,
-.project-nav-row:focus-within::after,
-.project-nav-row:has(.menu-open)::after,
+/* A project's buttons never leave, so its fade never leaves either: the name dissolves under them
+   whatever the row is doing. The other rows reveal both together. */
+.project-nav-row::after { opacity: 1; }
+
 .chat-nav-row:hover::after,
 .chat-nav-row:focus-within::after,
 .chat-nav-row:has(.menu-open)::after,
@@ -992,11 +992,11 @@ body {
 
 /* The gradient ends in the row's hovered background, so every state that shows it has to paint
    that background — otherwise the fade reads as a grey patch floating on the sidebar. */
-.project-nav-row:hover,
-.project-nav-row:focus-within,
+.project-nav-row:is(:hover, :focus-within),
 .chat-nav-row:focus-within,
 .directory-nav-row:focus-within {
-    background: var(--color-fill-hover);
+    --row-bg: var(--color-fill-hover);
+    background: var(--row-bg);
 }
 
 .project-nav-row > .project-action-button,
@@ -2382,7 +2382,6 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 }
 
 @media (hover: none), (pointer: coarse) {
-    .project-nav-row.selected > .project-action-button,
     .chat-nav-row.selected > .chat-row-action,
     .directory-nav-row-child > .directory-row-action {
         opacity: 1;

@@ -12,6 +12,8 @@
             class="org.devteam.ai.ui.WebChatView"
             icon="icons/ai-client.png"
             allowMultiple="false"/>
+      <!-- ACP Chat is temporarily hidden. Keep its view, command, handler, and menu declarations
+           here so the Eclipse entry points can be restored together.
       <view
             id="org.devteam.ai.ui.acpChatView"
             name="ACP Chat"
@@ -19,6 +21,7 @@
             class="org.devteam.ai.ui.ChatView"
             icon="icons/ai-client.png"
             allowMultiple="false"/>
+      -->
    </extension>
    <extension point="org.eclipse.ui.preferencePages">
       <page
@@ -29,8 +32,7 @@
    <extension point="org.eclipse.core.runtime.preferences">
       <initializer class="org.devteam.ai.ui.AgentPreferences"/>
    </extension>
-   <!-- What a command adds goes to the next message, so a command opens the view and leaves the
-        message to the person: nothing is sent behind their back. -->
+   <!-- ACP Chat commands stage context for the next message without sending it.
    <extension point="org.eclipse.ui.commands">
       <category id="org.devteam.ai.ui.commands" name="AI Client"/>
       <command
@@ -51,8 +53,9 @@
       <handler commandId="org.devteam.ai.ui.addFile" class="org.devteam.ai.ui.AddContextHandler"/>
       <handler commandId="org.devteam.ai.ui.addResources" class="org.devteam.ai.ui.AddContextHandler"/>
    </extension>
+   -->
    <extension point="org.eclipse.ui.menus">
-      <!-- The editor's context menu and its own menu bar: the two ways a person works in a file. -->
+      <!-- ACP Chat entry points in the editor context menu.
       <menuContribution locationURI="popup:#TextEditorContext?after=additions">
          <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat">
             <visibleWhen checkEnabled="false">
@@ -65,17 +68,20 @@
          </command>
          <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
       </menuContribution>
+      -->
       <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
          <menu id="org.devteam.ai.ui.menu" label="AI Client">
             <command commandId="org.eclipse.ui.views.showView" label="Open AI" icon="icons/ai-client.png">
                <parameter name="org.eclipse.ui.views.showView.viewId" value="org.devteam.ai.ui.chatView"/>
             </command>
+            <!-- ACP Chat entry points in the AI Client menu.
             <separator name="chatActions" visible="true"/>
             <command commandId="org.devteam.ai.ui.addSelection" label="Add Selection to ACP Chat"/>
             <command commandId="org.devteam.ai.ui.addFile" label="Add File to ACP Chat"/>
+            -->
          </menu>
       </menuContribution>
-      <!-- The Project Explorer: a file, a folder or several of them, added in one go. -->
+      <!-- ACP Chat entry point for files and folders in Project Explorer.
       <menuContribution locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">
          <command commandId="org.devteam.ai.ui.addResources" label="Add to ACP Chat">
             <visibleWhen checkEnabled="false">
@@ -85,5 +91,6 @@
             </visibleWhen>
          </command>
       </menuContribution>
+      -->
    </extension>
 </plugin>

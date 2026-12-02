@@ -81,7 +81,14 @@ The selected skill's Copy action copies its SKILL.md.
   names every side effect. The model chooses from the catalog by it.
 - Playbooks confirm every change with `ask_user` unless the exact value came from the user, put
   the recommended option first with " (Recommended)", say what a dismissed, expired or
-  interrupted question does, and end with a one-line report without ids or revisions.
+  interrupted question does, and end with a one-line report without ids or revisions. They ask
+  only for decisions the request leaves open, and every open question of one operation goes into
+  a single `ask_user` call: a fact the repository or the files already show is reported, not asked.
+  The Git playbooks follow this: an explicit commit is committed without a question, unrelated
+  paths are never touched, a merge, rebase, cherry-pick or revert asks once how to integrate,
+  whether to flatten a history with merge commits and whether conflicts may be resolved
+  automatically, and worktree work ends with one question about removing the clean, integrated
+  worktree together with its branch or keeping it.
 - A playbook that can start a process never stops, kills or restarts one it did not start:
   another chat's tests or build, an IDE, a service. A timeout, a hang, a locked file and an earlier
   approval for other work are not permission — the playbook reports the process holding the file
@@ -214,18 +221,18 @@ deletes a chat the user asked for by name.
 | `svg-optimize` | Optimize SVG source size or rendering cost with measured before-and-after results while preserving appearance and consumer contracts. | file tools/readers, `process_run`, `fetch`, `tool_search`, `ask_user` |
 | `svg-review` | Review SVG source and rendered output for correctness, readability, accessibility, portability and unnecessary complexity without editing files. | file tools/readers, `process_run`, `fetch`, `tool_search`, `ask_user` |
 | `svg-export` | Export an SVG image to requested PNG, WebP, JPEG or PDF with an available renderer, explicit dimensions/background and verified output. | file tools/readers, `process_run`, `fetch`, `tool_search`, `ask_user` |
-| `git-commit` | On request only: drafts a message in the log's style and commits the chosen paths; one card offers the whole proposal first and lists files only when asked; never pushes | `process_run`, `ask_user` |
+| `git-commit` | On request only: commits the paths that belong to the task, leaving unrelated and stray paths untouched; an explicit request is committed without a question and only an open scope or a requested message is asked once; never pushes | `process_run`, `ask_user` |
 | `git-commit-message-suggest` | Drafts a message for staged/local changes or selected commits; changes nothing | `process_run`, `ask_user` commit picker |
-| `git-rebase` | Rebases the current branch onto a selected branch, keeps a recovery ref and pauses at conflicts | `process_run`, `ask_user` branch picker |
-| `git-merge` | Merges a selected branch into the current branch, keeps a recovery ref and pauses at conflicts | `process_run`, `ask_user` branch picker |
-| `git-rebase-auto` | Rebases and resolves compatible conflicts, checking each continuation; asks when intent is ambiguous | branch picker, file tools, `process_run` |
-| `git-merge-auto` | Merges and resolves compatible conflicts, then checks the result; asks when intent is ambiguous | branch picker, file tools, `process_run` |
+| `git-rebase` | Rebases the current branch onto a selected branch, keeps a recovery ref and pauses at conflicts; asks once, before anything moves, whether rebasing is the right way to integrate and whether a range containing merges should be flattened | `process_run`, `ask_user` branch picker |
+| `git-merge` | Merges a selected branch into the current branch, keeps a recovery ref and pauses at conflicts; one card asks whether to rebase first when the target moved ahead, whether a history with merges should stay flat and whether conflicts may be resolved automatically | `process_run`, `ask_user` branch picker |
+| `git-rebase-auto` | Rebases and resolves compatible conflicts, checking each continuation; asks the same integration and flattening questions once, and asks when intent is ambiguous | branch picker, file tools, `process_run` |
+| `git-merge-auto` | Merges and resolves compatible conflicts, then checks the result; asks the same integration and flattening questions once, and asks when intent is ambiguous | branch picker, file tools, `process_run` |
 | `git-conflicts-resolve` | Resolves an existing operation's conflicts and continues authorized work after checks; also handles stash conflicts | file tools, `process_run`, `ask_user` |
 | `git-history-review` | Reviews selected branches or commits and their diffs; changes nothing | branch/commit pickers, `process_run` |
-| `git-cherry-pick` | Applies one or several selected commits in agreed order; keeps a recovery ref and pauses at conflicts | commit picker, `process_run` |
-| `git-revert` | Undoes selected commits with new commits in agreed order; keeps a recovery ref and pauses at conflicts | commit picker, `process_run` |
+| `git-cherry-pick` | Applies one or several selected commits in agreed order; keeps a recovery ref, pauses at conflicts and asks once whether conflicts may be resolved automatically | commit picker, `process_run` |
+| `git-revert` | Undoes selected commits with new commits in agreed order; keeps a recovery ref, pauses at conflicts and asks once whether conflicts may be resolved automatically | commit picker, `process_run` |
 | `git-stash` | Saves local work or applies a selected stash, retaining the stash until restoration is verified | `process_run`, `ask_user` |
-| `git-manage-worktree` | Creates a local branch in an isolated worktree or removes a clean worktree while retaining its branch | `process_run`, directory checks, `ask_user` |
+| `git-manage-worktree` | Creates a local branch in an isolated worktree, asking once when the checkout carries uncommitted work, or finishes with it after integration: remove the clean worktree with its branch, keep the branch, or keep both | `process_run`, directory checks, `ask_user` |
 | `debug-logs-analyze` (`/logs`) | Reads logs over a window resolved against the host's clock, including rolled and compressed files; reports the causal chain, gaps, and whether verbosity and retention were enough, with a targeted increase; changes nothing | file readers, `zip_read`, `process_run`, `trigger_wait`, `run_skill` |
 | `debug-trace-analyze` (`/trace`) | Finds the critical path and the failing or slow span in distributed or runtime traces, noting sampling gaps; changes nothing | file readers, `zip_read`, `process_run`, `run_skill` |
 | `debug-stacktrace-analyze` (`/stacktrace`) | Orders the exception chain, maps frames to the source of the revision that ran and explains the root cause with a suggested fix; changes nothing | file readers, `process_run`, `run_skill` |

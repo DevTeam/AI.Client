@@ -93,11 +93,18 @@ without replaying completed coordination or reloading helper instructions alread
    changes only owned paths, and there are no uncommitted teammate changes. Integrate the exact
    commits in dependency order following `git-cherry-pick`, using the exact
    absolute integration checkout as `repositoryPath`; the user's worktree
-   choice authorized this local integration, not a push. Stop at conflicts or an unexpected diff,
-   preserve every worktree and branch, and report the paused state. After successful integration,
+   choice authorized this local integration, not a push. When the first integration conflict
+   appears, ask once in that report whether conflicts may be resolved automatically: "Resolve the
+   conflicts with the model (Recommended)" and "Leave the cherry-pick paused for me". Carry that
+   answer into every teammate's integration and the later combined work instead of asking again;
+   with the first answer resolve them as `git-conflicts-resolve` describes. Stop at an unexpected
+   diff, preserve every worktree and branch, and report the paused state. After integration,
    check that the parts fit together (build, tests, contract boundaries) in the integration
-   checkout. Follow `git-manage-worktree` to remove only clean, integrated team worktrees
-   (`action=remove`); retain their branches for recovery. For tests, start with filters for the
+   checkout, then follow `git-manage-worktree`
+   (`action=remove`) so the person is asked once whether to remove each clean, integrated team
+   worktree together with its branch or to keep them; that single call covers all of them. A
+   dismissed answer keeps everything, and a nested lead sends its parent the same question rather
+   than deciding alone. For tests, start with filters for the
    affected modules; run a full suite only as a final relevant check.
    Use the runner's supported quiet/minimal output while preserving failures and counts, and set
    an explicit finite timeout within the tool limit. continue a running process with `process_wait` and report a hard timeout as incomplete. Teammates never commit or otherwise change the Git state of the shared working

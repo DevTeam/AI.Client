@@ -4,7 +4,7 @@ name: Git cherry pick
 icon: git-commit
 aliases: ["cherry"]
 kind: playbook
-description: Apply one or several selected commits to the current branch in the chosen order, keeping a recovery ref and pausing at conflicts; never pushes.
+description: Apply one or several selected commits to the current branch in the chosen order, keeping a recovery ref and pausing at conflicts; it asks once, before applying anything, whether conflicts may be resolved automatically, never rewriting history or pushing.
 parameters: {"type":"object","properties":{"commits":{"type":"array","items":{"type":"string"}},"repositoryPath":{"type":"string","description":"Absolute checkout to integrate into; required when the target is a teammate's worktree"}},"additionalProperties":false}
 tools: ["read_text_file","grep_files","process_run","ask_user","run_skill"]
 ---
@@ -31,16 +31,22 @@ Follow project instructions. Never fetch or push unless the user separately requ
    "Proceed (Recommended)" first. A declined, expired or interrupted question changes nothing.
    If a required branch or commit is still missing after dismissal or a partial answer, stop
    and report it; never choose an arbitrary target. An explicitly authorized exact operation
-   needs no second confirmation.
-3. Record the original HEAD and create a unique backup ref under `refs/backup/ai-client/`
+   needs no second confirmation. Combine these questions and the ones below into one `ask_user`
+   call when they are still open at the same point.
+3. Ask once, in that same call, whether conflicts may be resolved automatically when the commits
+   touch paths this branch also changed: "Resolve the conflicts with the model (Recommended)" and
+   "Pause at the conflicts for me". Choosing the first answer authorizes `git-conflicts-resolve`
+   later, so a conflict does not need a second question.
+4. Record the original HEAD and create a unique backup ref under `refs/backup/ai-client/`
    with `git update-ref` and an expected absent old value; verify it points to the original HEAD.
    Keep this ref for recovery. Never overwrite an existing backup.
-4. Run `git cherry-pick <hash>...` in the agreed order. Apply merge commits separately with
+5. Run `git cherry-pick <hash>...` in the agreed order. Apply merge commits separately with
    the agreed `-m` parent. If a commit becomes empty, explain why and ask before skipping it.
-5. If conflicts occur, do not invent a resolution: report the files and operation state and
-   offer `git-conflicts-resolve`; leave the operation paused with the matching `--continue`
-   and `--abort` commands. Do not skip commits or silently abort.
-6. On success inspect status, history and the resulting diff; run the relevant build/tests.
+6. If conflicts occur, resolve them with `git-conflicts-resolve` when step 3 chose that, and
+   otherwise do not invent a resolution: report the files and operation state and leave the
+   operation paused with the matching `--continue` and `--abort` commands. Do not skip commits or
+   silently abort.
+7. On success inspect status, history and the resulting diff; run the relevant build/tests.
    Filter tests to affected projects/modules first; reserve the full suite for a final relevant
    check. Use supported quiet/minimal runner output that retains failures and counts, and set an
    explicit finite test timeout within the tool limit. Split long suites; report timeouts as incomplete.

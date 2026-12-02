@@ -4,7 +4,7 @@ name: Git revert
 icon: history
 aliases: ["revert"]
 kind: playbook
-description: Undo one or several selected commits with new revert commits, keeping a recovery ref and pausing at conflicts; never rewrites history or pushes.
+description: Undo one or several selected commits with new revert commits, keeping a recovery ref and pausing at conflicts; it asks once, before reverting anything, whether conflicts may be resolved automatically, never rewrites history or pushes.
 parameters: {"type":"object","properties":{"commits":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}
 tools: ["read_text_file","grep_files","process_run","ask_user","run_skill"]
 ---
@@ -28,15 +28,20 @@ Follow project instructions. Never fetch or push unless the user separately requ
    If a required branch or commit is still missing after dismissal or a partial answer, stop
    and report it; never choose an arbitrary target. An explicitly authorized exact operation
    needs no second confirmation.
-3. Record the original HEAD and create a unique backup ref under `refs/backup/ai-client/`
+3. Ask once, in that same call, whether conflicts may be resolved automatically when the commits
+   touch paths this branch also changed: "Resolve the conflicts with the model (Recommended)" and
+   "Pause at the conflicts for me". Choosing the first answer authorizes `git-conflicts-resolve`
+   later, so a conflict does not need a second question.
+4. Record the original HEAD and create a unique backup ref under `refs/backup/ai-client/`
    with `git update-ref` and an expected absent old value; verify it points to the original HEAD.
    Keep this ref for recovery. Never overwrite an existing backup.
-4. Run `git revert --no-edit <hash>...` in the agreed order. Handle merge commits separately
+5. Run `git revert --no-edit <hash>...` in the agreed order. Handle merge commits separately
    with the explicitly chosen `-m` parent. Never use reset or amend as a substitute for revert.
-5. If conflicts occur, do not invent a resolution: report the files and operation state and
-   offer `git-conflicts-resolve`; leave the operation paused with the matching `--continue`
-   and `--abort` commands. Do not skip commits or silently abort.
-6. On success inspect status, history and the resulting diff; run the relevant build/tests.
+6. If conflicts occur, resolve them with `git-conflicts-resolve` when step 3 chose that, and
+   otherwise do not invent a resolution: report the files and operation state and leave the
+   operation paused with the matching `--continue` and `--abort` commands. Do not skip commits or
+   silently abort.
+7. On success inspect status, history and the resulting diff; run the relevant build/tests.
    Filter tests to affected projects/modules first; reserve the full suite for a final relevant
    check. Use supported quiet/minimal runner output that retains failures and counts, and set an
    explicit finite test timeout within the tool limit. Split long suites; report timeouts as incomplete.

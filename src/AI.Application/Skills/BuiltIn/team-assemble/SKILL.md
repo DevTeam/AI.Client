@@ -84,11 +84,13 @@ sender, `intent` says what it is, and mode Aside adds information without starti
    branch override per role only if it has a clear task-specific benefit; otherwise inherit the
    connection or parent setting. State the proposed effort in the team proposal and charter.
 6. By default, use the existing shared directory and inherit this branch's connection, reasoning
-   effort, approval mode and tool policies. No additional choice is needed to start that team.
-   Check separate Git worktrees only when requested by the user, already selected for this task,
-   or required by the parent charter. A new worktree choice requires the concrete proposal in
-   step 7; do not create worktrees or authorize commits merely because a team is useful. Offer
-   them only when every teammate can finish its assigned edits from the same committed base;
+   effort, approval mode and tool policies. When Git is available to a top-level team, whether the
+   teammates work in separate worktrees is one of the proposal's questions in step 7, so it is
+   never assumed. Check separate Git worktrees in detail when the person requested them, already
+   selected them for this task, or the parent charter requires them. A new worktree choice
+   requires the concrete proposal in step 7; do not create worktrees or authorize commits merely
+   because a team is useful. Offer
+   them when every teammate can finish its assigned edits from the same committed base;
    a nested team must use the parent charter's workspace mode and cannot offer another one;
    a later teammate phase that needs another teammate's new files uses the shared directory in a
    top-level team; a nested team must ask its parent lead to revise the phase instead. Use
@@ -102,31 +104,36 @@ sender, `intent` says what it is, and mode Aside adds information without starti
    per-chat temporary directory: teammates must see the same persistent path. Never use
    a process to bypass a missing directory grant. The lead's integration checkout must be clean,
    including staged and untracked changes: worktrees start at committed HEAD and integration
-   needs a clean checkout. If assignments depend on one another's new files, the checkout is
-   dirty, or Git/worktree tools are unavailable, offer only the shared directory for a top-level
-   team and explain why; for a nested team ask the parent lead to revise the phase;
-   do not stash, commit or discard existing work to enable this mode.
+   needs a clean checkout. If assignments depend on one another's new files or need the
+   uncommitted changes themselves, shared-directory integration is the only workable mode for a
+   top-level team, so recommend it and name the files that decide it; for a nested team ask the
+   parent lead to revise the phase. Never stash, commit or discard existing work to enable worktree
+   mode.
    Research-only teams and non-Git projects use the shared directory.
    For a subteam in worktree mode, the lead's assigned worktree is its integration checkout. Its
    children start from that worktree's committed HEAD after verifying it is clean. Their paths
    stay within the parent's owned paths, and each gets a distinct Git branch and granted worktree
    destination. If the lead worktree is dirty or children need its uncommitted files, ask the
    parent lead to revise the phase; do not silently switch the subteam to shared-directory mode.
-7. For a top-level team using the default shared directory and inherited settings, briefly state
-   the assignments and start it without `ask_user`. The authorized task covers this execution
-   method; do not ask the person to approve parallelism or team membership again.
-   Ask only for an unresolved decision: a new worktree setup, a model override not already chosen,
-   a change of scope, or a permission change. Show that concrete proposal with `ask_user`, labelled
+7. For a top-level team that starts without a worktree question — no Git, a research-only team,
+   or a task with no Git changes — briefly state the assignments and start it without `ask_user`.
+   Ask only for a decision that is genuinely open: a model override not already chosen, a change
+   of scope, or a permission change. When Git is available and the team edits files, the worktree
+   choice is such a decision, so it joins this one call. Show that concrete proposal with `ask_user`, labelled
    "Team": the plan in one line per phase and one line per teammate, including its proposed
    connection and reasoning effort or their inheritance, and any proposed subteam.
    Name this lead branch's effective connection and explain that descendants inherit later changes
    to it unless they override the field. Do not change the parent team's connection to optimize
-   one role. When step 6 found independent assignments, a clean Git checkout and usable
-   tools, offer "Start in separate Git worktrees (Recommended)", "Start in the shared directory",
+   one role. When step 6 found independent assignments and usable Git tools, offer "Start in
+   separate Git worktrees (Recommended)", "Start in the shared directory",
    "Adjust the team" and "Work without a team";
-   explain that worktrees start at the chosen committed HEAD, teammates make local commits for
-   integration, clean worktrees are removed afterward while their branches remain, and no branch
-   is pushed. Show the proposed base, Git branch names and worktree paths when already known. If
+   explain that worktrees start at the chosen committed HEAD, that teammates make local commits
+   for integration, and that after a successful integration the person is asked once whether to
+   remove the clean worktrees together with their branches or to keep them; no branch is pushed.
+   When the current checkout carries uncommitted changes this task did not create, say that worktrees
+   leave those changes untouched in the current checkout, that the final integration then needs a
+   clean checkout, and recommend the shared directory if the team needs that same work. Show the
+   proposed base, Git branch names and worktree paths when already known. If
    no granted destination exists, say that choosing worktrees also needs an existing
    destination directory and a project grant. Otherwise offer only choices relevant to the unresolved
    decision. Set `allowOther` on. Adjust and repeat on an answer.

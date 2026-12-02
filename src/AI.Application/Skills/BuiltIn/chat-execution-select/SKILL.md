@@ -5,7 +5,7 @@ icon: workflow
 kind: playbook
 description: Choose direct work, subtasks or a team within the current task, including a teammate's assignment.
 parameters: {"type":"object","properties":{},"additionalProperties":false}
-tools: ["app_read","spawn_subtask","subtask_wait","subtask_stop","run_skill","tool_search"]
+tools: ["app_read","spawn_subtask","subtask_wait","subtask_stop","run_skill","ask_user","tool_search"]
 ---
 
 This is the shared execution policy for working skills and team roles. Apply it to the task
@@ -14,6 +14,14 @@ The user's explicit choice wins. Ordinary directory grants, tool approvals, mode
 read-only requirements and the team's charter still apply to every worker.
 For a team assignment, its role protocol takes precedence over a general working skill for
 ownership, reporting and explicitly authorized local worktree commits; it never authorizes a push.
+
+In a Git repository, when the current checkout already carries uncommitted or staged changes that
+this task did not create, or when a team would edit files, ask once — in the same `ask_user` call
+as any other open decision, never as a second question — whether the work runs in a separate
+worktree: "Work in a separate worktree (Recommended)" and "Work in the current checkout". The first
+answer keeps the person's unfinished work untouched and the task's changes apart from it; the
+second keeps them together. A decision already made for this task, for its team or by its charter
+is not asked again, and a small edit in a clean checkout raises no such question.
 
 After a short investigation, and when new facts change dependencies, choose the lightest method
 that is likely to finish the authorized work sooner after briefing, verification and integration:

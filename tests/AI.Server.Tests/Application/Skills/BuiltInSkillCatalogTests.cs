@@ -229,22 +229,78 @@ public class BuiltInSkillCatalogTests
     }
 
     [Fact]
-    public void ShouldKeepTheCommitConfirmationToOneCardUntilFilesAreAskedFor()
+    public void ShouldCommitAnExplicitRequestWithoutAskingAndLeaveUnrelatedWorkAlone()
     {
         var commit = new BuiltInSkillCatalog().GetById("git-commit").ShouldNotBeNull();
         var body = SkillMarkdown.Body(commit.Content);
 
-        // Committing the whole proposal is the common case, so the first card offers it in one click.
-        body.ShouldContain("All N files (Recommended)");
-        body.ShouldContain("Choose files…");
-        // The card reads at a glance: no per-file option until the person asks for them.
-        body.ShouldContain("no list of files yet");
+        // An explicit request is the authorization, so the person is not asked to approve it again.
+        body.ShouldContain("An explicit commit request is the authorization for that commit");
+        body.ShouldContain("a decision the request already answers is never asked");
+        // Paths that belong to another task stay exactly as they are.
+        body.ShouldContain("Leave those paths exactly as they are");
+        body.ShouldContain("never offer them as an option");
+        // Whatever remains open joins one card, never a second question.
+        body.ShouldContain("Ask once only when a decision is genuinely open");
+        body.ShouldContain("every such question in the same call");
         // A per-file list is capped by the question itself, so a bigger change is grouped.
         body.ShouldContain("at most eight options");
         body.ShouldContain("A label holds at most 80 characters");
         // Silence commits nothing, while a partial answer still names the assumption.
-        body.ShouldContain("Dismissed, declined, expired or interrupted commits nothing");
+        body.ShouldContain("A dismissed, declined, expired or interrupted answer commits nothing");
         commit.AllowedTools.ShouldNotBeNull().ShouldContain("ask_user");
+    }
+
+    [Fact]
+    public void ShouldAskOnceHowToIntegrateAndWhetherToResolveConflicts()
+    {
+        var skills = new BuiltInSkillCatalog();
+
+        foreach (var id in new[] { "git-merge", "git-merge-auto" })
+        {
+            var body = SkillMarkdown.Body(skills.GetById(id).ShouldNotBeNull().Content);
+            // A target that moved ahead is the case where a rebase-first decision is worth one question.
+            body.ShouldContain("Rebase onto <target> first, then merge (Recommended)", customMessage: id);
+            body.ShouldContain("Merge with a merge commit", customMessage: id);
+            // A history that is not flat is offered to be flattened.
+            body.ShouldContain("Keep the merge commits", customMessage: id);
+            body.ShouldContain("one `ask_user` call", customMessage: id);
+        }
+
+        // The plain merge offers the automatic resolution; the auto merge already implies it.
+        var merge = SkillMarkdown.Body(skills.GetById("git-merge").ShouldNotBeNull().Content);
+        merge.ShouldContain("Resolve the conflicts with the model (Recommended)");
+        merge.ShouldContain("git-merge-auto");
+        var auto = SkillMarkdown.Body(skills.GetById("git-merge-auto").ShouldNotBeNull().Content);
+        auto.ShouldContain("it is not questioned again");
+
+        // Every conflict-capable operation offers the same one-shot choice.
+        foreach (var id in new[] { "git-rebase", "git-cherry-pick", "git-revert" })
+            SkillMarkdown.Body(skills.GetById(id).ShouldNotBeNull().Content)
+                .ShouldContain("Resolve the conflicts with the model (Recommended)", customMessage: id);
+    }
+
+    [Fact]
+    public void ShouldAskWhetherToKeepOrRemoveAWorktreeOnlyAfterTheWorkIsIntegrated()
+    {
+        var worktree = new BuiltInSkillCatalog().GetById("git-manage-worktree").ShouldNotBeNull();
+        var body = SkillMarkdown.Body(worktree.Content);
+
+        // Uncommitted work of another task is the case where isolation is worth one question.
+        body.ShouldContain("Work in a separate worktree (Recommended)");
+        body.ShouldContain("Work in the current checkout");
+        // The final decision names both ends: the worktree and its branch.
+        body.ShouldContain("Remove the worktree and delete its branch (Recommended)");
+        body.ShouldContain("Remove the worktree, keep its branch for recovery");
+        body.ShouldContain("Keep the worktree");
+        // A branch delete stays the safe one, and only after integration.
+        body.ShouldContain("never `-D`");
+        worktree.AllowedTools.ShouldNotBeNull().ShouldContain("ask_user");
+
+        // A team asks the same worktree question once, inside its single proposal.
+        var team = SkillMarkdown.Body(new BuiltInSkillCatalog().GetById("team-assemble").ShouldNotBeNull().Content);
+        team.ShouldContain("whether the");
+        team.ShouldContain("work in separate worktrees is one of the proposal's questions");
     }
 
     [Fact]

@@ -45,8 +45,9 @@ public sealed class UserStorageIsolationTests
     public async Task ProjectsOfOneUserAreAbsentForAnother()
     {
         var token = TestContext.Current.CancellationToken;
+        var location = new UserStorageLocation(_instance, _users);
         using var repository = new JsonProjectRepository(_files,
-            new ProjectStoragePaths(new UserStorageLocation(_instance, _users)), new ProjectDocumentSerializer());
+            new ProjectStoragePaths(location), new ChatStoragePaths(location), new ProjectDocumentSerializer());
         var project = new Project(new ProjectId(Guid.CreateVersion7()), "Project", "", DateTimeOffset.UnixEpoch);
 
         using (_users.Enter(UserId.Local))

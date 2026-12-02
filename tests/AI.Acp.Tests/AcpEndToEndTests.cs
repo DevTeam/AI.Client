@@ -99,6 +99,26 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeletesAnEmptyIdeProjectAndCreatesItAgainWhenTheWorkspaceReopens()
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        var opened = await client.RequestAsync("_ai-client/open_workspace", new JsonObject { ["workspaceRoot"] = Workspace });
+        var id = Guid.Parse(opened["projectId"]!.GetValue<string>());
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var project = await http.GetFromJsonAsync<ProjectDetails>($"api/projects/{id}", Token);
+
+        using var delete = await http.DeleteAsync($"api/projects/{id}?revision={project!.Revision}", Token);
+        delete.StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
+        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldBeEmpty();
+        Directory.Exists(Workspace).ShouldBeTrue();
+
+        var reopened = await client.RequestAsync("_ai-client/open_workspace", new JsonObject { ["workspaceRoot"] = Workspace });
+        reopened["projectId"]!.GetValue<string>().ShouldBe(id.ToString());
+        (await http.GetFromJsonAsync<ProjectSummary[]>("api/projects", Token)).ShouldHaveSingleItem().Id.ShouldBe(id);
+    }
+
+    [Fact]
     public async Task SharesWebChatHistoryAndRestrictsFileAccessToTheWorkspace()
     {
         var external = Directory.CreateDirectory(Path.Combine(_root, "external")).FullName;

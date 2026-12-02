@@ -1084,8 +1084,11 @@
 
 @if (_isProjectMenuOpen && _selectedProject is not null)
     {
-        <div class="context-menu-backdrop" @onclick="CloseContextMenus" @oncontextmenu="OnBackdropContextMenu" @oncontextmenu:preventDefault="true"></div>
-        <div class="project-menu" role="menu" style="@GetProjectMenuStyle()" @onclick:stopPropagation="true">
+        <div class="context-menu-backdrop project-menu-backdrop" @onclick="CloseContextMenus" @oncontextmenu="OnBackdropContextMenu" @oncontextmenu:preventDefault="true"></div>
+        <div class="project-menu" role="menu" data-anchor-project="@(_projectMenuAnchor is null ? _selectedProject.Id : null)"
+             data-anchor-x="@_projectMenuAnchor?.X.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+             data-anchor-y="@_projectMenuAnchor?.Y.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+             @onclick:stopPropagation="true">
             @if (_selectedProject.Id != _mainProjectId)
             {
                 <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
@@ -3511,7 +3514,7 @@ else if (_guideInvitation is { } guideInvitation)
             return;
         }
 
-        _error = result.IsWorkspaceBound ? "A project linked to an IDE workspace cannot be deleted."
+        _error = result.IsWorkspaceBound ? "An IDE workspace project can only be deleted when it has no chats."
             : result.Revision > 0
             ? "This project was changed elsewhere. Reload it before deleting."
             : "This project no longer exists.";
@@ -5610,7 +5613,9 @@ else if (_guideInvitation is { } guideInvitation)
             await SelectProjectAsync(project, restoreLastChat: false);
         }
 
+        if (_selectedProject?.Id != project.Id) return;
         if (!_isProjectMenuOpen) await LoadProjectCountsAsync();
+        if (_selectedProject?.Id != project.Id) return;
         ToggleProjectMenu();
     }
 
@@ -5640,10 +5645,6 @@ else if (_guideInvitation is { } guideInvitation)
         // A keyboard press has no pointer position: the menu then opens in its usual place.
         _projectMenuAnchor = wasOpen || (args.ClientX == 0 && args.ClientY == 0) ? null : (args.ClientX, args.ClientY);
     }
-
-    private string? GetProjectMenuStyle() => _projectMenuAnchor is { } anchor
-        ? FormattableString.Invariant($"top: clamp(0.5rem, {anchor.Y + 8}px, calc(100vh - 16rem)); left: clamp(0.5rem, {anchor.X - 16}px, calc(100vw - 16rem));")
-        : null;
 
     private void BeginChatRename(ChatSummary chat, ChatListSurface surface = ChatListSurface.Project)
     {
@@ -5964,7 +5965,9 @@ else if (_guideInvitation is { } guideInvitation)
         {
             await SelectProjectAsync(project);
         }
+        if (_selectedProject?.Id != project.Id) return;
         await LoadProjectCountsAsync();
+        if (_selectedProject?.Id != project.Id) return;
         _isProjectMenuOpen = true;
         _isConfirmingProjectDelete = false;
         _chatMenuId = null;

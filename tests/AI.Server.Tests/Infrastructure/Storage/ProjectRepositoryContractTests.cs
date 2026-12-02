@@ -78,8 +78,10 @@ public abstract class ProjectRepositoryContractTests
 
 public sealed class JsonProjectRepositoryContractTests : ProjectRepositoryContractTests
 {
-    protected override IProjectRepository Create() =>
-        new JsonProjectRepository(new MemoryFileSystem(),
-            new ProjectStoragePaths(Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "data")),
-            new ProjectDocumentSerializer());
+    protected override IProjectRepository Create()
+    {
+        var location = Mock.Of<IUserStorageLocation>(item => item.RootDirectory == "data");
+        return new JsonProjectRepository(new MemoryFileSystem(),
+            new ProjectStoragePaths(location), new ChatStoragePaths(location), new ProjectDocumentSerializer());
+    }
 }

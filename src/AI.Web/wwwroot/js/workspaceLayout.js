@@ -228,14 +228,48 @@ export function attach(workspace, callbacks, saved) {
         }
     };
     const sidebar = workspace.querySelector(".workspace-sidebar");
+    let projectMenu;
+    const placeProjectMenu = () => {
+        const menu = projectMenu;
+        if (!menu) return;
+        const row = menu.dataset.anchorProject
+            ? sidebar?.querySelector(`[data-project-id="${CSS.escape(menu.dataset.anchorProject)}"]`)
+            : null;
+        const anchor = (row?.querySelector(".project-menu-button") || row)?.getBoundingClientRect();
+        const margin = 8;
+        const viewportWidth = document.documentElement.clientWidth;
+        const viewportHeight = document.documentElement.clientHeight;
+        menu.style.maxHeight = `${viewportHeight - 2 * margin}px`;
+        const { offsetWidth: width, offsetHeight: height } = menu;
+        const right = (anchor?.right ?? Number(menu.dataset.anchorX ?? margin)) + margin;
+        const left = right + width <= viewportWidth - margin ? right : (anchor?.right ?? right) - width;
+        const top = anchor?.top ?? Number(menu.dataset.anchorY ?? margin);
+        menu.style.left = `${Math.max(margin, Math.min(left, viewportWidth - width - margin))}px`;
+        menu.style.top = `${Math.max(margin, Math.min(top, viewportHeight - height - margin))}px`;
+        menu.dataset.placed = "";
+    };
     const menuObserver = new MutationObserver(placeSidebarMenus);
     if (sidebar) menuObserver.observe(sidebar, { childList: true, subtree: true });
+    const projectMenuSize = new ResizeObserver(placeProjectMenu);
+    const projectMenuObserver = new MutationObserver(() => {
+        const menu = workspace.querySelector(":scope > .project-menu");
+        if (menu === projectMenu) return;
+        projectMenuSize.disconnect();
+        projectMenu = menu;
+        if (menu) {
+            projectMenuSize.observe(menu);
+            placeProjectMenu();
+        }
+    });
+    projectMenuObserver.observe(workspace, { childList: true });
 
     const listeners = [];
     const listen = (element, type, listener, options) => {
         element.addEventListener(type, listener, options);
         listeners.push([element, type, listener, options]);
     };
+    listen(window, "resize", placeProjectMenu);
+    if (sidebar) listen(sidebar, "scroll", placeProjectMenu, { capture: true, passive: true });
     const separatorOf = event => event.target instanceof Element ? event.target.closest(".workspace-resizer") : null;
 
     // Every press on the captured divider ends in a click on it, so two quick drags from the same
@@ -516,6 +550,8 @@ export function attach(workspace, callbacks, saved) {
             observer.disconnect();
             sizeObserver.disconnect();
             menuObserver.disconnect();
+            projectMenuObserver.disconnect();
+            projectMenuSize.disconnect();
             listeners.forEach(([element, type, listener, options]) => element.removeEventListener(type, listener, options));
         }
     };

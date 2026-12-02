@@ -8,6 +8,7 @@ using AI.Domain.Projects;
 public sealed class JsonProjectRepository(
     IFileSystem fileSystem,
     IProjectStoragePaths paths,
+    IChatStoragePaths chatPaths,
     IProjectDocumentSerializer serializer) : IProjectRepository, IDisposable
 {
     public void Dispose() => _writes.Dispose();
@@ -121,18 +122,31 @@ public sealed class JsonProjectRepository(
 
         var current = serializer.Deserialize(currentJson);
         var currentRevision = current.Revision;
-        if (current.Project.IdeWorkspaceRoot is not null)
-        {
-            return ProjectDeleteResult.WorkspaceBound(currentRevision);
-        }
         if (currentRevision != expectedRevision)
         {
             return ProjectDeleteResult.Conflict(currentRevision);
+        }
+        if (current.Project.IdeWorkspaceRoot is not null && await HasChatDocumentsAsync(id, cancellationToken))
+        {
+            return ProjectDeleteResult.WorkspaceBound(currentRevision);
         }
 
         _documents.Remove(projectPath);
         await fileSystem.DeleteFileAsync(projectPath, cancellationToken);
         return ProjectDeleteResult.Deleted(currentRevision);
+    }
+
+    private async Task<bool> HasChatDocumentsAsync(ProjectId id, CancellationToken cancellationToken)
+    {
+        // Include a chat being committed or recovered. Summary and context files are separate.
+        var files = await fileSystem.ListFilesAsync(chatPaths.GetChatsDirectory(id), "*.json*", cancellationToken);
+        return files.Any(path =>
+        {
+            var name = Path.GetFileName(path);
+            if (name.EndsWith(".tmp", StringComparison.Ordinal)) name = Path.GetFileNameWithoutExtension(name);
+            return name.EndsWith(".json", StringComparison.Ordinal)
+                && Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "N", out _);
+        });
     }
 
     private async Task RecoverAsync(ProjectId id, CancellationToken cancellationToken)

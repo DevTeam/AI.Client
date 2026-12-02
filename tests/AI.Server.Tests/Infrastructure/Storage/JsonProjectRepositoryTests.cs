@@ -160,7 +160,7 @@ public class JsonProjectRepositoryTests
     {
         var location = new Mock<IUserStorageLocation>();
         location.SetupGet(i => i.RootDirectory).Returns("storage");
-        return new JsonProjectRepository(_fileSystem, new ProjectStoragePaths(location.Object), _serializer);
+        return new JsonProjectRepository(_fileSystem, new ProjectStoragePaths(location.Object), new ChatStoragePaths(location.Object), _serializer);
     }
 
     private Project CreateProject() => new(_projectId, "Project", "Description", _createdAt);

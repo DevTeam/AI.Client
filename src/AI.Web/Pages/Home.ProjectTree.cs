@@ -40,7 +40,8 @@ public partial class Home
         ? _projects.Where(project => project.Id != main.Id)
         : GetUnpinnedProjects();
 
-    private bool CanDeleteProject(ProjectSummary project) => !project.IsIdeWorkspace && project.Id != _mainProjectId;
+    private bool CanDeleteProject(ProjectSummary project) =>
+        project.Id != _mainProjectId && (!project.IsIdeWorkspace || _chats.Count == 0);
 
     /// <summary>
     /// Pins a project to the top of the sidebar or unpins it. The Host keeps the pins beside the

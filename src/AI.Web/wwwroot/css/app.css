@@ -1044,11 +1044,14 @@ body {
 .project-menu {
     position: fixed;
     z-index: var(--z-menu);
-    top: 8.6rem;
-    left: min(calc(var(--sidebar-width) - 1rem), calc(100vw - 18rem));
     display: grid;
-    width: 15rem;
+    box-sizing: border-box;
+    width: min(16rem, calc(100vw - 1rem));
+    overflow-y: auto;
+    visibility: hidden;
 }
+
+.project-menu[data-placed] { visibility: visible; }
 
 .project-menu > button {
     display: flex;
@@ -6214,6 +6217,11 @@ textarea {
     transform: none;
     visibility: visible;
     transition: transform var(--duration-slow) ease;
+}
+
+/* The project menu and its backdrop follow the sidebar in DOM order on the drawer layer. */
+.workspace-shell[data-panel-mode="compact"].phone-left-open > :is(.project-menu-backdrop, .project-menu) {
+    z-index: var(--z-drawer);
 }
 
 .workspace-shell[data-panel-mode="compact"] .workspace-phone-scrim {

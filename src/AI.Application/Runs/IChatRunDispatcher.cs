@@ -11,6 +11,7 @@ public interface IChatRunDispatcher
     Task<bool> DecideToolAsync(Guid projectId, Guid chatId, Guid branchId, ToolApprovalDecision decision, CancellationToken token);
     Task<bool> AnswerPromptAsync(Guid projectId, Guid chatId, Guid branchId, UserPromptResponse response, CancellationToken token);
     Task ShutdownAsync(CancellationToken cancellationToken);
+    Task<AI.Contracts.Skills.SkillRunRecord?> SuggestBranchTitleAsync(Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken);
     Task<ChatRunSnapshot> SubmitAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request, CancellationToken cancellationToken);
     /// <summary>Enqueues a run from a trusted host component without a person to answer prompts.</summary>
     Task<ChatRunSnapshot> SubmitUnattendedAsync(Guid projectId, Guid chatId, SubmitChatMessageRequest request,

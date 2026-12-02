@@ -39,7 +39,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             branch.Member is { } member ? new MemberDocument(member.Name, member.Role, member.Color) : null,
             branch.Settings is { } settings ? new BranchSettingsDocument(settings.ConnectionId?.Value,
                 settings.ApprovalMode, settings.ToolPolicies?.Select(ToDocument).ToArray(),
-                settings.ReasoningEffort) : null)).ToArray(),
+                settings.ReasoningEffort) : null, branch.AutoTitlePending)).ToArray(),
         chat.ToolPolicies.Select(policy => new ToolPolicyDocument(policy.Tool.ServerId.Value, policy.Tool.Name,
             policy.Tool.SchemaHash, policy.Decision, policy.MaxCallsPerRun, policy.Timeout)).ToArray(),
         chat.IsPinned,
@@ -95,7 +95,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
                 settings.ConnectionId is { } connection ? new ConnectionId(connection) : null,
                 settings.ApprovalMode, settings.ToolPolicies is { } branchPolicies
                     ? MigrateLegacyCSharp(branchPolicies).Select(ToDomain).ToArray() : null,
-                settings.ReasoningEffort) : null)));
+                settings.ReasoningEffort) : null, branch.AutoTitlePending)));
         foreach (var policy in MigrateLegacyCSharp(document.ToolPolicies ?? []))
             chat.SetToolPolicy(new ToolPolicy(new ToolIdentity(new McpServerId(policy.ServerId), policy.Name,
                 policy.SchemaHash), policy.Decision, policy.MaxCallsPerRun, policy.Timeout), document.UpdatedAt);
@@ -246,7 +246,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         Guid? RootMessageId, long Revision,
         // Only a teammate's branch has one; absent everywhere else and in documents written before teams.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemberDocument? Member = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BranchSettingsDocument? Settings = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BranchSettingsDocument? Settings = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AutoTitlePending = false);
 
     private sealed record MemberDocument(string Name, string Role, string Color);
 

@@ -11,6 +11,7 @@ using Contracts.Chats;
 using Contracts.Runs;
 using Contracts.Projects;
 using Contracts.Settings;
+using Contracts.Skills;
 using Contracts.Workspace;
 using Workspace;
 using AI.Application.Resources;
@@ -52,7 +53,7 @@ public sealed class ChatRunDispatcher(
     private static readonly TimeSpan PolicyRecheck = TimeSpan.FromSeconds(2);
 
     private readonly ConcurrentDictionary<RunKey, Runtime> _runtimes = new();
-    private readonly Dictionary<Guid, Task> _titleTasks = [];
+    private readonly Dictionary<(UserId User, Guid ProjectId, Guid ChatId, Guid? BranchId), Task<SkillRunRecord>> _titleTasks = [];
     private readonly Lock _titleTasksGate = new();
     private readonly ConcurrentDictionary<Guid, Subscriber> _subscribers = new();
     private readonly CancellationTokenSource _shutdown = new();
@@ -755,7 +756,7 @@ public sealed class ChatRunDispatcher(
                     await SaveAsync(runtime, chat, token);
                 }
                 // Started outside the turn's usage scope below: the title is the chat's request.
-                if (nameChat) StartTitleSkill(runtime.User, runtime.State.ProjectId, runtime.State.ChatId);
+                if (nameChat) _ = StartTitleSkill(runtime.User, runtime.State.ProjectId, runtime.State.ChatId);
 
                 // Every request below is this turn's, including those of its subtasks, its routing
                 // and its compaction; the scope ends with the agent so the title and reply
@@ -771,6 +772,7 @@ public sealed class ChatRunDispatcher(
                         OverlayPromptsAllowed: queued.Interactive),
                     new RunSink(this, runtime), token);
                 var suggestTitle = false;
+                var suggestBranchTitle = false;
                 Guid? answeredHead = null;
                 using (await synchronization.EnterAsync(runtime.State.ChatId, token))
                 {
@@ -809,16 +811,20 @@ public sealed class ChatRunDispatcher(
                     // Still unnamed after the answer means naming from the first message failed or
                     // is still running; one more try then also sees the answer.
                     suggestTitle = IsFirstTurnOfUnnamedChat(runtime, chat);
+                    suggestBranchTitle = chat.Branches?.Any(branch => branch.Id == runtime.State.BranchId
+                        && branch.Id != chat.Id && branch.AutoTitlePending && branch.RootMessageId == queued.Id) == true;
                     // A reply is drafted only for the answer the user is left with: with more
                     // messages queued behind it, the next one is already the reply, and an aside
                     // written under it is not an answer to reply to.
                     if (runtime.State.Queue.Count == 0 && asides.Count == 0 && kindPolicies().Resolve(new ChatKind(chat.Kind)).Behavior.SuggestReplies)
                         answeredHead = chat.Branches?.SingleOrDefault(branch => branch.Id == runtime.State.BranchId)?.HeadMessageId;
                 }
-                if (suggestTitle || answeredHead is not null)
+                if (suggestTitle || suggestBranchTitle || answeredHead is not null)
                 {
                     var automation = (await settings.LoadAsync(token)).ChatAutomation ?? new ChatAutomationSettings();
-                    if (suggestTitle && automation.AutoTitle) StartTitleSkill(runtime.User, runtime.State.ProjectId, runtime.State.ChatId);
+                    if (automation.AutoTitle && (suggestTitle || suggestBranchTitle))
+                        _ = StartTitleSkill(runtime.User, runtime.State.ProjectId, runtime.State.ChatId,
+                            suggestBranchTitle ? runtime.State.BranchId : null);
                     if (answeredHead is { } head && automation.SuggestReplies)
                         replySuggestions.Start(runtime.State.ProjectId, runtime.State.ChatId, runtime.State.BranchId, head);
                 }
@@ -927,19 +933,29 @@ public sealed class ChatRunDispatcher(
         runtime.State.BranchId == chat.Id && chat.AutoTitlePending
         && chat.Messages.Count(message => message.Role == "User" && message.Delivery == MessageDelivery.Turn) == 1;
 
-    private void StartTitleSkill(UserId user, Guid projectId, Guid chatId)
+    public async Task<SkillRunRecord?> SuggestBranchTitleAsync(
+        Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var task = StartTitleSkill(users.Current, projectId, chatId, branchId);
+        return task is null ? null : await task.WaitAsync(cancellationToken);
+    }
+
+    private Task<SkillRunRecord>? StartTitleSkill(UserId user, Guid projectId, Guid chatId, Guid? branchId = null)
+    {
+        var key = (user, projectId, chatId, branchId);
         lock (_titleTasksGate)
         {
-            if (_updating || _shutdown.IsCancellationRequested || _titleTasks.ContainsKey(chatId)) return;
-            var invocation = new SkillInvocation("chat-rename", projectId,
-                System.Text.Json.JsonSerializer.SerializeToElement(new { chat_id = chatId, mode = "automatic" }), chatId);
+            if (_updating || _shutdown.IsCancellationRequested) return null;
+            if (_titleTasks.TryGetValue(key, out var pending)) return pending;
+            var invocation = SkillInvocation.AutomaticTitle(projectId, chatId, branchId);
             var task = userScope.Run(user, () => skillRunner.RunAsync(invocation, _shutdown.Token));
-            _titleTasks[chatId] = task;
+            _titleTasks[key] = task;
             _ = task.ContinueWith(_ =>
             {
-                lock (_titleTasksGate) _titleTasks.Remove(chatId);
+                lock (_titleTasksGate) _titleTasks.Remove(key);
             }, TaskScheduler.Default);
+            return task;
         }
     }
 

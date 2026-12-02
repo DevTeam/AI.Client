@@ -28,6 +28,7 @@ public interface IChatService
     Task<ChatDetails?> UpdateReasoningEffortAsync(Guid projectId, Guid chatId, UpdateChatReasoningEffortRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> RenameAsync(Guid projectId, Guid chatId, RenameChatRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> ApplyAutomaticTitleAsync(Guid projectId, Guid chatId, string title, CancellationToken cancellationToken);
+    Task<bool> ApplyAutomaticBranchTitleAsync(Guid projectId, Guid chatId, Guid branchId, string title, CancellationToken cancellationToken);
     Task<ChatSummary?> PinAsync(Guid projectId, Guid chatId, PinChatRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> RenameBranchAsync(Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> UpdateBranchSettingsAsync(Guid projectId, Guid chatId, Guid branchId,

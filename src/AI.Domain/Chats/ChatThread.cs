@@ -169,7 +169,20 @@ public sealed class ChatThread
             }
         }
         _branches.Clear();
-        foreach (var branch in restored.Values) _branches.Add(branch.Id, branch);
+        foreach (var branch in restored.Values)
+        {
+            var restoredBranch = branch;
+            if (branch.Id != Id.Value && string.IsNullOrWhiteSpace(branch.Title))
+            {
+                var root = branch.RootMessageId is { } rootId ? _messages[rootId] : null;
+                restoredBranch = branch with
+                {
+                    Title = branch.Member?.Label ?? ProvisionalBranchTitle(root),
+                    AutoTitlePending = branch.Member is null
+                };
+            }
+            _branches.Add(branch.Id, restoredBranch);
+        }
     }
 
     public void SetBranchSettings(Guid branchId, ChatBranchSettings? settings, DateTimeOffset updatedAt)
@@ -333,9 +346,10 @@ public sealed class ChatThread
                 throw new DomainException("Parent branch does not exist in this chat.");
             }
             var id = branchId ?? message.Id.Value;
-            branch = new ChatBranch(id, message.ParentId,
-                member?.Label ?? (branchTitle is { Length: > 0 } title ? title.Trim() : message.Content[..Math.Min(48, message.Content.Length)]),
-                parentBranch?.Id ?? Id.Value, message.Id, Member: member, Settings: branchSettings);
+            var explicitTitle = string.IsNullOrWhiteSpace(branchTitle) ? null : branchTitle.Trim();
+            branch = new ChatBranch(id, message.ParentId, member?.Label ?? explicitTitle ?? ProvisionalBranchTitle(message),
+                parentBranch?.Id ?? Id.Value, message.Id, Member: member, Settings: branchSettings,
+                AutoTitlePending: member is null && explicitTitle is null);
         }
         else if (branch.HeadMessageId != message.ParentId)
         {
@@ -350,6 +364,23 @@ public sealed class ChatThread
         _branches[branch.Id] = branch with { HeadMessageId = message.Id, Revision = checked(branch.Revision + 1) };
         UpdatedAt = updatedAt;
         if (IsActivity(message)) LastActivityAt = updatedAt;
+    }
+
+    private static string ProvisionalBranchTitle(ChatMessage? message)
+    {
+        var title = message?.Content;
+        if (string.IsNullOrWhiteSpace(title) && message?.Resources is { Count: > 0 } resources)
+        {
+            var resource = resources[0];
+            title = resource.ReviewKind == AI.Domain.Resources.ChatReviewKind.Message ? "Message comments" : resource.Name;
+            if (string.IsNullOrWhiteSpace(title))
+                title = resource.Path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        }
+        if (string.IsNullOrWhiteSpace(title)) return "Untitled branch";
+        title = title.Trim();
+        if (title.Length <= 48) return title;
+        var cut = System.Globalization.StringInfo.ParseCombiningCharacters(title).Last(index => index <= 48);
+        return cut == 0 ? "Untitled branch" : title[..cut].TrimEnd();
     }
 
     /// <summary>
@@ -479,8 +510,17 @@ public sealed class ChatThread
         if (!_branches.ContainsKey(rootId.Value)) throw new DomainException("Branch does not exist in this chat.");
         if (string.IsNullOrWhiteSpace(title)) throw new DomainException("Branch title cannot be empty.");
         EnsureTimestampDoesNotMoveBackwards(updatedAt);
-        if (_branches.TryGetValue(rootId.Value, out var branch)) _branches[rootId.Value] = branch with { Title = title.Trim() };
+        if (_branches.TryGetValue(rootId.Value, out var branch))
+            _branches[rootId.Value] = branch with { Title = title.Trim(), AutoTitlePending = false };
         UpdatedAt = updatedAt;
+    }
+
+    public bool ApplyAutomaticBranchTitle(Guid branchId, string title, DateTimeOffset updatedAt)
+    {
+        if (branchId == Id.Value || !_branches.TryGetValue(branchId, out var branch) || !branch.AutoTitlePending)
+            return false;
+        RenameBranch(new ChatMessageId(branchId), title, updatedAt);
+        return true;
     }
 
     public (Guid ParentBranchId, ChatMessageId? ParentHeadMessageId) DeleteBranch(Guid branchId, DateTimeOffset updatedAt)

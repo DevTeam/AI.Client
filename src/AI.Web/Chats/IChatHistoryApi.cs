@@ -22,6 +22,7 @@ public interface IChatHistoryApi
     Task<ChatDetails?> RenameAsync(Guid projectId, Guid chatId, RenameChatRequest request, CancellationToken cancellationToken);
     Task<ChatSummary?> PinAsync(Guid projectId, Guid chatId, PinChatRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> RenameBranchAsync(Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, CancellationToken cancellationToken);
+    Task<AI.Contracts.Skills.SkillRunRecord?> SuggestBranchTitleAsync(Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken);
     Task<ChatDetails?> UpdateBranchSettingsAsync(Guid projectId, Guid chatId, Guid branchId,
         UpdateBranchSettingsRequest request, CancellationToken cancellationToken);
     Task<ChatBranchDeleteResult> DeleteBranchAsync(Guid projectId, Guid chatId, Guid branchId, long revision, CancellationToken cancellationToken);

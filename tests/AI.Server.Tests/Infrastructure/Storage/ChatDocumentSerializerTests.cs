@@ -221,7 +221,31 @@ public class ChatDocumentSerializerTests
 
         var restored = _serializer.Deserialize(_serializer.Serialize(chat, 2));
 
-        restored.Chat.Branches.Single(branch => branch.Id == message.Id.Value).Title.ShouldBe("Alternative");
+        var branch = restored.Chat.Branches.Single(branch => branch.Id == message.Id.Value);
+        branch.Title.ShouldBe("Alternative");
+        branch.AutoTitlePending.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShouldRestoreLegacyBlankBranchWithAProvisionalTitle()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var chat = new ChatThread(new ChatId(Guid.NewGuid()), new ProjectId(Guid.NewGuid()), "Chat", now);
+        var message = new ChatMessage(new ChatMessageId(Guid.NewGuid()), null, ChatMessageRole.User, "", now,
+            resources: [new ChatResource(Guid.NewGuid(), ChatResourceKind.Review, "", ReviewKind: ChatReviewKind.Message)]);
+        chat.AddMessage(message, now, message.Id.Value);
+
+        var document = JsonNode.Parse(_serializer.Serialize(chat, 1))!;
+        var legacy = document["Branches"]!.AsArray().Single(item => item!["Id"]!.GetValue<Guid>() == message.Id.Value)!.AsObject();
+        legacy["Title"] = "";
+        legacy.Remove("AutoTitlePending");
+
+        var restored = _serializer.Deserialize(document.ToJsonString()).Chat;
+        var branch = restored.Branches.Single(item => item.Id == message.Id.Value);
+        branch.Title.ShouldBe("Message comments");
+        branch.AutoTitlePending.ShouldBeTrue();
+        _serializer.Deserialize(_serializer.Serialize(restored, 2)).Chat.Branches
+            .Single(item => item.Id == message.Id.Value).AutoTitlePending.ShouldBeTrue();
     }
 
     [Fact]

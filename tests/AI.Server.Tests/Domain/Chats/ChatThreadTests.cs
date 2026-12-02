@@ -2,6 +2,7 @@ namespace AI.Domain.Tests.Chats;
 
 using AI.Domain.Chats;
 using AI.Domain.Projects;
+using AI.Domain.Resources;
 using Shouldly;
 using Xunit;
 
@@ -76,6 +77,36 @@ public class ChatThreadTests
         chat.RenameBranch(message.Id, "  Alternative  ", _now);
 
         chat.Branches.Single(branch => branch.Id == message.Id.Value).Title.ShouldBe("Alternative");
+    }
+
+    [Theory]
+    [InlineData("", null, "Message comments", true)]
+    [InlineData("Prompt", "  ", "Prompt", true)]
+    [InlineData("", " Explicit ", "Explicit", false)]
+    public void ShouldGiveNewBranchesAUsableTitle(string content, string? explicitTitle, string title, bool pending)
+    {
+        var chat = CreateChat();
+        var message = new ChatMessage(new ChatMessageId(Guid.NewGuid()), null, ChatMessageRole.User, content, _now,
+            resources: [new ChatResource(Guid.NewGuid(), ChatResourceKind.Review, "", ReviewKind: ChatReviewKind.Message)]);
+        chat.AddMessage(message, _now, message.Id.Value, branchTitle: explicitTitle);
+
+        var branch = chat.Branches.Single(item => item.Id == message.Id.Value);
+        branch.Title.ShouldBe(title);
+        branch.AutoTitlePending.ShouldBe(pending);
+        chat.RenameBranch(message.Id, "My title", _now);
+        chat.ApplyAutomaticBranchTitle(branch.Id, "Model title", _now).ShouldBeFalse();
+        chat.Branches.Single(item => item.Id == branch.Id).Title.ShouldBe("My title");
+    }
+
+    [Fact]
+    public void ShouldKeepAnEmojiIntactWhenTruncatingAProvisionalTitle()
+    {
+        var chat = CreateChat();
+        var prefix = new string('a', 47);
+        var message = new ChatMessage(new ChatMessageId(Guid.NewGuid()), null, ChatMessageRole.User, prefix + "😀", _now);
+        chat.AddMessage(message, _now, message.Id.Value);
+
+        chat.Branches.Single(item => item.Id == message.Id.Value).Title.ShouldBe(prefix);
     }
 
     private readonly DateTimeOffset _now = new(2026, 8, 12, 12, 0, 0, TimeSpan.Zero);

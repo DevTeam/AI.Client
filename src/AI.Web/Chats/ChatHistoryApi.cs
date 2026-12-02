@@ -218,6 +218,15 @@ public sealed class ChatHistoryApi(HttpClient httpClient) : IChatHistoryApi
             ?? new ChatBranchDeleteResult(false, 0, null, null);
     }
 
+    public async Task<AI.Contracts.Skills.SkillRunRecord?> SuggestBranchTitleAsync(
+        Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsync($"api/projects/{projectId}/chats/{chatId}/branches/{branchId}/suggest-title",
+            null, cancellationToken);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<AI.Contracts.Skills.SkillRunRecord>(cancellationToken) : null;
+    }
+
     public async Task<ChatDetails?> SetToolPolicyAsync(Guid projectId, Guid chatId,
         AI.Contracts.Projects.ToolPolicySettings policy, CancellationToken cancellationToken)
     {

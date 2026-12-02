@@ -290,6 +290,11 @@ public sealed class ChatEndpoints : IEndpointModule
                 await service.UpdateBranchSettingsAsync(projectId, chatId, branchId, request, token) is { } chat
                     ? Results.Ok(chat) : Results.NotFound());
 
+        routes.MapPost("/api/projects/{projectId:guid}/chats/{chatId:guid}/branches/{branchId:guid}/suggest-title",
+            async (Guid projectId, Guid chatId, Guid branchId, IChatRunDispatcher runs, CancellationToken token) =>
+                await runs.SuggestBranchTitleAsync(projectId, chatId, branchId, token) is { } result
+                    ? Results.Ok(result) : Results.Conflict());
+
         routes.MapDelete(
             "/api/projects/{projectId:guid}/chats/{chatId:guid}/branches/{branchId:guid}",
             async (Guid projectId, Guid chatId, Guid branchId, long revision, IChatService _, IChatRunDispatcher runs, CancellationToken cancellationToken) =>

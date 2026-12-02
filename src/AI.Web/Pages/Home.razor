@@ -1693,6 +1693,10 @@ else if (_guideInvitation is { } guideInvitation)
                 {
                     <div class="chat-menu" role="menu" @onclick:stopPropagation="true">
                         <button type="button" role="menuitem" @onclick="() => BeginBranchRename(branch)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+                        @if (branch.Run is null && _selectedChat?.Branches?.Any(item => item.Id == branch.RootId && item.AutoTitlePending) == true)
+                        {
+                            <button type="button" role="menuitem" disabled="@_branchTitleRequests.Contains(branch.RootId)" @onclick="() => SuggestBranchTitleAsync(chat, branch.RootId)"><AppIcon Name="edit" /><span>Suggest title</span></button>
+                        }
                         @if (ReviewsForBranch(branch).Count > 0)
                         {
                             <button id="branch-reviews-trigger-@branch.RootId" class="review-submenu-trigger" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="@(_reviewSubmenuBranchId == branch.RootId)" @onclick="() => ToggleReviewSubmenu(branch.RootId, true)"><AppIcon Name="diff" /><span>Reviews</span><AppIcon Name="chevron-right" /></button>
@@ -1817,6 +1821,7 @@ else if (_guideInvitation is { } guideInvitation)
     private string? _permissionsChatTitle;
     private Guid? _chatMenuId;
     private Guid? _branchMenuId;
+    private readonly HashSet<Guid> _branchTitleRequests = [];
     private Guid? _reviewSubmenuChatId;
     private Guid? _reviewSubmenuBranchId;
     private Guid? _branchSettingsId;
@@ -5720,6 +5725,28 @@ else if (_guideInvitation is { } guideInvitation)
             else _selectedChat = renamed;
         }
         finally { _isCompletingInlineEdit = false; CancelInlineEdit(); }
+    }
+
+    private async Task SuggestBranchTitleAsync(ChatSummary chat, Guid branchId)
+    {
+        _branchMenuId = null;
+        if (!_branchTitleRequests.Add(branchId)) return;
+        try
+        {
+            var result = await ChatHistoryApi.SuggestBranchTitleAsync(chat.ProjectId, chat.Id, branchId, CancellationToken.None);
+            if (result?.Status == "Completed")
+            {
+                if (_selectedProject?.Id == chat.ProjectId) await LoadChatsAsync(chat.ProjectId);
+                Notifications.ShowSuccess($"Branch named “{result.Title}”.");
+            }
+            else if (result?.Status == "Skipped") Notifications.ShowInfo(result.Message);
+            else Notifications.ShowError("Could not suggest a branch title.");
+        }
+        catch (HttpRequestException)
+        {
+            Notifications.ShowError("Could not suggest a branch title.");
+        }
+        finally { _branchTitleRequests.Remove(branchId); }
     }
 
     private Guid? _confirmingSubBranchDeleteId;

@@ -49,7 +49,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
         // Whatever the skill asks a model is attributed to it. Inside a run the scope adds only the
         // purpose, and the turn it serves is inherited; outside one it also names the chat.
         using var usageScope = usageMeter?.Begin(new TokenUsageScope(Purpose(invocation.SkillId), invocation.ProjectId,
-            invocation.CurrentChatId));
+            invocation.CurrentChatId, invocation.BranchTitleId));
         try
         {
             var skill = await catalog.GetByIdAsync(invocation.SkillId, invocation.ProjectId, cancellationToken);

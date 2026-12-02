@@ -512,6 +512,15 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
         return await repository.DeleteAsync(new ProjectId(projectId), new ChatId(chatId), revision, cancellationToken);
     }
 
+    public async Task<bool> ApplyAutomaticBranchTitleAsync(
+        Guid projectId, Guid chatId, Guid branchId, string title, CancellationToken cancellationToken)
+    {
+        using var lease = await synchronization.EnterAsync(chatId, cancellationToken);
+        var stored = await repository.GetAsync(new ProjectId(projectId), new ChatId(chatId), cancellationToken);
+        if (stored is null || !stored.Chat.ApplyAutomaticBranchTitle(branchId, title, clock.UtcNow)) return false;
+        return (await repository.SaveAsync(stored.Chat, stored.Revision, cancellationToken)).IsSaved;
+    }
+
     public async Task<ChatDetails?> RenameBranchAsync(Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, CancellationToken cancellationToken)
     {
         using var lease = await synchronization.EnterAsync(chatId, cancellationToken);
@@ -603,7 +612,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             messages,
             chat.Branches.Select(branch => new ChatBranchView(branch.Id, branch.HeadMessageId?.Value, branch.Title,
                 branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision, ToContract(branch.Member),
-                ToContract(branch.Settings))).ToArray(),
+                ToContract(branch.Settings), branch.AutoTitlePending)).ToArray(),
             chat.ToolPolicies.Select(policy => new ToolPolicySettings(policy.Tool.ServerId.Value, policy.Tool.Name,
                 policy.Tool.SchemaHash, policy.Decision.ToString(), policy.MaxCallsPerRun,
                 policy.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
@@ -654,7 +663,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             projected,
             chat.Branches.Select(branch => new ChatBranchView(branch.Id, branch.HeadMessageId?.Value, branch.Title,
                 branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision, ToContract(branch.Member),
-                ToContract(branch.Settings))).ToArray(),
+                ToContract(branch.Settings), branch.AutoTitlePending)).ToArray(),
             chat.ToolPolicies.Select(policy => new ToolPolicySettings(policy.Tool.ServerId.Value, policy.Tool.Name,
                 policy.Tool.SchemaHash, policy.Decision.ToString(), policy.MaxCallsPerRun,
                 policy.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),

@@ -1246,6 +1246,7 @@ public sealed partial class ChatExecutionTests
     public async Task ANewChatShouldBeNamedFromItsFirstMessageBeforeTheAnswerEnds()
     {
         await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: true, SuggestReplies: false));
         var chat = await fixture.Chats.CreateAsync(fixture.ProjectId,
             new CreateChatRequest("Explain dependency inj", AutoTitlePending: true), CancellationToken.None);
         await fixture.Dispatcher.SubmitAsync(fixture.ProjectId, chat.Id,
@@ -1286,6 +1287,61 @@ public sealed partial class ChatExecutionTests
             new RenameChatBranchRequest("Greeting", 0), CancellationToken.None);
 
         renamed.ShouldNotBeNull().Branches!.Single(branch => branch.Id == fixture.ChatId).Title.ShouldBe("Greeting");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ABranchTitleShouldUseItsOwnFirstTurnAndRespectManualRename(bool automatic, bool renameWhileWaiting)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: automatic, SuggestReplies: false));
+        var forkPoint = Guid.NewGuid();
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), forkPoint, "Check JIRA tasks"));
+        (await fixture.NextCallAsync()).Answer.SetResult("Original path");
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
+
+        var branchId = Guid.NewGuid();
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), branchId, "Check the closed issues",
+            ChatSubmitMode.Fork, ParentMessageId: forkPoint));
+        var answer = await fixture.NextCallAsync();
+        var before = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        before.ShouldNotBeNull().Branches!.Single(branch => branch.Id == branchId).Title.ShouldBe("Check the closed issues");
+        fixture.Completion.Calls.Reader.TryRead(out _).ShouldBeFalse();
+        answer.Answer.SetResult("These three issues are closed");
+        await fixture.WaitAsync(run => run.BranchId == branchId && run.Status == ChatRunStatus.Completed);
+
+        Task<AI.Contracts.Skills.SkillRunRecord?>? requested = null;
+        if (!automatic)
+        {
+            fixture.Completion.Calls.Reader.TryRead(out _).ShouldBeFalse();
+            requested = fixture.Dispatcher.SuggestBranchTitleAsync(fixture.ProjectId, fixture.ChatId, branchId, CancellationToken.None);
+        }
+        var title = await fixture.NextCallAsync();
+        title.Request.Message.ShouldBe("Name this branch");
+        title.Request.Tools.ShouldBeNull();
+        var prompt = title.Request.ContextMessages![^1].Content;
+        prompt.ShouldContain("Check JIRA tasks");
+        prompt.ShouldContain("Check the closed issues");
+        prompt.ShouldContain("These three issues are closed");
+        prompt.ShouldNotContain("Original path");
+        if (renameWhileWaiting)
+            await fixture.Chats.RenameBranchAsync(fixture.ProjectId, fixture.ChatId, branchId,
+                new RenameChatBranchRequest("My JIRA branch", before.Revision), CancellationToken.None);
+        title.Answer.SetResult("Closed JIRA issues");
+
+        if (requested is not null)
+            (await requested).ShouldNotBeNull().Status.ShouldBe(renameWhileWaiting ? "Skipped" : "Completed");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        ChatBranchView named;
+        do
+        {
+            var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, timeout.Token);
+            named = chat.ShouldNotBeNull().Branches!.Single(branch => branch.Id == branchId);
+            if (named.AutoTitlePending) await Task.Delay(10, timeout.Token);
+        } while (named.AutoTitlePending);
+        named.Title.ShouldBe(renameWhileWaiting ? "My JIRA branch" : "Closed JIRA issues");
     }
 
     [Fact]
@@ -3079,10 +3135,10 @@ public sealed partial class ChatExecutionTests
         public static async Task<Fixture> CreateAsync(IWorkspaceChangeTracker? workspace = null)
         {
             var fixture = new Fixture(workspace);
-            // A drafted reply is one more call to the scripted model after every answer, which these
-            // tests read call by call; the drafts have tests of their own.
+            // Naming and reply suggestions have their own tests. Keep their background requests
+            // out of tests that read the scripted model's turn requests in order.
             await fixture.Settings.SaveAsync(new GlobalSettings([new ConnectionSettings(Guid.NewGuid(), "Test", "https://example.test/v1", "model", true, true, false)], [], [],
-                new ChatAutomationSettings(SuggestReplies: false)), CancellationToken.None);
+                new ChatAutomationSettings(AutoTitle: false, SuggestReplies: false)), CancellationToken.None);
             fixture.ProjectId = (await fixture.Projects.CreateAsync(new CreateProjectRequest("Test", ""), CancellationToken.None)).Id;
             fixture.ChatId = (await fixture.Chats.CreateAsync(fixture.ProjectId, new CreateChatRequest("Chat"), CancellationToken.None)).Id;
             await fixture.Dispatcher.WarmUpAsync(CancellationToken.None);

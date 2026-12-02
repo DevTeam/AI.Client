@@ -3,7 +3,7 @@ namespace AI.Infrastructure.Workspace;
 using System.Collections.Concurrent;
 using AI.Application.Projects;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Projects;
 using AI.Contracts.Resources;
 

@@ -2,7 +2,7 @@ namespace AI.Desktop;
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Avalonia.Platform;
 using Microsoft.Win32;
 

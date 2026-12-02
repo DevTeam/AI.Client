@@ -1,6 +1,6 @@
 namespace AI.Application.Projects;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Read-only navigation of the host's own file system, so a path can be picked instead of typed —

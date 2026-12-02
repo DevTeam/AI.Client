@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// Everything the application does to files and directories, as an interface, so that the platform

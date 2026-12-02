@@ -1,6 +1,6 @@
 namespace AI.Web.FileSystem;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 public sealed class DirectoryPickerState(IFileSystemApi api) : IDirectoryPickerState
 {

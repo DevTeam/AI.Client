@@ -1,6 +1,6 @@
 namespace AI.Web.FileSystem;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Everything the picker knows: where it is, what it can show, and what pressing "Select" would

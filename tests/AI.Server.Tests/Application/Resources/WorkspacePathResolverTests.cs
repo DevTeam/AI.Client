@@ -2,7 +2,7 @@ namespace AI.Application.Tests.Resources;
 
 using AI.Application.Projects;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Projects;
 using AI.Contracts.Resources;
 using AI.Infrastructure.Storage;

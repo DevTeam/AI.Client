@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Storage;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Holds <c>&lt;data&gt;/.lock</c> open without sharing (a sharing lock on Windows, <c>flock</c> on

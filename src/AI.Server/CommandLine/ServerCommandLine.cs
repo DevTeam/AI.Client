@@ -1,6 +1,6 @@
 namespace AI.Server.CommandLine;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using System.CommandLine;
 using Hosting;
 

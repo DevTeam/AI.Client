@@ -1,6 +1,6 @@
 namespace AI.Mcp.BuiltIn.Files;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Tells a link from an ordinary entry through the file system contract alone, so the directory

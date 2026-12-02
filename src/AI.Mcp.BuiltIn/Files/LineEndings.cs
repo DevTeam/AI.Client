@@ -1,6 +1,6 @@
 namespace AI.Mcp.BuiltIn.Files;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Reads hand the model LF text and say when the file uses CRLF; writes put CRLF back. In a JSON

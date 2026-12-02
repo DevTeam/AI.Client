@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// The contents of one level of the host's file system.

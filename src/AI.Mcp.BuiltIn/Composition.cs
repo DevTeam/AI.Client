@@ -3,7 +3,7 @@
 namespace AI.Mcp.BuiltIn;
 
 using System.Diagnostics;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search;
 using Archives;
 using Files;

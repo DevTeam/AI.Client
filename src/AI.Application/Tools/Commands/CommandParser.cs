@@ -2,7 +2,7 @@ namespace AI.Application.Tools.Commands;
 
 using System.Buffers;
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Finds the file a program name starts, the way <c>process_run</c> is given it.</summary>
 public interface IExecutableLocator

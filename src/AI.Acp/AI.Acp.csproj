@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\AI.Contracts\AI.Contracts.csproj" />
+    <ProjectReference Include="..\AI.FileSystem\AI.FileSystem.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Pure.DI" PrivateAssets="all" />

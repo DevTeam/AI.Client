@@ -1,6 +1,6 @@
 namespace AI.Web.Tests.FileSystem;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Web.FileSystem;
 using Moq;
 using Shouldly;

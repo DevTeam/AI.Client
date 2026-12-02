@@ -2,7 +2,7 @@
 namespace AI.Search.Configuration;
 
 using System.Diagnostics;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Ignoring;
 using Matchers;
 using Pure.DI;

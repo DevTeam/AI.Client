@@ -1,7 +1,7 @@
 namespace AI.Server.Tests.Hosting;
 
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Chats;
 using AI.Contracts.Runs;
 using AI.Contracts.Schedules;

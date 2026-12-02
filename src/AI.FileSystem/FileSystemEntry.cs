@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// One file or directory as the file system reports it.

@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Storage;
 
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Blobs as files under the current user's <c>assets</c> directory: a key's segments are the path below

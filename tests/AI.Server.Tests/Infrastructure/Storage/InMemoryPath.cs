@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tests.Storage;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// The path semantics one platform uses, as a value: a test picks the platform it is testing

@@ -1,6 +1,6 @@
 namespace AI.Web.FileSystem;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Reads the host's file system so a directory grant can be picked. Every method returns null when

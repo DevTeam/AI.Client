@@ -1,7 +1,7 @@
 namespace AI.Server.Tests.Hosting;
 
 using AI.Contracts;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Server.Hosting;
 using Shouldly;
 using Xunit;

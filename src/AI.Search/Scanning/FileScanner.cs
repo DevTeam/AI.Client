@@ -1,7 +1,7 @@
 namespace AI.Search.Scanning;
 
 using System.Buffers;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search.Matchers;
 using AI.Search.Walking;
 

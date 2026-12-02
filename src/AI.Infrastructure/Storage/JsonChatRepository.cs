@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Storage;
 
 using Application.Chats;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Contracts.Chats;
 using Domain.Chats;
 using AI.Domain.Projects;

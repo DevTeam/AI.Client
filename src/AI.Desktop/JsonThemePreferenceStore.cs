@@ -1,7 +1,7 @@
 namespace AI.Desktop;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 internal sealed class JsonThemePreferenceStore(DesktopStart start, IFileSystem files) : IThemePreferenceStore
 {

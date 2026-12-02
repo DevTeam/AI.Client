@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>One directory offered by the picker.</summary>
 public sealed record DirectoryEntry(string Name, string FullPath);

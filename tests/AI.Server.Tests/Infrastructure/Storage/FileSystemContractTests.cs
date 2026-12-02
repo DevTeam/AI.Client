@@ -1,12 +1,12 @@
 namespace AI.Infrastructure.Tests.Storage;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Shouldly;
 using Xunit;
 
 /// <summary>
 /// The contract, asserted against the in-memory implementation. Fast and part of the default suite:
-/// every consumer of <see cref="AI.Contracts.FileSystem.IFileSystem"/> is written against these
+/// every consumer of <see cref="AI.FileSystem.IFileSystem"/> is written against these
 /// expectations, so they are what the rest of the tests may assume about a fake.
 /// </summary>
 public sealed class FileSystemContractTests : IDisposable

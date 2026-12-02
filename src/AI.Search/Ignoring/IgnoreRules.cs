@@ -2,7 +2,7 @@ namespace AI.Search.Ignoring;
 
 using System.Text;
 using System.Text.RegularExpressions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Matchers;
 
 /// <summary>One parsed ignore file line: a glob, in which direction it decides, and where it applies.</summary>

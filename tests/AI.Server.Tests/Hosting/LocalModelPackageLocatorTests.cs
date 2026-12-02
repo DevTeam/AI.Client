@@ -1,6 +1,6 @@
 namespace AI.Server.Tests.Hosting;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Server.Hosting;
 using Moq;
 using Xunit;

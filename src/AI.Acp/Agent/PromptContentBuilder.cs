@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 using Host;
 using JsonRpc;

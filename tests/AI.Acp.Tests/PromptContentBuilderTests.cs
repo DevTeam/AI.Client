@@ -3,7 +3,7 @@ namespace AI.Acp.Tests;
 using System.Text.Json;
 using AI.Acp.Agent;
 using AI.Acp.JsonRpc;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 using Shouldly;
 using Xunit;

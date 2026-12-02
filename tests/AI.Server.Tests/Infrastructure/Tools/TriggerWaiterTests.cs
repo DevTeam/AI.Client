@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using System.Diagnostics;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Mcp.BuiltIn.Grants;
 using AI.Mcp.BuiltIn.Triggers;
 using Shouldly;

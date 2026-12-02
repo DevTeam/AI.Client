@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Credentials;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Storage;
 
 /// <summary>

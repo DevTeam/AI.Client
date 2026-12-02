@@ -1,4 +1,6 @@
-namespace AI.Contracts;
+namespace AI.Server.Hosting;
+
+using AI.Contracts;
 
 /// <summary>Reads the <see cref="PublishedHost"/> a running server left in its data directory.</summary>
 public interface IPublishedHostFile

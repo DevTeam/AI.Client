@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AI.Contracts\AI.Contracts.csproj" />
     <ProjectReference Include="..\AI.Domain\AI.Domain.csproj" />
+    <ProjectReference Include="..\AI.FileSystem\AI.FileSystem.csproj" />
     <ProjectReference Include="..\AI.Application\AI.Application.csproj" />
     <ProjectReference Include="..\AI.Infrastructure\AI.Infrastructure.csproj" />
     <ProjectReference Include="..\AI.Tools\AI.Tools.csproj" />

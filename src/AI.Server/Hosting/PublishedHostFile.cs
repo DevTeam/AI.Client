@@ -1,7 +1,8 @@
-namespace AI.Contracts;
+namespace AI.Server.Hosting;
 
 using System.Text.Json;
-using FileSystem;
+using AI.Contracts;
+using AI.FileSystem;
 
 /// <summary>
 /// Shared by the server that writes <see cref="HostProtocol.AddressFileName"/> and by the programs

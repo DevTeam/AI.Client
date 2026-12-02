@@ -1,7 +1,7 @@
 namespace AI.Application.Resources;
 
 using System.Text;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 public sealed class FilePreviewTextReader(IFileSystem files, IMediaTypes mediaTypes) : IFilePreviewTextReader

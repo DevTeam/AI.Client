@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Tests.Storage;
 
 using System.Text;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Storage;
 using Moq;
 using Shouldly;

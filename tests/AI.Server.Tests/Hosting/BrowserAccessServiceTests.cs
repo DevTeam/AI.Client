@@ -1,7 +1,7 @@
 namespace AI.Server.Tests.Hosting;
 
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Storage;
 using AI.Server.Hosting;
 using Shouldly;

@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// <see cref="IPath"/> on the platform this build runs on. The only path algebra in the product

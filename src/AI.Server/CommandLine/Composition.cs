@@ -4,6 +4,7 @@ namespace AI.Server.CommandLine;
 
 using System.CommandLine;
 using System.Diagnostics;
+using AI.Server.Hosting;
 using Pure.DI;
 
 /// <summary>
@@ -16,11 +17,10 @@ internal sealed class Composition
     [Conditional("DI")]
     private static void Setup() =>
         DI.Setup(kind: CompositionKind.Internal)
-            // The command line resolves ServerCommandLine, which reaches the file system; without
-            // this the command-line graph never reaches the setup that binds it.
             .DependsOn("AI.Contracts.Composition")
+            .DependsOn("AI.Server.NativeFileSystemComposition")
             .Hint(Hint.Comments, "Off")
             .Arg<string[]>("args")
             .PerResolve(() => new RootCommand())
-            .Transient<ServerCommandLine, CommandLineApplication>();
+            .Transient<ServerCommandLine, CommandLineApplication, PublishedHostFile>();
 }

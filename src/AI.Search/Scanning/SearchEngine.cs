@@ -3,7 +3,7 @@ namespace AI.Search.Scanning;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search.Matchers;
 using AI.Search.Walking;
 

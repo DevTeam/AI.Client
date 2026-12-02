@@ -3,7 +3,7 @@ namespace AI.Application.Resources;
 using AI.Application.Chats;
 using AI.Application.Projects;
 using AI.Application.Skills;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 /// <summary>

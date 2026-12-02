@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Workspace;
 
 using System.Collections.Concurrent;
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Application.Tools;
 using Application.Workspace;
 using Contracts.Tools;

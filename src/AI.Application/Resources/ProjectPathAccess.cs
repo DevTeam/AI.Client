@@ -1,7 +1,7 @@
 namespace AI.Application.Resources;
 
 using AI.Application.Tools;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Projects;
 using AI.Contracts.Resources;
 

@@ -1,7 +1,7 @@
 namespace AI.Host;
 
 using Acp.Host;
-using AI.Contracts;
+using AI.Server.Hosting;
 
 internal sealed class HostConnectorFactory(IPublishedHostFile publishedHost, IHostProcess hostProcess) : IHostConnectorFactory
 {

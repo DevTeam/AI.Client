@@ -1,6 +1,6 @@
 namespace AI.Application.Resources;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 public sealed class DirectoryFilePreviewFormat(IProjectPathAccess access, IFileSystem files) : IFilePreviewFormat

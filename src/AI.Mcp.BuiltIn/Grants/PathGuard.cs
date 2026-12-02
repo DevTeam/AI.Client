@@ -1,6 +1,6 @@
 namespace AI.Mcp.BuiltIn.Grants;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Enforces session directory grants on file system tool arguments: canonicalizes the path,

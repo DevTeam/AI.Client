@@ -3,7 +3,7 @@ namespace AI.Infrastructure.Tests.Workspace;
 using System.Text.Json;
 using AI.Application.Tools;
 using AI.Application.Workspace;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Tools;
 using AI.Contracts.Workspace;
 using AI.Infrastructure.Workspace;

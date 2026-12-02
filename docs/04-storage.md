@@ -75,7 +75,7 @@ at every step of a run costs a stamp instead of a file read; the text is parsed 
 ## File access
 
 Storage logic performs no operating-system call of its own. Every read, write, directory listing, move
-and delete goes through `AI.Contracts.FileSystem.IFileSystem`, which the platform adapter
+and delete goes through `AI.FileSystem.IFileSystem`, which the platform adapter
 `SystemFileSystem` implements and tests replace with an in-memory fake. Path rules that depend on the
 platform — separators, roots, comparison, containment, canonicalization — go through `IPath`, so the
 same code decides the same way on Windows and Unix and a test chooses the platform instead of

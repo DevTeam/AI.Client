@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Tests.Credentials;
 
 using System.Security.Cryptography;
 using System.Text;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Credentials;
 using AI.Infrastructure.Storage;
 using AI.Server.Hosting;

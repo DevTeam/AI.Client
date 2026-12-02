@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AI.Mcp.BuiltIn\AI.Mcp.BuiltIn.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\AI.Contracts\AI.Contracts.csproj" />
+    <ProjectReference Include="..\AI.FileSystem\AI.FileSystem.csproj" />
     <ProjectReference Include="..\AI.Server\AI.Server.csproj" />
     <ProjectReference Include="..\AI.Web\AI.Web.csproj" Aliases="AIWeb" />
     <Compile Include="..\AI.Contracts\Composition.cs" Link="Contracts\Composition.cs" />

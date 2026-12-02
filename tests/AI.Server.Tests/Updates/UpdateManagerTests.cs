@@ -2,7 +2,7 @@ namespace AI.Server.Tests.Updates;
 
 #pragma warning disable CA1859 // Exercise the service through its public interface.
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Updates;
 using AI.Updates;
 using Moq;

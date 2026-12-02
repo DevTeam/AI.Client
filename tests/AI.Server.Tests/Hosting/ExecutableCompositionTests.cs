@@ -3,7 +3,7 @@
 namespace AI.Infrastructure.Tests.Hosting;
 
 using System.Diagnostics;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Server.CommandLine;
 using Pure.DI;
 using Shouldly;

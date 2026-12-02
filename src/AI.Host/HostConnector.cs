@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using Acp.Host;
 using AI.Contracts;
+using AI.Server.Hosting;
 
 /// <summary>
 /// Finds the server that holds a data directory by the address it published, and starts a Host

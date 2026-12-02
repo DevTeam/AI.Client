@@ -9,7 +9,7 @@ using AI.Infrastructure.Credentials;
 using AI.Infrastructure.Storage;
 using AI.Infrastructure.Settings;
 using AI.Infrastructure.Tests.Storage;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Shouldly;
 using Xunit;
 

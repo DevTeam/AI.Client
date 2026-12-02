@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tests.Tools;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Tests.Storage;
 using AI.Mcp.BuiltIn.Grants;
 using Moq;

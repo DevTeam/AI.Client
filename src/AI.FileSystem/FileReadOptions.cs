@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// How a read opens the document. Answers the two things callers genuinely vary today: how much

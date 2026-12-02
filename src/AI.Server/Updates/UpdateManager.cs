@@ -1,6 +1,6 @@
 namespace AI.Updates;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Updates;
 using System.Security.Cryptography;
 using System.Text.Json;

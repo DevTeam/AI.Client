@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Logging;
 
 using AI.Application.Users;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Microsoft.Extensions.Logging;
 using Storage;
 using System.Text.Json;

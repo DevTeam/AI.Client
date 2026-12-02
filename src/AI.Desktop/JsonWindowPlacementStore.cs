@@ -1,7 +1,7 @@
 namespace AI.Desktop;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Keeps the placement in the data directory, next to the web view's profile.</summary>
 internal sealed class JsonWindowPlacementStore(DesktopStart start, IFileSystem files) : IWindowPlacementStore

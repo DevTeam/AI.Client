@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Mcp.BuiltIn.Sandbox;
 using AI.Sandbox;
 

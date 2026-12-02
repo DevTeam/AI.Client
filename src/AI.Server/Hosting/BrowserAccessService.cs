@@ -2,7 +2,7 @@ namespace AI.Server.Hosting;
 
 using System.Security.Cryptography;
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Infrastructure.Storage;
 
 /// <summary>Stores only hashes of grants issued to browsers of the public Web application.</summary>

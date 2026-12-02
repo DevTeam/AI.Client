@@ -1,7 +1,7 @@
 namespace AI.Desktop;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Keeps the page's remembered state in <c>ui-state.json</c> across the server's changing port.</summary>
 internal sealed class JsonUiStateStore(DesktopStart start, IFileSystem files) : IUiStateStore

@@ -3,7 +3,7 @@ namespace AI.Server.Hosting;
 using System.Net;
 using System.Text.Json;
 using AI.Contracts;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Infrastructure.Storage;
 
 public sealed class HostAddressFile(

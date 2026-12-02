@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tests.Instances;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Instances;
 using Shouldly;
 using Xunit;

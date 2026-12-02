@@ -12,6 +12,7 @@
     <Project Path="src/AI.Contracts/AI.Contracts.csproj" />
     <Project Path="src/AI.Desktop/AI.Desktop.csproj" />
     <Project Path="src/AI.Domain/AI.Domain.csproj" />
+    <Project Path="src/AI.FileSystem/AI.FileSystem.csproj" />
     <Project Path="src/AI.Host/AI.Host.csproj" />
     <Project Path="src/AI.Infrastructure/AI.Infrastructure.csproj" />
     <Project Path="src/AI.Mcp.BuiltIn/AI.Mcp.BuiltIn.csproj" />

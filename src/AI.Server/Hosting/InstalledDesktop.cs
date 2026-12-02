@@ -1,6 +1,6 @@
 namespace AI.Server.Hosting;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Looks where the Desktop installers of build/Packaging put the app.</summary>
 public sealed class InstalledDesktop(IFileSystem files) : IInstalledDesktop

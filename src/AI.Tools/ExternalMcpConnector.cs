@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tools;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Application.Settings;
 using Contracts.Settings;
 using ModelContextProtocol.Client;

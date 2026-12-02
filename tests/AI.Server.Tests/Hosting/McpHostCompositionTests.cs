@@ -1,4 +1,4 @@
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 namespace AI.Infrastructure.Tests.Hosting;
 
 using AI.Application.Settings;

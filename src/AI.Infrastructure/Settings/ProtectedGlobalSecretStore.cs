@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Settings;
 
 using AI.Application.Settings;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Credentials;
 using Storage;
 using System.Text;

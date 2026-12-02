@@ -3,7 +3,7 @@ namespace AI.Infrastructure.Workspace;
 using System.Globalization;
 using System.Text;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Reads the lines a message points at. The text is kept with the message, so it is bounded: a

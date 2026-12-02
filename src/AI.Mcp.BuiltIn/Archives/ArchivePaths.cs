@@ -1,7 +1,7 @@
 namespace AI.Mcp.BuiltIn.Archives;
 
 using System.IO.Compression;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Turns names that come from inside an archive into paths on disk. An archive is untrusted input:

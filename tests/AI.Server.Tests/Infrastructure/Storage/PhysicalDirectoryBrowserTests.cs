@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tests.Storage;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Storage;
 using Shouldly;
 using Xunit;

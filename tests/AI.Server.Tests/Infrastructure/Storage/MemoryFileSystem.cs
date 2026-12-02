@@ -4,8 +4,8 @@ namespace AI.Infrastructure.Tests.Storage;
 using System.Collections.Concurrent;
 using System.IO.Enumeration;
 using System.Text;
-using AI.Contracts.FileSystem;
-using FileSystemEntry = AI.Contracts.FileSystem.FileSystemEntry;
+using AI.FileSystem;
+using FileSystemEntry = AI.FileSystem.FileSystemEntry;
 
 /// <summary>
 /// <see cref="IFileSystem"/> in memory, for tests that exercise logic rather than the platform.

@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Settings;
 using AI.Application.Schemas;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;
 using AI.Infrastructure.Tools;

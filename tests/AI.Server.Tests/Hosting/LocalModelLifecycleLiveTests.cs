@@ -44,7 +44,7 @@ public sealed class LocalModelLifecycleLiveTests
         users.Setup(item => item.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync((UserId[])[UserId.Local]);
         using var service = new LocalModelService(new LocalModelOptions(
                 Environment.GetEnvironmentVariable("AI_LOCAL_MODEL_PACKAGE_LIVE_TEST")!),
-            settings.Object, users.Object, Mock.Of<IUserScope>(), NullLogger<LocalModelService>.Instance, new LocalModelPackageLocator(new AI.Contracts.FileSystem.SystemFileSystem(), new AI.Contracts.FileSystem.SystemPath()));
+            settings.Object, users.Object, Mock.Of<IUserScope>(), NullLogger<LocalModelService>.Instance, new LocalModelPackageLocator(new AI.FileSystem.SystemFileSystem(), new AI.FileSystem.SystemPath()));
         await service.StartAsync(token);
         try
         {

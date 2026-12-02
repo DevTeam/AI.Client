@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Storage;
 
 using System.Text.Json;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 /// <summary>One small catalog per project; the chat ID is checked on every read and write.</summary>

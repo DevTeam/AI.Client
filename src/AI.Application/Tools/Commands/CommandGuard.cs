@@ -1,6 +1,6 @@
 namespace AI.Application.Tools.Commands;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>A directory the project was granted, as the guard checks paths against it.</summary>
 public sealed record CommandGrant(string Root, bool Recursive);

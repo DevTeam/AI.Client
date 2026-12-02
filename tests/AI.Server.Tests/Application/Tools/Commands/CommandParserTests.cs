@@ -2,7 +2,7 @@ namespace AI.Application.Tests.Tools.Commands;
 
 using System.Text.Json;
 using AI.Application.Tools.Commands;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Shouldly;
 using Xunit;
 

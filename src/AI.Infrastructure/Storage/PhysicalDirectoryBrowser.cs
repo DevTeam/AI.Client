@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Storage;
 
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Walks the real file system of the machine the host runs on. Everything here is read-only:

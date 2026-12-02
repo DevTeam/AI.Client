@@ -3,7 +3,7 @@ namespace AI.Infrastructure.Workspace;
 using System.Globalization;
 using System.Text;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Credentials;
 /// <summary>
 /// Asks the installed git for a repository's uncommitted changes. The diff is kept with the message

@@ -1,6 +1,6 @@
 namespace AI.Infrastructure.Tests.Tools;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Tools;
 using Shouldly;
 using Xunit;

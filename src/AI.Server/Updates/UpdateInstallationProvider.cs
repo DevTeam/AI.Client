@@ -2,7 +2,7 @@ namespace AI.Updates;
 
 using System.Reflection;
 using System.Runtime.InteropServices;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 public sealed class UpdateInstallationProvider(IFileSystem files) : IUpdateInstallationProvider
 {

@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// <see cref="IAtomicFileWriter"/> over any <see cref="IFileSystem"/>: the content lands in a

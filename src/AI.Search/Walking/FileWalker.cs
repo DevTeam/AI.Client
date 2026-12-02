@@ -1,7 +1,7 @@
 namespace AI.Search.Walking;
 
 using System.Threading.Channels;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search.Ignoring;
 
 /// <summary>A file the walk decided to scan: its absolute path and its path relative to the root.</summary>

@@ -22,7 +22,7 @@ using Application.Tools.Commands;
 using Application.Workspace;
 using Application.Usage;
 using Application.Users;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Workspace;
 using AI.Contracts.Navigation;
 using Hosting;
@@ -41,6 +41,16 @@ using Mcp.App;
 using Pure.DI;
 using AI.Updates;
 
+/// <summary>Platform file-system bindings for the native host, its command line and desktop UI.</summary>
+internal sealed class NativeFileSystemComposition
+{
+    [Conditional("DI")]
+    private static void Setup() =>
+        DI.Setup(kind: CompositionKind.Internal)
+            .Hint(Hint.Comments, "Off")
+            .Transient<SystemFileSystem, SystemPath, AtomicFileWriter>();
+}
+
 /// <summary>
 /// Shared server bindings without consumer roots. Executables and tests link this internal setup.
 /// ASP.NET hosts use <c>DependsOn("AI.Server.AspNetComposition")</c> to include service-provider
@@ -55,6 +65,7 @@ internal sealed class Composition
             // shared contract setup: the server graph must be buildable on its own, not only from an
             // executable that happens to add that setup for it.
             .DependsOn("AI.Contracts.Composition")
+            .DependsOn("AI.Server.NativeFileSystemComposition")
             .Hint(Hint.Comments, "Off")
             // What the entry point decided before starting the server: its command line, parsed.
             .Arg<ServerOptions>("options")
@@ -122,7 +133,7 @@ internal sealed class Composition
                 OpenAiCompatibleConnectionModelsResolver, ConnectionImageProbe, ChatContext, ModelMessageHeader, TeamStatusBrief,
                 LocalUserDirectory, LocalUserResolver, UserScopeMiddleware>()
             // The adapters behind ADR-014's ports, in a call of their own for the same reason.
-            .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes>()
+            .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes, PublishedHostFile>()
             // Tools, their policies and the skills and schedules that drive them. Kept as a second
             // call because the generator declares a limited number of type parameters per overload.
             .Transient<ChatAgent, ContextTokenEstimator,

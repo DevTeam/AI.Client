@@ -1,7 +1,7 @@
 namespace AI.Desktop;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Keeps device preferences across the embedded server's changing port.</summary>
 internal sealed class JsonClientSettingsStore(DesktopStart start, IFileSystem files) : IClientSettingsStore

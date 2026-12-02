@@ -1,7 +1,7 @@
 namespace AI.Application.Tests.Tools.Commands;
 
 using AI.Application.Tools.Commands;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// A PATH holding git, dotnet and pwsh in one tools directory, a project beside it, and a stray

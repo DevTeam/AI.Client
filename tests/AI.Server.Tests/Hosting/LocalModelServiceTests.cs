@@ -28,7 +28,7 @@ public sealed class LocalModelServiceTests
         var users = new Mock<IUserDirectory>();
         users.Setup(item => item.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync((UserId[])[UserId.Local]);
         using var service = new LocalModelService(new LocalModelOptions(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))),
-            settings.Object, users.Object, Mock.Of<IUserScope>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<LocalModelService>.Instance, new LocalModelPackageLocator(new AI.Contracts.FileSystem.SystemFileSystem(), new AI.Contracts.FileSystem.SystemPath()));
+            settings.Object, users.Object, Mock.Of<IUserScope>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<LocalModelService>.Instance, new LocalModelPackageLocator(new AI.FileSystem.SystemFileSystem(), new AI.FileSystem.SystemPath()));
         await service.StartAsync(TestContext.Current.CancellationToken);
         await service.ExecuteTask!;
         Assert.Equal("notInstalled", service.Status.State);
@@ -91,7 +91,7 @@ public sealed class LocalModelServiceTests
             var logger = new Mock<ILogger<LocalModelService>>();
             logger.Setup(item => item.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
             using var service = new LocalModelService(new LocalModelOptions(directory), settings.Object,
-                users.Object, Mock.Of<IUserScope>(), logger.Object, new LocalModelPackageLocator(new AI.Contracts.FileSystem.SystemFileSystem(), new AI.Contracts.FileSystem.SystemPath()));
+                users.Object, Mock.Of<IUserScope>(), logger.Object, new LocalModelPackageLocator(new AI.FileSystem.SystemFileSystem(), new AI.FileSystem.SystemPath()));
             await service.StartAsync(TestContext.Current.CancellationToken);
             await service.ExecuteTask!;
             settings.VerifyNoOtherCalls();

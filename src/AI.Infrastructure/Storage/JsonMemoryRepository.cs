@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Storage;
 
 using System.Text.Json;
 using AI.Application.Memory;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Memory;
 
 /// <summary>

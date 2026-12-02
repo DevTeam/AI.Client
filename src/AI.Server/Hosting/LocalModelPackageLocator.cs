@@ -1,6 +1,6 @@
 namespace AI.Server.Hosting;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 public interface ILocalModelPackageLocator
 {

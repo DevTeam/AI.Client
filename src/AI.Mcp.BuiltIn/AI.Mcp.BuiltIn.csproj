@@ -13,7 +13,7 @@
         <PublishReadyToRun>true</PublishReadyToRun>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="..\AI.Contracts\AI.Contracts.csproj"/>
+        <ProjectReference Include="..\AI.FileSystem\AI.FileSystem.csproj"/>
         <ProjectReference Include="..\AI.Sandbox\AI.Sandbox.csproj"/>
         <ProjectReference Include="..\AI.Search\AI.Search.csproj"/>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting"/>

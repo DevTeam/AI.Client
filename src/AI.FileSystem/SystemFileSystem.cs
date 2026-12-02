@@ -1,7 +1,7 @@
 using System.IO.Enumeration;
 using System.Runtime.CompilerServices;
 
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// <see cref="IFileSystem"/> over the real file system of the machine this build runs on.

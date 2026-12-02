@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.RegularExpressions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search;
 using Grants;
 using ModelContextProtocol.Protocol;

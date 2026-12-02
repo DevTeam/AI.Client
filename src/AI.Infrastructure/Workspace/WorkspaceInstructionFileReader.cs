@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Workspace;
 
 using System.Text;
 using AI.Application.Instructions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Reads AGENTS.md and CLAUDE.md at the root of each granted directory. Only the roots are looked

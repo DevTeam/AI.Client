@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// The instance of a data directory holds <c>&lt;data&gt;/.desktop.lock</c> and listens on a local

@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// Saves a document in one step as far as anybody watching can tell: the content goes to a

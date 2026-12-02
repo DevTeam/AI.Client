@@ -1,4 +1,4 @@
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 namespace AI.Application.Tests.Resources;
 
 using AI.Application.Chats;

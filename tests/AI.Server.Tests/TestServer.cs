@@ -6,7 +6,7 @@ using System.Diagnostics;
 using AI.Application.Chat;
 using AI.Application.Settings;
 using AI.Application.Users;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Infrastructure.Tests.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

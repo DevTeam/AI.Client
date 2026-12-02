@@ -1,6 +1,6 @@
 namespace AI.Search.Tests;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search.Ignoring;
 using AI.Search.Matchers;
 using Shouldly;

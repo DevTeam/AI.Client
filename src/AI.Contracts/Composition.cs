@@ -3,15 +3,13 @@
 namespace AI.Contracts;
 
 using System.Diagnostics;
-using FileSystem;
 using Pure.DI;
 using Settings;
 using Tools;
 using Workspace;
 
 /// <summary>
-/// The presentation and codec services both sides of the Host-Web contract share, plus the file
-/// system every executable performs its IO through. Nothing is generated here: every consumer links
+/// The presentation and codec services both sides of the Host-Web contract share. Every consumer links
 /// this file into its own project and builds on it with
 /// <c>DependsOn("AI.Contracts.Composition")</c>, so Host and Web describe tool calls with
 /// the same adapter set instead of two hand-kept copies that drift apart.
@@ -27,6 +25,6 @@ internal sealed class Composition
                 AppReadPresentationAdapter, AppWritePresentationAdapter, AppSubtaskPresentationAdapter, AppSkillPresentationAdapter, AskUserPresentationAdapter,
                 AppNavigatePresentationAdapter, AppThemePresentationAdapter, AppPlanPresentationAdapter>()
             .Transient<ToolPresentations, ToolResultModelProjector, ToolResultCodec, ConnectionContextLimitsResolver, ToolDefaultDecision, UnifiedDiff,
-                Chats.ChatTeamRosterCalculator, Schedules.ScheduleCalendar, Schedules.ScheduleDescriptions, Runs.UserPromptInputs, SystemFileSystem, SystemPath, AtomicFileWriter, PublishedHostFile,
+                Chats.ChatTeamRosterCalculator, Schedules.ScheduleCalendar, Schedules.ScheduleDescriptions, Runs.UserPromptInputs,
                 GenericToolPresentationAdapter>();
 }

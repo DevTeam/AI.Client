@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AI.Application.Usage;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Usage;
 
 /// <summary>

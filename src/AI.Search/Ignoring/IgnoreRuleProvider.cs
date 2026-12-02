@@ -1,6 +1,6 @@
 namespace AI.Search.Ignoring;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Reads ignore files as the walk meets them. The files of every directory from the searched root

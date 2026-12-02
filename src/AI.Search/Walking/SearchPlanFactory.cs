@@ -1,6 +1,6 @@
 namespace AI.Search.Walking;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Search.Matchers;
 
 /// <summary>Resolves a request against the file system and compiles its globs, once per search.</summary>

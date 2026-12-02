@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AI.Application.Chat;
 using AI.Contracts.Chats;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Domain.Chats;
 using AI.Domain.Projects;
 

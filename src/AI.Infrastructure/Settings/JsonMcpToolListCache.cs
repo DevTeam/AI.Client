@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Settings;
 
 using System.Text.Json;
 using AI.Application.Tools;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Storage;
 
 /// <summary>

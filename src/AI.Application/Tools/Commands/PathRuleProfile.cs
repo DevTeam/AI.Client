@@ -1,7 +1,7 @@
 namespace AI.Application.Tools.Commands;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Settings;
 
 /// <summary>

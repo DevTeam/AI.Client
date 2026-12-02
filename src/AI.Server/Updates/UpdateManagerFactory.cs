@@ -1,6 +1,6 @@
 namespace AI.Updates;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 public sealed class UpdateManagerFactory(HttpClient http, IFileSystem files, IAtomicFileWriter atomic,
     IUpdateFeed feed, IUpdateInstaller installer, IUpdateInstallationProvider installation) : IUpdateManagerFactory

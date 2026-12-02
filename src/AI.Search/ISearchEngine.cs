@@ -5,7 +5,7 @@ namespace AI.Search;
 /// The engine follows the model of ripgrep: an ignore-aware walk of the tree feeds a pool of workers
 /// that scan files concurrently, and the defaults are the ones people expect from it — Git ignore
 /// files are respected, hidden entries and binary files are skipped, and matches are reported in
-/// path order. Files come from <see cref="AI.Contracts.FileSystem.IFileSystem"/>, so the same engine
+/// path order. Files come from <see cref="AI.FileSystem.IFileSystem"/>, so the same engine
 /// runs over a caller's directory grants and over an in-memory fake in a test.
 /// </remarks>
 public interface ISearchEngine

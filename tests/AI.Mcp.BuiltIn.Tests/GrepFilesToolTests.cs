@@ -1,4 +1,4 @@
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Mcp.BuiltIn.Files;
 using AI.Mcp.BuiltIn.Grants;
 using AI.Search;

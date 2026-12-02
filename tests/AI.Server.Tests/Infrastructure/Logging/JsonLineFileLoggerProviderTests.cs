@@ -1,7 +1,7 @@
 namespace AI.Infrastructure.Tests.Logging;
 
 using AI.Application.Users;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Domain.Users;
 using AI.Infrastructure.Logging;
 using AI.Infrastructure.Storage;

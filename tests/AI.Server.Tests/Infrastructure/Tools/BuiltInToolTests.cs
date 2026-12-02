@@ -8,7 +8,7 @@ namespace AI.Infrastructure.Tests.Tools;
 using AI.Application.Settings;
 using AI.Application.Schemas;
 using AI.Application.Tools;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Sandbox;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;

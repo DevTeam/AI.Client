@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Storage;
 
 using System.Text.Json;
 using AI.Application.Resources;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 /// <summary>Small per-project resource catalog. Immutable chat turns keep their own reference snapshots.</summary>

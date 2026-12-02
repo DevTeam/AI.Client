@@ -1,6 +1,6 @@
 namespace AI.Search.Matchers;
 
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Compiles the glob lists of a request once, before the walk starts.</summary>
 internal sealed class GlobSetFactory(IPath paths)

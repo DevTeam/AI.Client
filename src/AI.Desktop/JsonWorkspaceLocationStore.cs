@@ -1,7 +1,7 @@
 namespace AI.Desktop;
 
 using System.Text.Json;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>Persists the desktop workspace independently of the server's changing port.</summary>
 internal sealed class JsonWorkspaceLocationStore(DesktopStart start, IFileSystem files) : IWorkspaceLocationStore

@@ -2,7 +2,7 @@ namespace AI.Mcp.BuiltIn.Files;
 
 using System.Text;
 using System.Text.RegularExpressions;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// The ignore rules of a Git repository as a walk meets them: the repository's <c>info/exclude</c>,

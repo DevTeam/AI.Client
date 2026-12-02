@@ -3,7 +3,7 @@ namespace AI.Mcp.BuiltIn.Archives;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.IO.Compression;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using Grants;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

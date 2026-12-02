@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Storage;
 
 using System.Text.Json;
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 
 /// <summary>
 /// Keeps the project order in <c>project-order.json</c> beside the <c>projects</c> directory, whose

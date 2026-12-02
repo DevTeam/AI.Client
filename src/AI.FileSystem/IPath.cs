@@ -1,4 +1,4 @@
-namespace AI.Contracts.FileSystem;
+namespace AI.FileSystem;
 
 /// <summary>
 /// Path algebra and the path semantics of the platform the paths belong to. Pure string work:

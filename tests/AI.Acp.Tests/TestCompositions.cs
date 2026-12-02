@@ -23,6 +23,7 @@ internal sealed partial class AcpComposition
     private static void Setup() =>
         DI.Setup()
             .DependsOn("AI.Contracts.Composition", "AI.Acp.Composition")
+            .DependsOn("AI.Server.NativeFileSystemComposition")
             .Hint(Hint.Comments, "Off")
             .Hint(Hint.Resolve, "Off")
             .Root<IAcpServer>(nameof(Server))

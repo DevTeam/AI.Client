@@ -24,7 +24,7 @@ consumers) but covered text reads and writes only; the rest of the product had n
 
 ### One namespace, three interfaces
 
-File access is expressed by `AI.Contracts.FileSystem` (`src/AI.Contracts/FileSystem/`):
+File access is expressed by the standalone `AI.FileSystem` project (`src/AI.FileSystem/`):
 
 | Type | What it is |
 | --- | --- |
@@ -92,8 +92,8 @@ invitation to block on asynchronous work elsewhere.
 - `SystemFileSystem`, `SystemPath` and `AtomicFileWriter` are the production adapters. Together with the
   exceptions below, `SystemFileSystem` and `SystemPath` are the only types in the product allowed to
   touch `System.IO`.
-- `AI.Contracts.Composition` binds them as transients, so every executable that already links the shared
-  setup (`DependsOn("AI.Contracts.Composition")`) inherits one file system without a second wiring.
+- `AI.Server.NativeFileSystemComposition` binds the native host and desktop adapters as transients.
+  `AI.Search` and `AI.Mcp.BuiltIn` bind the adapters in their own compositions.
 - `MemoryFileSystem` and `InMemoryPath` (tests) are the in-memory counterparts. They model directories,
   content, timestamps and enumeration, and they **cannot** model a real link, a reparse point or a second
   process. `FileSystemContractTests` holds both implementations to one set of expectations; the behavior

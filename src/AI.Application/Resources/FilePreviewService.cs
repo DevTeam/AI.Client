@@ -3,7 +3,7 @@ namespace AI.Application.Resources;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using AI.Application.Projects;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Resources;
 
 public sealed class FilePreviewService(IProjectService projects, IWorkspacePathResolver resolver,

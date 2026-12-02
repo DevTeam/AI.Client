@@ -2,7 +2,7 @@ namespace AI.Infrastructure.Storage;
 
 using AI.Application.Projects;
 using AI.Application.Skills;
-using AI.Contracts.FileSystem;
+using AI.FileSystem;
 using AI.Contracts.Skills;
 using Microsoft.Extensions.Logging;
 using Pure.DI;

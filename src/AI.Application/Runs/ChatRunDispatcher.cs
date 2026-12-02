@@ -41,7 +41,8 @@ public sealed class ChatRunDispatcher(
     IHistoryCheckpointService historyCheckpoints, IConnectionChoice connectionChoice,
     Func<IChatKindPolicyRegistry> kindPolicies, IModelMessageHeader headers, ITeamStatusBrief teamStatus,
     IChatTemporaryDirectory temporaryDirectory, IChatBranchSettingsResolver branchSettings,
-    IChatScheduleStore scheduleStore, ICommandRuleService commandRules, IUserContext users, IUserScope userScope)
+    IChatScheduleStore scheduleStore, ICommandRuleService commandRules, IUserContext users, IUserScope userScope,
+    IChatRunSnapshotProjector snapshots)
     : IChatRunDispatcher, IUserPromptBroker, IAsyncDisposable
 {
     private const int RecentMessageCapacity = 8;
@@ -102,7 +103,7 @@ public sealed class ChatRunDispatcher(
                 var revision = state.Revision;
                 state.RecoverAfterRestart(recoveredAt, UnansweredToolName(chat, state.BranchId));
                 if (state.Revision != revision) await repository.SaveAsync(state, cancellationToken);
-                var runtime = new Runtime(state, users.Current) { Snapshot = Snapshot(state, chat) };
+                var runtime = new Runtime(state, users.Current, snapshots.Create(state, chat));
                 _runtimes.TryAdd(new RunKey(projectId, chatId, state.BranchId), runtime);
             }
         }
@@ -383,7 +384,7 @@ public sealed class ChatRunDispatcher(
             chat = await chatMutations.AppendMessageCoreAsync(chat.ProjectId, chat.Id,
                 new AppendChatMessageRequest(aside.Id, parent, "User", aside.Content, chat.Revision,
                     BranchId: runtime.State.BranchId, Resources: ResourceReferences.ToContract(aside.Resources),
-                    Delivery: (MessageDelivery)delivery, Sender: ToContract(aside.Sender)),
+                    Delivery: (MessageDelivery)delivery, Sender: MessageSenderMapping.ToContract(aside.Sender)),
                 RetainedMessageIds(chat.Id), token)
                 ?? throw new InvalidOperationException("Message conflict.");
             TrackMessage(runtime, baseRevision, chat, aside.Id);
@@ -489,9 +490,6 @@ public sealed class ChatRunDispatcher(
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or IOException
             or UnauthorizedAccessException or Domain.Common.DomainException) { }
     }
-
-    private static MessageSender? ToContract(ChatMessageSender? sender) =>
-        sender is null ? null : new MessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId);
 
     public Task<ChatRunSnapshot?> StopAsync(Guid projectId, Guid chatId, Guid branchId, CancellationToken cancellationToken, Guid? operationId = null) =>
         MutateAsync(projectId, chatId, branchId, runtime => { runtime.ResumeRequested = false; runtime.Cancellation?.Cancel(); runtime.State.Pause(); }, operationId, cancellationToken);
@@ -611,7 +609,7 @@ public sealed class ChatRunDispatcher(
         if (_runtimes.TryGetValue(key, out var runtime))
             return runtime.User == users.Current ? runtime : throw new InvalidOperationException("The run belongs to another user.");
         var state = await repository.GetAsync(projectId, chatId, branchId, token) ?? new ChatRunState(projectId, chatId, branchId);
-        runtime = new Runtime(state, users.Current) { Snapshot = Snapshot(state, chat) };
+        runtime = new Runtime(state, users.Current, snapshots.Create(state, chat));
         return _runtimes.GetOrAdd(key, runtime);
     }
 
@@ -705,7 +703,7 @@ public sealed class ChatRunDispatcher(
                             new AppendChatMessageRequest(queued.Id, parent, "User", queued.Content, chat.Revision,
                                 BranchId: runtime.State.BranchId, ParentBranchId: queued.ParentBranchId,
                                 ReplaceSourceId: queued.ReplaceSourceId,
-                                Resources: ResourceReferences.ToContract(queued.Resources), Sender: ToContract(queued.Sender),
+                                Resources: ResourceReferences.ToContract(queued.Resources), Sender: MessageSenderMapping.ToContract(queued.Sender),
                                 BranchTitle: queued.BranchTitle,
                                 BranchMember: queued.BranchMember is { } member ? new TeamMember(member.Name, member.Role) : null,
                                 BranchSettings: BranchSettingsMapping.ToContract(queued.BranchSettings)),
@@ -877,7 +875,7 @@ public sealed class ChatRunDispatcher(
             catch (Exception saveError) when (saveError is IOException or UnauthorizedAccessException)
             {
                 runtime.State.Fail(saveError.Message, RunFailureKind.Storage);
-                runtime.Snapshot = Snapshot(runtime.State, null, runtime.ActiveMessageId) with
+                runtime.Snapshot = snapshots.Create(runtime.State, null, runtime.ActiveMessageId) with
                 {
                     Context = runtime.Context,
                     TurnUsage = runtime.TurnUsage,
@@ -1521,13 +1519,8 @@ public sealed class ChatRunDispatcher(
     {
         await repository.SaveAsync(runtime.State, token);
         var previous = runtime.Snapshot;
-        runtime.Snapshot = Snapshot(runtime.State, chat, runtime.ActiveMessageId) with
+        runtime.Snapshot = snapshots.Create(runtime.State, chat, runtime.ActiveMessageId, previous) with
         {
-            ChatRevision = chat?.Revision ?? previous.ChatRevision,
-            HeadMessageId = chat?.Branches?.SingleOrDefault(branch => branch.Id == runtime.State.BranchId)?.HeadMessageId
-                ?? previous.HeadMessageId,
-            BranchRevision = chat?.Branches?.SingleOrDefault(branch => branch.Id == runtime.State.BranchId)?.Revision
-                ?? previous.BranchRevision,
             PendingApproval = runtime.PendingApproval,
             PendingPrompt = runtime.PendingPrompt,
             ActiveTools = runtime.ActiveTools.Values.ToArray(),
@@ -1537,19 +1530,11 @@ public sealed class ChatRunDispatcher(
             DraftContent = runtime.DraftContent,
             DraftToolCall = runtime.DraftToolCall,
             Context = runtime.Context,
-            TurnUsage = runtime.TurnUsage,
-            Kind = chat?.Kind ?? previous.Kind,
-            InteractionSurface = chat?.InteractionSurface ?? previous.InteractionSurface,
-            ShowInMainRuns = chat?.ShowInMainRuns ?? previous.ShowInMainRuns
+            TurnUsage = runtime.TurnUsage
         };
         if (chat is not null)
             foreach (var other in _runtimes.Values.Where(item => item.State.ChatId == chat.Id && item != runtime))
-                other.Snapshot = other.Snapshot with
-                {
-                    ChatRevision = chat.Revision,
-                    HeadMessageId = chat.Branches?.SingleOrDefault(branch => branch.Id == other.State.BranchId)?.HeadMessageId,
-                    BranchRevision = chat.Branches?.SingleOrDefault(branch => branch.Id == other.State.BranchId)?.Revision ?? 0
-                };
+                other.Snapshot = snapshots.RefreshChat(other.Snapshot, chat);
         Publish();
     }
 
@@ -1831,28 +1816,6 @@ public sealed class ChatRunDispatcher(
         }
     }
 
-    // The whole queue is published, stage and all, including the command the run is working
-    // from. Hiding that entry while it generated is what made the queue read differently from one
-    // moment to the next: it vanished on start and came back on failure, and the first waiting
-    // message inherited its "Running" badge. The client decides what a stage means; the snapshot
-    // just says what is true.
-    private static ChatRunSnapshot Snapshot(ChatRunState state, ChatDetails? chat, Guid? activeMessageId = null) => new(state.ProjectId, state.ChatId, state.BranchId,
-        (ChatRunStatus)state.Status, state.StreamingContent,
-        state.Queue.Select(item => new QueuedChatMessage(item.Id, item.Content, item.CreatedAt,
-            ParentMode(item.ParentMode), item.ParentMessageId, Stage(item.Stage),
-            ResourceReferences.ToContract(item.Resources), item.IsAside, ToContract(item.Sender), item.JoinsTurn)).ToArray(),
-        state.HasUnreadResponse, state.Error, state.Revision, chat?.Revision ?? 0,
-        chat?.Branches?.SingleOrDefault(branch => branch.Id == state.BranchId)?.HeadMessageId,
-        FailureCode: FailureCode(state.FailureKind), CanRetry: state.CanRetry,
-        BranchRevision: chat?.Branches?.SingleOrDefault(branch => branch.Id == state.BranchId)?.Revision ?? 0,
-        RecoveryActions: RecoveryActions(state), ActiveMessageId: activeMessageId,
-        Kind: chat?.Kind ?? "conversation", InteractionSurface: chat?.InteractionSurface ?? "chat",
-        ShowInMainRuns: chat?.ShowInMainRuns ?? true,
-        Interruption: state is { Status: RunStatus.Interrupted, Interruption: { RecoveredAt: { } recoveredAt } interruption }
-            ? new Contracts.Runs.RunInterruption((Contracts.Runs.RunInterruptionCause)interruption.Cause, recoveredAt,
-                interruption.StoppedAt, interruption.ToolName)
-            : null);
-
     /// <summary>
     /// The tool call the branch's last turn started and never got a result for, by its model-facing
     /// name: what a restart left with an unknown outcome. Walks back from the branch head to the
@@ -1871,47 +1834,6 @@ public sealed class ChatRunDispatcher(
         }
         return null;
     }
-
-    private static QueuedMessageStage Stage(QueuedRunStage stage) => stage switch
-    {
-        QueuedRunStage.UserCommitted => QueuedMessageStage.UserCommitted,
-        _ => QueuedMessageStage.Prepared
-    };
-
-    private static RunRecoveryAction[] RecoveryActions(ChatRunState state)
-    {
-        if (state.Status is RunStatus.Paused or RunStatus.Interrupted) return [RunRecoveryAction.Resume];
-        if (state.Status != RunStatus.Failed) return [];
-        var result = new List<RunRecoveryAction>();
-        if (state.CanRetry) result.Add(RunRecoveryAction.Retry);
-        if (state.Queue.Count > 0)
-        {
-            if (state.FailureKind is RunFailureKind.ParentMissing or RunFailureKind.BranchChanged)
-                result.Add(RunRecoveryAction.Rebase);
-            result.Add(RunRecoveryAction.Skip);
-        }
-        return result.ToArray();
-    }
-
-    private static RunFailureCode FailureCode(RunFailureKind kind) => kind switch
-    {
-        RunFailureKind.None => RunFailureCode.None,
-        RunFailureKind.Transient => RunFailureCode.Transient,
-        RunFailureKind.BranchChanged => RunFailureCode.BranchChanged,
-        RunFailureKind.BranchDeleted => RunFailureCode.BranchDeleted,
-        RunFailureKind.ParentMissing => RunFailureCode.ParentMissing,
-        RunFailureKind.Storage => RunFailureCode.Storage,
-        RunFailureKind.ContextWindow => RunFailureCode.ContextWindow,
-        _ => RunFailureCode.Transient
-    };
-
-    private static Contracts.Runs.MessageParentMode ParentMode(Domain.Runs.MessageParentMode mode) => mode switch
-    {
-        Domain.Runs.MessageParentMode.Root => Contracts.Runs.MessageParentMode.Root,
-        Domain.Runs.MessageParentMode.Explicit => Contracts.Runs.MessageParentMode.Explicit,
-        Domain.Runs.MessageParentMode.BranchHead => Contracts.Runs.MessageParentMode.BranchHead,
-        _ => Contracts.Runs.MessageParentMode.BranchHead
-    };
 
     private static HashSet<Guid> RetainedMessageIdsForRecovery(IEnumerable<ChatRunState> states) =>
         states.SelectMany(state => state.Queue.SelectMany(message => new Guid?[]
@@ -1940,7 +1862,7 @@ public sealed class ChatRunDispatcher(
         state.Status, state.StreamingContent, state.Error, state.FailureKind, state.HasUnreadResponse, state.Revision,
         state.Queue.ToArray(), state.Operations.ToArray(), state.Interruption);
 
-    private sealed class Runtime(ChatRunState state, UserId user)
+    private sealed class Runtime(ChatRunState state, UserId user, ChatRunSnapshot snapshot)
     {
         private readonly Queue<ChatMessageAppend> _recentMessages = new();
         public ChatRunState State { get; set; } = state;
@@ -1949,8 +1871,7 @@ public sealed class ChatRunDispatcher(
         /// user whichever flow happens to start them.
         /// </summary>
         public UserId User { get; } = user;
-        // ReSharper disable once MemberHidesStaticFromOuterClass
-        public ChatRunSnapshot Snapshot { get; set; } = ChatRunDispatcher.Snapshot(state, null);
+        public ChatRunSnapshot Snapshot { get; set; } = snapshot;
         public Guid? ToolHead { get; set; }
         public ToolApproval? PendingApproval { get; set; }
         public TaskCompletionSource<ToolApprovalAction>? Approval { get; set; }

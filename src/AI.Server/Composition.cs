@@ -121,7 +121,7 @@ internal sealed class Composition
             .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes, PublishedHostFile>()
             // Tools, their policies and the skills and schedules that drive them. Kept as a second
             // call because the generator declares a limited number of type parameters per overload.
-            .Transient<ChatAgent, ContextTokenEstimator,
+            .Transient<ChatAgent, ChatAgentInstructions, ChatRunSnapshotProjector, ContextTokenEstimator,
                 ChatContextCompactor, ChatContextPlanner, KeyringOrFileMasterKeyStore, ModelInstructionComposer,
                 AdaptiveContextPolicy, ToolResultContextProjector, ToolDiscoveryGuidance, ToolCallStandIn,
                 ToolPolicyResolver, LineDiff, MasterKeyFormat, ProcessCommandRunner, AppWrites, AppMcpServerHost,

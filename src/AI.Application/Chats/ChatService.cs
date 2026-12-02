@@ -726,7 +726,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             ResourceReferences.ToContract(message.Resources),
             message.Role == ChatMessageRole.Tool ? ToolResultErrorFlag(message.Content) : null,
             (MessageDelivery)message.Delivery,
-            message.Sender is { } sender ? new MessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null,
+            MessageSenderMapping.ToContract(message.Sender),
             message is { Role: ChatMessageRole.Tool, ToolCallId: { } callId } && planCalls?.Contains(callId) == true
                 ? Contracts.Plans.ChatPlanResults.TryRead(message.Content)
                 : null,

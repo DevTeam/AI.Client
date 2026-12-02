@@ -2,7 +2,6 @@
   <!-- Adapters behind the application's ports: storage, settings, credentials, the model client, the
        workspace, usage and logging (ADR-015). -->
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.ML.Tokenizers" />
     <PackageReference Include="Microsoft.Bcl.Memory" />
     <PackageReference Include="Microsoft.ML.Tokenizers.Data.Cl100kBase" />

@@ -11,6 +11,7 @@ using AI.Contracts.Resources;
 using AI.Infrastructure.Storage;
 using AI.Infrastructure.Workspace;
 using AI.Infrastructure.Tools;
+using AI.Server.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Shouldly;
@@ -417,5 +418,5 @@ public sealed class ResourceServiceTests
 
     private static ResourceAssetService NewAssets(IUserStorageLocation location, IProjectService projects) =>
         new(new DirectoryBlobStore(location, new SystemFileSystem(), new SystemPath(), new AtomicFileWriter(new SystemFileSystem())),
-            projects, new SystemPath());
+            projects, new SystemPath(), new FileExtensionMediaTypes());
 }

@@ -8,7 +8,6 @@ using AI.Application.Projects;
 using AI.Application.Resources;
 using AI.Contracts.FileSystem;
 using AI.Contracts.Resources;
-using Microsoft.AspNetCore.StaticFiles;
 
 /// <summary>
 /// Stores uploaded file bytes outside chat JSON, in the blob store, and retains their source on the
@@ -18,13 +17,13 @@ using Microsoft.AspNetCore.StaticFiles;
 public sealed class ResourceAssetService(
     IBlobStore blobs,
     IProjectService projects,
-    IPath path)
+    IPath path,
+    IMediaTypes mediaTypes)
     : IResourceAssetService
 {
     private const int MaximumBytes = 15 * 1024 * 1024;
     private const int MaximumTextBytes = 64 * 1024;
     private readonly ConcurrentDictionary<string, (Guid ProjectId, string AssetId, DateTimeOffset Expires)> _tickets = new();
-    private readonly FileExtensionContentTypeProvider _contentTypes = new();
 
     private static string ProjectKey(Guid projectId) => projectId.ToString("N");
 
@@ -44,7 +43,7 @@ public sealed class ResourceAssetService(
         if (safeName.Length == 0) safeName = "File";
         var imageFormat = DetectFormat(data);
         var mediaType = imageFormat?.MediaType ??
-            (_contentTypes.TryGetContentType(safeName, out var detected) ? detected : "application/octet-stream");
+            (mediaTypes.TryGetContentType(safeName, out var detected) ? detected : "application/octet-stream");
         var fingerprint = new byte[data.Length + Encoding.UTF8.GetByteCount(mediaType)];
         data.CopyTo(fingerprint, 0);
         Encoding.UTF8.GetBytes(mediaType, fingerprint.AsSpan(data.Length));

@@ -1,4 +1,4 @@
-namespace AI.Infrastructure.Workspace;
+namespace AI.Server.Hosting;
 
 using System.Diagnostics.CodeAnalysis;
 using AI.Application.Resources;

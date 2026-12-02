@@ -12,6 +12,7 @@ using AI.Infrastructure.Storage;
 using AI.Infrastructure.Workspace;
 using AI.Application.Resources;
 using AI.Infrastructure.Tools;
+using AI.Server.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Shouldly;
@@ -38,7 +39,7 @@ public sealed class WorkspaceUndoServiceTests : IDisposable
         var files = new SystemFileSystem();
         var paths = new SystemPath();
         var assets = new ResourceAssetService(new DirectoryBlobStore(location.Object, files, paths, new AtomicFileWriter(files)),
-            projects.Object, paths);
+            projects.Object, paths, new FileExtensionMediaTypes());
         var undo = new WorkspaceUndoService(location.Object, files, assets, projects.Object,
             new ProjectPathAccess(files, paths, new ChatTemporaryDirectory(NullLogger<ChatTemporaryDirectory>.Instance, files, paths)));
         return (undo, new WorkspaceChangeTracker(new LineDiff(), undo, files, paths));

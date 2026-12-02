@@ -5,6 +5,7 @@ using AI.Application.Projects;
 using AI.Contracts.Projects;
 using AI.Contracts.Resources;
 using AI.Infrastructure.Storage;
+using AI.Server.Hosting;
 using Moq;
 using Shouldly;
 using Xunit;
@@ -34,14 +35,17 @@ public sealed class ResourceAssetServiceTests
                 "example.png", CancellationToken.None);
             var ticket = await service.CreateTicketAsync(first, resource.AssetId!, CancellationToken.None);
             resource.Kind.ShouldBe(ChatResourceKind.Image);
+            resource.MediaType.ShouldBe("image/png");
             var textFile = await service.StoreAsync(first, System.Text.Encoding.UTF8.GetBytes("A local note"),
                 "note.txt", ChatResourceSource.Upload, "note.txt", CancellationToken.None);
             textFile.Kind.ShouldBe(ChatResourceKind.File);
+            textFile.MediaType.ShouldBe("text/plain");
             (await service.ReadTextAsync(first, textFile.AssetId!, CancellationToken.None))
                 .ShouldNotBeNull().Text.ShouldBe("A local note");
-            var binaryFile = await service.StoreAsync(first, [0, 1, 2], "archive.bin",
-                ChatResourceSource.Upload, "archive.bin", CancellationToken.None);
+            var binaryFile = await service.StoreAsync(first, [0, 1, 2], "archive",
+                ChatResourceSource.Upload, "archive", CancellationToken.None);
             binaryFile.Kind.ShouldBe(ChatResourceKind.File);
+            binaryFile.MediaType.ShouldBe("application/octet-stream");
             (await service.ReadTextAsync(first, binaryFile.AssetId!, CancellationToken.None)).ShouldBeNull();
 
             (await service.ReadAsync(first, resource.AssetId!, CancellationToken.None)).ShouldNotBeNull().Data.ShouldBe(bytes);
@@ -69,6 +73,6 @@ public sealed class ResourceAssetServiceTests
     {
         var files = new SystemFileSystem();
         return new ResourceAssetService(new DirectoryBlobStore(location, files, new SystemPath(), new AtomicFileWriter(files)),
-            projects, new SystemPath());
+            projects, new SystemPath(), new FileExtensionMediaTypes());
     }
 }

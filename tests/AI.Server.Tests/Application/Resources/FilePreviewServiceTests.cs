@@ -8,6 +8,7 @@ using AI.Infrastructure.Storage;
 using System.IO.Compression;
 using AI.Infrastructure.Tools;
 using AI.Infrastructure.Workspace;
+using AI.Server.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Shouldly;

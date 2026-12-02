@@ -12,11 +12,10 @@ internal sealed class ServerRunner(IHostStatus status) : IServerRunner
             // A Desktop-only installation may still be running its embedded server when the
             // background Host is installed. Wait for that process to release the shared data
             // directory, then become its owner without creating a second data store.
-            using var composition = new ServerComposition(options);
             IRunningServer server;
             try
             {
-                server = await composition.Server.StartAsync(composition, cancellationToken);
+                server = await ServerHost.StartAsync(options, cancellationToken);
             }
             catch (DataDirectoryInUseException error)
             {

@@ -10,12 +10,11 @@
     <ProjectReference Include="..\..\src\AI.Server\AI.Server.csproj" />
     <Compile Include="..\..\src\AI.Acp\Composition.cs" Link="Acp\Composition.cs" />
     <Compile Include="..\..\src\AI.Contracts\Composition.cs" Link="Contracts\Composition.cs" />
-    <Compile Include="..\..\src\AI.Server\Composition.cs" Link="Server\Composition.cs" />
+    <Compile Include="..\..\src\AI.Server\NativeFileSystemComposition.cs" Link="Server\NativeFileSystemComposition.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Pure.DI" PrivateAssets="all" />
-    <PackageReference Include="Pure.DI.MS" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />

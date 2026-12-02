@@ -9,6 +9,7 @@
     <ProjectReference Include="..\..\src\AI.Server\AI.Server.csproj" />
     <Compile Include="..\..\src\AI.Contracts\Composition.cs" Link="Contracts\Composition.cs" />
     <Compile Include="..\..\src\AI.Server\Composition.cs" Link="Server\Composition.cs" />
+    <Compile Include="..\..\src\AI.Server\NativeFileSystemComposition.cs" Link="Server\NativeFileSystemComposition.cs" />
     <!-- The command-line graph AI.Host and AI.Desktop build on, linked so a test can resolve from it. -->
     <Compile Include="..\..\src\AI.Server\CommandLine\Composition.cs" Link="Server\CommandLine\Composition.cs" />
   </ItemGroup>
@@ -16,7 +17,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Moq" />
     <PackageReference Include="Pure.DI" PrivateAssets="all" />
-    <PackageReference Include="Pure.DI.MS" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />

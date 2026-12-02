@@ -92,7 +92,7 @@ A Pure.DI-only fixture that inherited an anonymous `IChatService` root could not
 error DIE005: The composition root "Chats" duplicates the previously declared root "".
 ```
 
-The limitation makes shared setups containing MS DI roots inconvenient for direct composition consumers. Workaround: separate reusable server bindings (`AI.Server.Composition`) from MS DI roots (`AI.Server.AspNetComposition`). Pure.DI-only fixtures now declare their own named roots; Host, Desktop and startup tests opt into ASP.NET roots.
+The limitation makes shared setups containing MS DI roots inconvenient for direct composition consumers. The standard ASP.NET roots are in `AI.Server.ServerComposition` and Pure.DI-only fixtures link `AI.Server.Composition` to declare their own named roots. Host, Desktop and startup tests use the standard graph through `ServerHost.StartAsync`.
 
 ## Lightweight anonymous roots and shared deferred dependencies
 

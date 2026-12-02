@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-public sealed class AiClientServer(
+internal sealed class AiClientServer(
     ServerOptions options,
     IDataDirectoryLock dataDirectoryLock,
     IHostAddressFile addressFile,

@@ -37,7 +37,7 @@ Declare a root only when code outside the graph resolves it. Constructor depende
 
 Prefer named roots for direct composition consumers. Use `nameof(Projects)` for a generated member named `Projects`, rather than a string literal. Place these roots in the final partial composition, where Pure.DI generates the member; an internal shared setup does not generate members that `nameof` could reference.
 
-Anonymous roots are used for the `Pure.DI.MS` service-provider bridge, including Blazor injection, ASP.NET endpoint parameters and Microsoft DI hosted-service dependencies. Declare only contracts actually requested at that boundary. The server's shared bindings are in `AI.Server.Composition`; its ASP.NET roots are in `AI.Server.AspNetComposition`. Host, Desktop and startup tests use the latter and declare their own named `Server` root. Pure.DI-only test fixtures use the shared bindings and declare named roots for their own access.
+Anonymous roots are used for the `Pure.DI.MS` service-provider bridge, including Blazor injection, ASP.NET endpoint parameters and Microsoft DI hosted-service dependencies. Declare only contracts actually requested at that boundary. The server's shared bindings are in `AI.Server.Composition`. The standard ASP.NET graph and its named `Server` root are generated once in `AI.Server.ServerComposition`. Host, Desktop and startup tests call `ServerHost.StartAsync`; disposing the returned handle shuts down the server and disposes its graph. Pure.DI-only test fixtures link the shared bindings and declare named roots for their own access.
 
 ## Generation hints and concurrency
 

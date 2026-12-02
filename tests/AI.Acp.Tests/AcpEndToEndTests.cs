@@ -25,7 +25,6 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ai-acp-e2e-" + Guid.NewGuid().ToString("N"));
     private FakeModel? _model;
-    private HostComposition? _composition;
     private IRunningServer? _server;
     private Guid _connectionId;
 
@@ -37,9 +36,8 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     {
         Directory.CreateDirectory(Workspace);
         _model = await FakeModel.StartAsync(Token);
-        _composition = new HostComposition(new ServerOptions(Path.Combine(_root, "data"), "http://127.0.0.1:0", false,
-            StopOnProcessSignals: false));
-        _server = await _composition.Server.StartAsync(_composition, Token);
+        _server = await ServerHost.StartAsync(new ServerOptions(Path.Combine(_root, "data"), "http://127.0.0.1:0", false,
+            StopOnProcessSignals: false), Token);
         using var http = new HttpClient { BaseAddress = _server.Address };
         var connection = new ConnectionSettings(Guid.NewGuid(), "Fake", _model.Address.ToString(), "fake", true, true, false);
         _connectionId = connection.Id;
@@ -51,7 +49,6 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         if (_server is not null) await _server.DisposeAsync();
-        _composition?.Dispose();
         if (_model is not null) await _model.DisposeAsync();
         try
         {

@@ -23,8 +23,7 @@ public sealed class FilePreviewEndpointTests
         {
             var path = Path.Combine(root, "movie.mp4");
             await File.WriteAllBytesAsync(path, Enumerable.Range(0, 100).Select(index => (byte)index).ToArray(), token);
-            using var composition = new StartupComposition(new ServerOptions(Path.Combine(root, "data"), "http://127.0.0.1:0", false, StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(Path.Combine(root, "data"), "http://127.0.0.1:0", false, StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             using var created = await http.PostAsJsonAsync("api/projects", new CreateProjectRequest("Preview", ""), token);
             created.EnsureSuccessStatusCode();

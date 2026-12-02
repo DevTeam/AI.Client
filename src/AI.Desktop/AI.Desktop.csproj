@@ -26,7 +26,7 @@
     <ProjectReference Include="..\AI.Server\AI.Server.csproj" />
     <ProjectReference Include="..\AI.Web\AI.Web.csproj" Aliases="AIWeb" />
     <Compile Include="..\AI.Contracts\Composition.cs" Link="Contracts\Composition.cs" />
-    <Compile Include="..\AI.Server\Composition.cs" Link="Server\Composition.cs" />
+    <Compile Include="..\AI.Server\NativeFileSystemComposition.cs" Link="Server\NativeFileSystemComposition.cs" />
     <Compile Include="..\AI.Server\CommandLine\Composition.cs" Link="Server\CommandLine\Composition.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -38,7 +38,6 @@
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Pure.DI" PrivateAssets="all" />
-    <PackageReference Include="Pure.DI.MS" />
   </ItemGroup>
   <Import Project="..\..\build\McpBuiltIn.targets" />
   <Import Project="..\..\build\Notices.targets" />

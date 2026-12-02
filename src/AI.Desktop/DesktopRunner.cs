@@ -45,17 +45,13 @@ internal sealed class DesktopRunner(ISharedHostLocator sharedHostLocator, ISingl
                 .StartWithClassicDesktopLifetime([]);
         }
 
-        // The server graph depends on the options, so it gets a container of its own, which is
-        // also ASP.NET's service provider factory and lives exactly as long as the server. It is
-        // disposed in the last finally below, off the UI thread, never by a using here.
-        var server = new ServerComposition(options);
         IRunningServer? running = null;
         string? error = null;
         try
         {
             // Before the UI exists, and on a thread-pool thread: nothing the server awaits may be
             // posted back to a UI dispatcher.
-            running = Task.Run(() => server.Server.StartAsync(server, CancellationToken.None)).GetAwaiter().GetResult();
+            running = Task.Run(() => ServerHost.StartAsync(options, CancellationToken.None)).GetAwaiter().GetResult();
             if (running is not null)
             {
                 StartupTimeline.ServerStarted();
@@ -80,25 +76,11 @@ internal sealed class DesktopRunner(ISharedHostLocator sharedHostLocator, ISingl
         }
         finally
         {
-            // Off the UI thread: once the UI has shut down, a continuation posted back to its
-            // dispatcher would never run and the exit would hang with no window left. That holds
-            // for the container too: it waits on its singletons' DisposeAsync synchronously, and
-            // one that still has work to await (an idle MCP server, a pending reply suggestion)
-            // would resume on the dead dispatcher.
-            Task.Run(async () =>
+            // Stop the server and dispose its service graph off the UI dispatcher.
+            if (running is not null)
             {
-                try
-                {
-                    if (running is not null)
-                    {
-                        await running.DisposeAsync().ConfigureAwait(false);
-                    }
-                }
-                finally
-                {
-                    server.Dispose();
-                }
-            }).GetAwaiter().GetResult();
+                Task.Run(async () => await running.DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();
+            }
         }
     }
 

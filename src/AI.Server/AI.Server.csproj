@@ -4,6 +4,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Pure.DI" PrivateAssets="all" />
+    <PackageReference Include="Pure.DI.MS" PrivateAssets="all" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
   <ItemGroup>
@@ -13,6 +14,7 @@
     <ProjectReference Include="..\AI.Application\AI.Application.csproj" />
     <ProjectReference Include="..\AI.Infrastructure\AI.Infrastructure.csproj" />
     <ProjectReference Include="..\AI.Tools\AI.Tools.csproj" />
+    <Compile Include="..\AI.Contracts\Composition.cs" Link="Contracts\Composition.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Updates\install.ps1" LogicalName="AI.Updates.install.ps1" />

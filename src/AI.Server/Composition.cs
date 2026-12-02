@@ -41,29 +41,14 @@ using Mcp.App;
 using Pure.DI;
 using AI.Updates;
 
-/// <summary>Platform file-system bindings for the native host, its command line and desktop UI.</summary>
-internal sealed class NativeFileSystemComposition
-{
-    [Conditional("DI")]
-    private static void Setup() =>
-        DI.Setup(kind: CompositionKind.Internal)
-            .Hint(Hint.Comments, "Off")
-            .Transient<SystemFileSystem, SystemPath, AtomicFileWriter>();
-}
-
 /// <summary>
-/// Shared server bindings without consumer roots. Executables and tests link this internal setup.
-/// ASP.NET hosts use <c>DependsOn("AI.Server.AspNetComposition")</c> to include service-provider
-/// roots; direct composition consumers depend on this setup and declare their own named roots.
+/// Shared bindings for the standard server and test graphs with replacement services.
 /// </summary>
 internal sealed class Composition
 {
     [Conditional("DI")]
     private static void Setup() =>
         DI.Setup(kind: CompositionKind.Internal)
-            // The file system and the path semantics every consumer here uses are bound once, in the
-            // shared contract setup: the server graph must be buildable on its own, not only from an
-            // executable that happens to add that setup for it.
             .DependsOn("AI.Contracts.Composition")
             .DependsOn("AI.Server.NativeFileSystemComposition")
             .Hint(Hint.Comments, "Off")
@@ -118,7 +103,7 @@ internal sealed class Composition
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
             // Server hosting, storage and the chat services built on them.
             .Transient<CompositeToolSessionFactory, ChatArchiveService, UpdateManagerFactory, PublishedUpdateFeed, UpdateInstaller,
-                UpdateInstallationProvider, AiClientServer, ApiExceptionHandler, WebClientHost, HostDescriptor,
+                UpdateInstallationProvider, ApiExceptionHandler, WebClientHost, HostDescriptor,
                 ChatEndpoint, RunEventsPublisher, RunSnapshotComparer, InstalledDesktop, InstanceStorageLocation, UserStorageLocation,
                 DataDirectoryLock, HostAddressFile, ProjectStoragePaths, ChatStoragePaths, ChatRunStoragePaths, GlobalSettingsPaths,
                 PhysicalDirectoryBrowser, ProjectDocumentSerializer, Uuid7IdGenerator,
@@ -185,60 +170,4 @@ internal sealed class Composition
                 new MeteringChatCompletionClient(
                     new RetryingChatCompletionClient(baseClient, retryLogger, transportPolicy, transportActivity),
                     usageMeter, usageEstimator, prefixes, contextPolicy));
-}
-
-/// <summary>Only the roots resolved by ASP.NET handlers and hosted services.</summary>
-internal sealed class AspNetComposition
-{
-    [Conditional("DI")]
-    private static void Setup() =>
-        DI.Setup(kind: CompositionKind.Internal)
-            .DependsOn("AI.Server.Composition")
-            .Hint(Hint.Comments, "Off")
-            .Root<IHostDescriptor>()
-            .Root<ILocalModelService>()
-            .Root<IDirectoryBrowser>()
-            .Root<IGitBrowser>()
-            .Root<IProjectService>()
-            .Root<IChatService>()
-            .Root<IChatKindPolicyRegistry>()
-            .Root<IChatArchiveService>()
-            .Root<IChatScheduleService>()
-            .Root<IScheduledChatQuery>()
-            .Root<ISkillCatalog>()
-            .Root<ISkillRunner>()
-            .Root<IChatSearchService>()
-            .Root<ITokenUsageService>()
-            .Root<IHistoryCheckpointService>()
-            .Root<IChatHistoryCompaction>()
-            .Root<IGlobalSettingsService>()
-            .Root<ICommandRuleService>()
-            .Root<IConnectionImageProbe>()
-            .Root<IChatEndpoint>()
-            .Root<IChatRunDispatcher>()
-            .Root<IGuideChats>()
-            .Root<IChatReplySuggestions>()
-            .Root<IResourceService>()
-            .Root<IWorkspacePathResolver>()
-            .Root<IChatTemporaryDirectory>()
-            .Root<IWorkspaceFileSearch>()
-            .Root<IReviewService>()
-            .Root<IWorkspaceUndoService>()
-            .Root<IWorkspaceUndoGuard>()
-            .Root<IFilePreviewService>()
-            .Root<IResourceAssetService>()
-            .Root<IReviewCommentSuggestions>()
-            .Root<IMemoryService>()
-            .Root<IProjectInstructionsService>()
-            .Root<IStandingInstructions>()
-            .Root<IChatBranchIds>()
-            .Root<IToolSessionFactory>()
-            .Root<IExternalToolSessionFactory>()
-            .Root<IAppNavigationSignal>()
-            .Root<IRunEventsPublisher>()
-            .Root<IBrowserAccessService>()
-            .Root<IInstalledDesktop>()
-            .Root<IUserDirectory>()
-            .Root<IUserScope>()
-            .Root<IHostUpdateService>();
 }

@@ -26,9 +26,8 @@ public sealed class ServerStartupTests
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-schedule-list-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             var projectResponse = await http.PostAsJsonAsync("/api/projects",
                 new AI.Contracts.Projects.CreateProjectRequest("Project", ""), token);
@@ -64,9 +63,8 @@ public sealed class ServerStartupTests
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-submit-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             using var projectResponse = await http.PostAsJsonAsync("/api/projects",
                 new AI.Contracts.Projects.CreateProjectRequest("Project", ""), token);
@@ -112,13 +110,16 @@ public sealed class ServerStartupTests
         var token = TestContext.Current.CancellationToken;
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-address-" + Guid.NewGuid().ToString("N"));
         var path = Path.Combine(directory, AI.Contracts.HostProtocol.AddressFileName);
+        var options = new ServerOptions(directory, "http://127.0.0.1:0", false, StopOnProcessSignals: false);
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            var server = await composition.Server.StartAsync(composition, token);
+            var server = await ServerHost.StartAsync(options, token);
             try
             {
+                await Should.ThrowAsync<DataDirectoryInUseException>(async () =>
+                {
+                    await using var duplicate = await ServerHost.StartAsync(options, token);
+                });
                 var published = System.Text.Json.JsonSerializer.Deserialize<AI.Contracts.PublishedHost>(
                     await File.ReadAllTextAsync(path, token),
                     System.Text.Json.JsonSerializerOptions.Web);
@@ -139,6 +140,8 @@ public sealed class ServerStartupTests
             }
 
             File.Exists(path).ShouldBeFalse();
+            await using var restarted = await ServerHost.StartAsync(options, token);
+            File.Exists(path).ShouldBeTrue();
         }
         finally
         {
@@ -153,9 +156,8 @@ public sealed class ServerStartupTests
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-stop-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/host/stop");
             request.Headers.Add("Origin", "https://untrusted.invalid");
@@ -194,8 +196,7 @@ public sealed class ServerStartupTests
             using (var runs = new JsonChatRunRepository(files, new ChatRunStoragePaths(location.Object)))
                 await runs.SaveAsync(new ChatRunState(projectId, chatId, chatId), token);
 
-            using var restarted = new StartupComposition(options);
-            await using var server = await restarted.Server.StartAsync(restarted, token);
+            await using var server = await ServerHost.StartAsync(options, token);
             using var http = new HttpClient { BaseAddress = server.Address };
             using var response = await http.GetAsync("/api/health", token);
             response.EnsureSuccessStatusCode();
@@ -213,8 +214,7 @@ public sealed class ServerStartupTests
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-updates-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false, StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false, StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             var state = await http.GetFromJsonAsync<AI.Contracts.Updates.UpdateState>("api/updates", token);
             state.ShouldNotBeNull().Product.ShouldBe("Host");
@@ -241,9 +241,8 @@ public sealed class ServerStartupTests
         var directory = Path.Combine(AppContext.BaseDirectory, "startup-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             using var health = await http.GetAsync("/api/health", token);
             health.EnsureSuccessStatusCode();

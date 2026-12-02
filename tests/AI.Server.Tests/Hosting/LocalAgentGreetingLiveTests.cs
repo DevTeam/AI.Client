@@ -31,9 +31,8 @@ public sealed class LocalAgentGreetingLiveTests
         var directory = Path.Combine(Path.GetTempPath(), "ai-agent-greeting-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using var composition = new StartupComposition(new ServerOptions(directory, "http://127.0.0.1:0", false,
-                StopOnProcessSignals: false));
-            await using var server = await composition.Server.StartAsync(composition, token);
+            await using var server = await ServerHost.StartAsync(new ServerOptions(directory, "http://127.0.0.1:0", false,
+                StopOnProcessSignals: false), token);
             using var http = new HttpClient { BaseAddress = server.Address };
             while ((await http.GetFromJsonAsync<LocalModelStatus>("api/settings/local-ai", token))?.State != "ready")
                 await Task.Delay(100, token);

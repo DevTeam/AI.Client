@@ -6,7 +6,6 @@ using System.Diagnostics;
 using AI.Infrastructure.Instances;
 using AI.Updates;
 using Pure.DI;
-using Pure.DI.MS;
 
 /// <summary>Parses the command line and starts the desktop app it describes.</summary>
 internal sealed partial class CommandLineComposition
@@ -21,17 +20,6 @@ internal sealed partial class CommandLineComposition
             .Root<Server.CommandLine.ICommandLineApplication>(nameof(Root))
             .Transient<DesktopCommand>(Tag.Unique)
             .Transient<DesktopRunner, SharedHostLocator, SingleInstance, WindowsForegroundHandoff>();
-}
-
-/// <summary>The server graph for one run; also ASP.NET's service provider factory.</summary>
-internal sealed partial class ServerComposition : ServiceProviderFactory<ServerComposition>
-{
-    [Conditional("DI")]
-    private static void Setup() =>
-        DI.Setup()
-            .DependsOn("AI.Contracts.Composition", "AI.Server.AspNetComposition")
-            .Hint(Hint.Comments, "Off")
-            .Root<Server.Hosting.IAiClientServer>(nameof(Server));
 }
 
 /// <summary>The window over the running server.</summary>

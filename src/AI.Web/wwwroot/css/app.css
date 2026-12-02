@@ -810,25 +810,6 @@ body {
 
 .project-pin-mark .app-icon { width: 0.75rem; height: 0.75rem; }
 
-/* The heading's own action: present but quiet, so the list below it stays what the eye lands on. */
-.sidebar-section-icon-action {
-    width: 1.5rem;
-    height: 1.5rem;
-    border-color: transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-faint);
-    transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
-}
-
-.sidebar-section-icon-action:hover,
-.sidebar-section-icon-action:focus-visible {
-    background: var(--color-fill-hover);
-    color: var(--color-text-strong);
-}
-
-.sidebar-section-icon-action .app-icon { width: 0.9rem; height: 0.9rem; }
-
 /* Search looks like the field it opens: the first thing in the sidebar, with its shortcut inside. */
 .search-nav-action {
     min-height: 2rem;
@@ -883,14 +864,18 @@ body {
 /* The fade under the row's buttons ends in whatever the row paints at that moment: the sidebar's
    own background at rest, so it shows only where the name runs under the buttons, and the filled
    row once the pointer arrives. */
+.sidebar-section-header.sidebar-projects-header,
 .project-nav-row {
-    --row-fade-width: 5.5rem;
-    --row-bg: var(--color-bg-sunken);
-    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 1.6rem 1.6rem;
     align-items: center;
     column-gap: 0.12rem;
+}
+
+.project-nav-row {
+    --row-fade-width: 5.5rem;
+    --row-bg: var(--color-bg-sunken);
+    position: relative;
     border-radius: var(--radius-md);
 }
 
@@ -945,6 +930,7 @@ body {
 /* Higher specificity than the generic .icon-action size, which is declared later in this file.
    Both of a project's actions are always there: a project is the row a person reaches for most,
    and waiting for the pointer made the row look as if it had nothing to offer. */
+.sidebar-projects-header > .project-action-button,
 .project-nav-row > .project-action-button {
     width: 1.6rem;
     height: 1.6rem;

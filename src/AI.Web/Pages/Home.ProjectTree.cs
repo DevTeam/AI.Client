@@ -106,9 +106,30 @@ public partial class Home
             _expandedProjectIds.Add(project.Id);
         }
         await SaveRecentsStateAsync();
-        if (IsProjectExpanded(project.Id) && project.Id != _selectedProject?.Id && !_projectChatLists.ContainsKey(project.Id))
-            await LoadProjectChatsAsync(project.Id);
+        await LoadExpandedProjectChatsIfNeededAsync(project.Id);
     }
+
+    private async Task ToggleAllProjectsExpandedAsync()
+    {
+        var projectIds = _projects.Select(project => project.Id).ToArray();
+        if (projectIds.Any(IsProjectExpanded))
+        {
+            _expandedProjectIds.Clear();
+            _projectChatPages.Clear();
+            await SaveRecentsStateAsync();
+            return;
+        }
+
+        _expandedProjectIds.UnionWith(projectIds);
+        _projectsFolded = false;
+        await SaveRecentsStateAsync();
+        await Task.WhenAll(projectIds.Select(LoadExpandedProjectChatsIfNeededAsync));
+    }
+
+    private Task LoadExpandedProjectChatsIfNeededAsync(Guid projectId) =>
+        IsProjectExpanded(projectId) && projectId != _selectedProject?.Id && !_projectChatLists.ContainsKey(projectId)
+            ? LoadProjectChatsAsync(projectId)
+            : Task.CompletedTask;
 
     /// <summary>The chats another unfolded project lists, in the Host's order: pinned first, then by activity.</summary>
     private List<ChatSummary>? GetOtherProjectChats(Guid projectId) =>

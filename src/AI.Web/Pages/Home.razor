@@ -170,11 +170,19 @@
             </div>
         }
         <div class="sidebar-section-header sidebar-projects-header">
+            @{
+                var collapseAllProjects = _projects.Any(project => IsProjectExpanded(project.Id));
+                var toggleProjectsLabel = collapseAllProjects ? "Collapse all projects" : "Expand all projects";
+            }
             <button id="sidebar-projects-toggle" class="sidebar-section-toggle" type="button" aria-expanded="@(_projectsFolded ? "false" : "true")"
                     aria-controls="sidebar-projects-list" title="@(_projectsFolded ? "Show projects" : "Hide projects")" @onclick="ToggleProjectsFoldedAsync">
                 <span>@(MainProject is null ? "Projects" : "Other projects")</span><AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
             </button>
-            <button @attributes="@(ControlHints.Attributes("projects.create", "New project (Alt+Shift+N)"))" class="icon-action sidebar-section-icon-action new-project-action" type="button" data-hotkey="Alt+Shift+KeyN" aria-keyshortcuts="Alt+Shift+N" aria-label="New project" @onclick="BeginProjectCreation"><AppIcon Name="plus" /></button>
+            <button @attributes="@(ControlHints.Attributes("projects.create", "New project (Alt+Shift+N)"))" class="icon-action project-action-button new-project-action" type="button" data-hotkey="Alt+Shift+KeyN" aria-keyshortcuts="Alt+Shift+N" aria-label="New project" @onclick="BeginProjectCreation"><AppIcon Name="plus" /></button>
+            <button @attributes="@(ControlHints.Attributes(null, toggleProjectsLabel))" class="icon-action project-action-button" type="button"
+                    aria-label="@toggleProjectsLabel" disabled="@(_projects.Count == 0)" @onclick="ToggleAllProjectsExpandedAsync">
+                <AppIcon Name="@(collapseAllProjects ? "chevrons-up" : "chevrons-down")" />
+            </button>
         </div>
         @if (!_projectsFolded)
         {

@@ -1,6 +1,7 @@
 namespace AI.Application.Tools;
 
 using Chat;
+using Contracts.Settings;
 using Contracts.Tools;
 using AI.Domain.Chats;
 using System.Text.Json;
@@ -15,7 +16,11 @@ public sealed record AgentTool(
     ToolDescriptor Descriptor,
     Guid ServerId,
     string OriginalName,
-    string SchemaHash);
+    string SchemaHash)
+{
+    // Only the App server can have calls whose timeout waits for a person rather than a tool.
+    internal bool AsksTheUser => ServerId == AppMcpServer.Id && OriginalName is "ask_user" or "app_navigate";
+}
 
 /// <summary>
 /// One <c>notifications/progress</c> report from a server, as-is. A server may send none, so this

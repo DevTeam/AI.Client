@@ -45,7 +45,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
     IClock clock, IIdGenerator ids, Func<IChatKindPolicyRegistry> kindPolicies, IChatPlans plans,
     IConnectionContextWindowDetector contextWindows, IExecutableLocator executables,
     Func<IToolAutoApprover> autoApprover, ISubtaskRuns subtaskRuns, IToolSetMemory toolSets,
-    IToolCallStandIn standIn) : IAgentHarness
+    IToolCallStandIn standIn, IParallelToolReads parallelReads) : IAgentHarness
 {
     public Task<WorkspaceChangeSet> RunAsync(AgentRunRequest request, IAgentRunSink sink, CancellationToken cancellationToken) =>
         RunCoreAsync(request.ProjectId, request.ChatId, request.BranchId, request.Completion, sink.PersistAsync, sink.TextAsync,
@@ -687,15 +687,13 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             // takes as long as its slowest call rather than all of them in turn. Mutating, waiting
             // or approval-bound calls are barriers. Results are still recorded in the batch's order.
             using var alongside = CancellationTokenSource.CreateLinkedTokenSource(token);
-            var reads = new Dictionary<int, StartedRead>();
+            var reads = new Dictionary<int, StartedToolRead>();
             try
             {
                 for (var index = 0; index < calls.Count; index++)
                 {
                     if (!reads.ContainsKey(index))
-                        foreach (var read in await StartReadsAsync(meant, index, callable, session, counts,
-                                     projectId, chatId, branchId, runKey, alongside.Token, token))
-                            reads.Add(read.Key, read.Value);
+                        await parallelReads.StartAsync(meant, index, callable, session, counts, runKey, reads, alongside.Token, token);
                     var call = meant[index];
                     ToolCallResult result;
                     try
@@ -747,7 +745,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                             // question put the same decision to the same person twice, and the first one
                             // tells them nothing the second does not. Deny still applies, above, so someone
                             // who does not want to be asked at all still has a way to say so.
-                            else if (policy.Decision == "Ask" && !AsksTheUser(tool)
+                            else if (policy.Decision == "Ask" && !tool.AsksTheUser
                                      && await deadline.WhileWaitingForAPersonAsync(() => approve(tool, arguments, policy.TimeoutSeconds,
                                          new ToolCallPosition(index + 1, calls.Count), token)) == ToolApprovalAction.Deny)
                                 // Worded for both callers: a person declining at the card, and a background run that
@@ -773,11 +771,11 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                                     // Both clocks are off while it waits: the silence timer, which would
                                     // kill the question in under a minute, and the turn's own limit, which must
                                     // not be spent on time the person took to read it.
-                                    var asking = AsksTheUser(tool);
+                                    var asking = tool.AsksTheUser;
                                     // Leave a short transport margin for execution tools to report their own timeout.
                                     var patience = asking
                                         ? null
-                                        : new Patience(timeout, TimeSpan.FromSeconds(policy.TimeoutSeconds + 2), MaxCallDuration);
+                                        : new ToolCallPatience(timeout, TimeSpan.FromSeconds(policy.TimeoutSeconds + 2));
                                     // Progress arrives on the transport's own thread while the call is in
                                     // flight, so it is forwarded fire-and-forget: a slow subscriber must
                                     // not be able to stall the tool it is reporting on.
@@ -845,7 +843,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     var seen = (call.Name, call.Arguments, result.ModelContent);
                     var repeated = !result.IsError
                                    && callable.FirstOrDefault(item => item.ModelDefinition.Name == call.Name) is { } used
-                                   && RunsAlongside(used) && !firstReads.TryAdd(seen, call.Id);
+                                   && parallelReads.CanRunAlongside(used) && !firstReads.TryAdd(seen, call.Id);
                     var message = ToolMessage(call.Id, repeated ? result with { ModelContent = RepeatedRead(firstReads[seen]) } : result);
                     await persist(message, token);
                     context.Add(message);
@@ -1168,16 +1166,6 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         finishReason is "length" or "max_tokens";
 
     /// <summary>
-    /// The protocol name of the tool that puts a question to the person. Matched on the App server's
-    /// own tool, never on a name alone: a third-party server calling something "ask_user" must not
-    /// be able to buy itself an unlimited call by picking the right word.
-    /// </summary>
-    private const string AskUserTool = "ask_user";
-
-    private static bool AsksTheUser(AgentTool tool) =>
-        tool.ServerId == AppMcpServer.Id && tool.OriginalName is AskUserTool or "app_navigate";
-
-    /// <summary>
     /// The longest delay a timer accepts, and therefore the longest budget a turn can be given: a
     /// deadline is there to stop a run that has gone wrong, not one the person deliberately left
     /// working, and no constant answers that for a whole day of work differently from a whole month.
@@ -1242,125 +1230,6 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             {
                 // The turn ended while the last wait was unwinding. Nothing left to extend.
             }
-        }
-    }
-
-    /// <summary>
-    /// The longest any one call may run, however talkative it is. A tool that keeps reporting keeps
-    /// its patience renewed, so without this a wedged loop that says so every second would never end.
-    /// </summary>
-    private static readonly TimeSpan MaxCallDuration = TimeSpan.FromHours(24);
-
-    /// <summary>
-    /// How long a call may stay silent. The policy timeout used to measure the call's whole
-    /// duration, which cannot be set correctly for both audiences: the same number has to fit a
-    /// file read and a fan-out of subtasks, and the fan-out lost — it was killed mid-flight with
-    /// every subtask it had started thrown away, while its progress notifications said plainly that
-    /// it was working. MCP allows resetting the timeout on progress for exactly this reason, so the
-    /// number now means what it can mean for both: how long a tool may say nothing at all.
-    /// </summary>
-    private sealed class Patience
-    {
-        private readonly CancellationTokenSource _source;
-        private readonly TimeSpan _silence;
-        private readonly long _expires;
-
-        public Patience(CancellationTokenSource source, TimeSpan silence, TimeSpan total)
-        {
-            _source = source;
-            _silence = silence;
-            _expires = Environment.TickCount64 + (long)total.TotalMilliseconds;
-            Renew();
-        }
-
-        public void Renew()
-        {
-            var left = TimeSpan.FromMilliseconds(Math.Max(0, _expires - Environment.TickCount64));
-            try
-            {
-                _source.CancelAfter(_silence < left ? _silence : left);
-            }
-            catch (ObjectDisposedException)
-            {
-                // Progress is forwarded fire-and-forget, so a last notification can arrive after the
-                // call it belongs to has finished and disposed its source. There is nothing left to
-                // extend, which is the answer rather than a problem.
-            }
-        }
-    }
-
-    /// <summary>A read started ahead of its turn in the batch, with what was checked before it started.</summary>
-    private sealed record StartedRead(AgentTool Tool, string Arguments, Task<ToolCallResult> Result);
-
-    /// <summary>
-    /// A tool declared read-only may run with other reads once the independent policy check has
-    /// already allowed it. The annotation never grants access; it only schedules an allowed call.
-    /// A wait or a question still runs in sequence because its time belongs to an event or person.
-    /// </summary>
-    private static bool RunsAlongside(AgentTool tool) =>
-        tool.Descriptor.Annotations?.ReadOnlyHint == true
-        && tool.OriginalName is not ("trigger_wait" or "process_wait" or "subtask_wait")
-        && !AsksTheUser(tool);
-
-    /// <summary>
-    /// Starts every call of the batch that may run alongside the others: a declared read-only call
-    /// that its policy allows without confirmation and within its call limit. A batch with fewer
-    /// than two such calls starts nothing here and runs in turn as before.
-    /// </summary>
-    private async Task<Dictionary<int, StartedRead>> StartReadsAsync(List<ChatToolCall> calls, int startIndex,
-        IReadOnlyList<AgentTool> selectedTools, RefreshableToolSession? session, IReadOnlyDictionary<string, int> counts,
-        Guid projectId, Guid chatId, Guid branchId, WorkspaceRunKey runKey, CancellationToken alongside,
-        CancellationToken token)
-    {
-        var started = new Dictionary<int, StartedRead>();
-        if (session is null || calls.Count - startIndex < 2) return started;
-        var candidates = new List<(int Index, AgentTool Tool, string Arguments, EffectiveToolPolicy Policy)>();
-        var planned = new Dictionary<string, int>(counts, StringComparer.Ordinal);
-        for (var index = startIndex; index < calls.Count; index++)
-        {
-            var call = calls[index];
-            if (selectedTools.SingleOrDefault(item => item.ModelDefinition.Name == call.Name) is not { } tool
-                || !RunsAlongside(tool)) break;
-            var count = planned[call.Name] = planned.GetValueOrDefault(call.Name) + 1;
-            string arguments;
-            try
-            {
-                arguments = session.ValidateArguments(tool, call.Arguments);
-            }
-            catch (Exception error) when (error is ArgumentException or JsonException)
-            {
-                // Its turn in the batch reports the error, and it remains a barrier to later calls.
-                break;
-            }
-            var policy = await PolicyAsync(projectId, chatId, branchId, tool, arguments, token);
-            if (policy.Decision != "Allow" || count > policy.MaxCalls) break;
-            candidates.Add((index, tool, policy.Command?.Subject.Arguments ?? arguments, policy));
-        }
-        if (candidates.Count < 2) return started;
-        foreach (var (index, tool, arguments, policy) in candidates)
-        {
-            await workspace.RecordIntentAsync(runKey, tool.Descriptor, arguments, token);
-            started[index] = new StartedRead(tool, arguments, ReadAsync(session, tool, arguments, policy, alongside, token));
-        }
-        return started;
-    }
-
-    private async Task<ToolCallResult> ReadAsync(RefreshableToolSession session, AgentTool tool, string arguments,
-        EffectiveToolPolicy policy, CancellationToken alongside, CancellationToken token)
-    {
-        // Off the caller's thread at once, so a server that does its work before its first await
-        // cannot hold up the reads started after it.
-        await Task.Yield();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(alongside);
-        var patience = new Patience(timeout, TimeSpan.FromSeconds(policy.TimeoutSeconds + 2), MaxCallDuration);
-        try
-        {
-            return await session.CallAsync(tool, arguments, new Progress<ToolProgress>(_ => patience.Renew()), timeout.Token);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested && !alongside.IsCancellationRequested)
-        {
-            return Error($"The tool went silent for {policy.TimeoutSeconds} seconds. "
-                + "Its effects may have occurred. Do not automatically repeat it.");
         }
     }
 

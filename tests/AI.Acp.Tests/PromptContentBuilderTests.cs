@@ -57,12 +57,23 @@ public sealed class PromptContentBuilderTests : IDisposable
     [InlineData("#L2-L3", 2, 3)]
     public async Task TakesALineRangeFromTheFragment(string fragment, int start, int end)
     {
-        var content = await BuildAsync("""[{"type":"resource","resource":{"uri":""" + "\"" + FileUri(fragment) + "\"" + ""","text":"two"}}]""");
+        var content = await BuildAsync($$"""[{"type":"resource_link","uri":"{{FileUri(fragment)}}","name":"module.bsl"}]""");
 
         var file = content.Resources.ShouldHaveSingleItem();
         file.Lines.ShouldBe(new ChatLineRange(start, end));
         file.IncludeContent.ShouldBeFalse();
         _api.Uploads.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task PreservesEmbeddedContentsOfAnExistingFile()
+    {
+        var content = await BuildAsync($$"""[{"type":"resource","resource":{"uri":"{{FileUri()}}","text":"unsaved selection"} }]""");
+
+        content.Resources.ShouldHaveSingleItem().Source.ShouldBe(ChatResourceSource.Upload);
+        var upload = _api.Uploads.ShouldHaveSingleItem();
+        upload.Name.ShouldBe("module.bsl");
+        System.Text.Encoding.UTF8.GetString(upload.Data).ShouldBe("unsaved selection");
     }
 
     [Fact]

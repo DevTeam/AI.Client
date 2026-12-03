@@ -360,6 +360,37 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         otherCalls.ShouldNotContain("call_scripted");
     }
 
+    [Theory]
+    [InlineData("/mcp", true)]
+    [InlineData("/mcp-redirect", false)]
+    public async Task UsesTheClientsMcpHttpHeadersOnlyAtTheConfiguredEndpoint(string path, bool succeeds)
+    {
+        await using var client = await AcpClient.StartAsync(_server!.Address);
+        await client.RequestAsync("initialize", new JsonObject { ["protocolVersion"] = 1 });
+        await client.RequestAsync("session/new", new JsonObject
+        {
+            ["cwd"] = Workspace,
+            ["mcpServers"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "http", ["name"] = "header-test", ["url"] = new Uri(_model!.Address, path).AbsoluteUri,
+                ["headers"] = new JsonArray(
+                    new JsonObject { ["name"] = "X-Api-Key", ["value"] = "editor-key" },
+                    new JsonObject { ["name"] = "Authorization", ["value"] = "Basic editor-auth" })
+            })
+        });
+
+        using var http = new HttpClient { BaseAddress = _server.Address };
+        var settingsJson = await http.GetStringAsync("/api/settings", Token);
+        settingsJson.ShouldNotContain("editor-key");
+        settingsJson.ShouldNotContain("editor-auth");
+        var settings = JsonSerializer.Deserialize<GlobalSettings>(settingsJson, JsonSerializerOptions.Web).ShouldNotBeNull();
+        var server = settings.McpServers.Where(item => item.ProjectOnly).ShouldHaveSingleItem();
+        using var response = await http.PostAsJsonAsync("/api/mcp/tools/discover", new DiscoverMcpToolsRequest(server), Token);
+        var body = await response.Content.ReadAsStringAsync(Token);
+        response.IsSuccessStatusCode.ShouldBe(succeeds, body);
+        body.ShouldContain(succeeds ? "header_check" : "307");
+    }
+
     [Fact]
     public async Task SendsASelectionAndAnImageAsAttachments()
     {
@@ -376,7 +407,7 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
             new JsonObject
             {
                 ["type"] = "resource",
-                ["resource"] = new JsonObject { ["uri"] = new Uri(file).AbsoluteUri + "#L2-3", ["text"] = "second\nthird" }
+                ["resource"] = new JsonObject { ["uri"] = new Uri(file).AbsoluteUri, ["text"] = "unsaved selection" }
             },
             new JsonObject { ["type"] = "image", ["mimeType"] = "image/png", ["data"] = pixel });
 
@@ -389,9 +420,11 @@ public sealed class AcpEndToEndTests : IAsyncLifetime
         var message = chat.ShouldNotBeNull().Messages.First(item => item.Role == "User");
         message.Content.ShouldBe("Explain the selection");
         var resources = message.Resources.ShouldNotBeNull();
-        var selection = resources.Single(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.File);
-        selection.Lines.ShouldBe(new AI.Contracts.Resources.ChatLineRange(2, 3));
-        selection.Excerpt.ShouldNotBeNull().ShouldContain("second");
+        var selection = resources.Single(item => item.Name == "module.bsl");
+        selection.Source.ShouldBe(ChatResourceSource.Upload);
+        var asset = await http.GetFromJsonAsync<ResourceAssetText>(
+            $"/api/projects/{project.Id}/assets/{selection.AssetId.ShouldNotBeNull()}/text", Token);
+        asset.ShouldNotBeNull().Text.ShouldBe("unsaved selection");
         resources.ShouldContain(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image && item.AssetId != null);
     }
 

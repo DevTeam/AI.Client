@@ -11,9 +11,7 @@ using SettingsServer = AI.Contracts.Settings.McpServerSettings;
 
 public sealed class ClientMcpServers : IClientMcpServers
 {
-    private const string BearerPrefix = "Bearer ";
-
-    public async Task ApplyAsync(IHostApi api, Guid projectId, IReadOnlyList<JsonElement> servers, TextWriter log,
+    public async Task ApplyAsync(IHostApi api, Guid projectId, IReadOnlyList<JsonElement> servers,
         CancellationToken cancellationToken)
     {
         if (servers.Count == 0) return;
@@ -27,11 +25,8 @@ public sealed class ClientMcpServers : IClientMcpServers
             // saved every time; the editor may have a new token.
             if (stored is null || server.Environment.Count > 0 || !SameShape(stored, wanted))
                 await api.UpsertMcpServerAsync(wanted, stored, cancellationToken);
-            if (server.Transport == "StreamableHttp")
-                await api.SetMcpCredentialAsync(server.Id, server.Credential, cancellationToken);
-            foreach (var header in server.IgnoredHeaders)
-                await log.WriteLineAsync($"ACP: header '{header}' of MCP server '{server.Name}' is not sent; only Authorization: Bearer is supported."
-                    .AsMemory(), CancellationToken.None);
+            if (server.Url is { } url)
+                await api.SetAcpMcpHeadersAsync(server.Id, new AcpMcpHeaders(url, server.Headers), cancellationToken);
         }
 
         var project = await api.GetProjectAsync(projectId, cancellationToken);
@@ -85,19 +80,12 @@ public sealed class ClientMcpServers : IClientMcpServers
                 if (String(entry, "url") is not { } url || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
                     || uri.Scheme is not ("http" or "https"))
                     throw Invalid($"MCP server '{name}' needs an http or https url.");
-                string? credential = null;
-                var ignored = new List<string>();
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (header, value) in Pairs(entry, "headers"))
-                {
-                    if (string.Equals(header, "Authorization", StringComparison.OrdinalIgnoreCase)
-                        && value.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
-                        credential = value[BearerPrefix.Length..].Trim();
-                    else
-                        ignored.Add(header);
-                }
+                    headers[header] = headers.TryGetValue(header, out var previous) ? previous + ", " + value : value;
 
                 return new ClientServer(Id(name, uri.AbsoluteUri), $"{name} ({uri.Authority})", "StreamableHttp",
-                    uri.AbsoluteUri, null, [], new Dictionary<string, string>(), credential, ignored);
+                    uri.AbsoluteUri, null, [], new Dictionary<string, string>(), headers);
             case "stdio":
                 // A bare command name is looked up on the PATH by the Host, as for a server configured by hand.
                 if (String(entry, "command") is not { Length: > 0 } command)
@@ -107,7 +95,7 @@ public sealed class ClientMcpServers : IClientMcpServers
                     : [];
                 var environment = Pairs(entry, "env").ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
                 return new ClientServer(Id(name, command + "\n" + string.Join("\n", arguments)), $"{name} ({Path.GetFileName(command)})",
-                    "Stdio", null, command, arguments, environment, null, []);
+                    "Stdio", null, command, arguments, environment, new Dictionary<string, string>());
             default:
                 throw Invalid($"MCP server '{name}' uses transport '{type}', which this agent does not take.");
         }
@@ -147,6 +135,5 @@ public sealed class ClientMcpServers : IClientMcpServers
         string? Command,
         IReadOnlyList<string> Arguments,
         IReadOnlyDictionary<string, string> Environment,
-        string? Credential,
-        IReadOnlyList<string> IgnoredHeaders);
+        IReadOnlyDictionary<string, string> Headers);
 }

@@ -53,7 +53,7 @@ internal sealed class AcpAgent(
         {
             var project = await api.OpenIdeWorkspaceAsync(new OpenIdeWorkspaceRequest(request.WorkspaceRoot),
                 cancellationToken);
-            await mcpServers.ApplyAsync(api, project.Id, request.McpServers ?? [], log, cancellationToken);
+            await mcpServers.ApplyAsync(api, project.Id, request.McpServers ?? [], cancellationToken);
             return new { ProjectId = project.Id, Url = new Uri(address, $"/?project={project.Id:D}") };
         }
         catch (HostApiException error)
@@ -169,7 +169,7 @@ internal sealed class AcpAgent(
         if (string.IsNullOrWhiteSpace(cwd) || !Path.IsPathFullyQualified(cwd))
             throw new JsonRpcException(JsonRpcException.InvalidParams, "cwd must be an absolute path.");
         var projectId = await projects.FindOrCreateAsync(api, cwd, cancellationToken);
-        await mcpServers.ApplyAsync(api, projectId, servers ?? [], log, cancellationToken);
+        await mcpServers.ApplyAsync(api, projectId, servers ?? [], cancellationToken);
         return projectId;
     }
 

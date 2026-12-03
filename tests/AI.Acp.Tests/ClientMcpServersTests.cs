@@ -18,22 +18,21 @@ public sealed class ClientMcpServersTests
         """;
 
     [Fact]
-    public async Task RegistersAnHttpServerForTheProjectWithItsBearerToken()
+    public async Task RegistersAnHttpServerForTheProjectWithItsHeaders()
     {
         var api = new FakeHostApi();
         var project = api.Add("Workspace", Path.GetTempPath());
-        using var log = new StringWriter();
-
-        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http), log, Token);
+        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http), Token);
 
         var server = api.McpServers.ShouldHaveSingleItem();
         server.Transport.ShouldBe("StreamableHttp");
         server.Url.ShouldBe("http://127.0.0.1:7425/mcp");
         server.Name.ShouldBe("edt (127.0.0.1:7425)");
         server.ProjectOnly.ShouldBeTrue();
-        api.Credentials[server.Id].ShouldBe("secret-token");
+        api.AcpHeaders[server.Id].Url.ShouldBe(server.Url);
+        api.AcpHeaders[server.Id].Headers["Authorization"].ShouldBe("Bearer secret-token");
+        api.AcpHeaders[server.Id].Headers["X-Trace"].ShouldBe("1");
         api.Projects[project].McpServers.ShouldHaveSingleItem().Enabled.ShouldBeTrue();
-        log.ToString().ShouldContain("X-Trace");
     }
 
     [Fact]
@@ -41,7 +40,7 @@ public sealed class ClientMcpServersTests
     {
         var api = new FakeHostApi();
         var project = api.Add("Workspace", Path.GetTempPath());
-        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http), TextWriter.Null, Token);
+        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http), Token);
         var id = api.McpServers[0].Id;
         api.McpServers[0] = api.McpServers[0] with { Policy = "Allow" };
         api.Projects[project] = api.Projects[project] with
@@ -49,7 +48,8 @@ public sealed class ClientMcpServersTests
             McpServers = [api.Projects[project].McpServers[0] with { Enabled = false }]
         };
 
-        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http), TextWriter.Null, Token);
+        await new ClientMcpServers().ApplyAsync(api, project, Servers(Http.Replace("secret-token", "refreshed")), Token);
+        api.AcpHeaders[id].Headers["Authorization"].ShouldBe("Bearer refreshed");
 
         api.McpServers.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
             server => server.Id.ShouldBe(id),
@@ -66,7 +66,7 @@ public sealed class ClientMcpServersTests
 
         await new ClientMcpServers().ApplyAsync(api, project, Servers("""
             [{"name":"tools","command":"tool-server","args":["--stdio"],"env":[{"name":"API_KEY","value":"k"}]}]
-            """), TextWriter.Null, Token);
+            """), Token);
 
         var server = api.McpServers.ShouldHaveSingleItem();
         server.Transport.ShouldBe("Stdio");
@@ -85,7 +85,7 @@ public sealed class ClientMcpServersTests
         var project = api.Add("Workspace", Path.GetTempPath());
 
         (await Should.ThrowAsync<JsonRpcException>(() =>
-            new ClientMcpServers().ApplyAsync(api, project, Servers(json), TextWriter.Null, Token))).Code.ShouldBe(JsonRpcException.InvalidParams);
+            new ClientMcpServers().ApplyAsync(api, project, Servers(json), Token))).Code.ShouldBe(JsonRpcException.InvalidParams);
         api.McpServers.ShouldBeEmpty();
     }
 }

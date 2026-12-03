@@ -43,6 +43,13 @@ public sealed class ExternalMcpConnector(
     IPath paths,
     IToolEnvironment toolEnvironment) : IExternalMcpConnector
 {
+    private static readonly HashSet<string> TransportHeaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Host", "Content-Length", "Transfer-Encoding", "Connection", "Proxy-Authorization", "Proxy-Connection",
+        "TE", "Trailer", "Upgrade", "Keep-Alive", "Content-Type", "Accept", "MCP-Protocol-Version", "Mcp-Session-Id",
+        "Last-Event-ID"
+    };
+
     public TimeSpan StartTimeout => TimeSpan.FromSeconds(45);
 
     public async Task<ExternalMcpConnection> ConnectAsync(
@@ -50,12 +57,7 @@ public sealed class ExternalMcpConnector(
     {
         var launch = await ResolveAsync(server, credential, cancellationToken);
         IClientTransport transport = launch.Endpoint is { } endpoint
-            ? new HttpClientTransport(new HttpClientTransportOptions
-            {
-                Name = server.Name, Endpoint = endpoint, TransportMode = HttpTransportMode.StreamableHttp,
-                AdditionalHeaders = string.IsNullOrWhiteSpace(launch.Credential) ? null
-                    : new Dictionary<string, string> { ["Authorization"] = "Bearer " + launch.Credential }
-            })
+            ? HttpTransport(server.Name, endpoint, launch.HttpHeaders, launch.AcpConfigured)
             : toolEnvironment.Launch(new ToolProcessLaunch(server.Name, launch.Command!, server.Arguments.ToArray(),
                 launch.Directory, launch.Environment, InheritEnvironment: null, ShutdownTimeout: TimeSpan.FromMilliseconds(500)));
 
@@ -87,6 +89,20 @@ public sealed class ExternalMcpConnector(
         }
     }
 
+    private static HttpClientTransport HttpTransport(string name, Uri endpoint, Dictionary<string, string>? headers, bool acpConfigured)
+    {
+        var options = new HttpClientTransportOptions
+        {
+            Name = name, Endpoint = endpoint, TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = headers
+        };
+        // Redirects would forward custom credential headers to an endpoint the ACP client did not configure.
+        return acpConfigured
+            ? new HttpClientTransport(options, new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }),
+                loggerFactory: null, ownsHttpClient: true)
+            : new HttpClientTransport(options);
+    }
+
     public async Task<string> FingerprintAsync(McpServerSettings server, CancellationToken cancellationToken)
     {
         var launch = await ResolveAsync(server, null, cancellationToken);
@@ -94,14 +110,16 @@ public sealed class ExternalMcpConnector(
         {
             server.Transport, launch.Command, server.Arguments, launch.Directory,
             Environment = launch.Environment.OrderBy(item => item.Key, StringComparer.Ordinal).ToArray(),
-            Endpoint = launch.Endpoint?.AbsoluteUri, launch.Credential, server.ModernProtocolOnly
+            Endpoint = launch.Endpoint?.AbsoluteUri,
+            Headers = launch.HttpHeaders?.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase).ToArray(),
+            launch.AcpConfigured, server.ModernProtocolOnly
         });
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 
     /// <summary>What starting the server takes once its settings and saved secrets are resolved.</summary>
     private sealed record Launch(string? Command, string? Directory, IDictionary<string, string?> Environment,
-        Uri? Endpoint, string? Credential);
+        Uri? Endpoint, Dictionary<string, string>? HttpHeaders, bool AcpConfigured = false);
 
     private async Task<Launch> ResolveAsync(McpServerSettings server, string? credential, CancellationToken cancellationToken)
     {
@@ -145,9 +163,21 @@ public sealed class ExternalMcpConnector(
                 if (!Uri.TryCreate(server.Url, UriKind.Absolute, out var endpoint)
                     || endpoint.Scheme is not ("http" or "https"))
                     throw new ArgumentException("MCP URL must be an absolute HTTP or HTTPS URL.");
-                credential = string.IsNullOrWhiteSpace(credential)
-                    ? await secrets.GetAsync("mcp", server.Id, cancellationToken) : credential;
-                return new Launch(null, null, new Dictionary<string, string?>(), endpoint, credential);
+                var saved = server.ProjectOnly ? await secrets.GetAsync(AcpMcpHeaders.SecretScope, server.Id, cancellationToken) : null;
+                var acp = saved is null ? null : JsonSerializer.Deserialize<AcpMcpHeaders>(saved);
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (acp?.Url == endpoint.AbsoluteUri)
+                {
+                    foreach (var (name, value) in acp.Headers)
+                        if (!TransportHeaders.Contains(name)) headers[name] = value;
+                }
+
+                if (acp is null && string.IsNullOrWhiteSpace(credential))
+                    credential = await secrets.GetAsync("mcp", server.Id, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(credential))
+                    headers["Authorization"] = "Bearer " + credential;
+
+                return new Launch(null, null, new Dictionary<string, string?>(), endpoint, headers.Count == 0 ? null : headers, acp is not null);
             }
             default:
                 throw new ArgumentException($"Unsupported external MCP transport: {server.Transport}.");

@@ -286,6 +286,18 @@ public sealed class GlobalSettingsService(
         return true;
     }
 
+    public async Task<bool> SetAcpMcpHeadersAsync(Guid id, AcpMcpHeaders request, CancellationToken cancellationToken)
+    {
+        var server = (await repository.LoadAsync(cancellationToken)).McpServers.SingleOrDefault(item => item.Id == id);
+        if (server is not { ProjectOnly: true, Transport: "StreamableHttp" } || server.Url != request.Url) return false;
+        if (request.Headers is null || request.Headers.Any(header =>
+                header.Key.Length == 0 || header.Key.Any(ch => !char.IsAsciiLetterOrDigit(ch) && !"!#$%&'*+-.^_\u0060|~".Contains(ch))
+                || header.Value is null || header.Value.Any(ch => ch != '\t' && (ch < ' ' || ch == '\u007f'))))
+            throw new ArgumentException("Invalid HTTP headers for the ACP MCP server.");
+        await secretStore.SetAsync(AcpMcpHeaders.SecretScope, id, JsonSerializer.Serialize(request), cancellationToken);
+        return true;
+    }
+
     public async Task<GlobalSettings> SetToolPolicyAsync(McpToolPolicySettings policy, CancellationToken cancellationToken)
     {
         policy = Normalize(policy);

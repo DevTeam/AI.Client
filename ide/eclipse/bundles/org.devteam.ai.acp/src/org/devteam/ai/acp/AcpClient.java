@@ -58,6 +58,8 @@ public final class AcpClient implements AutoCloseable {
         return new AcpClient(fromAgent, toAgent, null, listener, log);
     }
 
+    private volatile JsonObject agentCapabilities = new JsonObject();
+
     /** {@code initialize}. The client takes permissions and forms: it neither reads nor writes files nor runs terminals. */
     public CompletableFuture<JsonObject> initialize(String clientName, String clientVersion) {
         var params = new JsonObject();
@@ -78,7 +80,33 @@ public final class AcpClient implements AutoCloseable {
         elicitation.add("form", new JsonObject());
         capabilities.add("elicitation", elicitation);
         params.add("clientCapabilities", capabilities);
-        return connection.request("initialize", params).thenApply(JsonElement::getAsJsonObject);
+        return connection.request("initialize", params).thenApply(response -> {
+            var result = response.getAsJsonObject();
+            var version = result.get("protocolVersion");
+            if (version == null || !version.isJsonPrimitive() || !version.getAsJsonPrimitive().isNumber()
+                    || !Integer.toString(PROTOCOL_VERSION).equals(version.getAsString())) {
+                throw new IllegalStateException("Unsupported ACP protocol version: " + version);
+            }
+            var capabilitiesResult = result.get("agentCapabilities");
+            agentCapabilities = capabilitiesResult != null && capabilitiesResult.isJsonObject()
+                    ? capabilitiesResult.getAsJsonObject().deepCopy() : new JsonObject();
+            return result;
+        });
+    }
+
+    public boolean supportsEmbeddedContext() {
+        return capability("promptCapabilities", "embeddedContext");
+    }
+
+    public boolean supportsHttpMcp() {
+        return capability("mcpCapabilities", "http");
+    }
+
+    private boolean capability(String group, String name) {
+        var capabilities = agentCapabilities.get(group);
+        if (capabilities == null || !capabilities.isJsonObject()) return false;
+        var value = capabilities.getAsJsonObject().get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean();
     }
 
     /** {@code session/new}; the result carries the session id, and modes and options when the agent has them. */

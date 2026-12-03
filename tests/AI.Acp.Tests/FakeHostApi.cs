@@ -14,7 +14,7 @@ internal sealed class FakeHostApi : IHostApi
 
     public List<AI.Contracts.Settings.McpServerSettings> McpServers { get; } = [];
 
-    public Dictionary<Guid, string?> Credentials { get; } = [];
+    public Dictionary<Guid, AI.Contracts.Settings.AcpMcpHeaders> AcpHeaders { get; } = [];
 
     public int Upserts { get; private set; }
 
@@ -65,9 +65,9 @@ internal sealed class FakeHostApi : IHostApi
         return Task.CompletedTask;
     }
 
-    public Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken)
+    public Task SetAcpMcpHeadersAsync(Guid serverId, AI.Contracts.Settings.AcpMcpHeaders request, CancellationToken cancellationToken)
     {
-        Credentials[serverId] = value;
+        AcpHeaders[serverId] = request;
         return Task.CompletedTask;
     }
 

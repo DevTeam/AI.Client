@@ -11,5 +11,5 @@ public interface IClientMcpServers
     /// and binds it to <paramref name="projectId"/>. A server the project has switched off stays off.
     /// </summary>
     /// <exception cref="JsonRpc.JsonRpcException">An entry is not a valid stdio or HTTP server.</exception>
-    Task ApplyAsync(IHostApi api, Guid projectId, IReadOnlyList<JsonElement> servers, TextWriter log, CancellationToken cancellationToken);
+    Task ApplyAsync(IHostApi api, Guid projectId, IReadOnlyList<JsonElement> servers, CancellationToken cancellationToken);
 }

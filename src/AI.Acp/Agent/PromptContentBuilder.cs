@@ -34,7 +34,8 @@ public sealed partial class PromptContentBuilder(IFileSystem files, ISkillComman
                         $"The resource {uri} is not a file on this computer; send its content as an embedded resource."));
                     break;
                 case "resource":
-                    resources.Add(await EmbeddedAsync(api, projectId, block, cancellationToken));
+                    var embedded = ReadEmbedded(block);
+                    resources.Add(await api.UploadAssetAsync(projectId, embedded.Data, embedded.Name, cancellationToken));
                     break;
                 case "image":
                     var data = Base64(block, "data") ?? throw Invalid("An image block needs base64 data.");
@@ -80,22 +81,20 @@ public sealed partial class PromptContentBuilder(IFileSystem files, ISkillComman
     }
 
     /// <summary>
-    /// An embedded resource of a file on this computer is that file, as for a link: the Host reads it
-    /// itself, so what the model sees is what its tools will find. Anything else is uploaded as sent.
+    /// Reads the supplied snapshot of an embedded resource, including for local file URIs.
     /// </summary>
-    private async Task<ChatResource> EmbeddedAsync(IHostApi api, Guid projectId, JsonElement block, CancellationToken cancellationToken)
+    private static (byte[] Data, string Name) ReadEmbedded(JsonElement block)
     {
         if (!block.TryGetProperty("resource", out var resource) || resource.ValueKind != JsonValueKind.Object)
             throw Invalid("A resource block needs a resource.");
         var uri = String(resource, "uri") ?? string.Empty;
-        if (await WorkspaceAsync(api, projectId, uri, null, cancellationToken) is { } file) return file;
         var data = String(resource, "text") is { } text ? Encoding.UTF8.GetBytes(text)
             : Base64(resource, "blob") ?? throw Invalid($"The resource {uri} has neither text nor a blob.");
         // The Host tells the kind of an upload by its name, so a name without an extension gets one.
         var extension = Extension(String(resource, "mimeType") ?? "text/plain");
         var leaf = Uri.TryCreate(uri, UriKind.Absolute, out var parsed) ? Uri.UnescapeDataString(Path.GetFileName(parsed.AbsolutePath)) : string.Empty;
         var name = leaf.Length == 0 ? "resource." + extension : Path.HasExtension(leaf) ? leaf : leaf + "." + extension;
-        return await api.UploadAssetAsync(projectId, data, name, cancellationToken);
+        return (data, name);
     }
 
     private static ChatLineRange? Range(string fragment)

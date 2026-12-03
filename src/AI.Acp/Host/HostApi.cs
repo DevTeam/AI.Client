@@ -46,10 +46,9 @@ public sealed class HostApi(HttpClient http) : IHostApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    public async Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken)
+    public async Task SetAcpMcpHeadersAsync(Guid serverId, AI.Contracts.Settings.AcpMcpHeaders request, CancellationToken cancellationToken)
     {
-        using var response = await http.PutAsJsonAsync($"api/settings/mcp/{serverId}/credential",
-            new AI.Contracts.Settings.UpdateSecretRequest(value), Json, cancellationToken);
+        using var response = await http.PutAsJsonAsync($"api/settings/mcp/{serverId}/acp-headers", request, Json, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
 

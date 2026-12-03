@@ -47,6 +47,7 @@ final class FakeAgent implements AutoCloseable {
     volatile String promptError;
     /** An error message for {@code initialize}, or null. */
     volatile String initializeError;
+    volatile String initializeResult = "{\"protocolVersion\":1,\"agentCapabilities\":{\"promptCapabilities\":{\"embeddedContext\":true}}}";
     /** When true the agent closes its output instead of answering the turn: it "crashed". */    volatile boolean hangUpOnPrompt;
     /** When true the turn stays open until {@code session/cancel} arrives, which ends it as cancelled. */
     volatile boolean holdPrompt;
@@ -172,7 +173,7 @@ final class FakeAgent implements AutoCloseable {
                 if (initializeError != null) {
                     error(request, initializeError);
                 } else {
-                    result(request, "{\"protocolVersion\":1,\"agentCapabilities\":{}}");
+                    result(request, initializeResult);
                 }
                 break;
             case "session/new":

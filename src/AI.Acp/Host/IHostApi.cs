@@ -22,8 +22,8 @@ public interface IHostApi : IDisposable
     Task UpsertMcpServerAsync(AI.Contracts.Settings.McpServerSettings server, AI.Contracts.Settings.McpServerSettings? expected,
         CancellationToken cancellationToken);
 
-    /// <summary>Saves the bearer token the Host sends to a Streamable HTTP MCP server.</summary>
-    Task SetMcpCredentialAsync(Guid serverId, string? value, CancellationToken cancellationToken);
+    /// <summary>Sets the headers the Host sends to an ACP-provisioned Streamable HTTP MCP server.</summary>
+    Task SetAcpMcpHeadersAsync(Guid serverId, AI.Contracts.Settings.AcpMcpHeaders request, CancellationToken cancellationToken);
 
     /// <summary>The chat, or null when the project has no such chat.</summary>
     /// <summary>The skills of this user and, with <paramref name="projectId"/>, of that project.</summary>

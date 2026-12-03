@@ -91,6 +91,12 @@ public sealed class SettingsEndpoints : IEndpointModule
                 await service.SetMcpCredentialAsync(id, request.Value, cancellationToken)
                     ? Results.NoContent() : Results.NotFound());
 
+        routes.MapPut(
+            "/api/settings/mcp/{id:guid}/acp-headers",
+            async (Guid id, AcpMcpHeaders request, IGlobalSettingsService service, CancellationToken cancellationToken) =>
+                await service.SetAcpMcpHeadersAsync(id, request, cancellationToken)
+                    ? Results.NoContent() : Results.NotFound());
+
         routes.MapDelete("/api/settings/mcp/{serverId:guid}/tool-policies",
             (Guid serverId, string name, string schemaHash, IGlobalSettingsService service, CancellationToken token) =>
                 service.RemoveToolPolicyAsync(serverId, name, schemaHash, token));

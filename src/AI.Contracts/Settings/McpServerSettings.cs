@@ -2,6 +2,12 @@
 
 namespace AI.Contracts.Settings;
 
+/// <summary>HTTP headers supplied by an ACP client, bound to the endpoint it configured.</summary>
+public sealed record AcpMcpHeaders(string Url, IReadOnlyDictionary<string, string> Headers)
+{
+    public const string SecretScope = "acp-mcp-headers";
+}
+
 /// <param name="ProjectOnly">
 /// Offered only in projects whose security settings bind the server and enable it, instead of in every
 /// project that does not switch it off. A server an editor passes to the ACP agent is one: it belongs to

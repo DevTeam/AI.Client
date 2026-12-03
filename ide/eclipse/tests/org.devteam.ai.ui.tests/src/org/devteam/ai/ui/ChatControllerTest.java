@@ -36,6 +36,7 @@ class ChatControllerTest {
 
     /** Applied to every agent the chat starts, so a retried or a restarted agent behaves the same way. */
     private volatile String handshakeError;
+    private volatile String initializeResult;
     private volatile String turnError;
     private volatile boolean hangUpOnTurn;
     private volatile boolean holdTurn;
@@ -220,6 +221,24 @@ class ChatControllerTest {
     }
 
     @Test
+    void stoppingAnswersAnOutstandingPermissionAsCancelled() throws Exception {
+        controller = controllerStartingAnAgent();
+        holdTurn = true;
+        beforeTurn = () -> send("{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"session/request_permission\","
+                + "\"params\":{\"sessionId\":\"s1\",\"toolCall\":{\"toolCallId\":\"c1\",\"title\":\"Write a file\"},"
+                + "\"options\":[{\"optionId\":\"allow\",\"name\":\"Allow\",\"kind\":\"allow_once\"}]}}");
+
+        controller.send("Hello", directory());
+        page.await("permission");
+        controller.cancel();
+
+        assertEquals("s1", agent.awaitCancel());
+        var outcome = agent.awaitResponse().getAsJsonObject("result").getAsJsonObject("outcome");
+        assertEquals("cancelled", outcome.get("outcome").getAsString());
+        assertEquals("cancelled", page.await("turnEnd").get("stopReason").getAsString());
+    }
+
+    @Test
     void aDismissedPermissionDoesNotFailTheTurn() {
         controller = controllerStartingAnAgent();
         beforeTurn = () -> send("{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"session/request_permission\","
@@ -322,6 +341,32 @@ class ChatControllerTest {
         // The page is told what the message carried, so the bubble shows the files as well as the text.
         var user = page.await("user");
         assertEquals(2, user.getAsJsonArray("context").size(), user.toString());
+    }
+
+    @Test
+    void fallsBackToTextForAnAgentWithoutEmbeddedContext() throws Exception {
+        controller = controllerStartingAnAgent();
+        initializeResult = "{\"protocolVersion\":1}";
+
+        controller.send("", directory(), List.of(ChatContext.selection("Parser.cs", "C:\\App\\Parser.cs", 7, "unsaved")));
+        var prompt = agent.lastRequest("session/prompt").getAsJsonObject("params").getAsJsonArray("prompt");
+
+        assertEquals(1, prompt.size());
+        assertEquals("text", prompt.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("Selection from C:\\App\\Parser.cs:7\n\nunsaved", prompt.get(0).getAsJsonObject().get("text").getAsString());
+    }
+
+    @Test
+    void anIncompatibleProtocolVersionStopsBeforeSessionSetup() {
+        controller = controllerStartingAnAgent();
+        initializeResult = "{\"protocolVersion\":2}";
+
+        controller.send("Hello", directory());
+
+        var failure = page.await("error");
+        assertEquals("session", failure.get("kind").getAsString());
+        assertTrue(failure.toString().contains("Unsupported ACP protocol version: 2"), failure.toString());
+        assertEquals(List.of("initialize"), agent.methods());
     }
 
     @Test
@@ -505,6 +550,7 @@ class ChatControllerTest {
     private AcpClient connect(org.devteam.ai.acp.AcpListener listener, Consumer<String> log) throws IOException {
         agent = new FakeAgent();
         agent.initializeError = handshakeError;
+        if (initializeResult != null) agent.initializeResult = initializeResult;
         agent.promptError = turnError;
         agent.hangUpOnPrompt = hangUpOnTurn;
         agent.holdPrompt = holdTurn;

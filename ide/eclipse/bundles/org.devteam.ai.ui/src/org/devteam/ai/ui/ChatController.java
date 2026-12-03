@@ -71,7 +71,8 @@ final class ChatController implements AcpListener {
     private String hostAddress;
     private String projectId;
     private boolean busy;
-    /** Set when the person stops the turn before the session is open; the cancel is sent once it is. */
+    private boolean promptSent;
+    /** The user asked to stop this turn, possibly before its prompt was sent. */
     private boolean stopRequested;
 
     /**
@@ -121,18 +122,15 @@ final class ChatController implements AcpListener {
         AcpClient started;
         String session;
         synchronized (this) {
-            if (!busy) return;
-            if (client == null || sessionId == null) {
-                // The agent is still starting or the session is still opening: the turn does not exist
-                // yet, so the cancel goes out as soon as it does.
-                stopRequested = true;
-                return;
-            }
+            if (!busy || stopRequested) return;
+            stopRequested = true;
+            if (!promptSent || client == null || sessionId == null) return;
             started = client;
             session = sessionId;
         }
         try {
             started.cancel(session);
+            cancelPermissions();
         } catch (IOException error) {
             postFailure("cancel", "The turn could not be stopped", friendly(causeMessage(error)),
                     "Close the view to stop the agent, or wait for the turn to end by itself.", false,
@@ -210,8 +208,7 @@ final class ChatController implements AcpListener {
     }
 
     synchronized void dispose() {
-        permissions.values().forEach(pending -> pending.complete(null));
-        permissions.clear();
+        cancelPermissions();
         declineQuestions();
         var ended = client;
         client = null;
@@ -236,7 +233,10 @@ final class ChatController implements AcpListener {
     public CompletableFuture<String> requestPermission(String session, JsonObject toolCall, List<PermissionOption> options) {
         var id = UUID.randomUUID().toString();
         var answer = new CompletableFuture<String>();
-        permissions.put(id, answer);
+        synchronized (this) {
+            if (stopRequested) return CompletableFuture.completedFuture(null);
+            permissions.put(id, answer);
+        }
         var list = new JsonArray();
         for (var option : options) {
             var item = new JsonObject();
@@ -283,14 +283,19 @@ final class ChatController implements AcpListener {
             sessionId = null;
             sessionDirectory = null;
         }
-        permissions.values().forEach(pending -> pending.complete(null));
-        permissions.clear();
+        cancelPermissions();
         declineQuestions();
         if (ended != null) {
             // The turn in flight fails on its own and gets its own card; this line tells the person
             // what the next message will do, without taking the turn's place.
             post(event("status").apply(e -> e.addProperty("text", "The agent stopped. The next message starts it again.")));
         }
+    }
+
+    private void cancelPermissions() {
+        permissions.forEach((id, pending) -> {
+            if (permissions.remove(id, pending)) pending.complete(null);
+        });
     }
 
     /** A question whose card can no longer be answered is declined, so the agent's turn does not wait forever. */
@@ -306,6 +311,7 @@ final class ChatController implements AcpListener {
         lastDirectory = directory;
         lastContext = context;
         stopRequested = false;
+        promptSent = false;
         busy = true;
         post(event("user").apply(e -> {
             e.addProperty("text", text);
@@ -331,10 +337,8 @@ final class ChatController implements AcpListener {
 
     private CompletableFuture<String> prompt(String session, String text, List<JsonObject> context) {
         AcpClient started;
-        boolean stop;
         synchronized (this) {
             started = client;
-            stop = stopRequested;
         }
         if (started == null) {
             return CompletableFuture.failedFuture(new IOException("The agent closed the connection."));
@@ -342,14 +346,23 @@ final class ChatController implements AcpListener {
         var content = new JsonArray();
         if (!text.isBlank()) content.add(AcpClient.text(text));
         for (var item : context) {
-            var block = ChatContext.block(item);
+            var block = ChatContext.block(item, started.supportsEmbeddedContext());
             if (block != null) content.add(block);
         }
-        var answer = started.prompt(session, content);
+        CompletableFuture<String> answer;
+        boolean stop;
+        synchronized (this) {
+            if (started != client) {
+                return CompletableFuture.failedFuture(new IOException("The agent closed the connection."));
+            }
+            answer = started.prompt(session, content);
+            promptSent = true;
+            stop = stopRequested;
+        }
         if (stop) {
-            // Stop was pressed while the session was opening: the turn is cancelled as soon as it exists.
             try {
                 started.cancel(session);
+                cancelPermissions();
             } catch (IOException error) {
                 return CompletableFuture.failedFuture(error);
             }
@@ -401,7 +414,7 @@ final class ChatController implements AcpListener {
 
         var started = client;
         return ready
-                .thenCompose(ignored -> started.newSession(directory, servers()))
+                .thenCompose(ignored -> started.newSession(directory, started.supportsHttpMcp() ? servers() : new JsonArray()))
                 .handle((result, error) -> {
                     if (error != null) {
                         // A connection the agent refused, or one that broke during the handshake, is of

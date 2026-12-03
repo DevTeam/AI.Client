@@ -65,12 +65,16 @@ final class ChatContext {
     }
 
     /** The ACP content block of an item the page sent back; null when it does not describe one. */
-    static JsonObject block(JsonObject item) {
+    static JsonObject block(JsonObject item, boolean embeddedContext) {
         if (item == null || string(item, "kind") == null) return null;
         if (SELECTION.equals(string(item, "kind"))) {
             var path = string(item, "path");
             var text = string(item, "text");
             if (path == null || text == null) return null;
+            if (!embeddedContext) {
+                var line = item.get("line");
+                return AcpClient.text("Selection from " + path + (line == null ? "" : ":" + line) + "\n\n" + text);
+            }
             var resource = new JsonObject();
             resource.addProperty("uri", uri(path, null, null));
             resource.addProperty("mimeType", "text/plain");

@@ -50,7 +50,7 @@ class ChatContextTest {
         assertEquals(12, item.get("line").getAsInt());
         assertEquals(40, item.get("endLine").getAsInt());
 
-        var block = ChatContext.block(item);
+        var block = ChatContext.block(item, true);
         assertEquals("resource_link", block.get("type").getAsString());
         assertEquals("file:///C:/App/Parser.cs#L12-L40", block.get("uri").getAsString());
         assertEquals("Parser.cs", block.get("name").getAsString());
@@ -58,7 +58,7 @@ class ChatContextTest {
 
     @Test
     void aFileWithoutALineIsSentWithoutAFragment() {
-        var block = ChatContext.block(ChatContext.link("App", "C:\\App", null, null));
+        var block = ChatContext.block(ChatContext.link("App", "C:\\App", null, null), true);
 
         assertEquals("resource_link", block.get("type").getAsString());
         assertEquals("file:///C:/App", block.get("uri").getAsString());
@@ -69,7 +69,7 @@ class ChatContextTest {
         var item = ChatContext.selection("Parser.cs", "C:\\App\\Parser.cs", 7, "int Read() => 0;");
         assertEquals("selection", item.get("kind").getAsString());
 
-        var block = ChatContext.block(item);
+        var block = ChatContext.block(item, true);
         assertEquals("resource", block.get("type").getAsString());
         var resource = block.getAsJsonObject("resource");
         assertEquals("file:///C:/App/Parser.cs", resource.get("uri").getAsString());
@@ -80,17 +80,17 @@ class ChatContextTest {
 
     @Test
     void anItemThatDescribesNothingIsNotSent() {
-        assertNull(ChatContext.block(null));
-        assertNull(ChatContext.block(new JsonObject()));
+        assertNull(ChatContext.block(null, true));
+        assertNull(ChatContext.block(new JsonObject(), true));
         // A selection without its text, and a link without its URI, are items the agent cannot use.
         var selection = new JsonObject();
         selection.addProperty("kind", "selection");
         selection.addProperty("path", "C:\\App\\Parser.cs");
-        assertNull(ChatContext.block(selection));
+        assertNull(ChatContext.block(selection, true));
 
         var link = new JsonObject();
         link.addProperty("kind", "link");
-        assertNull(ChatContext.block(link));
+        assertNull(ChatContext.block(link, true));
     }
 
     @Test
@@ -99,13 +99,13 @@ class ChatContextTest {
         item.addProperty("kind", "link");
         item.addProperty("uri", "file:///C:/App/Parser.cs");
 
-        var block = ChatContext.block(item);
+        var block = ChatContext.block(item, true);
         assertEquals("file:///C:/App/Parser.cs", block.get("name").getAsString());
     }
 
     @Test
     void aDirectoryIsOneItemTheAgentListsItself() {
-        var block = ChatContext.block(ChatContext.link("src", "C:\\App\\src", null, null));
+        var block = ChatContext.block(ChatContext.link("src", "C:\\App\\src", null, null), true);
 
         assertEquals("resource_link", block.get("type").getAsString());
         // No line range: a directory is read as a whole, which is one item rather than one per file.

@@ -109,17 +109,11 @@ interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor co
 and `embeddedContext`.
 
 - `text` blocks, joined by blank lines, are the message text.
-- A `resource_link` or embedded `resource` whose `file:` URI names a file or directory on this computer
-  is registered in the project's resource catalog (`POST /api/projects/{id}/resources`, which refuses a
-  path outside the project's read grants) and attached as that entry. A line range in the URI fragment
-  (`#L12`, `#L12-40`, `#L12-L40`) becomes `Lines`, and the Host reads those lines when the message is
-  sent; a file without a range is sent with `IncludeContent`, and the Host keeps the whole file as it
-  is then. The text an embedded resource carries is not used: the model sees the file as its tools will
-  find it. Unsaved editor changes therefore do not reach the model; the plugin saves first, or a later
-  `fs/*` route reads the buffers.
-- Any other embedded resource (an untitled buffer, a URI that is not a local file) and any blob is
-  uploaded to the project (`POST /api/projects/{id}/assets`) under a name with an extension, which the
-  Host takes the kind from; an `image` is uploaded the same way.
+- A `resource_link` to a local file or directory is registered in the project resource catalog, which
+  enforces the project's read grants. A line range in the URI fragment (`#L12`, `#L12-40`, `#L12-L40`)
+  selects lines from disk. For a file without a range, the Host captures its contents when the message is sent.
+- An embedded `resource` is uploaded to the project with the exact text or blob sent by the client.
+  This includes selections and unsaved buffers whose URI names a local file. Images are also uploaded.
 - `audio` and links to anything but local files are refused with `-32602`.
 
 **MCP servers from the client.** Implemented (`ClientMcpServers`). ACP passes these servers to the
@@ -135,9 +129,10 @@ Other projects, and Desktop chats in them, do not get the editor's tools.
   the server off keeps it off.
 - The name is `<name> (<host:port>)` or `<name> (<executable>)`, with part of the id appended if another
   server already has it.
-- `Authorization: Bearer <token>` becomes the server's credential, saved on every `session/new` so a
-  token the editor renewed reaches the Host; other headers are not sent, and stderr says so. A stdio
-  server's environment is saved as secrets.
+- HTTP headers from the editor are kept in the Host's protected secret store and replaced when the
+  editor supplies the server again. The Host sends them only to the configured endpoint and disables
+  redirects for these connections. The MCP transport controls protocol and HTTP routing headers.
+  A stdio server's environment is saved as secrets.
 - Entries are not removed when the session ends: the editor passes them again, and runs of the session
   may outlive the adapter.
 - The model reaches these tools like any other: offered directly when the tool selection picks them,
@@ -267,6 +262,9 @@ commands, reasoning and the rest of the table are still to come.
   sent as a `resource_link`, so the agent reads it itself and sees the disk as it is; a directory is one
   item, not one item per file inside it. What was added shows as chips above the composer, each one can
   be taken back before the message is sent, and a message may consist of context alone.
+- **Capability negotiation:** the chat requires ACP v1. If the agent omits `embeddedContext`, the
+  selection is sent as a text block with its file and line. Stopping a turn answers outstanding
+  permission requests with `cancelled`.
 - **Commands:** "Add Selection to ACP Chat" and "Add File to ACP Chat" on the editor's context menu and
   under the AI Client menu of the menu bar, and "Add to ACP Chat" for a selection in the Project
   Explorer. A command brings the view forward and fills its context row; nothing is sent, because the
@@ -318,9 +316,8 @@ bundles, so the chat installs and runs on a workbench that has no 1C:EDT:
   from "not there".
 
 When the server is usable, the plugin adds it to `session/new.mcpServers` as an HTTP server named `edt`
-at `http://127.0.0.1:<port>/mcp` with `Authorization: Bearer <token>` — the only header the agent's
-client MCP support keeps. The address is loopback because the token is the only thing guarding the
-server. When Workmate is installed but its server is off, or has no token, nothing is passed and the
+at `http://127.0.0.1:<port>/mcp` with `Authorization: Bearer <token>` if the agent advertises HTTP
+MCP support. The address is loopback because the token is the only thing guarding the server. When Workmate is installed but its server is off, or has no token, nothing is passed and the
 view says why above the composer, with an action that opens Workmate's own preference page; that page
 is found through its contribution rather than by a hard-coded id. A workbench without Workmate says
 nothing at all, because it is not missing anything.

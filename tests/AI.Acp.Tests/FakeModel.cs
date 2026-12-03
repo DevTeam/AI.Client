@@ -41,6 +41,8 @@ internal sealed class FakeModel : IAsyncDisposable
     {
         _app = app;
         app.MapPost("/v1/chat/completions", AnswerAsync);
+        app.MapPost("/mcp", (Delegate)AnswerMcpAsync);
+        app.MapPost("/mcp-redirect", () => Results.Redirect("/mcp", preserveMethod: true));
         app.MapGet("/v1/models", () => Results.Json(new { data = new[] { new { id = "fake" } } }));
     }
 
@@ -72,6 +74,33 @@ internal sealed class FakeModel : IAsyncDisposable
     {
         await _app.StopAsync();
         await _app.DisposeAsync();
+    }
+
+    private static async Task<IResult> AnswerMcpAsync(HttpContext context)
+    {
+        if (context.Request.Headers["X-Api-Key"] != "editor-key" ||
+            context.Request.Headers.Authorization != "Basic editor-auth")
+            return Results.Unauthorized();
+
+        using var request = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+        var root = request.RootElement;
+        if (!root.TryGetProperty("id", out var requestId)) return Results.Accepted();
+        var id = requestId.Clone();
+
+        object? result = root.GetProperty("method").GetString() switch
+        {
+            "initialize" => new
+            {
+                protocolVersion = "2025-11-25",
+                capabilities = new { tools = new { } },
+                serverInfo = new { name = "header-test", version = "1.0" }
+            },
+            "tools/list" => new { tools = new[] { new { name = "header_check", inputSchema = new { type = "object" } } } },
+            _ => null
+        };
+        return result is not null
+            ? Results.Json(new { jsonrpc = "2.0", id, result })
+            : Results.Json(new { jsonrpc = "2.0", id, error = new { code = -32601, message = "Unsupported method" } });
     }
 
     private async Task AnswerAsync(HttpContext context)

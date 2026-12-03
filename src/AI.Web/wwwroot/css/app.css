@@ -770,12 +770,14 @@ body {
 
 .project-monogram > .status-dot {
     position: absolute;
+    z-index: 3;
     top: -0.18rem;
     right: -0.18rem;
     width: 0.5rem;
     height: 0.5rem;
     border-width: 0;
     box-shadow: 0 0 0 2px var(--color-bg-sunken);
+    pointer-events: none;
 }
 
 /* The hollow "nothing to report" dot is for rows that have no other mark; the tile is that mark. */

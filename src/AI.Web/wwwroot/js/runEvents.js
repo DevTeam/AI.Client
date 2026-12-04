@@ -117,6 +117,52 @@ export function watchFocus(dotNetReference) {
     return { dispose: () => { window.removeEventListener("focus", handler); window.removeEventListener("blur", handler); document.removeEventListener("visibilitychange", handler); } };
 }
 
+export function watchUserActivity(dotNetReference, idleSeconds) {
+    const idleMs = idleSeconds * 1000;
+    const heartbeatMs = 10000;
+    const inputs = ["pointerdown", "keydown", "wheel", "touchstart", "input"];
+    let lastActivity = performance.now();
+    let lastReported = null;
+    let idleTimer;
+    const report = active => {
+        lastReported = active;
+        void dotNetReference.invokeMethodAsync("OnUserActivityChanged", active).catch(() => {});
+    };
+    const check = (renew = false) => {
+        clearTimeout(idleTimer);
+        const remaining = idleMs - (performance.now() - lastActivity);
+        const active = isFocused() && remaining > 0;
+        if (active !== lastReported || (active && renew)) report(active);
+        if (active) idleTimer = setTimeout(check, remaining);
+    };
+    const onInput = event => {
+        if (!event.isTrusted || !isFocused()) return;
+        lastActivity = performance.now();
+        check();
+    };
+    const onFocusChange = () => {
+        if (isFocused()) lastActivity = performance.now();
+        check();
+    };
+    for (const input of inputs) window.addEventListener(input, onInput, { capture: true, passive: true });
+    window.addEventListener("focus", onFocusChange);
+    window.addEventListener("blur", onFocusChange);
+    document.addEventListener("visibilitychange", onFocusChange);
+    const heartbeat = setInterval(() => check(true), heartbeatMs);
+    check();
+    return {
+        dispose: () => {
+            clearInterval(heartbeat);
+            clearTimeout(idleTimer);
+            for (const input of inputs) window.removeEventListener(input, onInput, true);
+            window.removeEventListener("focus", onFocusChange);
+            window.removeEventListener("blur", onFocusChange);
+            document.removeEventListener("visibilitychange", onFocusChange);
+            if (lastReported) report(false);
+        }
+    };
+}
+
 export function watchEscape(dotNetReference) {
     const locallyHandled = ".search-drawer-input, .sidebar-inline-editor, .queue-item input, .message-branch-indicator, .message-review-editor, .message-review-toggle, .message-review-comments, .review-comment-editor";
     // A settings list filter with a query spends Escape on clearing it. Blazor WebAssembly clears it

@@ -25,7 +25,9 @@ public sealed record ChatKindBehavior(
     bool ContinueOnUnavailableNavigation = false,
     string? FinishingInstruction = null,
     string? CompactFinishingInstruction = null,
-    IReadOnlyList<string>? PinnedTools = null);
+    IReadOnlyList<string>? PinnedTools = null,
+    int? ContextTurns = null,
+    IReadOnlyList<string>? FinishOnSuccess = null);
 
 /// <summary>One registration owns all behavior specific to a chat kind.</summary>
 public interface IChatKindPolicy

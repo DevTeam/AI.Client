@@ -10,5 +10,6 @@ using ModelContextProtocol.Server;
 /// </summary>
 public interface IAppTool
 {
+    bool IsAvailable(ToolRunContext run) => true;
     McpServerTool Create(ToolRunContext run, IAppToolReply reply);
 }

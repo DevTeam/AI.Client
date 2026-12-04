@@ -8,7 +8,7 @@ public sealed class GlobalSettingsService(
     IGlobalSettingsRepository repository,
     IGlobalSecretStore secretStore,
     IConnectionContextLimitsResolver contextLimits,
-    IConnectionModelsResolver modelsResolver) : IGlobalSettingsService
+    IConnectionModelsResolver modelsResolver, IBackgroundAssistant assistant) : IGlobalSettingsService
 {
     // The endpoint advertises its catalog through OpenAI's GET /v1/models. Providers time out the
     // call after varying windows; we pick a short ceiling so the UI's "Refresh" button never blocks
@@ -326,6 +326,7 @@ public sealed class GlobalSettingsService(
     {
         ArgumentNullException.ThrowIfNull(automation);
         await repository.UpdateAsync((settings, _) => Task.FromResult(settings with { ChatAutomation = automation }), cancellationToken);
+        assistant.SettingsChanged(automation.BackgroundAssistant);
         return await GetAsync(cancellationToken);
     }
 

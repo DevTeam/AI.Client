@@ -683,6 +683,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             // A step is stalled only when none of its calls told the model anything new. An error
             // is information too, unless it is the same error for the same call again.
             var learned = false;
+            var turnFinished = false;
             // Adjacent read-only calls that need nobody's confirmation start together, so a batch
             // takes as long as its slowest call rather than all of them in turn. Mutating, waiting
             // or approval-bound calls are barriers. Results are still recorded in the batch's order.
@@ -854,6 +855,9 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     toolImages.AddRange(result.Content.Where(item => item.Kind == ToolContentKind.Image)
                         .Select(item => item.AssetId).OfType<string>());
                     await activity(null, token);
+                    turnFinished |= !result.IsError && behavior.FinishOnSuccess is { Count: > 0 } finishingTools
+                        && callable.Any(tool => tool.ServerId == AppMcpServer.Id && tool.ModelDefinition.Name == call.Name
+                            && finishingTools.Contains(tool.OriginalName, StringComparer.Ordinal));
                     learned |= observedResults.Add((call.Name, call.Arguments, result.ModelContent));
                     // A bounded wait timing out is expected while work continues. Repeated snapshots
                     // and replayed terminal results still participate in the normal stall detector.
@@ -872,6 +876,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     try { await read.Result; }
                     catch (Exception) { /* Its outcome went with the batch. */ }
             }
+            if (turnFinished) return await FinishAsync(string.Empty);
             stalledSteps = learned ? 0 : stalledSteps + 1;
             if (toolImages.Count > 0 && configuredConnection?.ImageInput != ImageInputMode.Disabled)
                 context.Add(new ChatCompletionMessage("user", "Images returned by the preceding tools:",

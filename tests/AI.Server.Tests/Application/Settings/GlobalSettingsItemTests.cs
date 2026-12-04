@@ -105,7 +105,8 @@ public class GlobalSettingsItemTests
     }
 
     private static GlobalSettingsService Service(MemoryRepository repository, MemorySecrets secrets) => new(
-        repository, secrets, new ConnectionContextLimitsResolver(), Mock.Of<IConnectionModelsResolver>());
+        repository, secrets, new ConnectionContextLimitsResolver(), Mock.Of<IConnectionModelsResolver>(),
+        Mock.Of<IBackgroundAssistant>());
 
     private static McpServerSettings Server(string name, string suffix) => new(
         Guid.CreateVersion7(), name, "StreamableHttp", true, "Ask", $"https://{suffix}.example/mcp",

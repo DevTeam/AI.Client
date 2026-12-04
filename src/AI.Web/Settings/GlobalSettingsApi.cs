@@ -33,6 +33,16 @@ public sealed class GlobalSettingsApi(HttpClient httpClient) : IGlobalSettingsAp
         await httpClient.GetFromJsonAsync<GlobalSettings>("api/settings", cancellationToken)
         ?? new GlobalSettings([], [], []);
 
+    public async Task<BackgroundAssistantStatus> GetBackgroundAssistantAsync(CancellationToken cancellationToken) =>
+        await httpClient.GetFromJsonAsync<BackgroundAssistantStatus>("api/settings/background-assistant", cancellationToken)
+        ?? new BackgroundAssistantStatus(false, []);
+
+    public async Task ReportUserActivityAsync(UserActivityReport activity, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/settings/background-assistant/activity", activity, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings item, ConnectionSettings? expected,
         CancellationToken cancellationToken) => PutSettingsItemAsync($"api/settings/connections/{item.Id}",
         new SettingsItemChange<ConnectionSettings>(item, expected), cancellationToken);

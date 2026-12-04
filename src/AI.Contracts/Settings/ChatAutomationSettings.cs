@@ -1,8 +1,7 @@
 namespace AI.Contracts.Settings;
 
 /// <summary>
-/// The model calls the Host makes on its own around an answer, beside the ones the user asked for.
-/// Each costs a request to the chat's connection, so each can be switched off.
+/// The helpers the Host runs alongside work the user requests.
 /// </summary>
 /// <param name="AutoTitle">Name a new chat from its first message, while the first answer is still running (chat-rename).</param>
 /// <param name="SuggestReplies">Draft the user's likely next message after each answer (chat-reply-suggest).</param>
@@ -12,5 +11,6 @@ namespace AI.Contracts.Settings;
 /// How many levels of delegated work may nest. At 1 a chat may delegate and its subtasks may not;
 /// each further level multiplies requests and slots, so going deeper is the user's choice.
 /// </param>
+/// <param name="BackgroundAssistant">Surface interrupted work and recurring model connection failures.</param>
 public sealed record ChatAutomationSettings(bool AutoTitle = true, bool SuggestReplies = true, bool RouteSkills = true,
-    bool SuggestComments = true, int MaxSubtaskDepth = 1);
+    bool SuggestComments = true, int MaxSubtaskDepth = 1, bool BackgroundAssistant = true);

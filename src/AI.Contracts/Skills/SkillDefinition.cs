@@ -14,7 +14,14 @@ public sealed record SkillDefinition(string Id, string Name, string Description,
     string Content, bool Enabled, JsonElement ParametersSchema,
     JsonElement? ResultSchema = null, IReadOnlyList<string>? AllowedTools = null,
     Guid? ProjectId = null, long Revision = 0, string Kind = SkillKinds.Generic,
-    IReadOnlyList<string>? Aliases = null, string? Icon = null);
+    IReadOnlyList<string>? Aliases = null, string? Icon = null, SkillTrigger? Trigger = null,
+    int? ContextTurns = null, IReadOnlyList<string>? FinishOnSuccess = null);
+
+public sealed record SkillTrigger(string Event, string When, int IdleSeconds, bool CancelWhenInactive = false,
+    int InactivityGraceSeconds = 0)
+{
+    public const string UserActivityChanged = "user_activity_changed";
+}
 
 public static class SkillKinds
 {

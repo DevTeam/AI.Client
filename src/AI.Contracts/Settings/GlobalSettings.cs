@@ -4,7 +4,7 @@ public sealed record GlobalSettings(
     IReadOnlyList<ConnectionSettings> Connections,
     IReadOnlyList<McpServerSettings> McpServers,
     IReadOnlyList<McpToolPolicySettings> ToolPolicies,
-    // Absent in documents written before these switches existed, which means both are on.
+    // Absent in older documents. In that case the automation defaults apply.
     // A "sandbox" member some documents carry from a short-lived setting is ignored on read.
     ChatAutomationSettings? ChatAutomation = null);
 

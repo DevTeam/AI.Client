@@ -297,6 +297,10 @@
                 <button @attributes="@(ControlHints.Attributes("workspace.notifications"))" class="history-notifications-button" type="button" aria-label="Notifications" aria-expanded="@_notificationsOpen" @onclick="ToggleNotificationsAsync">
                     <AppIcon Name="bell" />
                     @if (Notifications.UnreadCount > 0) { <span class="notification-count">@Notifications.UnreadCount</span> }
+                    else if (VisibleAssistantSuggestions.Any())
+                    {
+                        <span class="notification-count" title="Background assistant suggestions">!</span>
+                    }
                 </button>
                 @if (!_notificationsOpen)
                 {
@@ -1340,7 +1344,12 @@
 @if (OutsideChatQuestion is { PendingPrompt: { } outsidePrompt } outsideRun)
 {
     <aside class="app-guide-question" aria-label="Question outside chat">
-        <span class="app-guide-question-source">@(outsideRun.InteractionSurface == "guide" ? "Application guide" : "Assistant · question outside chat")</span>
+        <span class="app-guide-question-source">@(outsideRun.InteractionSurface switch
+        {
+            "guide" => "Application guide",
+            "background-assistant" => "Background assistant",
+            _ => "Assistant · question outside chat"
+        })</span>
         <UserPromptCard @key="outsidePrompt.Id" Prompt="@outsidePrompt" OnNavigateApp="OpenAppNavigationLinkAsync" OnAnswer="response => AnswerOutsideChatQuestionAsync(outsideRun, response)" />
     </aside>
 }
@@ -1352,7 +1361,7 @@ else if (_guideInvitation is { } guideInvitation)
 }
 @if (_globalSection is not null)
 {
-    <GlobalSettingsPanel @ref="_globalSettingsPanel" @key="@(_globalSection is "ProjectMemory" or "ProjectSkills" ? _selectedProject?.Id : null)" Section="@_globalSection" ConnectionToEdit="@_connectionToEdit" SkillToEdit="@_linkedSkillId" SkillSource="@_linkedSkillSource" ToolToEdit="@_linkedToolName" LinkSelection="@_linkedSelection" ProjectId="@_selectedProject?.Id" Saved="LoadGlobalSettingsAsync" Close="CloseGlobalSettings" TurnTokensChanged="value => _showTurnTokens = value" LiveNoteCountChanged="value => _liveNoteCount = value" AfterRestartChanged="SetAfterRestart" RecentChatCountChanged="SetRecentChatCount" ScheduledChatCountChanged="SetSoonChatCount" />
+    <GlobalSettingsPanel @ref="_globalSettingsPanel" @key="@(_globalSection is "ProjectMemory" or "ProjectSkills" ? _selectedProject?.Id : null)" Section="@_globalSection" ConnectionToEdit="@_connectionToEdit" SkillToEdit="@_linkedSkillId" SkillSource="@_linkedSkillSource" ToolToEdit="@_linkedToolName" LinkSelection="@_linkedSelection" ProjectId="@_selectedProject?.Id" Saved="LoadGlobalSettingsAsync" Close="CloseGlobalSettings" TurnTokensChanged="value => _showTurnTokens = value" LiveNoteCountChanged="value => _liveNoteCount = value" AfterRestartChanged="SetAfterRestart" RecentChatCountChanged="SetRecentChatCount" ScheduledChatCountChanged="SetSoonChatCount" BackgroundAssistantChanged="RefreshBackgroundAssistantAsync" />
 }
 
 @if (_branchSettingsId is { } settingsBranchId && _selectedProject is not null && _selectedChat is { } settingsChat)
@@ -1379,12 +1388,36 @@ else if (_guideInvitation is { } guideInvitation)
 {
     <div class="permissions-drawer-backdrop"></div>
     <section @attributes="@(ControlHints.Attributes("notifications", nativeTooltip: false))" class="permissions-drawer notifications-drawer drawer-sheet" aria-label="Notifications">
-        <DrawerHeader Icon="bell" Title="Notifications" Subtitle="What happened in your chats" CloseLabel="Close notifications" OnClose="ToggleNotificationsAsync" />
+        <DrawerHeader Icon="bell" Title="Notifications" Subtitle="Chat activity and assistant suggestions" CloseLabel="Close notifications" OnClose="ToggleNotificationsAsync" />
         <div class="notification-filters">
             <button type="button" class="@(!_showAttentionOnly ? "selected" : string.Empty)" @onclick="() => _showAttentionOnly = false">All</button>
             <button type="button" class="@(_showAttentionOnly ? "selected" : string.Empty)" @onclick="() => _showAttentionOnly = true">Needs attention</button>
         </div>
         <div class="notification-history">
+            @foreach (var suggestion in VisibleAssistantSuggestions)
+            {
+                <div @key="suggestion.Id" class="notification-history-item attention">
+                    <AppIcon Name="info" />
+                    <span>
+                        <strong>Background assistant · @suggestion.Title</strong>
+                        <small>@suggestion.Message</small>
+                        @if (AssistantActionLabel(suggestion.Action) is not null || suggestion.ReminderId is not null)
+                        {
+                            <span class="chat-card-header-actions">
+                                @if (AssistantActionLabel(suggestion.Action) is { } action)
+                                {
+                                    <button class="chat-card-action" type="button" disabled="@_queueActionPending" @onclick="() => ActOnAssistantSuggestionAsync(suggestion)">@action</button>
+                                }
+                                @if (suggestion.ReminderId is not null)
+                                {
+                                    <button class="chat-card-action" type="button" @onclick="() => DeferAssistantSuggestionAsync(suggestion, DateTimeOffset.UtcNow.AddDays(1))">Remind in 24 hours</button>
+                                    <button class="chat-card-action" type="button" @onclick="() => DeferAssistantSuggestionAsync(suggestion, null)">Dismiss reminder</button>
+                                }
+                            </span>
+                        }
+                    </span>
+                </div>
+            }
             @foreach (var item in Notifications.History.Where(item => !_showAttentionOnly || item.RequiresAction && !item.IsResolved))
             {
                 <button class="notification-history-item @(item.IsSeen ? string.Empty : "new") @(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "attention" : string.Empty)" type="button" disabled="@(item.ChatId is null && !item.OpenUpdates)" @onclick="() => OpenNotificationAsync(item)">
@@ -1392,7 +1425,11 @@ else if (_guideInvitation is { } guideInvitation)
                     <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g")@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
                 </button>
             }
-            @if (!Notifications.History.Any(item => !_showAttentionOnly || item.RequiresAction && !item.IsResolved)) { <p class="empty-hint">No notifications</p> }
+            @if (!VisibleAssistantSuggestions.Any()
+                && !Notifications.History.Any(item => !_showAttentionOnly || item.RequiresAction && !item.IsResolved))
+            {
+                <p class="empty-hint">No notifications</p>
+            }
         </div>
     </section>
 }
@@ -2201,6 +2238,7 @@ else if (_guideInvitation is { } guideInvitation)
         Notifications.Dismiss();
         Notifications.MarkAllSeen();
         _notificationCenterHistoryEntry = true;
+        await RefreshBackgroundAssistantAsync();
         await SyncWorkspaceUrlAsync();
     }
 
@@ -2297,6 +2335,7 @@ else if (_guideInvitation is { } guideInvitation)
         _mainProjectId = target.MainProjectId;
         _projectsFolded = _mainProjectId is not null;
         var clientSettings = await ClientSettings.GetAsync();
+        _assistantReminders = clientSettings.AssistantReminders;
         _ = PrepareTextCorrectionAsync();
         _textCorrection = await CorrectionLanguages.GetStateAsync();
         CorrectionLanguages.Changed += OnTextCorrectionChanged;
@@ -2345,6 +2384,8 @@ else if (_guideInvitation is { } guideInvitation)
             if (_guideStep is not null || GetSelectedRun()?.Status == ChatRunStatus.Generating) await InvokeAsync(StateHasChanged);
             if (_workspaceInitialized && _guideModule is not null) await InvokeAsync(CheckGuideStateAsync);
             if (_autoResumeAt is not null) await InvokeAsync(TickAutoResumeAsync);
+            if (_assistantReminderWake <= DateTimeOffset.UtcNow)
+                await InvokeAsync(() => { SetAssistantReminderWake(); StateHasChanged(); });
         }
     }
 
@@ -2425,6 +2466,7 @@ else if (_guideInvitation is { } guideInvitation)
                 _runEventsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/runEvents.js");
                 _runEventsSubscription = await _runEventsModule.InvokeAsync<IJSObjectReference>("subscribe", _apiBaseUrl.Value.ToString(), _dotNetReference);
                 _focusSubscription = await _runEventsModule.InvokeAsync<IJSObjectReference>("watchFocus", _dotNetReference);
+                await AttachAssistantActivityAsync();
                 _escapeSubscription = await _runEventsModule.InvokeAsync<IJSObjectReference>("watchEscape", _dotNetReference);
                 _drawerDismissSubscription = await _runEventsModule.InvokeAsync<IJSObjectReference>("watchDrawerDismiss", _dotNetReference);
                 _branchPickerDismissSubscription = await _runEventsModule.InvokeAsync<IJSObjectReference>("watchBranchPickerDismiss", _dotNetReference);
@@ -2733,6 +2775,7 @@ else if (_guideInvitation is { } guideInvitation)
     [JSInvokable]
     public async Task OnApplicationDataChanged()
     {
+        await RefreshBackgroundAssistantAsync();
         try
         {
             var projects = await ProjectApi.ListAsync(CancellationToken.None);
@@ -8613,6 +8656,7 @@ else if (_guideInvitation is { } guideInvitation)
         _connections.AddRange(settings.Connections);
         _connectionsLoaded = true;
         _enabledMcpServerCount = settings.McpServers.Count(item => item.Enabled);
+        await RefreshBackgroundAssistantAsync();
         await LoadSidebarCountsAsync();
     }
 
@@ -8845,6 +8889,11 @@ else if (_guideInvitation is { } guideInvitation)
 
         if (_runEventsSubscription is not null) { await _runEventsSubscription.InvokeVoidAsync("dispose"); await _runEventsSubscription.DisposeAsync(); }
         if (_focusSubscription is not null) { await _focusSubscription.InvokeVoidAsync("dispose"); await _focusSubscription.DisposeAsync(); }
+        if (_assistantActivitySubscription is not null)
+        {
+            await _assistantActivitySubscription.InvokeVoidAsync("dispose");
+            await _assistantActivitySubscription.DisposeAsync();
+        }
         if (_escapeSubscription is not null) { await _escapeSubscription.InvokeVoidAsync("dispose"); await _escapeSubscription.DisposeAsync(); }
         if (_drawerDismissSubscription is not null) { await _drawerDismissSubscription.InvokeVoidAsync("dispose"); await _drawerDismissSubscription.DisposeAsync(); }
         if (_branchPickerDismissSubscription is not null) { await _branchPickerDismissSubscription.InvokeVoidAsync("dispose"); await _branchPickerDismissSubscription.DisposeAsync(); }

@@ -152,7 +152,7 @@
                                 <details class="settings-disclosure">
                                     <summary @attributes="@(ControlHints.Attributes("settings.chat.helpers"))" class="settings-row">
                                         <span class="settings-row-text"><span class="settings-row-label">Model helpers</span><span class="settings-row-hint">@ControlHints.GetSummary("settings.chat.helpers")</span></span>
-                                        <span class="settings-row-value">@(_loadError is null ? $"{ChatHelpersOn} of 4" : "Unavailable")</span>
+                                        <span class="settings-row-value">@(_loadError is null ? $"{ChatHelpersOn} of 5" : "Unavailable")</span>
                                         <AppIcon Name="chevron-right" Class="settings-disclosure-chevron" />
                                     </summary>
                                     @if (_loadError is not null)
@@ -164,20 +164,39 @@
                                         </div>
                                     }
                                     <label @attributes="@(ControlHints.Attributes("settings.chat.auto_title"))" class="settings-row">
-                                        <span class="settings-row-label">Automatically name new chats and branches</span>
+                                        <span class="settings-row-text">
+                                            <span class="settings-row-label">Automatically name new chats and branches</span>
+                                            <span class="settings-row-hint">@ControlHints.GetSummary("settings.chat.auto_title")</span>
+                                        </span>
                                         <input class="settings-switch" type="checkbox" role="switch" checked="@_chatAutomation.AutoTitle" disabled="@(!_loaded)" @onchange="args => SetChatAutomationAsync(_chatAutomation with { AutoTitle = args.Value is true })" />
                                     </label>
                                     <label @attributes="@(ControlHints.Attributes("settings.chat.reply_suggestions"))" class="settings-row">
-                                        <span class="settings-row-label">Suggest a reply after each answer</span>
+                                        <span class="settings-row-text">
+                                            <span class="settings-row-label">Suggest a reply after each answer</span>
+                                            <span class="settings-row-hint">@ControlHints.GetSummary("settings.chat.reply_suggestions")</span>
+                                        </span>
                                         <input class="settings-switch" type="checkbox" role="switch" checked="@_chatAutomation.SuggestReplies" disabled="@(!_loaded)" @onchange="args => SetChatAutomationAsync(_chatAutomation with { SuggestReplies = args.Value is true })" />
                                     </label>
                                     <label @attributes="@(ControlHints.Attributes("settings.chat.review_suggestions"))" class="settings-row">
-                                        <span class="settings-row-label">Suggest review comments</span>
+                                        <span class="settings-row-text">
+                                            <span class="settings-row-label">Suggest review comments</span>
+                                            <span class="settings-row-hint">@ControlHints.GetSummary("settings.chat.review_suggestions")</span>
+                                        </span>
                                         <input class="settings-switch" type="checkbox" role="switch" checked="@_chatAutomation.SuggestComments" disabled="@(!_loaded)" @onchange="args => SetChatAutomationAsync(_chatAutomation with { SuggestComments = args.Value is true })" />
                                     </label>
                                     <label @attributes="@(ControlHints.Attributes("settings.chat.skill_routing"))" class="settings-row">
-                                        <span class="settings-row-label">Pick a skill for each new message</span>
+                                        <span class="settings-row-text">
+                                            <span class="settings-row-label">Pick a skill for each new message</span>
+                                            <span class="settings-row-hint">@ControlHints.GetSummary("settings.chat.skill_routing")</span>
+                                        </span>
                                         <input class="settings-switch" type="checkbox" role="switch" checked="@_chatAutomation.RouteSkills" disabled="@(!_loaded)" @onchange="args => SetChatAutomationAsync(_chatAutomation with { RouteSkills = args.Value is true })" />
+                                    </label>
+                                    <label class="settings-row">
+                                        <span class="settings-row-text">
+                                            <span class="settings-row-label">Background assistant</span>
+                                            <span class="settings-row-hint">Review unfinished work and connection failures.</span>
+                                        </span>
+                                        <input class="settings-switch" type="checkbox" role="switch" checked="@_chatAutomation.BackgroundAssistant" disabled="@(!_loaded || _savingChatAutomation)" @onchange="args => SetChatAutomationAsync(_chatAutomation with { BackgroundAssistant = args.Value is true })" />
                                     </label>
                                 </details>
                             </div>
@@ -760,6 +779,7 @@
     [Parameter] public Guid? ConnectionToEdit { get; set; }
     private Guid? _appliedConnectionToEdit;
     [Parameter] public EventCallback Saved { get; set; }
+    [Parameter] public EventCallback BackgroundAssistantChanged { get; set; }
     [Parameter] public EventCallback<bool> TurnTokensChanged { get; set; }
     [Parameter] public EventCallback<int> LiveNoteCountChanged { get; set; }
     [Parameter] public EventCallback<AI.Web.Settings.RestartRecoveryMode> AfterRestartChanged { get; set; }
@@ -882,6 +902,7 @@
         await ClientSettings.UpdateAsync(current => current with { CompletedGuideTopics = [], GuideLastOfferedAt = DateTimeOffset.UtcNow });
     }
     private ChatAutomationSettings _chatAutomation = new();
+    private bool _savingChatAutomation;
     private ElementReference _drawer;
     private IJSObjectReference? _transferModule;
     private IJSObjectReference? _transferSubscription;
@@ -994,7 +1015,8 @@
     };
 
     /// <summary>The footer line, counted the way the permissions drawer counts its overrides.</summary>
-    private int ChatHelpersOn => new[] { _chatAutomation.AutoTitle, _chatAutomation.SuggestReplies, _chatAutomation.SuggestComments, _chatAutomation.RouteSkills }.Count(value => value);
+    private int ChatHelpersOn => new[] { _chatAutomation.AutoTitle, _chatAutomation.SuggestReplies,
+        _chatAutomation.SuggestComments, _chatAutomation.RouteSkills, _chatAutomation.BackgroundAssistant }.Count(value => value);
 
     private string Stats => Section switch
     {
@@ -1118,6 +1140,8 @@
     /// <summary>Applied on click like the rest of this section, but stored on the Host.</summary>
     private async Task SetChatAutomationAsync(ChatAutomationSettings automation)
     {
+        if (_savingChatAutomation) return;
+        _savingChatAutomation = true;
         var previous = _chatAutomation;
         _chatAutomation = automation;
         try
@@ -1128,8 +1152,14 @@
         catch (Exception error) when (IsHostFailure(error))
         {
             _chatAutomation = previous;
-            Notifications.ShowError($"Could not save the model helper. {DescribeHostFailure(error)}");
+            Notifications.ShowError($"Could not save the chat setting. {DescribeHostFailure(error)}");
         }
+        finally
+        {
+            _savingChatAutomation = false;
+        }
+        if (previous.BackgroundAssistant != _chatAutomation.BackgroundAssistant)
+            await BackgroundAssistantChanged.InvokeAsync();
     }
 
     private static string Plural(int count, string word) => $"{count} {word}{(count == 1 ? string.Empty : "s")}";

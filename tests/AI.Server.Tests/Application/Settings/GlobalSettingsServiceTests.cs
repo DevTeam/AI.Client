@@ -8,6 +8,13 @@ using Xunit;
 
 public class GlobalSettingsServiceTests
 {
+    [Fact]
+    public void OlderSettingsEnableTheBackgroundAssistant()
+    {
+        var automation = System.Text.Json.JsonSerializer.Deserialize<ChatAutomationSettings>("{}");
+        automation!.BackgroundAssistant.ShouldBeTrue();
+    }
+
     private readonly Mock<IGlobalSettingsRepository> _repository = new(MockBehavior.Strict);
     private readonly Mock<IGlobalSecretStore> _secretStore = new(MockBehavior.Strict);
     private readonly Mock<IConnectionModelsResolver> _modelsResolver = new(MockBehavior.Strict);
@@ -266,5 +273,6 @@ public class GlobalSettingsServiceTests
     }
 
     private GlobalSettingsService CreateInstance() => new(
-        _repository.Object, _secretStore.Object, new ConnectionContextLimitsResolver(), _modelsResolver.Object);
+        _repository.Object, _secretStore.Object, new ConnectionContextLimitsResolver(), _modelsResolver.Object,
+        Mock.Of<IBackgroundAssistant>());
 }

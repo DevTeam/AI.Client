@@ -63,7 +63,7 @@ internal sealed class Composition
             .Singleton<AmbientUserContext, FilePreviewService, ResourceAssetService, HostUpdateService, BrowserAccessService,
                 JsonProjectRepository, JsonProjectOrderRepository, JsonProjectPinRepository, ChatSynchronization, ChatTransportActivity,
                 JsonGlobalSettingsRepository, JsonResourceRepository, JsonReviewRepository, JsonMemoryRepository,
-                JsonProjectInstructionsRepository, ChatRunDispatcher,
+                JsonProjectInstructionsRepository, ChatRunDispatcher, BackgroundAssistant,
                 ModelContentCheckpointService, ModelInstructionRegistry, ToolCatalogRegistry, ToolConcepts, WorkspaceChangeTracker, ChatPlans,
                 WorkspaceUndoService, SubtaskRuns, ToolSetMemory,
                 ContextEstimateSamples, AppDataChangeSignal, AppNavigationSignal, AppOperationLog, WorkspaceFileSearch,
@@ -118,7 +118,7 @@ internal sealed class Composition
                 OpenAiCompatibleConnectionModelsResolver, ConnectionImageProbe, ChatContext, ModelMessageHeader, TeamStatusBrief,
                 LocalUserDirectory, LocalUserResolver, UserScopeMiddleware>()
             // The adapters behind ADR-014's ports, in a call of their own for the same reason.
-            .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes, PublishedHostFile>()
+            .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes, PublishedHostFile, AssistantReviewAnswer>()
             // Tools, their policies and the skills and schedules that drive them. Kept as a second
             // call because the generator declares a limited number of type parameters per overload.
             .Transient<ChatAgent, ChatAgentInstructions, ParallelToolReads, ChatRunSnapshotProjector, ChatRunRecovery, ContextTokenEstimator,
@@ -150,11 +150,11 @@ internal sealed class Composition
             .Transient<SkillRouteSkill>("skill-route")
             .Transient<ChatToolRiskAssessSkill>("chat-tool-risk-assess")
             .Transient<ConversationChatKindPolicy, GuideChatKindPolicy, DemoChatKindPolicy, TeamDemoChatKindPolicy,
-                ScheduledChatKindPolicy, HealthEndpoints, HostLifecycleEndpoints, RunEndpoints, ChatEndpoints, ProjectEndpoints, SettingsEndpoints,
+                ScheduledChatKindPolicy, BackgroundAssistantChatKindPolicy, HealthEndpoints, HostLifecycleEndpoints, RunEndpoints, ChatEndpoints, ProjectEndpoints, SettingsEndpoints,
                 ChatCompletionEndpoints, FileSystemEndpoints, FilePreviewEndpoints, GitEndpoints, MemoryEndpoints,
                 SkillEndpoints, BrowserAccessEndpoints, UsageEndpoints, HistoryCheckpointEndpoints, UpdateEndpoints,
                 AppGuideEndpoints, ScheduleEndpoints, AppReadTool, AppChatsTool, AppRunsTool, AppProjectsTool, AppSecurityTool, AppSubtaskTool, AppSubtaskWaitTool, AppSubtaskStopTool,
-                AppAskUserTool, AppToolSearchTool, AppCallToolTool, AppContextCompactTool, AppResourcesTool, AppMemoryTool,
+                AppAskUserTool, AppAssistantPublishSuggestionsTool, AppToolSearchTool, AppCallToolTool, AppContextCompactTool, AppResourcesTool, AppMemoryTool,
                 AppInstructionsTool, AppSkillSearchTool, AppSkillRunTool, AppSkillsTool, AppNavigateTool, AppThemeTool, AppScheduleTool, AppPlanTool,
                 DefaultToolSessionFactory, DirectoryFilePreviewFormat, ArchiveFilePreviewFormat, MediaFilePreviewFormat,
                 MarkupFilePreviewFormat>(Tag.Unique)

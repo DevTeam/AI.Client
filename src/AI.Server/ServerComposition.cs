@@ -52,6 +52,7 @@ internal sealed partial class ServerComposition : ServiceProviderFactory<ServerC
             .Root<IHistoryCheckpointService>()
             .Root<IChatHistoryCompaction>()
             .Root<IGlobalSettingsService>()
+            .Root<IBackgroundAssistant>()
             .Root<ICommandRuleService>()
             .Root<IConnectionImageProbe>()
             .Root<IChatEndpoint>()

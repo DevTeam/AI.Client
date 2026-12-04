@@ -42,7 +42,7 @@ public sealed class ChatRunDispatcher(
     Func<IChatKindPolicyRegistry> kindPolicies, IModelMessageHeader headers, ITeamStatusBrief teamStatus,
     IChatTemporaryDirectory temporaryDirectory, IChatBranchSettingsResolver branchSettings,
     IChatScheduleStore scheduleStore, ICommandRuleService commandRules, IUserContext users, IUserScope userScope,
-    IChatRunSnapshotProjector snapshots, IChatRunRecovery recovery)
+    IChatRunSnapshotProjector snapshots, IChatRunRecovery recovery, IBackgroundAssistant assistant)
     : IChatRunDispatcher, IUserPromptBroker, IAsyncDisposable
 {
     private const int RecentMessageCapacity = 8;
@@ -89,7 +89,9 @@ public sealed class ChatRunDispatcher(
         await foreach (var (state, chat) in recovery.RecoverAsync(cancellationToken))
         {
             var runtime = new Runtime(state, users.Current, snapshots.Create(state, chat));
-            _runtimes.TryAdd(new RunKey(state.ProjectId, state.ChatId, state.BranchId), runtime);
+            if (_runtimes.TryAdd(new RunKey(state.ProjectId, state.ChatId, state.BranchId), runtime)
+                && runtime.Snapshot.Status is ChatRunStatus.Interrupted or ChatRunStatus.Completed or ChatRunStatus.Paused or ChatRunStatus.Failed)
+                assistant.ObserveRun(null, runtime.Snapshot, chat);
         }
 
         // The recovered runs become visible the moment recovery is done: the Host may already be
@@ -616,6 +618,8 @@ public sealed class ChatRunDispatcher(
             {
                 QueuedRunMessage queued;
                 ChatCompletionRequest request;
+                ConnectionSettings connection;
+                long connectionObservation;
                 CancellationToken token;
                 var nameChat = false;
                 using (await synchronization.EnterAsync(runtime.State.ChatId, CancellationToken.None))
@@ -700,23 +704,28 @@ public sealed class ChatRunDispatcher(
                     // turn instead of waiting for its answer, which may take minutes of tool work.
                     nameChat = IsFirstTurnOfUnnamedChat(runtime, chat)
                         && (global.ChatAutomation ?? new ChatAutomationSettings()).AutoTitle;
-                    var connection = connectionChoice.Choose(global.Connections,
-                        branchSettings.ConnectionId(chat, runtime.State.BranchId), project.ConnectionId);
-                    if (connection is null)
-                        throw new InvalidOperationException("Choose an enabled connection for this chat.");
+                    connection = connectionChoice.Choose(global.Connections,
+                        branchSettings.ConnectionId(chat, runtime.State.BranchId), project.ConnectionId)
+                        ?? throw new InvalidOperationException("Choose an enabled connection for this chat.");
+                    connectionObservation = !runtime.Snapshot.ShowInMainRuns || global.ChatAutomation is { BackgroundAssistant: false }
+                        ? 0 : assistant.Observe();
                     if (queued.BranchSettings?.ConnectionId is { } initialConnection
                         && connection.Id != initialConnection.Value)
                         throw new InvalidOperationException("The new branch's selected connection is no longer enabled.");
                     if (connection.ImageInput == AI.Contracts.Settings.ImageInputMode.Disabled &&
                         queued.Resources?.Any(item => item.Kind == AI.Domain.Resources.ChatResourceKind.Image) == true)
                         throw new InvalidOperationException("This connection is set to reject image input. Choose another connection or enable image input in its settings.");
+                    var behavior = kindPolicies().Resolve(new ChatKind(chat.Kind)).Behavior;
                     request = new ChatCompletionRequest(connection.BaseUrl, connection.Model,
                         await secretStore.GetAsync("connection", connection.Id, token),
                         await resourceProjection.ProjectAsync(runtime.State.ProjectId, runtime.State.ChatId, queued.Content,
                             ResourceReferences.ToContract(queued.Resources), token), connection.Id,
                         // The branch's history as the model is to see it: in full, or from the
                         // summary of its deepest checkpoint on.
-                        kindPolicies().Resolve(new ChatKind(chat.Kind)).Behavior.UseFullHistory
+                        behavior.ContextTurns is { } contextTurns
+                            ? await contextBuilder.BuildRecentTurnsAsync(chat, ResumeHead(chat, runtime.State.BranchId, queued.Id),
+                                contextTurns, token, runtime.State.BranchId)
+                            : behavior.UseFullHistory
                             ? chat.Messages.Select(message => new ChatCompletionMessage(message.Role.ToLowerInvariant(),
                             message.Content, message.ToolCalls, message.ToolCallId,
                             ModelContent: message.Role == "User" ? headers.Apply(message, chat, message.Content, runtime.State.BranchId) : null,
@@ -749,10 +758,22 @@ public sealed class ChatRunDispatcher(
                 using (usageMeter.Begin(new TokenUsageScope(TokenUsagePurpose.Answer, runtime.State.ProjectId,
                            runtime.State.ChatId, runtime.State.BranchId, queued.Id,
                            (record, ct) => ReportTokenUsageAsync(runtime, record, ct))))
-                workspaceChanges = await agent.RunAsync(new AgentRunRequest(runtime.State.ProjectId, runtime.State.ChatId,
-                        runtime.State.BranchId, request, Interactive: queued.Interactive,
-                        OverlayPromptsAllowed: queued.Interactive),
-                    new RunSink(this, runtime), token);
+                {
+                    try
+                    {
+                        workspaceChanges = await agent.RunAsync(new AgentRunRequest(runtime.State.ProjectId, runtime.State.ChatId,
+                                runtime.State.BranchId, request, Interactive: queued.Interactive,
+                                OverlayPromptsAllowed: queued.Interactive),
+                            new RunSink(this, runtime), token);
+                    }
+                    catch (HttpRequestException error) when (connectionObservation != 0 && !token.IsCancellationRequested)
+                    {
+                        assistant.Record(connection, connectionObservation, runtime.State.ProjectId, runtime.State.ChatId, error);
+                        throw;
+                    }
+                    if (connectionObservation != 0 && !token.IsCancellationRequested)
+                        assistant.Record(connection, connectionObservation, runtime.State.ProjectId, runtime.State.ChatId, null);
+                }
                 var suggestTitle = false;
                 var suggestBranchTitle = false;
                 Guid? answeredHead = null;
@@ -762,7 +783,11 @@ public sealed class ChatRunDispatcher(
                     var chat = await chats.GetAsync(runtime.State.ProjectId, runtime.State.ChatId, token) ?? throw new InvalidOperationException("Chat not found.");
                     // Stable reply id avoids duplicate assistant messages if the process stops between chat and run commits.
                     var replyId = ReplyId(queued.Id);
-                    if (chat.Messages.All(message => message.Id != replyId))
+                    // A terminal tool already persisted the turn's result. No empty assistant message is needed.
+                    var endedWithTool = kindPolicies().Resolve(request.Kind).Behavior.FinishOnSuccess is { Count: > 0 }
+                        && string.IsNullOrWhiteSpace(runtime.State.StreamingContent) && workspaceChanges.IsEmpty
+                        && chat.Messages.Any(message => message.Id == runtime.ToolHead && message.Role == "Tool");
+                    if (!endedWithTool && chat.Messages.All(message => message.Id != replyId))
                     {
                         var baseRevision = chat.Revision;
                         chat = await chatMutations.AppendMessageCoreAsync(chat.ProjectId, chat.Id,
@@ -1136,6 +1161,8 @@ public sealed class ChatRunDispatcher(
             request.Presentation, request.SubmitDefaults,
             timeout == Timeout.InfiniteTimeSpan ? null : clock.UtcNow.Add(timeout), defaultSubmitAt, request.ReplyButtons);
         var unanswerable = new UserPromptResponse(prompt.Id, UserPromptOutcome.Interrupted, []);
+        if (run.Kind == BackgroundAssistantChatKindPolicy.AssistantKind && !assistant.IsUserAvailableForReview())
+            return unanswerable;
         // Nobody to ask: a background run, or one already on its way out. Answered at once rather
         // than waited out, so a subtask reports what it could not decide instead of stalling on it.
         if (!run.Interactive && (request.Presentation != "overlay" || run.ChatId == Guid.Empty
@@ -1516,6 +1543,7 @@ public sealed class ChatRunDispatcher(
             Context = runtime.Context,
             TurnUsage = runtime.TurnUsage
         };
+        assistant.ObserveRun(previous, runtime.Snapshot, chat);
         if (chat is not null)
             foreach (var other in _runtimes.Values.Where(item => item.State.ChatId == chat.Id && item != runtime))
                 other.Snapshot = snapshots.RefreshChat(other.Snapshot, chat);

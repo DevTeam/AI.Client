@@ -64,13 +64,32 @@ public sealed class LocalModelSettingsRenderingTests
         html.ShouldNotContain("Try again");
     }
 
-    private static async Task<string> RenderAsync(LocalModelStatus status, bool enabled = true)
+    [Fact]
+    public async Task ModelHelpersIncludeTheBackgroundAssistantAndExplainEachSwitch()
+    {
+        var html = await RenderAsync(new LocalModelStatus("notInstalled"), section: "Settings");
+        var summary = html.IndexOf(">Model helpers<", StringComparison.Ordinal);
+        summary.ShouldBeGreaterThanOrEqualTo(0);
+        var disclosureEnd = html.IndexOf("</details>", summary, StringComparison.Ordinal);
+        var assistant = html.IndexOf(">Background assistant<", StringComparison.Ordinal);
+        assistant.ShouldBeGreaterThan(summary);
+        assistant.ShouldBeLessThan(disclosureEnd);
+        var helpers = html[summary..disclosureEnd];
+        helpers.ShouldContain("5 of 5");
+        helpers.ShouldContain("Replace placeholder titles using the conversation.");
+        helpers.ShouldContain("Draft a follow-up you can edit before sending.");
+        helpers.ShouldContain("Draft a comment for selected text or code.");
+        helpers.ShouldContain("Match the request to a relevant playbook.");
+        helpers.ShouldContain("Review unfinished work and connection failures.");
+    }
+
+    private static async Task<string> RenderAsync(LocalModelStatus status, bool enabled = true, string section = "Connections")
     {
         await using var services = Services(status, enabled);
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
         return await renderer.Dispatcher.InvokeAsync(async () =>
             (await renderer.RenderComponentAsync<GlobalSettingsPanel>(ParameterView.FromDictionary(
-                new Dictionary<string, object?> { [nameof(GlobalSettingsPanel.Section)] = "Connections" }))).ToHtmlString());
+                new Dictionary<string, object?> { [nameof(GlobalSettingsPanel.Section)] = section }))).ToHtmlString());
     }
 
     private static ServiceProvider Services(LocalModelStatus status, bool enabled)
@@ -86,6 +105,9 @@ public sealed class LocalModelSettingsRenderingTests
         var languages = new Mock<ITextCorrectionLanguages>();
         languages.Setup(value => value.Available).Returns(new KeyboardLayouts().All);
         languages.Setup(value => value.GetStateAsync()).Returns(new ValueTask<TextCorrectionState>(new TextCorrectionState([], true)));
+        var theme = new Mock<IThemeService>();
+        theme.Setup(value => value.GetCustomThemesAsync())
+            .Returns(new ValueTask<IReadOnlyList<AI.Contracts.Themes.CustomTheme>>([]));
         return new ServiceCollection()
             .AddTransient<IAppNavigationTargets, AppNavigationTargets>()
             .AddTransient<IAppControlHints, AppControlHints>()
@@ -96,7 +118,7 @@ public sealed class LocalModelSettingsRenderingTests
             .AddTransient<IToolDefaultDecision, ToolDefaultDecision>()
             .AddSingleton(Mock.Of<ITextCorrectionPreparation>())
             .AddSingleton(Mock.Of<INotificationService>())
-            .AddSingleton(Mock.Of<IThemeService>())
+            .AddSingleton(theme.Object)
             .AddSingleton(Mock.Of<AI.Web.IClientMode>())
             .AddSingleton(Mock.Of<AI.Web.IHostConnection>())
             .AddSingleton(Mock.Of<ISettingsTransferCodec>())

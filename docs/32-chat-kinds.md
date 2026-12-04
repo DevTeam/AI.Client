@@ -1,6 +1,6 @@
 # Extensible chat kinds
 
-Status: Implemented for Conversation, Guide, Demo, Team demo and Scheduled. The other kinds below are design examples only.
+Status: Implemented for Conversation, Guide, Demo, Team demo, Scheduled and Background assistant.
 
 ## Current contract
 
@@ -14,8 +14,9 @@ The current policies are:
 | `guide` | Guide interaction surface, restricted tools and navigation, full context, overlay questions, hidden from the normal chat list, and host-start cleanup. |
 | `demo` | Normal visible execution with guide-owned sample messages and cleanup while untouched. A same-title conversation is not a demo. |
 | `scheduled` | Normal visible chat and runs; its versioned state is a schedule, and the policy starts and stops the dispatcher that runs it. See [Scheduled chats](35-scheduled-chats.md). |
+| `background-assistant` | Hidden Host-lifetime chat for operational observations. It offers overlay questions and returns suggestions to Notifications. |
 
-The chat and run repositories route by the policy's persistence choice. Durable storage uses the existing JSON repositories. Host-lifetime storage keeps chat documents and run state in memory and is available for a future policy to select; no current kind selects it. Both routes use the same chat and run APIs. An unattended submission is available to trusted host components; it is recorded with the queued message so a retry remains unattended. Such a run cannot wait for a user prompt or tool approval that requires a person.
+The chat and run repositories route by the policy's persistence choice. Durable storage uses the existing JSON repositories. Host-lifetime storage keeps chat documents and run state in memory. Both routes use the same chat and run APIs. An unattended submission is available to trusted host components; it is recorded with the queued message so a retry remains unattended. Such a run cannot wait for a user prompt or tool approval that requires a person.
 
 The frontend receives generic visibility, navigation, and interaction-surface fields. The existing guide screen uses the `guide` interaction surface for its tour-specific UI. A kind that uses the ordinary chat surface needs no frontend branch. A new interaction surface with new controls is a separate UI feature, beyond registration of a chat kind.
 
@@ -37,4 +38,27 @@ Chat kind and project purpose are separate dimensions. A future Scheduled chat m
 
 Scheduled is the first kind added through this contract after the migration: a policy, a versioned state shape (`ChatSchedule`), and a dispatcher the policy starts with the Host. It stays in the chat's own project and submits interactive runs, because a run that needs an approval or an answer waits for the person with the usual attention marker. No Scheduled branch was needed in `ChatService`, `ChatAgent`, `ChatRunDispatcher`, the chat repositories or the frontend chat list; the stopwatch icon reads `ChatSummary.Kind`. See [Scheduled chats](35-scheduled-chats.md).
 
-Other possible growth points, without implemented identifiers or behavior: background/service chat, ephemeral chat, task/automation chat, imported chat, and subtask chat. They are examples, not requirements. In particular, making Guide ephemeral is a separate behavioral change and is not part of this migration.
+## Background assistant
+
+The Host supplies connection errors and branch observations. A branch observation can include a plan with its step and criterion statuses, the latest question's outcome, and paths changed during work on the branch. The hidden chat follows `app-assistant-conventions`, `app-review-observations`, and `app-review-pending-work`. The model interprets the facts and chooses which observations warrant a suggestion or a global `ask_user` question. The Host associates each suggestion with the observed target, validates the action against that target, and discards stale suggestions when the source state changes. A pending question opens the original chat so it can be answered there. The client stores deferrals and dismissals for the specific reminder on the current device.
+
+The Host accumulates the latest run and connection observations per subject. The review skill's
+`trigger` frontmatter declares `user_activity_changed`, `when: active`, the client idle interval
+and whether to cancel an in-flight review when all clients become inactive. The client renews its
+activity lease while focused and recently used. The Host combines leases for the same user and
+starts a review when both an observation and an eligible client are present. A cancelled review
+returns current observations to the queue. The switch under Settings → Chat → Model helpers
+defaults to on. The `trigger_wait` tool observes time, file and process conditions within an existing
+turn.
+
+The assistant submits the full card list through `assistant_publish_suggestions`. The tool returns
+validation issues to the model during the review. A valid submission replaces the previous staged
+list, including when the list is empty. The Host publishes it once the review completes and
+rechecks that each observation is current. Reviews without an accepted tool submission can still
+return the list in their final JSON answer. The review skill declares which successful tool calls
+finish the turn, how many recent turns the provider receives, and the inactivity grace before an
+in-flight review is cancelled. The assistant uses the existing chat history, including prior tool
+answers in that window. Requests keep the chat's existing provider cache key and standing skill
+prefix.
+
+Other possible chat kinds include ephemeral chat, task or automation chat, imported chat, and subtask chat.

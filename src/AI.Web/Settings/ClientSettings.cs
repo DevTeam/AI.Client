@@ -7,6 +7,10 @@ namespace AI.Web.Settings;
 /// </summary>
 public sealed record ClientSettings
 {
+    /// <summary>When to show a deferred assistant reminder again. Null means dismissed.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset?> AssistantReminders { get; init; } =
+        new Dictionary<string, DateTimeOffset?>();
+
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 
     /// <summary>

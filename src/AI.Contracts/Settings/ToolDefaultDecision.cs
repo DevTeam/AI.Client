@@ -20,7 +20,7 @@ public sealed class ToolDefaultDecision : IToolDefaultDecision
         // cannot ask for approval itself, and its result is only a report the caller still has to use.
         if (serverId == AppMcpServer.Id && name is
             "app_read" or "tool_search" or "skill_search" or "ask_user" or "app_navigate" or "app_theme" or "plan_update"
-            or "spawn_subtask" or "subtask_wait" or "subtask_stop")
+            or "spawn_subtask" or "subtask_wait" or "subtask_stop" or "assistant_publish_suggestions")
             return "Allow";
 
         // The stand-in does nothing itself: the tool it names runs under that tool's own policy.

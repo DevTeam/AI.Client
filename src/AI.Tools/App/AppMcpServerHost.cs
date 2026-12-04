@@ -18,7 +18,7 @@ public sealed class AppMcpServerHost(IEnumerable<IAppTool> tools, IAppToolReply 
     public McpServer Create(ITransport transport, ToolRunContext run)
     {
         var collection = new McpServerPrimitiveCollection<McpServerTool>();
-        foreach (var tool in tools) collection.Add(tool.Create(run, reply));
+        foreach (var tool in tools.Where(tool => tool.IsAvailable(run))) collection.Add(tool.Create(run, reply));
         return McpServer.Create(transport, new McpServerOptions
         {
             ServerInfo = new Implementation { Name = Name, Version = "1.0.0" },

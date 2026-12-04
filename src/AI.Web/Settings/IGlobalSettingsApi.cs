@@ -10,6 +10,8 @@ public interface IGlobalSettingsApi
     Task<IReadOnlyList<McpToolInfo>> GetDefaultToolsAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<McpToolInfo>> DiscoverMcpToolsAsync(DiscoverMcpToolsRequest request, CancellationToken cancellationToken);
     Task<GlobalSettings> GetAsync(CancellationToken cancellationToken);
+    Task<BackgroundAssistantStatus> GetBackgroundAssistantAsync(CancellationToken cancellationToken);
+    Task ReportUserActivityAsync(UserActivityReport activity, CancellationToken cancellationToken);
 
     Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings item, ConnectionSettings? expected, CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveConnectionAsync(Guid id, ConnectionSettings expected, CancellationToken cancellationToken);

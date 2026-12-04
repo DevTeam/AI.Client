@@ -31,8 +31,12 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
         return WithToolImages(RepairToolExchanges(path));
     }
 
-    public async Task<IReadOnlyList<ChatCompletionMessage>> BuildAsync(ChatDetails chat, Guid headId,
-        CancellationToken cancellationToken, Guid? branchId = null)
+    public Task<IReadOnlyList<ChatCompletionMessage>> BuildAsync(ChatDetails chat, Guid headId,
+        CancellationToken cancellationToken, Guid? branchId = null) =>
+        BuildRecentTurnsAsync(chat, headId, int.MaxValue, cancellationToken, branchId);
+
+    public async Task<IReadOnlyList<ChatCompletionMessage>> BuildRecentTurnsAsync(ChatDetails chat, Guid headId,
+        int turns, CancellationToken cancellationToken, Guid? branchId = null)
     {
         var byId = chat.Messages.ToDictionary(message => message.Id);
         var path = new List<ChatCompletionMessage>();
@@ -50,6 +54,7 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
                 ImageAssetIds: message.Resources?.Where(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image)
                     .Select(item => item.AssetId).OfType<string>().ToArray(),
                 JoinsTurn: message.Delivery == MessageDelivery.InTurn));
+            if (message.StartsTurn && --turns == 0) break;
             current = message.ParentId;
         }
         path.Reverse();

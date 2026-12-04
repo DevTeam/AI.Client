@@ -14,6 +14,15 @@ public sealed class SettingsEndpoints : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder routes)
     {
+        routes.MapGet("/api/settings/background-assistant",
+            ([FromServices] IBackgroundAssistant assistant, CancellationToken token) => assistant.GetAsync(token));
+        routes.MapPost("/api/settings/background-assistant/activity",
+            (UserActivityReport activity, [FromServices] IBackgroundAssistant assistant) =>
+            {
+                if (activity.ClientId == Guid.Empty || activity.Sequence <= 0) return Results.BadRequest();
+                assistant.ReportUserActivity(activity);
+                return Results.NoContent();
+            });
         routes.MapGet("/api/settings/local-ai", ([FromServices] ILocalModelService service) => service.Status);
         routes.MapPost("/api/settings/local-ai/retry", ([FromServices] ILocalModelService service) =>
             service.Retry() ? Results.Ok(service.Status) : Results.Conflict(service.Status));

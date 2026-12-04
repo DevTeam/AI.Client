@@ -60,8 +60,25 @@ public static class SkillMarkdown
         var enabled = Field("enabled") is not { } enabledText || bool.Parse(enabledText);
         var revision = Field("revision") is { } revisionText
             ? long.Parse(revisionText, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        SkillTrigger? trigger = null;
+        if (Field("trigger") is { } triggerText)
+        {
+            if (kind != SkillKinds.Playbook)
+                throw new ArgumentException("Only playbooks may declare a trigger.");
+            trigger = JsonSerializer.Deserialize<SkillTrigger>(triggerText, JsonSerializerOptions.Web);
+            if (trigger is not { Event: SkillTrigger.UserActivityChanged, When: "active", IdleSeconds: >= 5 and <= 3_600,
+                InactivityGraceSeconds: >= 0 and <= 60 })
+                throw new ArgumentException("The user_activity_changed trigger requires when=active and idleSeconds from 5 to 3600.");
+        }
+        int? contextTurns = Field("context_turns") is { } contextTurnsText
+            ? int.Parse(contextTurnsText, System.Globalization.CultureInfo.InvariantCulture) : null;
+        var finishOnSuccess = Field("finish_on_success") is { } finishText ? JsonSerializer.Deserialize<string[]>(finishText) : null;
+        if ((contextTurns is not null || finishOnSuccess is not null) && kind != SkillKinds.Playbook
+            || contextTurns is < 1 or > 20
+            || finishOnSuccess?.Any(tool => !tools.Contains(tool, StringComparer.Ordinal)) == true)
+            throw new ArgumentException("A playbook may set context_turns from 1 to 20 and finish_on_success to tools it declares.");
         return new SkillDefinition(id, name, description, source, content, enabled, parameters, result,
-            tools, projectId, revision, kind, aliases, icon);
+            tools, projectId, revision, kind, aliases, icon, trigger, contextTurns, finishOnSuccess);
     }
 
     public static string WithMetadata(string content, long revision, bool enabled)

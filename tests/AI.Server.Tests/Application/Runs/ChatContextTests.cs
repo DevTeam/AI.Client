@@ -14,6 +14,31 @@ public sealed class ChatContextTests
     private static readonly ToolResultCodec ToolResults = new(new ToolResultModelProjector());
 
     [Fact]
+    public async Task RecentTurnsKeepToolAnswersWithinTheRetainedHistory()
+    {
+        var older = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var answer = Guid.NewGuid();
+        var result = Guid.NewGuid();
+        var next = Guid.NewGuid();
+        var now = DateTimeOffset.UnixEpoch;
+        var chat = new ChatDetails(Guid.NewGuid(), Guid.NewGuid(), "Chat", now, now, 1, null,
+            [
+                new(older, null, "User", "Older observation", now),
+                new(user, older, "User", "Review this", now),
+                new(answer, user, "Assistant", "", now, ToolCalls: [new("ask", "mcp_app__ask_user", "{}")]),
+                new(result, answer, "Tool", "{\"preference\":\"Wait until tomorrow\"}", now, ToolCallId: "ask"),
+                new(next, result, "User", "New observation", now)
+            ]);
+
+        var context = await new ChatContext(ToolResults, new ResourceModelProjection(), new ModelMessageHeader())
+            .BuildRecentTurnsAsync(chat, next, 2, CancellationToken.None);
+
+        context.Select(message => message.Role).ShouldBe(["user", "assistant", "tool", "user"]);
+        context.Single(message => message.Role == "tool").Content.ShouldContain("Wait until tomorrow");
+    }
+
+    [Fact]
     public void ShouldRestoreImageReturnedByToolForModelAnalysis()
     {
         var user = Guid.NewGuid();

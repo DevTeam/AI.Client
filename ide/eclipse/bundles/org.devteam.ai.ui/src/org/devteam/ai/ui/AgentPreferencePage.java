@@ -3,6 +3,7 @@ package org.devteam.ai.ui;
 import org.eclipse.jface.dialogs.ErrorDialog;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.BooleanFieldEditor;
+import org.eclipse.jface.preference.ComboFieldEditor;
 import org.eclipse.jface.preference.FieldEditorPreferencePage;
 import org.eclipse.jface.preference.FileFieldEditor;
 import org.eclipse.jface.preference.StringFieldEditor;
@@ -31,6 +32,12 @@ public final class AgentPreferencePage extends FieldEditorPreferencePage impleme
     protected void createFieldEditors() {
         addField(new BooleanFieldEditor(AgentPreferences.WORKSPACE_DATA,
                 "Save data in &workspace", getFieldEditorParent()));
+        addField(new ComboFieldEditor(AgentPreferences.HOST_ON_EXIT, "Workspace Host on exit:",
+                new String[][] {
+                    {"Ask", AgentPreferences.ASK},
+                    {"Leave it running", AgentPreferences.KEEP_RUNNING},
+                    {"Stop the Host", AgentPreferences.STOP}
+                }, getFieldEditorParent()));
         var executable = new FileFieldEditor(AgentPreferences.EXECUTABLE, "Custom agent &executable:", getFieldEditorParent());
         executable.setEmptyStringAllowed(true);
         addField(executable);

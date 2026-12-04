@@ -6,29 +6,23 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.LinkedHashMap;
 
+import org.eclipse.equinox.p2.engine.IProfileRegistry;
+import org.eclipse.equinox.p2.query.QueryUtil;
+import org.eclipse.equinox.p2.ui.ProvisioningUI;
+import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.MessageDialog;
-import org.eclipse.swt.widgets.Display;
+import org.eclipse.jface.dialogs.MessageDialogWithToggle;
+import org.eclipse.jface.preference.IPersistentPreferenceStore;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.IWorkbench;
+import org.osgi.framework.Bundle;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-/**
- * Stops the Host this plugin started, so that an upgrade of the plugin does not leave the workbench
- * on the previous build's UI.
- *
- * <p>A Host outlives the workbench by design: a run keeps going while Eclipse is closed, and the
- * view finds the same Host again when it reopens. That is why nothing stops it on its own, and why
- * the address file left behind is reused by a later build unless something closes it. The Host of
- * another build speaks the same API, so nothing but the ask tells it apart
- * (docs/42-ide-integration-acp.md).
- *
- * <p>Only the Host whose data directory is this workspace's store is touched, and only after the
- * person agreed: a run in it ends. A shared Host — the one the desktop app and the browser client
- * use, or the one a person installed — is not this plugin's and is never asked.
- */
+/** Handles shutdown of the Host belonging to this workspace's data directory. */
 final class HostShutdown {
 
     /** Where the Host publishes its address in the data directory (HostProtocol.AddressFileName). */
@@ -38,51 +32,85 @@ final class HostShutdown {
 
     private static final int TIMEOUT_MS = 3000;
 
-    private static final AtomicBoolean asked = new AtomicBoolean();
 
     private HostShutdown() {
     }
 
-    /**
-     * Offers to stop the workspace Host once per workbench run. A declined or dismissed question
-     * leaves it running, and nothing asks again.
-     */
-    static void offerStopOnExit() {
-        if (!asked.compareAndSet(false, true)) return;
+    static String workspaceAddress() {
         try {
-            offer();
-        } catch (RuntimeException | UnsatisfiedLinkError error) {
-            // The workbench is tearing its display down; nothing here is worth a failed exit.
-            Activator.warn("Could not offer to stop the AI Client Host: " + error.getMessage());
+            return address(BundledHost.dataDirectory());
+        } catch (RuntimeException error) {
+            Activator.warn("Could not locate the workspace Host: " + error.getMessage());
+            return null;
         }
     }
 
-    private static void offer() {
-        if (!AgentPreferences.usesHostAgent() || !AgentPreferences.usesWorkspaceData()) return;
-        if (Activator.getDefault() == null) return;
-        var address = address(BundledHost.dataDirectory());
-        if (address == null) return;
+    static String hostToStopOnExit(IWorkbench workbench, Bundle bundle) {
+        var address = workspaceAddress();
+        if (address == null || hasPendingUpdate(bundle)) return address;
 
-        var display = Display.getDefault();
-        if (display == null || display.isDisposed()) return;
-        var confirm = new Runnable() {
-            @Override
-            public void run() {
-                var shell = activeShell(display);
-                if (shell == null || shell.isDisposed()) return;
-                var stop = new MessageDialog(shell, "AI Client", null,
-                        "The AI Client Host of this workspace is still running. Stop it, so that the next "
-                                + "start uses the build installed now?\n\nA run still in progress in it ends.",
-                        MessageDialog.QUESTION, new String[] {"Leave It Running", "Stop the Host"}, 0);
-                if (stop.open() != 1) return;
-                if (!request(address)) {
-                    MessageDialog.openWarning(shell, "AI Client",
-                            "The AI Client Host at " + address + " did not accept the request to stop.");
+        var mode = Activator.getDefault().getPreferenceStore().getString(AgentPreferences.HOST_ON_EXIT);
+        return switch (mode) {
+            case AgentPreferences.STOP -> address;
+            case AgentPreferences.KEEP_RUNNING -> null;
+            default -> confirmStop(workbench) ? address : null;
+        };
+    }
+
+    private static boolean hasPendingUpdate(Bundle bundle) {
+        try {
+            // p2 commits the new profile before requesting a restart. The running bundle still
+            // reports its old version, including when the user chooses to restart later.
+            var ui = ProvisioningUI.getDefaultUI();
+            var registry = ui.getSession().getProvisioningAgent().getService(IProfileRegistry.class);
+            if (registry == null || ui.getProfileId() == null) return false;
+            var profile = registry.getProfile(ui.getProfileId());
+            if (profile == null) return false;
+
+            var units = profile.query(QueryUtil.createIUQuery(bundle.getSymbolicName()), null);
+            for (var unit : units) {
+                if (!unit.getVersion().toString().equals(bundle.getVersion().toString())) return true;
+            }
+        } catch (NoClassDefFoundError error) {
+            // The workbench can run without p2, for example in a development launch.
+        } catch (RuntimeException error) {
+            Activator.warn("Could not check for an AI Client plugin update: " + error.getMessage());
+        }
+        return false;
+    }
+
+    private static boolean confirmStop(IWorkbench workbench) {
+        var shell = activeShell(workbench);
+        if (shell == null || shell.isDisposed()) return false;
+
+        var buttons = new LinkedHashMap<String, Integer>();
+        buttons.put("Leave It Running", IDialogConstants.NO_ID);
+        buttons.put("Stop the Host", IDialogConstants.YES_ID);
+        var dialog = new MessageDialogWithToggle(shell, "AI Client", null,
+                "The AI Client Host of this workspace is still running. Stop it when Eclipse exits?"
+                        + "\n\nStopping the Host interrupts runs in progress.",
+                MessageDialog.QUESTION, buttons, 0,
+                "Remember my choice", false);
+        var choice = dialog.open();
+        var stop = choice == IDialogConstants.YES_ID;
+        if ((stop || choice == IDialogConstants.NO_ID) && dialog.getToggleState()) {
+            var store = Activator.getDefault().getPreferenceStore();
+            store.setValue(AgentPreferences.HOST_ON_EXIT, stop ? AgentPreferences.STOP : AgentPreferences.KEEP_RUNNING);
+            if (store instanceof IPersistentPreferenceStore persistentStore) {
+                try {
+                    persistentStore.save();
+                } catch (IOException error) {
+                    Activator.warn("Could not save the workspace Host exit preference: " + error.getMessage());
                 }
             }
-        };
-        if (Display.getCurrent() != null) confirm.run();
-        else display.syncExec(confirm);
+        }
+        return stop;
+    }
+
+    static void stop(String address) {
+        if (address != null && !request(address)) {
+            Activator.warn("The AI Client Host at " + address + " did not accept the request to stop.");
+        }
     }
 
     /**
@@ -131,7 +159,8 @@ final class HostShutdown {
         return "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host) || "[::1]".equals(host) || "::1".equals(host);
     }
 
-    private static Shell activeShell(Display display) {
+    private static Shell activeShell(IWorkbench workbench) {
+        var display = workbench.getDisplay();
         var shell = display.getActiveShell();
         if (shell != null && !shell.isDisposed()) return shell;
         var shells = display.getShells();

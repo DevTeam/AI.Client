@@ -14,6 +14,10 @@ public final class AgentPreferences extends AbstractPreferenceInitializer {
     public static final String EXECUTABLE = "agentExecutable";
     public static final String ARGUMENTS = "agentArguments";
     public static final String WORKSPACE_DATA = "workspaceData";
+    static final String HOST_ON_EXIT = "hostOnExit";
+    static final String ASK = "ask";
+    static final String KEEP_RUNNING = "keepRunning";
+    static final String STOP = "stop";
 
     @Override
     public void initializeDefaultPreferences() {
@@ -21,6 +25,7 @@ public final class AgentPreferences extends AbstractPreferenceInitializer {
         store.setDefault(EXECUTABLE, "");
         store.setDefault(ARGUMENTS, "acp");
         store.setDefault(WORKSPACE_DATA, true);
+        store.setDefault(HOST_ON_EXIT, ASK);
     }
 
     static boolean usesHostAgent() {

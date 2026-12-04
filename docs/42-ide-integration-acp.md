@@ -83,15 +83,14 @@ interfaces. Use **ACP Chat** for another ACP agent or for the plugin's editor co
   inherits no handle; elsewhere its standard streams are pipes the adapter closes at once.
 - **Lifetime.** The adapter is the IDE's child process and ends with it. Runs belong to the Host and
   keep going when the adapter exits. A reloaded session shows how they finished.
-- **Stopping the workspace Host.** The Host outlives the workbench, so an upgraded plugin would find
-  the previous build's Host and refuse it (above). The Eclipse plugin therefore offers, once per
-  workbench run, to stop the Host of its own data directory — the state location's `ai-client`
-  directory, which only `Save data in workspace` uses. `Activator` asks in
-  `IWorkbenchListener.preShutdown`, while the display is still alive, and `POST /api/host/stop` is a
-  graceful stop: runs in progress are recorded as interrupted by a shutdown, the address file is
-  withdrawn and the data directory is released, as the tray icon's Quit does. Declining or dismissing
-  the question leaves the Host running; the shared Host of the desktop app and of the browser client
-  is never asked.
+- **Stopping the workspace Host.** In **Preferences > AI Client**, **Workspace Host on exit** offers
+  **Ask** (the default), **Leave it running**, and **Stop the Host**. In **Ask** mode, the exit dialog
+  can remember either choice. Dismissing it leaves the Host running for that exit. When the p2 profile
+  contains a different version of the AI Client UI bundle, exiting Eclipse stops the workspace Host
+  without a dialog, regardless of the preference. Refreshing the bundle in place also stops it
+  without a dialog. These actions apply to the Host in the plugin's workspace data directory.
+  `POST /api/host/stop` requests a graceful shutdown, which records active runs as interrupted,
+  withdraws the address file and releases the data directory.
 
 ### Lifecycle mapping
 

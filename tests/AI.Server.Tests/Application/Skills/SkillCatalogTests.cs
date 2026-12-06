@@ -95,6 +95,48 @@ public sealed class SkillCatalogTests
         skills.ShouldNotContain(skill => skill.Id == "broken-aliases");
     }
 
+    [Fact]
+    public async Task ShouldParseASkillOnceUntilItsFileChanges()
+    {
+        var files = new MemoryFileSystem();
+        using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
+            Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
+            files, Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
+        (await catalog.SaveAsync(new SkillWriteRequest("User", null, Document), CancellationToken.None)).Status.ShouldBe("Saved");
+        var path = Path.Combine("skills-test", "skills", "user", "explain-project", "SKILL.md");
+
+        await catalog.ListAsync(null, CancellationToken.None);
+        await catalog.GetByIdAsync("explain-project", null, CancellationToken.None);
+
+        // The catalog is listed on every run and every guide is read through it; the same version of
+        // a file is parsed and validated once.
+        files.ReadPaths.Count(item => item == path).ShouldBe(1);
+
+        await files.WriteTextAsync(path, Document.Replace("Explain project", "Explain the project", StringComparison.Ordinal)
+            + "\n", CancellationToken.None);
+        var renamed = await catalog.GetByIdAsync("explain-project", null, CancellationToken.None);
+
+        renamed!.Name.ShouldBe("Explain the project");
+        files.ReadPaths.Count(item => item == path).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ShouldNotReadABrokenSkillFileOnEveryList()
+    {
+        var files = new MemoryFileSystem();
+        using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
+            Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
+            files, Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
+        var path = Path.Combine("skills-test", "skills", "user", "broken-aliases", "SKILL.md");
+        await files.WriteTextAsync(path, Document.Replace("explain-project", "broken-aliases", StringComparison.Ordinal)
+            .Replace("tools: []", "tools: []\naliases: [\"Bad Alias\"]", StringComparison.Ordinal), CancellationToken.None);
+
+        await catalog.ListAsync(null, CancellationToken.None);
+        await catalog.ListAsync(null, CancellationToken.None);
+
+        files.ReadPaths.Count(item => item == path).ShouldBe(1);
+    }
+
     private static ProjectDetails Project(Guid id) => new(id, "Test", "", DateTimeOffset.UtcNow,
         DateTimeOffset.UtcNow, 1, [], [], []);
 }

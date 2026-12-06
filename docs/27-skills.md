@@ -13,7 +13,10 @@ editor with the full SKILL.md; edits and removals stay local and are written whe
 closes, and a failed save keeps the drawer open with "Discard changes". Saving checks the
 `revision` field and atomically replaces one file; a stale revision returns a conflict. Changing
 the `id` saves a new skill and deletes the old one. Built-in skills stay read-only. Project skills
-are deleted with their project.
+are deleted with their project. A file is parsed and validated once per version of it: the catalog
+is listed on every run, so a SKILL.md that has not changed — and a broken one that is skipped with a
+warning — is not read and validated again until its write time or length changes. A save or a delete
+of that file drops the cached copy straight away.
 
 Frontmatter requires `id`, `name` (up to 120 characters), `description` (up to 1000, so it can
 list the phrasings routing matches) and a JSON Schema object on the `parameters` line. Optional

@@ -17,6 +17,16 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
 
     private readonly AsyncGate _gate = new();
 
+    /// <summary>
+    /// Parsed skills by path, kept until the file that produced one changes. The catalog is listed
+    /// on every run and every guide is read through it, so re-reading and re-validating the same
+    /// SKILL.md — a dozen JSON schemas each time — was paid for on every turn.
+    /// </summary>
+    private readonly Dictionary<string, ParsedSkill> _parsed = new(StringComparer.Ordinal);
+
+    /// <summary>One version of a file and what it parsed to; <c>Skill</c> is null when it was rejected.</summary>
+    private sealed record ParsedSkill(DateTimeOffset LastWriteTime, long Length, SkillDefinition? Skill);
+
     public void Dispose() => _gate.Dispose();
     public IReadOnlyList<SkillDefinition> List() => builtIns.List();
     public SkillDefinition? GetById(string id) => builtIns.GetById(id);
@@ -63,6 +73,7 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         var path = PathFor(request.Scope, request.ProjectId, saved.Id);
         await files.WriteTextAsync(path + ".tmp", savedContent, cancellationToken);
         await files.MoveAsync(path + ".tmp", path, true, cancellationToken);
+        _parsed.Remove(path);
         return new("Saved", saved);
     }
 
@@ -78,15 +89,18 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         if (current.Revision != revision)
             return new("Conflict", current, "The skill revision changed. Reload it before deleting.");
         await files.DeleteFileAsync(PathFor(scope, projectId, id), cancellationToken);
+        _parsed.Remove(PathFor(scope, projectId, id));
         return new("Deleted", current);
     }
 
     public async Task DeleteProjectAsync(Guid projectId, CancellationToken cancellationToken)
     {
         using var lease = await _gate.EnterAsync(cancellationToken);
-        foreach (var file in await files.ListFilesRecursivelyAsync(DirectoryFor("Project", projectId),
-                     "SKILL.md", cancellationToken))
+        var root = DirectoryFor("Project", projectId);
+        foreach (var file in await files.ListFilesRecursivelyAsync(root, "SKILL.md", cancellationToken))
             await files.DeleteFileAsync(file, cancellationToken);
+        foreach (var path in _parsed.Keys.Where(path => path.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToArray())
+            _parsed.Remove(path);
     }
 
     private async Task<IReadOnlyList<SkillDefinition>> LoadScopeAsync(string scope, Guid? projectId,
@@ -96,20 +110,44 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         var root = DirectoryFor(scope, projectId);
         var paths = await files.ListFilesRecursivelyAsync(root, "SKILL.md", cancellationToken);
         var skills = new List<SkillDefinition>();
+        var present = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in paths)
         {
             var id = Path.GetFileName(Path.GetDirectoryName(path));
             if (string.IsNullOrEmpty(id)) continue;
             if (path != PathFor(scope, projectId, id)) continue;
-            var content = await files.ReadTextAsync(path, cancellationToken);
-            if (content is null) continue;
-            // A file edited outside the app may break the rules a save enforces; skipping it keeps
-            // every other skill, and every run that lists them, working.
-            try { skills.Add(SkillMarkdown.Parse(content, scope, projectId)); }
-            catch (Exception error) when (error is ArgumentException or FormatException or System.Text.Json.JsonException)
-            { Skipped(logger, path, error.Message, null); }
+            present.Add(path);
+            if (await ParseAsync(path, scope, projectId, cancellationToken) is { } skill) skills.Add(skill);
         }
+        foreach (var path in _parsed.Keys.Where(path => path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+                     && !present.Contains(path)).ToArray())
+            _parsed.Remove(path);
         return skills.OrderBy(skill => skill.Name, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    /// The skill in the file, parsed once per version of it. A file edited outside the app may break
+    /// the rules a save enforces; skipping it keeps every other skill, and every run that lists them,
+    /// working — and the skip is remembered too, so a broken file is not re-read every turn.
+    /// </summary>
+    private async Task<SkillDefinition?> ParseAsync(string path, string scope, Guid? projectId,
+        CancellationToken cancellationToken)
+    {
+        var entry = await files.GetEntryAsync(path, cancellationToken);
+        if (entry is null || entry.IsDirectory) return null;
+        if (_parsed.TryGetValue(path, out var cached) && cached.LastWriteTime == entry.LastWriteTime && cached.Length == entry.Length)
+            return cached.Skill;
+        var content = await files.ReadTextAsync(path, cancellationToken);
+        if (content is null) return null;
+        SkillDefinition? parsed;
+        try { parsed = SkillMarkdown.Parse(content, scope, projectId); }
+        catch (Exception error) when (error is ArgumentException or FormatException or System.Text.Json.JsonException)
+        {
+            Skipped(logger, path, error.Message, null);
+            parsed = null;
+        }
+        _parsed[path] = new(entry.LastWriteTime, entry.Length, parsed);
+        return parsed;
     }
 
     private string DirectoryFor(string scope, Guid? projectId) => scope == "User"

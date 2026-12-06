@@ -22,6 +22,7 @@ public sealed class StandingInstructionsTests : IDisposable
 {
     private readonly string _workspace = Path.Combine("workspace", "shop");
     private readonly Dictionary<string, string> _instructionFiles = new(StringComparer.Ordinal);
+    private readonly List<string> _nestedInstructionFiles = [];
     private readonly Guid _projectId = Guid.CreateVersion7();
     private readonly JsonMemoryRepository _memoryRepository;
     private readonly JsonProjectInstructionsRepository _instructionsRepository;
@@ -50,9 +51,10 @@ public sealed class StandingInstructionsTests : IDisposable
         var instructionReader = new Mock<IInstructionFileReader>();
         instructionReader.Setup(item => item.ReadAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<string> roots, CancellationToken _) =>
-                (IReadOnlyList<InstructionFile>)_instructionFiles
+                new InstructionFiles(_instructionFiles
                     .Where(file => roots.Contains(Path.GetDirectoryName(file.Key)!))
-                    .Select(file => new InstructionFile(file.Key, file.Value, false)).ToArray());
+                    .Select(file => new InstructionFile(file.Key, file.Value, false)).ToArray(),
+                    _nestedInstructionFiles));
         _standing = new StandingInstructions(projects.Object, _instructionsRepository, instructionReader.Object,
             _memory, new SkillGuide(new BuiltInSkillCatalog()), new ContextTokenEstimator(),
             new AdaptiveContextPolicy(new ContextTokenEstimator(), new ConnectionContextLimitsResolver()), settings.Object, new ConnectionChoice());
@@ -117,6 +119,25 @@ public sealed class StandingInstructionsTests : IDisposable
         memory.ShouldContain("Payment provider");
         memory.ShouldNotContain("Stripe, test keys only.");
         preview.TotalTokens.ShouldBe(preview.Layers.Sum(layer => layer.Tokens));
+    }
+
+    [Fact]
+    public async Task ShouldListNestedInstructionFilesWithoutSendingTheirText()
+    {
+        var token = TestContext.Current.CancellationToken;
+        _instructionFiles[Path.Combine(_workspace, "AGENTS.md")] = "Read .ai/MAP.md first.";
+        _nestedInstructionFiles.Add(Path.Combine(_workspace, "src", "AGENTS.md"));
+        _nestedInstructionFiles.Add(Path.Combine(_workspace, "tests", "AGENTS.md"));
+
+        var preview = await _standing.BuildAsync(_projectId, false, token);
+
+        var project = preview.Layers.Single(layer => layer.Key == "project.instructions");
+        // The root file is sent whole; a nested one is only pointed at, so its own text stays out.
+        project.Content.ShouldContain("Read .ai/MAP.md first.");
+        project.Content.ShouldContain(Path.Combine(_workspace, "src", "AGENTS.md"));
+        project.Content.ShouldContain("read_text_file");
+        project.Sources.Select(source => source.Name).ShouldContain("Subtree instruction files");
+        project.Sources.ShouldNotContain(source => source.Name == Path.Combine(_workspace, "src", "AGENTS.md"));
     }
 
     [Fact]

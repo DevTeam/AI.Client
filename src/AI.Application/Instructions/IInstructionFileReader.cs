@@ -4,10 +4,23 @@ namespace AI.Application.Instructions;
 public sealed record InstructionFile(string Path, string Text, bool Truncated);
 
 /// <summary>
-/// Finds instruction files such as AGENTS.md at the roots of a project's directory grants. They are
-/// read on every run, so an edit to the file applies to the next model request.
+/// What the granted roots hold. <paramref name="Root"/> files are read, because they apply to
+/// everything below them; <paramref name="Nested"/> files are only listed by path, because one deep
+/// in a subtree applies to that subtree alone and the model reads it when its work takes it there.
+/// </summary>
+/// <param name="TruncatedNested">True when more nested files exist than were listed.</param>
+public sealed record InstructionFiles(IReadOnlyList<InstructionFile> Root, IReadOnlyList<string> Nested,
+    bool TruncatedNested = false)
+{
+    public static InstructionFiles Empty { get; } = new([], []);
+}
+
+/// <summary>
+/// Finds instruction files such as AGENTS.md at the roots of a project's directory grants, and the
+/// deeper ones below them. They are read on every run, so an edit to the file applies to the next
+/// model request.
 /// </summary>
 public interface IInstructionFileReader
 {
-    Task<IReadOnlyList<InstructionFile>> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken);
+    Task<InstructionFiles> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken);
 }

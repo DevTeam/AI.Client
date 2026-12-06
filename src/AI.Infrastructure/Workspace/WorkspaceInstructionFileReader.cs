@@ -5,8 +5,9 @@ using AI.Application.Instructions;
 using AI.FileSystem;
 
 /// <summary>
-/// Reads AGENTS.md and CLAUDE.md at the root of each granted directory. Only the roots are looked
-/// at: a nested file belongs to a subtree the model reads on its own when it works there.
+/// Reads AGENTS.md and CLAUDE.md at the root of each granted directory, and lists the ones deeper
+/// in the tree. A root file applies to everything below it and is sent whole; a nested file applies
+/// to its own subtree, so only its path is sent and the model reads it when its work takes it there.
 /// </summary>
 public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath paths) : IInstructionFileReader
 {
@@ -15,31 +16,105 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
     /// <summary>Bounds file reads independently of the model window; the preview reports a cut file.</summary>
     private const int ReadLimitBytes = 64 * 1024;
 
-    public async Task<IReadOnlyList<InstructionFile>> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken)
+    /// <summary>How deep below a root a nested file is still listed: a monorepo package, not a copy of the disk.</summary>
+    private const int NestedDepth = 4;
+
+    /// <summary>How many nested files are listed; the rest are reported as a count.</summary>
+    private const int NestedLimit = 40;
+
+    /// <summary>Directories that never hold project rules, and are large enough to cost a walk of their own.</summary>
+    private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", ".hg", ".svn", ".vs", ".idea", "bin", "obj", "node_modules", "packages", "vendor",
+        "__pycache__", ".venv", "target", "dist", "build", ".next", ".nuxt"
+    };
+
+    public async Task<InstructionFiles> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(roots);
-        var result = new List<InstructionFile>();
-        foreach (var root in roots.Distinct(Comparer(paths)))
+        var distinct = roots.Distinct(Comparer(paths)).ToArray();
+        var found = new List<InstructionFile>();
+        foreach (var root in distinct)
         foreach (var name in FileNames)
         {
-            var path = Path.Combine(root, name);
-            var entry = await files.GetEntryAsync(path, cancellationToken);
-            if (entry is null || entry.IsDirectory) continue;
+            if (await ReadAsync(Path.Combine(root, name), cancellationToken) is { } file) found.Add(file);
+        }
+        var nested = await FindNestedAsync(distinct, found, cancellationToken);
+        return new InstructionFiles(found, nested.Paths, nested.Truncated);
+    }
+
+    private async Task<InstructionFile?> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        var entry = await files.GetEntryAsync(path, cancellationToken);
+        if (entry is null || entry.IsDirectory) return null;
+        try
+        {
+            await using var stream = await files.OpenReadAsync(path, cancellationToken);
+            if (stream is null) return null;
+            var buffer = new byte[Math.Min(stream.Length, ReadLimitBytes)];
+            var read = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellationToken);
+            var text = Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF').Trim();
+            return text.Length > 0 ? new InstructionFile(path, text, stream.Length > ReadLimitBytes) : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A file that cannot be read now is simply absent from this run; the next run tries again.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The nested files below the roots, nearest first, each listed once and never one that the
+    /// roots already send. The walk is bounded by depth and count, skips build and dependency
+    /// directories, and never enters a link, so a link back up the tree cannot make it endless.
+    /// </summary>
+    private async Task<(IReadOnlyList<string> Paths, bool Truncated)> FindNestedAsync(IReadOnlyList<string> roots,
+        IReadOnlyList<InstructionFile> rootFiles, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        var seen = new HashSet<string>(Comparer(paths));
+        var rootSet = new HashSet<string>(roots, Comparer(paths));
+        foreach (var file in rootFiles) seen.Add(file.Path);
+        var pending = new Queue<(string Path, int Depth)>(roots.Select(root => (root, 0)));
+        var truncated = false;
+        var options = new FileEnumerationOptions(SkipInaccessible: true, AttributesToSkip: FileAttributes.System,
+            SkipReparsePoints: true);
+        while (pending.TryDequeue(out var current))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyList<FileSystemEntry> entries;
             try
             {
-                await using var stream = await files.OpenReadAsync(path, cancellationToken);
-                if (stream is null) continue;
-                var buffer = new byte[Math.Min(stream.Length, ReadLimitBytes)];
-                var read = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellationToken);
-                var text = Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF').Trim();
-                if (text.Length > 0) result.Add(new InstructionFile(path, text, stream.Length > ReadLimitBytes));
+                entries = await files.ListEntriesAsync(current.Path, options, cancellationToken);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                // A file that cannot be read now is simply absent from this run; the next run tries again.
+                // One unreadable directory does not cost the caller every other file.
+                continue;
+            }
+            foreach (var entry in entries)
+            {
+                if (entry.IsDirectory)
+                {
+                    if (current.Depth + 1 <= NestedDepth && !SkippedDirectories.Contains(entry.Name))
+                        pending.Enqueue((entry.Path, current.Depth + 1));
+                    continue;
+                }
+                if (!FileNames.Contains(entry.Name, Comparer(paths)) || !seen.Add(entry.Path)) continue;
+                // A file directly in a root is a root file: it was read whole above, or it was empty
+                // or unreadable and is therefore absent this run. Listing it as a subtree rule is false.
+                if (rootSet.Contains(Path.GetDirectoryName(entry.Path) ?? string.Empty)) continue;
+                if (found.Count == NestedLimit)
+                {
+                    truncated = true;
+                    continue;
+                }
+                found.Add(entry.Path);
             }
         }
-        return result;
+        // Nearest first: a file a few levels down is more likely to concern the work at hand.
+        return (found.OrderBy(path => path.Count(character => character is '/' or '\\'))
+            .ThenBy(path => path, Comparer(paths)).ToArray(), truncated);
     }
 
     private static StringComparer Comparer(IPath paths) => paths.IsCaseSensitive

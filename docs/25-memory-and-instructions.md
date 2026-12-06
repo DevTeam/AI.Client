@@ -22,7 +22,7 @@ There is no user-wide instruction layer and no chat-level layer. Anything that h
 | Order | Key | Content | Budget (tokens) |
 |---|---|---|---|
 | 1 | `app.base` | Application boundaries, instruction precedence, rendering and tool-use guidance; authored full/compact variants | Shared adaptive instruction budget |
-| 2 | `project.instructions` | Project description, user rules, then root `AGENTS.md` and `CLAUDE.md` | Retained in full |
+| 2 | `project.instructions` | Project description, user rules, root `AGENTS.md` and `CLAUDE.md` whole, then a path index of nested ones | Retained in full |
 | 3 | `memory.index` | Relevant facts and an index of saved entries, with a discovery pointer | Adaptive; at most 2,048 |
 | 4 | `skills.catalog` | Bounded skill discovery and continuation guidance | Remaining standing share |
 | 5 | `run.*` | Required completion protocol and optional step guidance | Adaptive; recommendation at most 2,048 |
@@ -31,7 +31,7 @@ There is no user-wide instruction layer and no chat-level layer. Anything that h
 
 Optional indexes retain whole entries within their share and point to discovery for the rest. Project rules are never cut to the model's budget: the preview marks an exceeded recommendation, and a request that cannot fit fails with a size breakdown. The instruction-file reader retains its separate 64 KiB read limit and reports when it cut a file. An unreadable catalog leaves the run without its standing layers instead of failing every chat.
 
-Instruction files are read on every run, not copied, so an edit to `AGENTS.md` applies to the next request. Only grant roots are searched; the model reads nested files itself when it works in that subtree. The project's `Include AGENTS.md and CLAUDE.md` switch turns them off.
+Instruction files are read on every run, not copied, so an edit to `AGENTS.md` applies to the next request. A root file of each grant is sent whole. Files deeper in the tree are found up to four levels below a root, skipping build and dependency directories (`.git`, `node_modules`, `bin`, `obj` and the like), and up to 40 of them are listed by path under `Instruction files for subtrees`, never with their text: a nested file applies to its own subtree, so the model reads it with `read_text_file` when its work takes it there. The reader does not follow what a file says: a root `AGENTS.md` that points to another document, such as an architecture map, is sent as it is, and the model follows the pointer with its own file tools. The project's `Include AGENTS.md and CLAUDE.md` switch turns all of this off.
 
 ## Model
 

@@ -221,8 +221,8 @@ public sealed class StandingInstructions(
         IReadOnlyList<string> roots, CancellationToken cancellationToken)
     {
         var stored = await instructions.GetAsync(projectId, cancellationToken);
-        var found = stored.IncludeWorkspaceFiles ? await files.ReadAsync(roots, cancellationToken) : [];
-        if (description.Length == 0 && stored.Text.Length == 0 && found.Count == 0) return null;
+        var found = stored.IncludeWorkspaceFiles ? await files.ReadAsync(roots, cancellationToken) : InstructionFiles.Empty;
+        if (description.Length == 0 && stored.Text.Length == 0 && found.Root.Count == 0 && found.Nested.Count == 0) return null;
 
         var text = new StringBuilder()
             .Append("Project instructions for \"").Append(name).Append("\". The user wrote these for this project; follow them.");
@@ -237,10 +237,24 @@ public sealed class StandingInstructions(
 
         if (description.Length > 0) Append("Project description", "\n\nProject description: " + description);
         if (stored.Text.Length > 0) Append("Project instructions", "\n\n" + stored.Text);
-        foreach (var file in found)
+        foreach (var file in found.Root)
         {
             Append(file.Path, $"\n\n--- Instruction file {file.Path} ---\n{file.Text}");
             truncated |= file.Truncated;
+        }
+        // A nested file applies to its own subtree, so its path is listed instead of its text: the
+        // model reads it when its work takes it there, and a monorepo stops costing every run the
+        // whole of its rules. Reading one is an ordinary file read, which also works for a file the
+        // root rules themselves point to, such as a linked architecture map.
+        if (found.Nested.Count > 0)
+        {
+            var index = new StringBuilder("\n\nInstruction files for subtrees (not included here; read one with "
+                + "read_text_file before changing anything in its directory, and follow it alongside these rules):");
+            foreach (var path in found.Nested) index.Append("\n- ").Append(path);
+            if (found.TruncatedNested) index.Append("\n... more exist; search for them with search_files when a directory's rules matter.");
+            else index.Append("\nIf a directory you are about to change seems to have its own rules, search for it with search_files.");
+            Append("Subtree instruction files", index.ToString());
+            truncated |= found.TruncatedNested;
         }
         return Layer(ProjectKey, "Project instructions", text.ToString(), ProjectBudgetTokens, sources, truncated);
     }

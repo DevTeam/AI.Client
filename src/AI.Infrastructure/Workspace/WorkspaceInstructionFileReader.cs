@@ -19,6 +19,12 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
     /// <summary>How many nested files are listed; the rest are reported as a count.</summary>
     private const int NestedLimit = 40;
 
+    /// <summary>
+    /// How far back a cut file is trimmed to its last line break. A fragment longer than this is kept
+    /// rather than losing the text, since a rule can be long.
+    /// </summary>
+    private const int TrailingLineBytes = 4_096;
+
     /// <summary>Directories that never hold project rules, and are large enough to cost a walk of their own.</summary>
     private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +46,24 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
         return new InstructionFiles(found, nested.Paths, nested.Truncated);
     }
 
+    /// <summary>
+    /// The text of the bytes read, kept whole where the read limit cut it. A byte run can end inside a
+    /// UTF-8 character, which a plain decode would turn into a replacement character, and it can end
+    /// inside a rule, which would read as a rule the file does not state. An incomplete character is
+    /// therefore dropped, and a cut that ends near a line break is trimmed back to it.
+    /// </summary>
+    /// <remarks>Only a cut is trimmed: a file read whole is decoded exactly as it is.</remarks>
+    private static string Decode(byte[] buffer, int read, bool cut)
+    {
+        if (!cut) return Encoding.UTF8.GetString(buffer, 0, read);
+        var decoder = Encoding.UTF8.GetDecoder();
+        var chars = new char[decoder.GetCharCount(buffer, 0, read, false)];
+        var count = decoder.GetChars(buffer, 0, read, chars, 0, false);
+        var text = new string(chars, 0, count);
+        var lineBreak = text.LastIndexOf('\n');
+        return lineBreak > 0 && text.Length - lineBreak <= TrailingLineBytes ? text[..lineBreak] : text;
+    }
+
     private async Task<InstructionFile?> ReadAsync(string path, CancellationToken cancellationToken)
     {
         var entry = await files.GetEntryAsync(path, cancellationToken);
@@ -48,10 +72,11 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
         {
             await using var stream = await files.OpenReadAsync(path, cancellationToken);
             if (stream is null) return null;
+            var cut = stream.Length > InstructionFile.ReadLimitBytes;
             var buffer = new byte[Math.Min(stream.Length, InstructionFile.ReadLimitBytes)];
             var read = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellationToken);
-            var text = Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF').Trim();
-            return text.Length > 0 ? new InstructionFile(path, text, stream.Length > InstructionFile.ReadLimitBytes) : null;
+            var text = Decode(buffer, read, cut).TrimStart('\uFEFF').Trim();
+            return text.Length > 0 ? new InstructionFile(path, text, cut) : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

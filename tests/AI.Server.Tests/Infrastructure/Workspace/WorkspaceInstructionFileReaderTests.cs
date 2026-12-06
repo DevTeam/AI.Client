@@ -1,5 +1,6 @@
 namespace AI.Infrastructure.Tests.Workspace;
 
+using AI.Application.Instructions;
 using AI.FileSystem;
 using AI.Infrastructure.Tests.Storage;
 using AI.Infrastructure.Workspace;
@@ -13,6 +14,45 @@ public sealed class WorkspaceInstructionFileReaderTests
     private readonly WorkspaceInstructionFileReader _reader;
 
     public WorkspaceInstructionFileReaderTests() => _reader = new WorkspaceInstructionFileReader(_files, new SystemPath());
+
+    [Fact]
+    public async Task ShouldDropAnIncompleteCharacterAtTheReadLimitInsteadOfDecodingItWrong()
+    {
+        var limit = InstructionFile.ReadLimitBytes;
+        // The last byte kept is the first byte of a two-byte character, which a plain decode would
+        // turn into a replacement character in the rules the model reads.
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = new string('a', limit - 1) + "Ж";
+
+        var file = (await _reader.ReadAsync([Root], TestContext.Current.CancellationToken)).Root.ShouldHaveSingleItem();
+
+        file.Truncated.ShouldBeTrue();
+        file.Text.ShouldBe(new string('a', limit - 1));
+        file.Text.ShouldNotContain('\uFFFD');
+    }
+
+    [Fact]
+    public async Task ShouldTrimACutFileBackToItsLastLineBreak()
+    {
+        var limit = InstructionFile.ReadLimitBytes;
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = new string('a', limit - 1000) + "\n" + new string('b', 2_000);
+
+        var file = (await _reader.ReadAsync([Root], TestContext.Current.CancellationToken)).Root.ShouldHaveSingleItem();
+
+        // A half-sentenced rule reads as a rule the file does not state.
+        file.Text.ShouldBe(new string('a', limit - 1000));
+    }
+
+    [Fact]
+    public async Task ShouldDecodeAFileReadWholeWithoutChangingIt()
+    {
+        var text = "Правила: отступы — табуляция, не пробелы.\n";
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = text;
+
+        var file = (await _reader.ReadAsync([Root], TestContext.Current.CancellationToken)).Root.ShouldHaveSingleItem();
+
+        file.Truncated.ShouldBeFalse();
+        file.Text.ShouldBe(text.Trim());
+    }
 
     [Fact]
     public async Task ShouldReadARootFileWholeIncludingWhatItPointsAt()

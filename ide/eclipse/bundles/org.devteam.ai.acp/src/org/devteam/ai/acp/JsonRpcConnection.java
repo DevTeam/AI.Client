@@ -47,6 +47,9 @@ public final class JsonRpcConnection implements AutoCloseable {
     private final Map<Long, CompletableFuture<JsonElement>> pending = new ConcurrentHashMap<>();
     private final AtomicLong nextId = new AtomicLong();
     private final CompletableFuture<Void> closed = new CompletableFuture<>();
+    /** How many requests of the other side are being answered right now, and the lock that guards it. */
+    private final Object answers = new Object();
+    private int answersInFlight;
     private Thread reader;
 
     public JsonRpcConnection(InputStream input, OutputStream output, RequestHandler requests,
@@ -99,10 +102,15 @@ public final class JsonRpcConnection implements AutoCloseable {
         // through that reader would wait for the next message that never comes. The raw stream is
         // closed instead: it releases the pending read, and the reader then ends by itself.
         finish();
-        try {
-            output.close();
-        } catch (IOException error) {
-            log.accept("ACP: closing the output failed: " + error.getMessage());
+        // An answer the other side is still owed is written before the output goes away: a request
+        // completed from another thread may reach its response only after this close has begun.
+        awaitAnswers();
+        synchronized (output) {
+            try {
+                output.close();
+            } catch (IOException error) {
+                log.accept("ACP: closing the output failed: " + error.getMessage());
+            }
         }
         try {
             inputStream.close();
@@ -110,6 +118,36 @@ public final class JsonRpcConnection implements AutoCloseable {
             log.accept("ACP: closing the input failed: " + error.getMessage());
         }
         if (reader != null) reader.interrupt();
+    }
+
+    /** Waits a moment for the answers in flight to be written; a request nobody answered does not block it for long. */
+    private void awaitAnswers() {
+        var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+        synchronized (answers) {
+            while (answersInFlight > 0) {
+                var left = deadline - System.nanoTime();
+                if (left <= 0) return;
+                try {
+                    answers.wait(Math.max(1, java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(left)));
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private void beginAnswer() {
+        synchronized (answers) {
+            answersInFlight++;
+        }
+    }
+
+    private void endAnswer() {
+        synchronized (answers) {
+            answersInFlight--;
+            answers.notifyAll();
+        }
     }
 
     private void read() {
@@ -172,6 +210,9 @@ public final class JsonRpcConnection implements AutoCloseable {
     }
 
     private void answer(JsonElement id, String method, JsonObject params) {
+        // Counted before the handler runs: a person may answer the request from another thread, and
+        // that answer must still reach the other side even if this connection is being closed now.
+        beginAnswer();
         CompletableFuture<JsonElement> result;
         try {
             result = requests.handle(method, params);
@@ -196,6 +237,8 @@ public final class JsonRpcConnection implements AutoCloseable {
                 write(response);
             } catch (IOException writeError) {
                 log.accept("ACP: answering " + method + " failed: " + writeError.getMessage());
+            } finally {
+                endAnswer();
             }
         });
     }

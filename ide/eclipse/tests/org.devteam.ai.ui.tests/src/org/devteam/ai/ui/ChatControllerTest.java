@@ -462,6 +462,10 @@ class ChatControllerTest {
         var session = page.await("session");
         assertEquals("auto", session.getAsJsonObject("result").getAsJsonObject("modes").get("currentModeId").getAsString());
 
+        // The turn's prompt is written by the chat on its own thread, so it can reach the agent after
+        // the mode change if the test only waits for the session event. Waiting for it first makes the
+        // expected order of the two requests the order they are actually sent in.
+        agent.lastRequest("session/prompt");
         controller.choose("mode", "mode", "full-access");
         // Waiting for the request rather than reading the last one at once: the controller writes it on
         // its own thread, so the call returns before the agent has it.

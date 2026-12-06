@@ -110,6 +110,18 @@ jobs:
           cache: maven
       - name: Build and test
         run: dotnet run --project build -- build-eclipse-plugin
+      # A failure inside the test runtime is invisible in the job log: the build prints only the
+      # reactor summary, so the failing test and its message must be uploaded to be read at all.
+      - name: Upload Eclipse test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eclipse-test-logs
+          path: |
+            artifacts/logs/build-eclipse-plugin.log
+            ide/eclipse/tests/*/target/surefire-reports/**
+            ide/eclipse/tests/*/target/work/data/.metadata/.log
+          if-no-files-found: ignore
       - name: Upload update site
         uses: actions/upload-artifact@v7
         with:

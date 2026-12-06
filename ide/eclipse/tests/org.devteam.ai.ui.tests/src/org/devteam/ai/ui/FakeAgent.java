@@ -148,13 +148,18 @@ final class FakeAgent implements AutoCloseable {
             while ((line = lines.readLine()) != null) {
                 if (line.isBlank()) continue;
                 var message = JsonParser.parseString(line).getAsJsonObject();
-                sent.add(message);
                 var method = message.has("method") ? message.get("method").getAsString() : null;
                 if (method == null) {
                     // An answer to a question this agent asked.
                     responses.add(message);
                     continue;
                 }
+                if (message.has("id")) {
+                    // Recorded before the message is published and before it is answered: a test that
+                    // sees the request in {@code sent} must also see its method in {@code methods}.
+                    methods.add(method);
+                }
+                sent.add(message);
                 if (message.has("id")) {
                     answer(message, method);
                 } else if ("session/cancel".equals(method)) {
@@ -167,7 +172,6 @@ final class FakeAgent implements AutoCloseable {
     }
 
     private void answer(JsonObject request, String method) throws IOException {
-        methods.add(method);
         switch (method) {
             case "initialize":
                 if (initializeError != null) {

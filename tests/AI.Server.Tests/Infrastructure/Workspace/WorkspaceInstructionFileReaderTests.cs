@@ -43,6 +43,31 @@ public sealed class WorkspaceInstructionFileReaderTests
     }
 
     [Fact]
+    public async Task ShouldKeepACutFileWholeWhenItsLastLineBreakIsFarBack()
+    {
+        var limit = InstructionFile.ReadLimitBytes;
+        // One long rule with no line break near the cut: trimming back to the line break would throw
+        // away almost the whole file, so the text is kept as it is.
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = new string('a', 1_000) + "\n" + new string('b', limit - 1_000);
+
+        var file = (await _reader.ReadAsync([Root], TestContext.Current.CancellationToken)).Root.ShouldHaveSingleItem();
+
+        file.Truncated.ShouldBeTrue();
+        file.Text.ShouldBe(new string('a', 1_000) + "\n" + new string('b', limit - 1_001));
+    }
+
+    [Fact]
+    public async Task ShouldDropTheByteOrderMarkOfAFileReadWhole()
+    {
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = "\uFEFFПравила: табуляция.";
+
+        var file = (await _reader.ReadAsync([Root], TestContext.Current.CancellationToken)).Root.ShouldHaveSingleItem();
+
+        // The mark is a byte-level artifact, not a character of the rules the model reads.
+        file.Text.ShouldBe("Правила: табуляция.");
+    }
+
+    [Fact]
     public async Task ShouldDecodeAFileReadWholeWithoutChangingIt()
     {
         var text = "Правила: отступы — табуляция, не пробелы.\n";

@@ -220,6 +220,56 @@ public sealed class AdaptiveContextPolicyTests
         large.Layers.Single(layer => layer.Key == StandingInstructions.MemoryKey).Tokens.ShouldBeLessThanOrEqualTo(2_048 + 64);
     }
 
+    [Fact]
+    public void ShouldNeverShowAPartialSkillCatalogWhenNoFormFits()
+    {
+        var policy = Policy();
+        var source = Preview();
+        var layers = source.Layers.ToArray();
+        // The person's rules are mandatory and take the whole standing budget, so the catalog has
+        // nothing left. The window is large enough that skills are offered at all, so this is the
+        // fitting path and not the small-window rule that drops the catalog before it is fitted.
+        layers[1] = layers[1] with
+        {
+            Content = "Keep project rules." + new string('p', 200_000),
+            Tokens = _estimator.EstimateMessages([new ChatCompletionMessage("system", new string('p', 200_000))])
+        };
+        var prepared = policy.PrepareStanding(source with { Layers = layers, TotalTokens = layers.Sum(layer => layer.Tokens) },
+            Connection(65_536), true);
+
+        var skills = prepared.Layers.Single(layer => layer.Key == StandingInstructions.SkillsKey);
+        // A list of some skills reads as the list of all of them, so what is left is either a rule that
+        // says how to look one up or nothing at all, and the layer says it is not the whole catalog.
+        skills.Content.ShouldNotContain("skill-0");
+        skills.Truncated.ShouldBeTrue();
+        skills.Sources.ShouldAllBe(item => !item.Included);
+        skills.Content.ShouldBeOneOf(string.Empty, SkillCatalogText.RulesOnly);
+    }
+
+    [Fact]
+    public void ShouldCutTheMemoryIndexBetweenWholeEntriesAndSayMoreExist()
+    {
+        var source = Preview();
+        var layers = source.Layers.ToArray();
+        var entries = string.Join("\n", Enumerable.Range(0, 200).Select(index =>
+            $"- [id-{index}] (user, fact) An entry long enough to need its own room in the index {new string('m', 40)}"));
+        layers[2] = layers[2] with
+        {
+            Content = "Memory\n" + entries, Tokens = _estimator.EstimateMessages([new ChatCompletionMessage("system", entries)])
+        };
+
+        var memory = Policy().PrepareStanding(source with { Layers = layers, TotalTokens = layers.Sum(layer => layer.Tokens) },
+            Connection(131_072), true).Layers.Single(layer => layer.Key == StandingInstructions.MemoryKey);
+
+        // An entry is never shown half: the index stops between entries and says how to read the rest.
+        memory.Content.ShouldContain("- [id-0]");
+        memory.Content.ShouldContain("More memory entries are available through app_read resource=Memory.");
+        memory.Content.ShouldNotContain("- [id-199]");
+        memory.Truncated.ShouldBeTrue();
+        memory.Content.Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal))
+            .ShouldAllBe(line => line.Length > 20);
+    }
+
     [Theory]
     [InlineData(262_144, SkillCatalogForm.Full)]
     [InlineData(196_608, SkillCatalogForm.Full)]

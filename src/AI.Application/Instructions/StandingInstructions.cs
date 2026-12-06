@@ -88,6 +88,24 @@ public sealed class StandingInstructions(
         + "than explaining the error. Write a diagram to a file only when the user asks for a file.";
 
     /// <summary>
+    /// The rendering guide without the two token-expensive examples: one link form and one diagram form
+    /// stay, so a model still learns how answers are rendered while the prompt shrinks by several hundred
+    /// tokens. It is the step between the full base prompt and <see cref="CompactBase"/>.
+    /// </summary>
+    private const string CompactRenderingGuide =
+        "\nYour answers are rendered as Markdown: headings, lists, tables, task lists and fenced code work, while raw HTML "
+        + "is shown as literal text, so use Markdown instead of HTML tags. Specify the language after the opening fence.\n"
+        + "- Link files and directories you read or listed as links to their absolute path, for example "
+        + "[`Program.cs`](file:///C:/repo/src/Program.cs), with spaces encoded as %20 and #L42 or #L42-L48 for verified lines; "
+        + "link skills and tools as [Name](aiclient://navigate/settings.skills?skillId=EXACT_SKILL_ID) and "
+        + "[Name](aiclient://navigate/settings.tools?toolName=EXACT_TOOL_CALL_NAME). These links only open their target.\n"
+        + "There is no drawing tool: write a diagram in your answer. A ```mermaid block is drawn (quote labels that contain "
+        + "punctuation): prefer it for flows, structures and sequences. A complete ```svg document starting with "
+        + "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"...\"> is shown as an image; it runs no scripts and does not "
+        + "follow the app theme, so use explicit colors. A malformed block is shown as code: fix the source rather than "
+        + "explaining the error.";
+
+    /// <summary>
     /// Strategy for the App tools, sent only when a run can reach them. The tools' own descriptions
     /// carry the parameters; this says when each one is worth its cost in context.
     /// </summary>
@@ -180,7 +198,14 @@ public sealed class StandingInstructions(
         var project = await projects.GetAsync(projectId, cancellationToken)
             ?? throw new InvalidOperationException("Project not found.");
         var basePrompt = BasePrompt + RenderingGuide + (appToolsAvailable ? AppToolsGuide : string.Empty);
-        var layers = new List<ModelContextLayer> { Layer(BaseKey, "Base prompt", basePrompt, BaseBudgetTokens, [], false) };
+        // The step between the full prompt and the 489-character one: the same boundaries and rendering
+        // rules without the tool guidance, which the tool instructions already carry.
+        var steppedPrompt = BasePrompt + CompactRenderingGuide;
+        var baseLayer = Layer(BaseKey, "Base prompt", basePrompt, BaseBudgetTokens, [], false) with
+        {
+            CompactContent = steppedPrompt
+        };
+        var layers = new List<ModelContextLayer> { baseLayer };
         if (await ProjectLayerAsync(project.Id, project.Name, project.Description,
                 project.DirectoryGrants.Select(grant => grant.CanonicalRoot).ToArray(), cancellationToken) is { } projectLayer)
             layers.Add(projectLayer);

@@ -138,6 +138,36 @@ public sealed class AdaptiveContextPolicyTests
         source.Layers[0].Content.ShouldStartWith("Full guide");
     }
 
+    [Fact]
+    public void ShouldKeepTheFullBasePromptWhenOnlyTheSkillCatalogIsLarge()
+    {
+        var skills = Enumerable.Range(0, 400).Select(index =>
+            new SkillCatalogEntry($"skill-{index}", "A useful procedure " + new string('d', 150))).ToArray();
+
+        var prepared = Policy().PrepareStanding(Preview(skills: skills), Connection(131_072), true);
+
+        // The catalog is fitted to its own share; it no longer decides the base prompt.
+        prepared.Profile.ShouldBe("Full");
+        prepared.Layers.Single(layer => layer.Key == StandingInstructions.BaseKey).Content
+            .ShouldStartWith("Full guide");
+    }
+
+    [Fact]
+    public void ShouldStepDownToTheShortenedGuideBeforeTheOneParagraphPrompt()
+    {
+        var policy = Policy();
+        var source = Preview();
+        var baseLayer = source.Layers[0] with { Content = new string('b', 40_000), CompactContent = "Shortened guide" };
+        var layers = source.Layers.ToArray();
+        layers[0] = baseLayer;
+        var prepared = policy.PrepareStanding(source with { Layers = layers }, Connection(49_152), true);
+
+        // The rules fit the standing budget, so the run is not compact, and the base prompt uses the
+        // middle form instead of falling to the one-paragraph prompt.
+        prepared.Profile.ShouldBe("Full");
+        prepared.Layers.Single(layer => layer.Key == StandingInstructions.BaseKey).Content.ShouldBe("Shortened guide");
+    }
+
     [Theory]
     [InlineData(262_144, SkillCatalogForm.Full)]
     [InlineData(196_608, SkillCatalogForm.Full)]
@@ -486,7 +516,8 @@ public sealed class AdaptiveContextPolicyTests
     {
         ModelContextLayer Layer(string key, string text) => new(key, key, [], text,
             _estimator.EstimateMessages([new ChatCompletionMessage("system", text)]), 24_576, false);
-        var layers = new[] { Layer(StandingInstructions.BaseKey, "Full guide " + new string('b', 4_000)),
+        var layers = new[] { Layer(StandingInstructions.BaseKey, "Full guide " + new string('b', 4_000)) with
+                { CompactContent = "Shortened guide" },
             Layer(StandingInstructions.ProjectKey, project), Layer(StandingInstructions.MemoryKey, "Memory\n- [one] A fact"),
             Layer(StandingInstructions.SkillsKey, SkillCatalogText.Layer(skills ?? Enumerable.Range(0, 100)
                 .Select(index => new SkillCatalogEntry($"skill-{index}", "A useful procedure " + new string('d', 120))).ToArray(),

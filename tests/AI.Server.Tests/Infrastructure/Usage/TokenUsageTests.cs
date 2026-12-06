@@ -274,8 +274,11 @@ public class TokenUsageTests
     {
         var tokenizer = new ContextTextTokenizer();
         const string model = "custom_openai//models/DeepSeek-V4.1-Flash";
-        tokenizer.TryCount(model, "Question", out _).ShouldBeFalse();
-        var estimator = new ContextTokenEstimator(tokenizer);
+        // An alias is counted with the fallback vocabulary; an absent name keeps the byte estimate,
+        // which is the case whose overlap denominator has to be recorded as estimated.
+        tokenizer.TryCount(model, "Question", out _).ShouldBeTrue();
+        tokenizer.TryCount(null, "Question", out _).ShouldBeFalse();
+        var estimator = new ContextTokenEstimator(new UnnamedModelTokenizer()).ForModel(model);
         var tracker = new PromptPrefixTracker(estimator);
         var (meter, ledger) = CreateMeter(tracker);
         ChatCompletionMessage[] messages = [new("system", new string('s', 2_000)), new("user", "Question")];
@@ -294,6 +297,15 @@ public class TokenUsageTests
         totals.PrefixInputTokens.ShouldBe(prefix.EstimatedInputTokens);
         totals.ReusableInputTokens.ShouldBe(prefix.ReusableTokens);
         records[0].Prefix.ShouldBeNull();
+    }
+
+    private sealed class UnnamedModelTokenizer : IContextTextTokenizer
+    {
+        public bool TryCount(string? model, string text, out long tokens)
+        {
+            tokens = 0;
+            return false;
+        }
     }
 
     [Fact]

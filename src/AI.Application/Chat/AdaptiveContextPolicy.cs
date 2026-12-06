@@ -111,8 +111,17 @@ public sealed partial class AdaptiveContextPolicy(
         var project = preview.Layers.FirstOrDefault(layer => layer.Key == StandingInstructions.ProjectKey);
         var standingBudget = Math.Max(0, budget.InstructionTokens - budget.RunInstructionTokens);
         // Choose the variant once when a run starts. Later history growth cannot rewrite its prefix.
-        var compact = budget.Compact || preview.TotalTokens > standingBudget;
-        var content = compact ? CompactBase : baseLayer.Content;
+        // The decision counts only the mandatory part, the base prompt and the user's rules: the skill
+        // catalog is fitted to its own share, and letting it decide pushed every run into the shortest
+        // prompt while the catalog itself still fitted.
+        var mandatory = baseLayer.Tokens + (project?.Tokens ?? 0);
+        // The one-paragraph prompt is for a mandatory part that cannot fit the standing budget at all.
+        var compact = budget.Compact || mandatory > standingBudget;
+        // Otherwise a base prompt that takes more than three quarters of the standing budget steps down
+        // to the shortened rendering guide, so the remainder still pays for memory and skills.
+        var stepped = !compact && baseLayer.CompactContent is { } step
+            && mandatory > standingBudget * 3 / 4 ? step : baseLayer.Content;
+        var content = compact ? CompactBase : stepped;
         var layers = new List<ModelContextLayer>
         {
             baseLayer with { Content = content, Tokens = Tokens(content, connection?.Model), BudgetTokens = standingBudget, Truncated = false }

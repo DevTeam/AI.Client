@@ -63,9 +63,14 @@ definitions can exceed the schema share; this does not bypass final request vali
 turns do not permanently pin every tool they once called.
 
 Standing instructions use authored compact application text below 16,384 usable tokens,
-or when the full source layers exceed their share. Project rules are retained in full. Memory
-indexes use whole entries and discovery pointers. The skill catalog is shown whole in the most
-detailed form its share allows (see [Skills](27-skills.md#how-the-model-picks-skills)).
+or when the full source layers exceed their share. The project's own rules are retained in full; only
+the text of its instruction files gives way, to their paths. Memory indexes use whole entries and
+discovery pointers. The skill catalog is shown whole in the most detailed form its share allows (see
+[Skills](27-skills.md#how-the-model-picks-skills)). Memory and the catalog each take their share of
+what the mandatory layers leave: memory keeps at most 2,048 tokens or a quarter of the remainder,
+and the catalog gets its percentage of the window up to what is still free. Neither share is
+computed from what the other layer took, so a large memory index cannot shrink the catalog and a
+large catalog cannot shrink memory.
 Required run instructions have explicit compact variants and are retained even when the
 recommendation cannot accommodate them. Optional instructions are
 admitted by priority, independently of where they will be serialized.

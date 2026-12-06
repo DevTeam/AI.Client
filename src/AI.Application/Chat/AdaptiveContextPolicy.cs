@@ -30,6 +30,12 @@ public sealed partial class AdaptiveContextPolicy(
 
     private const long CompactSkillsSharePercent = 5;
 
+    /// <summary>
+    /// The most a memory index may take of the standing budget, whatever the window leaves. Memory is
+    /// background a model can read on demand, so its index stays small while the catalog keeps room.
+    /// </summary>
+    private const long MemoryShareTokens = 2_048;
+
     public AdaptiveSummaryBudget ResolveSummary(ConnectionSettings? connection, int requestedTargetTokens)
     {
         var budget = Resolve(connection);
@@ -143,24 +149,28 @@ public sealed partial class AdaptiveContextPolicy(
             layers.Add(fitted with { BudgetTokens = standingBudget });
         }
         var remaining = Math.Max(0, standingBudget - layers.Sum(layer => layer.Tokens));
-        foreach (var layer in preview.Layers.Where(layer => layer.Key is StandingInstructions.MemoryKey or StandingInstructions.SkillsKey))
-        {
-            // A small window has no skill tools unless the person invokes a skill, and then that
-            // message names it; a catalog would only send a small model looking for one.
-            if (budget.UsableTokens < SkillsMinimumUsableTokens && layer.Key == StandingInstructions.SkillsKey)
-            {
-                layers.Add(layer with { Content = string.Empty, Tokens = 0, BudgetTokens = 0, Truncated = true,
-                    Sources = layer.Sources.Select(source => source with { Included = false }).ToArray() });
-                continue;
-            }
-            var allowance = layer.Key == StandingInstructions.MemoryKey ? Math.Min(2_048, remaining / 4)
-                : Math.Min(remaining, budget.UsableTokens * (compact ? CompactSkillsSharePercent : SkillsSharePercent) / 100);
-            var optional = layer.Key == StandingInstructions.SkillsKey
-                ? FitSkills(layer, allowance, connection?.Model)
-                : FitIndex(layer, allowance, compact, connection?.Model);
-            layers.Add(optional);
-            remaining = Math.Max(0, remaining - optional.Tokens);
-        }
+        // Both optional shares are computed from the space the mandatory layers left, not from what the
+        // other layer actually used: a big memory layer no longer shrinks the catalog and a big catalog
+        // no longer shrinks memory, and neither the order the two are fitted in nor the size of one
+        // decides the answer for the other. Memory keeps its small reservation first, and the catalog
+        // takes its share of the window up to what is still free, so the two together stay inside the
+        // standing budget.
+        var memoryAllowance = Math.Min(MemoryShareTokens, remaining / 4);
+        var source = preview.Layers.ToDictionary(layer => layer.Key, StringComparer.Ordinal);
+        var memory = source.TryGetValue(StandingInstructions.MemoryKey, out var memorySource)
+            ? FitIndex(memorySource, memoryAllowance, compact, connection?.Model)
+            : null;
+        var skills = source.TryGetValue(StandingInstructions.SkillsKey, out var skillsSource)
+            ? budget.UsableTokens < SkillsMinimumUsableTokens
+                // A small window has no skill tools unless the person invokes a skill, and then that
+                // message names it; a catalog would only send a small model looking for one.
+                ? skillsSource with { Content = string.Empty, Tokens = 0, BudgetTokens = 0, Truncated = true,
+                    Sources = skillsSource.Sources.Select(item => item with { Included = false }).ToArray() }
+                : FitSkills(skillsSource, Math.Min(budget.UsableTokens * (compact ? CompactSkillsSharePercent : SkillsSharePercent) / 100,
+                    Math.Max(0, remaining - memoryAllowance)), connection?.Model)
+            : null;
+        if (memory is not null) layers.Add(memory);
+        if (skills is not null) layers.Add(skills);
         return new(layers, layers.Sum(layer => layer.Tokens), budget.ContextWindowTokens,
             budget.InstructionTokens, budget.ToolTokens, compact ? "Compact" : "Full");
     }

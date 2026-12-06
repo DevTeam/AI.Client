@@ -193,6 +193,33 @@ public sealed class AdaptiveContextPolicyTests
         prepared.Profile.ShouldBe("Full");
     }
 
+    [Fact]
+    public void ShouldGiveMemoryAndTheCatalogTheirOwnSharesOfTheStandingBudget()
+    {
+        var policy = Policy();
+        var source = Preview();
+        ModelContextPreview WithMemory(string memory)
+        {
+            var layers = source.Layers.ToArray();
+            layers[2] = layers[2] with
+            {
+                Content = memory, Tokens = _estimator.EstimateMessages([new ChatCompletionMessage("system", memory)]),
+                BudgetTokens = 2_048
+            };
+            return source with { Layers = layers, TotalTokens = layers.Sum(layer => layer.Tokens) };
+        }
+
+        var small = policy.PrepareStanding(WithMemory("Memory\n- [one] A fact"), Connection(131_072), true);
+        var large = policy.PrepareStanding(WithMemory("Memory\n- [one] " + new string('m', 40_000)), Connection(131_072), true);
+
+        // What memory holds never decides how much of the catalog survives, and the largest memory
+        // index stays inside its own small share.
+        string Catalog(ModelContextPreview preview) =>
+            preview.Layers.Single(layer => layer.Key == StandingInstructions.SkillsKey).Content;
+        Catalog(large).ShouldBe(Catalog(small));
+        large.Layers.Single(layer => layer.Key == StandingInstructions.MemoryKey).Tokens.ShouldBeLessThanOrEqualTo(2_048 + 64);
+    }
+
     [Theory]
     [InlineData(262_144, SkillCatalogForm.Full)]
     [InlineData(196_608, SkillCatalogForm.Full)]

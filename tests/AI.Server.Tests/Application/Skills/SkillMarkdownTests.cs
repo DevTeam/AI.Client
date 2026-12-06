@@ -239,5 +239,29 @@ public class SkillMarkdownTests
         output.GetProperty("arguments").GetProperty("focus").GetString().ShouldBe("tests");
         output.GetProperty("context").GetProperty("chatId").GetGuid().ShouldBe(chatId);
         output.GetProperty("context").GetProperty("branchId").GetGuid().ShouldBe(branchId);
+        // Even a short body says where the whole skill is: a later turn may compact this result.
+        output.GetProperty("instructions").GetString()!.ShouldContain("app_read resource=Skills");
+    }
+
+    [Fact]
+    public async Task ShouldCutAPlaybookTooLongForOneResultAndSaySo()
+    {
+        var projectId = Guid.CreateVersion7();
+        var body = string.Join("\n", Enumerable.Range(1, 2_000).Select(step => $"{step}. Do a real step."));
+        var document = Playbook.Replace("1. Read the project", body, StringComparison.Ordinal);
+        var catalog = new Mock<ISkillCatalog>();
+        catalog.Setup(item => item.GetByIdAsync("project-describe-short", projectId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SkillMarkdown.Parse(document, "User"));
+
+        var result = await new SkillRunner(catalog.Object, BuiltInRenameSkill()).RunAsync(
+            new SkillInvocation("project-describe-short", projectId, default), CancellationToken.None);
+
+        var instructions = result.Output!.Value.GetProperty("instructions").GetString()!;
+        // A tool result this long is compacted to its beginning and end in a later request, so the cut
+        // is made where the model can be told about it and where the rest can be read.
+        instructions.Length.ShouldBeLessThan(21_000);
+        instructions.ShouldContain("cut at 20000 characters and are incomplete");
+        instructions.ShouldNotContain("2000. Do a real step.");
+        instructions.ShouldEndWith("returns nothing new.]");
     }
 }

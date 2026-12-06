@@ -16,6 +16,14 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
     IJsonSchemaCache? schemas = null) : ISkillRunner
 {
     private readonly IJsonSchemaCache _schemas = schemas ?? new JsonSchemaCache();
+
+    /// <summary>
+    /// How much of a playbook reaches the model in one result. A longer tool result is compacted to its
+    /// beginning and end when a later request needs the room, and that happens without anything saying
+    /// which steps were dropped, so the cut is made here instead and named in the text.
+    /// </summary>
+    private const int MaxBodyCharacters = 20_000;
+
     private readonly object _gate = new();
     private readonly List<SkillRunRecord> _recent = [];
     private readonly Dictionary<string, ISkillExecutor> _executors =
@@ -184,11 +192,22 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
     }
 
     private static SkillExecutionResult Playbook(SkillDefinition skill, SkillInvocation invocation)
-    {
+    {        // A long result is compacted to its beginning and end once a later request has to be fitted, so a
+        // playbook too long for one result is cut here, where the model can be told how to read the rest,
+        // rather than in the middle of a step it never sees. A body that will be compacted says where the
+        // whole text lives: running the skill again returns nothing new, and app_read does.
+        var body = SkillMarkdown.Body(skill.Content, MaxBodyCharacters);
+        var cut = body.Length < SkillMarkdown.Body(skill.Content).Length;
+        var source = $"\n\n[These instructions are the body of SKILL.md, skill '{skill.Id}'. "
+            + (cut ? $"They were cut at {MaxBodyCharacters} characters and are incomplete: read the whole skill with "
+                : "A later turn may compact a long tool result to its beginning and end; if these steps stop in the "
+                + $"middle, read the whole skill with ")
+            + $"app_read resource=Skills and query '{skill.Id}'. Running the skill again in this turn returns "
+            + "nothing new.]";
         var output = JsonSerializer.SerializeToElement(new
         {
             kind = SkillKinds.Playbook,
-            instructions = SkillMarkdown.Body(skill.Content),
+            instructions = body + source,
             arguments = Declared(invocation.Parameters, skill.ParametersSchema),
             tools = skill.AllowedTools ?? [],
             context = new

@@ -107,6 +107,20 @@ public static class SkillMarkdown
         return string.Join('\n', lines.Skip(end + 1)).Trim();
     }
 
+    /// <summary>
+    /// As <see cref="Body"/>, but cut to a number of characters a single tool result can carry. A later
+    /// turn compacts an old tool result to its beginning and end, so a playbook the model returns for
+    /// later steps has to fit that shape; the cut lands on a line break and the caller says where the
+    /// rest is read.
+    /// </summary>
+    public static string Body(string content, int limit)
+    {
+        var body = Body(content);
+        if (body.Length <= limit) return body;
+        var lineBreak = body.LastIndexOf('\n', Math.Min(limit, body.Length - 1));
+        return body[..(lineBreak > limit / 2 ? lineBreak : limit)].TrimEnd();
+    }
+
     // An alias is only ever compared as text, so unlike an id it may start with a digit, as "1c-code" does.
     private static bool IsAlias(string text) =>
         IsCommand(text, true) || text.Length is >= 2 and <= 64 && text[^1] == '#' && IsCommand(text[..^1], true);

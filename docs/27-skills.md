@@ -39,7 +39,10 @@ which chips and `mcp_app__run_skill` still use. `kind` selects how the skill run
 A playbook run does no model call: `mcp_app__run_skill` validates the arguments and returns
 `output.instructions` (the body after the frontmatter), the arguments, the declared tools and
 `output.context` with the current project, chat and branch ids, which the model cannot see
-otherwise. The model then follows the steps in the same turn. The run pins the declared `tools`
+otherwise. At most 20,000 characters of the body are sent; a longer one is cut on a line break and
+says so in the text, and every body ends with where the whole skill is read
+(`app_read resource=Skills` with the id), because a later request may compact a long tool result to
+its beginning and end. The model then follows the steps in the same turn. The run pins the declared `tools`
 so they are in the next step's schema without a `tool_search`; it does not grant anything. A skill's text cannot grant directory access or other
 application permissions, and every write still goes through tool approval.
 

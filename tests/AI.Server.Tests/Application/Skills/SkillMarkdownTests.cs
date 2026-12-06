@@ -40,6 +40,32 @@ public class SkillMarkdownTests
     }
 
     [Fact]
+    public void ShouldReadASummaryThatTheBriefCatalogShows()
+    {
+        SkillMarkdown.Parse(Playbook, "User").Summary.ShouldBeNull();
+        var summary = SkillMarkdown.Parse(Playbook.Replace("description: ", "summary: Describe the project in one line.\ndescription: "), "User");
+        summary.Summary.ShouldBe("Describe the project in one line.");
+        var entries = new[] { SkillCatalogEntry.Of(summary) };
+        SkillCatalogText.Lines(entries, SkillCatalogForm.Brief).ShouldBe(["project-describe-short: Describe the project in one line."]);
+        Should.Throw<ArgumentException>(() => SkillMarkdown.Parse(
+            Playbook.Replace("description: ", $"summary: {new string('s', SkillMarkdown.MaxSummaryLength + 1)}\ndescription: "), "User"));
+    }
+
+    [Fact]
+    public void ShouldCutABriefLineAtAClauseOrAWordRatherThanMidWord()
+    {
+        var clauses = new[] { new SkillCatalogEntry("a", "Fix a bug, add a test that fails, fix, rerun the tests and summarize the change.") };
+        var words = new[] { new SkillCatalogEntry("b", "Find and fix the root cause of a failing test without inventing an API or a result") };
+
+        // A clause that ends inside the allowance keeps its meaning whole; otherwise the line ends at a word.
+        SkillCatalogText.Lines(clauses, SkillCatalogForm.Brief).ShouldBe(["a: Fix a bug, add a test that fails, fix..."]);
+        var line = SkillCatalogText.Lines(words, SkillCatalogForm.Brief).Single();
+        line.ShouldEndWith("...");
+        line.Length.ShouldBeLessThanOrEqualTo(SkillCatalogText.BriefDescriptionChars + "b: ".Length + "...".Length);
+        line.ShouldNotContain("resu...");
+    }
+
+    [Fact]
     public void ShouldReadAliases()
     {
         SkillMarkdown.Parse(Playbook, "User").Aliases.ShouldBe([]);

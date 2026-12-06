@@ -10,6 +10,7 @@ public static class SkillMarkdown
     public const int MaxLength = 48_000;
     public const int MaxNameLength = 120;
     public const int MaxDescriptionLength = 1_000;
+    public const int MaxSummaryLength = 120;
 
     public static SkillDefinition Parse(string content, string source, Guid? projectId = null)
     {
@@ -39,6 +40,11 @@ public static class SkillMarkdown
         // phrasings people use, not just a one-line summary.
         if (name.Length > MaxNameLength || description.Length > MaxDescriptionLength)
             throw new ArgumentException($"A skill name is up to {MaxNameLength} characters and a description up to {MaxDescriptionLength}.");
+        // The brief catalog has 60 characters per skill, so a summary states the purpose in one short line;
+        // a longer one would be cut there just like the description it replaces.
+        var summary = Field("summary");
+        if (summary is { Length: > MaxSummaryLength })
+            throw new ArgumentException($"A skill summary is up to {MaxSummaryLength} characters.");
         var parameters = Schema(Field("parameters") ?? throw new ArgumentException("SKILL.md needs parameters."), "parameters");
         var kind = Field("kind") ?? SkillKinds.Generic;
         if (kind is not (SkillKinds.Generic or SkillKinds.Playbook or SkillKinds.Executor))
@@ -78,7 +84,7 @@ public static class SkillMarkdown
             || finishOnSuccess?.Any(tool => !tools.Contains(tool, StringComparer.Ordinal)) == true)
             throw new ArgumentException("A playbook may set context_turns from 1 to 20 and finish_on_success to tools it declares.");
         return new SkillDefinition(id, name, description, source, content, enabled, parameters, result,
-            tools, projectId, revision, kind, aliases, icon, trigger, contextTurns, finishOnSuccess);
+            tools, projectId, revision, kind, aliases, icon, trigger, contextTurns, finishOnSuccess, summary);
     }
 
     public static string WithMetadata(string content, long revision, bool enabled)

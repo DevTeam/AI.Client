@@ -19,9 +19,10 @@ public enum SkillCatalogForm
 }
 
 /// <summary>One skill as a catalog shows it.</summary>
-public sealed record SkillCatalogEntry(string Id, string Description)
+/// <param name="Summary">The one line a <see cref="SkillCatalogForm.Brief"/> list shows instead of a cut description.</param>
+public sealed record SkillCatalogEntry(string Id, string Description, string? Summary = null)
 {
-    public static SkillCatalogEntry Of(SkillDefinition skill) => new(skill.Id, skill.Description);
+    public static SkillCatalogEntry Of(SkillDefinition skill) => new(skill.Id, skill.Description, skill.Summary);
 }
 
 /// <summary>
@@ -61,11 +62,17 @@ public static class SkillCatalogText
         .Select(parts => new SkillCatalogEntry(parts[0].Trim(), parts.Length > 1 ? parts[1].Trim() : string.Empty))
         .ToArray();
 
-    /// <summary>One line per entry, or per family for <see cref="SkillCatalogForm.Families"/>, without a list marker.</summary>
+    /// <summary>
+    /// One line per entry, or per family for <see cref="SkillCatalogForm.Families"/>, without a list marker.
+    /// </summary>
+    /// <remarks>
+    /// The brief form shows a declared summary whole, because it was written for this line, and cuts
+    /// the start of a description that routing needs to stay long only when the skill declares none.
+    /// </remarks>
     public static IReadOnlyList<string> Lines(IReadOnlyList<SkillCatalogEntry> skills, SkillCatalogForm form) => form switch
     {
         SkillCatalogForm.Full => skills.Select(skill => $"{skill.Id}: {Flat(skill.Description)}").ToArray(),
-        SkillCatalogForm.Brief => skills.Select(skill => $"{skill.Id}: {Cut(Flat(skill.Description), BriefDescriptionChars)}").ToArray(),
+        SkillCatalogForm.Brief => skills.Select(skill => $"{skill.Id}: {Brief(skill)}").ToArray(),
         SkillCatalogForm.Ids => skills.Select(skill => skill.Id).ToArray(),
         _ => skills.GroupBy(skill => Family(skill.Id), StringComparer.Ordinal)
             .Select(group => group.Count() == 1 ? group.Single().Id : $"{group.Key} ({group.Count()} skills)")
@@ -82,8 +89,8 @@ public static class SkillCatalogText
     private static string Header(SkillCatalogForm form) => form switch
     {
         SkillCatalogForm.Full => "Skills are tested procedures. This is the complete list of enabled skills, as id: purpose." + Rules,
-        SkillCatalogForm.Brief => "Skills are tested procedures. This is the complete list of enabled skills, as id: the start of "
-            + "its purpose; mcp_app__skill_search with an id gives the whole description." + Rules,
+        SkillCatalogForm.Brief => "Skills are tested procedures. This is the complete list of enabled skills, as id: a one-line "
+            + "purpose; mcp_app__skill_search with an id gives the whole description." + Rules,
         SkillCatalogForm.Ids => "Skills are tested procedures. This is the complete list of enabled skill ids; "
             + "mcp_app__skill_search with an id or English task words gives descriptions." + Rules,
         _ => "Skills are tested procedures. Enabled skills are listed by family; mcp_app__skill_search with a family name "
@@ -92,9 +99,19 @@ public static class SkillCatalogText
 
     private static string Flat(string text) => text.ReplaceLineEndings(" ").Trim();
 
+    private static string Brief(SkillCatalogEntry skill) =>
+        Cut(Flat(skill.Summary ?? skill.Description), BriefDescriptionChars);
+    /// <summary>
+    /// A text cut to <paramref name="length"/> characters at the end of a clause or word, so a brief
+    /// line reads as a statement rather than as a truncated one.
+    /// </summary>
     private static string Cut(string text, int length)
     {
         if (text.Length <= length) return text;
+        // A clause that already ends in the first half of the allowance says more than a longer
+        // fragment: "Fix a bug, add a test that fails, fix..." beats "Fix a bug, add a test that fails, fix, rer".
+        var clause = text.LastIndexOfAny(['.', ';', ','], length - 1);
+        if (clause >= length / 2) return text[..clause].TrimEnd(',', ';', ' ') + "...";
         var space = text.LastIndexOf(' ', length);
         return text[..(space > length / 2 ? space : length)].TrimEnd(',', ';', ' ') + "...";
     }

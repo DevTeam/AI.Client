@@ -10,12 +10,16 @@ using System.Text.Json;
 /// </param>
 /// <param name="Aliases">Short extra commands, such as "compact", that find the skill in the slash list and in search.</param>
 /// <param name="Icon">One of <see cref="SkillIcons.Names"/>, or null for <see cref="SkillIcons.Default"/>.</param>
+/// <param name="Summary">
+/// One line the brief catalog shows instead of the start of the description, which routing needs to
+/// stay long. Null for a skill that has none, where the brief catalog cuts the description.
+/// </param>
 public sealed record SkillDefinition(string Id, string Name, string Description, string Source,
     string Content, bool Enabled, JsonElement ParametersSchema,
     JsonElement? ResultSchema = null, IReadOnlyList<string>? AllowedTools = null,
     Guid? ProjectId = null, long Revision = 0, string Kind = SkillKinds.Generic,
     IReadOnlyList<string>? Aliases = null, string? Icon = null, SkillTrigger? Trigger = null,
-    int? ContextTurns = null, IReadOnlyList<string>? FinishOnSuccess = null);
+    int? ContextTurns = null, IReadOnlyList<string>? FinishOnSuccess = null, string? Summary = null);
 
 public sealed record SkillTrigger(string Event, string When, int IdleSeconds, bool CancelWhenInactive = false,
     int InactivityGraceSeconds = 0)

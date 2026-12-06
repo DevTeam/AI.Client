@@ -16,7 +16,11 @@ the `id` saves a new skill and deletes the old one. Built-in skills stay read-on
 are deleted with their project.
 
 Frontmatter requires `id`, `name` (up to 120 characters), `description` (up to 1000, so it can
-list the phrasings routing matches) and a JSON Schema object on the `parameters` line. Optional `aliases` is a JSON array of up to 8 short commands spelled like an id, except that an alias
+list the phrasings routing matches) and a JSON Schema object on the `parameters` line. Optional
+`summary` (up to 120 characters) is the one line the brief catalog shows instead of cutting the
+description: declare it when the description opens with context that reads poorly as a purpose. A
+skill without one is shown by the first clause of its description, or by its first words when no
+clause ends early, never mid-word. Optional `aliases` is a JSON array of up to 8 short commands spelled like an id, except that an alias
 may also start with a digit (`1c-code`) or end in `#` (`c#`), for example `aliases: ["compact"]`: typing one in full after `/` puts the skill first in the list. A row found
 by an alias (in full, by its start, or by its letters in order, so `/coma` still finds it) leads with
 the best matching `/alias`, highlighted, and names the skill after it; the chip keeps the name. Also,
@@ -484,7 +488,7 @@ to run. See [Tool selection](21-tool-selection-and-adaptive-compaction.md).
 | Form | Each skill as | Built-in catalog, estimated |
 |---|---|---|
 | `Full` | `id: description` | about 12,500 tokens |
-| `Brief` | `id:` and the first 60 characters of the description | about 6,100 |
+| `Brief` | `id:` and its one-line `summary`, or the first clause of the description | about 6,100 |
 | `Ids` | its id | about 1,700 |
 | `Families` | its family (the id up to its first hyphen) with a count; `skill_search` with the family name lists it | about 450 |
 

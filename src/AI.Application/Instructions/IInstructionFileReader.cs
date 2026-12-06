@@ -1,7 +1,14 @@
 namespace AI.Application.Instructions;
 
 /// <summary>A found instruction file; <c>Truncated</c> is true when it was larger than the read limit.</summary>
-public sealed record InstructionFile(string Path, string Text, bool Truncated);
+public sealed record InstructionFile(string Path, string Text, bool Truncated)
+{
+    /// <summary>
+    /// How much of an instruction file a run reads. The limit bounds a single run independently of the
+    /// model window, and the model is told when its file was cut there.
+    /// </summary>
+    public const int ReadLimitBytes = 64 * 1024;
+}
 
 /// <summary>
 /// What the granted roots hold. <paramref name="Root"/> files are read, because they apply to

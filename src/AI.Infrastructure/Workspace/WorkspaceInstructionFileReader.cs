@@ -13,9 +13,6 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
 {
     public static readonly IReadOnlyList<string> FileNames = ["AGENTS.md", "CLAUDE.md"];
 
-    /// <summary>Bounds file reads independently of the model window; the preview reports a cut file.</summary>
-    private const int ReadLimitBytes = 64 * 1024;
-
     /// <summary>How deep below a root a nested file is still listed: a monorepo package, not a copy of the disk.</summary>
     private const int NestedDepth = 4;
 
@@ -51,10 +48,10 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
         {
             await using var stream = await files.OpenReadAsync(path, cancellationToken);
             if (stream is null) return null;
-            var buffer = new byte[Math.Min(stream.Length, ReadLimitBytes)];
+            var buffer = new byte[Math.Min(stream.Length, InstructionFile.ReadLimitBytes)];
             var read = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellationToken);
             var text = Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF').Trim();
-            return text.Length > 0 ? new InstructionFile(path, text, stream.Length > ReadLimitBytes) : null;
+            return text.Length > 0 ? new InstructionFile(path, text, stream.Length > InstructionFile.ReadLimitBytes) : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

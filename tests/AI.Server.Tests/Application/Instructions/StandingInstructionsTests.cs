@@ -22,6 +22,7 @@ public sealed class StandingInstructionsTests : IDisposable
 {
     private readonly string _workspace = Path.Combine("workspace", "shop");
     private readonly Dictionary<string, string> _instructionFiles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _cutInstructionFiles = new(StringComparer.Ordinal);
     private readonly List<string> _nestedInstructionFiles = [];
     private readonly Guid _projectId = Guid.CreateVersion7();
     private readonly JsonMemoryRepository _memoryRepository;
@@ -53,7 +54,7 @@ public sealed class StandingInstructionsTests : IDisposable
             .ReturnsAsync((IReadOnlyList<string> roots, CancellationToken _) =>
                 new InstructionFiles(_instructionFiles
                     .Where(file => roots.Contains(Path.GetDirectoryName(file.Key)!))
-                    .Select(file => new InstructionFile(file.Key, file.Value, false)).ToArray(),
+                    .Select(file => new InstructionFile(file.Key, file.Value, _cutInstructionFiles.Contains(file.Key))).ToArray(),
                     _nestedInstructionFiles));
         _standing = new StandingInstructions(projects.Object, _instructionsRepository, instructionReader.Object,
             _memory, new SkillGuide(new BuiltInSkillCatalog()), new ContextTokenEstimator(),
@@ -119,6 +120,25 @@ public sealed class StandingInstructionsTests : IDisposable
         memory.ShouldContain("Payment provider");
         memory.ShouldNotContain("Stripe, test keys only.");
         preview.TotalTokens.ShouldBe(preview.Layers.Sum(layer => layer.Tokens));
+    }
+
+    [Fact]
+    public async Task ShouldTellTheModelWhenAnInstructionFileWasCut()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_workspace, "AGENTS.md");
+        _instructionFiles[path] = "Use tabs.";
+        _cutInstructionFiles.Add(path);
+
+        var preview = await _standing.BuildAsync(_projectId, false, token);
+
+        var project = preview.Layers.Single(layer => layer.Key == "project.instructions");
+        // The person sees the flag in the preview; the model is told in the text it reads.
+        project.Truncated.ShouldBeTrue();
+        project.Content.ShouldContain("Use tabs.");
+        project.Content.ShouldContain("cut at 64 KiB");
+        project.Content.ShouldContain("read_text_file");
+        project.Content.ShouldContain(path);
     }
 
     [Fact]

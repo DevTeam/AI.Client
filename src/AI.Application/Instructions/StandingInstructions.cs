@@ -239,7 +239,10 @@ public sealed class StandingInstructions(
         if (stored.Text.Length > 0) Append("Project instructions", "\n\n" + stored.Text);
         foreach (var file in found.Root)
         {
-            Append(file.Path, $"\n\n--- Instruction file {file.Path} ---\n{file.Text}");
+            // A cut file has to say so in the text itself: the preview flag is for the person, while the
+            // model reads the rules and would otherwise take a cut document for the whole one.
+            Append(file.Path, $"\n\n--- Instruction file {file.Path} ---\n{file.Text}"
+                + (file.Truncated ? TruncationNote(file.Path) : string.Empty));
             truncated |= file.Truncated;
         }
         // A nested file applies to its own subtree, so its path is listed instead of its text: the
@@ -333,6 +336,14 @@ public sealed class StandingInstructions(
 
     private static string MoreNote(int count) =>
         $"... {count} more entries are not listed; find them with app_read resource=Memory and a query.";
+
+    /// <summary>
+    /// What a cut instruction file says to the model. The read limit is what bounds a run, so the note
+    /// names it and the file, and asks for the rest to be read rather than guessed.
+    /// </summary>
+    private static string TruncationNote(string path) =>
+        $"\n\n[This file was cut at {InstructionFile.ReadLimitBytes / 1024} KiB and is not complete. Read the rest with "
+        + $"read_text_file and the offset, and do not assume a rule you cannot see: {path}]\n";
 
     private static string Inline(string body)
     {

@@ -500,8 +500,9 @@ chunks are removed. Manual history compaction, run checkpoints and planner fallb
 connection's actual window and output reserve. Missing parts, failed merges, exhausted budgets
 and non-convergence retain the original source; cancellation propagates. Requests remain tool-free.
 
-Recognized models use offline text tokenization with packaged Cl100k/O200k vocabularies; unknown
-models retain conservative UTF-8 estimation. Model-bound estimator views also feed tool and
+Recognized models use offline text tokenization with packaged Cl100k/O200k vocabularies; any other
+model name is counted with the packaged o200k vocabulary, and only an empty name or an unavailable
+vocabulary keeps conservative UTF-8 estimation. Model-bound estimator views also feed tool and
 instruction admission, planner/compactor checks, calibration, usage and prefix measurements.
 The tokenizer's shared lookup is bounded and singleton; policy and estimator services remain
 transient. Protocol framing remains estimated and provider generation caps are not inferred or

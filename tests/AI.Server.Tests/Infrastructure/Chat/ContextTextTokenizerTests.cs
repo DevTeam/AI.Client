@@ -48,9 +48,8 @@ public sealed class ContextTextTokenizerTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("local-model")]
-    [InlineData("provider/custom-gpt-4o")]
-    public void ShouldKeepConservativeFallbackForUnknownModels(string? model)
+    [InlineData(" ")]
+    public void ShouldKeepConservativeFallbackWhenTheModelIsNotNamed(string? model)
     {
         var estimator = new ContextTokenEstimator(new ContextTextTokenizer()).ForModel(model);
         var fallback = new ContextTokenEstimator();
@@ -58,6 +57,22 @@ public sealed class ContextTextTokenizerTests
         estimator.EstimateMessages(messages).ShouldBe(fallback.EstimateMessages(messages));
         ChatToolDefinition[] tools = [new("read", "Read a file", JsonElement.Parse("{}"))];
         estimator.EstimateTools(tools).ShouldBe(fallback.EstimateTools(tools));
+    }
+
+    [Theory]
+    [InlineData("local-model")]
+    [InlineData("provider/custom-gpt-4o")]
+    public void ShouldCountUnrecognizedModelNamesWithTheFallbackVocabulary(string model)
+    {
+        var tokenizer = new ContextTextTokenizer();
+        var text = "Text tokenization is the process of splitting a string into a list of tokens.";
+        tokenizer.TryCount(model, text, out var unknown).ShouldBeTrue();
+        tokenizer.TryCount("gpt-4o", text, out var modern).ShouldBeTrue();
+        unknown.ShouldBe(modern);
+        // The vocabulary replaces the byte estimate, which overstated Latin text about twice.
+        var estimator = new ContextTokenEstimator(tokenizer).ForModel(model);
+        estimator.EstimateMessages([new("user", text)])
+            .ShouldBeLessThan(new ContextTokenEstimator().EstimateMessages([new("user", text)]));
     }
 
     [Fact]
@@ -71,7 +86,8 @@ public sealed class ContextTextTokenizerTests
         await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => Task.Run(() =>
         {
             exact.EstimateMessages([new("user", text)]).ShouldBe(29);
-            unknown.EstimateMessages([new("user", text)]).ShouldBe(expected);
+            // An unrecognized name is counted with the fallback vocabulary, which is stable per model.
+            unknown.EstimateMessages([new("user", text)]).ShouldBe(exact.EstimateMessages([new("user", text)]));
             root.EstimateMessages([new("user", text)]).ShouldBe(expected);
         }, TestContext.Current.CancellationToken)));
     }

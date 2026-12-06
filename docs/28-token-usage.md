@@ -10,8 +10,11 @@ took, in `<data-dir>/usage/yyyy-MM.jsonl`. Counts come from the endpoint's `usag
 `stream_options.include_usage`); an endpoint that reports none is measured by estimate and the
 record is marked `Estimated`.
 
-Estimates now use a model-bound offline text tokenizer for recognized Cl100k/O200k models and
-the conservative UTF-8 fallback for unknown names. Protocol framing remains estimated. Usage
+Estimates now use a model-bound offline text tokenizer: a recognized Cl100k/O200k model is counted
+with its own vocabulary, and an unrecognized name, including a provider alias such as
+`custom_openai//models/DeepSeek-V4.1-Flash`, is counted with the packaged o200k vocabulary instead
+of raw UTF-8 bytes. The UTF-8 estimate remains only for an empty model name or an unavailable
+vocabulary. Protocol framing remains estimated. Usage
 calibration and prefix-token measurements use the same requested-model view. Summary operations
 also publish numeric call/input/result/latency diagnostics; see
 [context budgets and evaluation](31-context-evaluation.md). The separate opt-in evaluation

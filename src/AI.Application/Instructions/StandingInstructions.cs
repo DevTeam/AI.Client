@@ -259,7 +259,24 @@ public sealed class StandingInstructions(
             Append("Subtree instruction files", index.ToString());
             truncated |= found.TruncatedNested;
         }
-        return Layer(ProjectKey, "Project instructions", text.ToString(), ProjectBudgetTokens, sources, truncated);
+        var layer = Layer(ProjectKey, "Project instructions", text.ToString(), ProjectBudgetTokens, sources, truncated);
+        // The same layer with the file bodies replaced by their paths. The person's own rules are what
+        // no budget may cut; a long AGENTS.md is a rule set the model can read for itself, so a project
+        // whose files no longer fit its share loses their text rather than the whole run.
+        return found.Root.Count > 0 ? layer with { CompactContent = Compact(found) } : layer;
+
+        string Compact(InstructionFiles instructionFiles)
+        {
+            var compact = new StringBuilder()
+                .Append("Project instructions for \"").Append(name).Append("\". The user wrote these for this project; follow them.");
+            if (description.Length > 0) compact.Append("\n\nProject description: ").Append(description);
+            if (stored.Text.Length > 0) compact.Append("\n\n").Append(stored.Text);
+            compact.Append("\n\nInstruction files of this project were too large to include here. Read the one that concerns "
+                + "your work with read_text_file before changing anything, and follow it alongside these rules:");
+            foreach (var file in instructionFiles.Root) compact.Append("\n- ").Append(file.Path);
+            foreach (var path in instructionFiles.Nested) compact.Append("\n- ").Append(path);
+            return compact.ToString();
+        }
     }
 
     private async Task<ModelContextLayer?> MemoryLayerAsync(Guid projectId, bool appToolsAvailable,

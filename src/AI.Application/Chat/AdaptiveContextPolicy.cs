@@ -111,10 +111,13 @@ public sealed partial class AdaptiveContextPolicy(
         var project = preview.Layers.FirstOrDefault(layer => layer.Key == StandingInstructions.ProjectKey);
         var standingBudget = Math.Max(0, budget.InstructionTokens - budget.RunInstructionTokens);
         // Choose the variant once when a run starts. Later history growth cannot rewrite its prefix.
-        // The decision counts only the mandatory part, the base prompt and the user's rules: the skill
-        // catalog is fitted to its own share, and letting it decide pushed every run into the shortest
-        // prompt while the catalog itself still fitted.
-        var mandatory = baseLayer.Tokens + (project?.Tokens ?? 0);
+        // The decision counts only the mandatory part, the base prompt and the user's rules, using the
+        // shortened form of a rule layer that has one: the skill catalog is fitted to its own share,
+        // and letting it decide pushed every run into the shortest prompt while the catalog still fitted.
+        var projectTokens = project is null ? 0
+            : project.CompactContent is { } shortened ? Math.Min(project.Tokens, Tokens(shortened, connection?.Model))
+            : project.Tokens;
+        var mandatory = baseLayer.Tokens + projectTokens;
         // The one-paragraph prompt is for a mandatory part that cannot fit the standing budget at all.
         var compact = budget.Compact || mandatory > standingBudget;
         // Otherwise a base prompt that takes more than three quarters of the standing budget steps down
@@ -126,8 +129,19 @@ public sealed partial class AdaptiveContextPolicy(
         {
             baseLayer with { Content = content, Tokens = Tokens(content, connection?.Model), BudgetTokens = standingBudget, Truncated = false }
         };
-        // User-authored rules are mandatory and never truncated by the adaptive policy.
-        if (project is not null) layers.Add(project with { BudgetTokens = standingBudget });
+        // User-authored rules are mandatory and never truncated by the adaptive policy. What can be
+        // reduced is the text of instruction files, which the model can read for itself: a layer that
+        // carries a shortened form keeps the rules and points at those files instead of failing the run.
+        if (project is not null)
+        {
+            var fitted = project.CompactContent is { } shorter && project.Tokens > standingBudget
+                ? project with
+                {
+                    Content = shorter, Tokens = Tokens(shorter, connection?.Model), Truncated = true
+                }
+                : project;
+            layers.Add(fitted with { BudgetTokens = standingBudget });
+        }
         var remaining = Math.Max(0, standingBudget - layers.Sum(layer => layer.Tokens));
         foreach (var layer in preview.Layers.Where(layer => layer.Key is StandingInstructions.MemoryKey or StandingInstructions.SkillsKey))
         {

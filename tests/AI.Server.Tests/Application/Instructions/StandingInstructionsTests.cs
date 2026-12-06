@@ -123,6 +123,23 @@ public sealed class StandingInstructionsTests : IDisposable
     }
 
     [Fact]
+    public async Task ShouldOfferAPathOnlyFormOfTheProjectLayerWhenFilesAreSent()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_workspace, "AGENTS.md");
+        _instructionFiles[path] = "Use tabs.";
+
+        var preview = await _standing.BuildAsync(_projectId, false, token);
+
+        // The shortened form keeps the rules and names the file instead of carrying its text.
+        var project = preview.Layers.Single(layer => layer.Key == "project.instructions");
+        project.CompactContent.ShouldNotBeNull();
+        project.CompactContent.ShouldContain(path);
+        project.CompactContent.ShouldNotContain("Use tabs.");
+        project.CompactContent.ShouldContain("An online shop.");
+    }
+
+    [Fact]
     public async Task ShouldTellTheModelWhenAnInstructionFileWasCut()
     {
         var token = TestContext.Current.CancellationToken;

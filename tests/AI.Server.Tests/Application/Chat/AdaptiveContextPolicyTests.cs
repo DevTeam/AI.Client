@@ -168,6 +168,31 @@ public sealed class AdaptiveContextPolicyTests
         prepared.Layers.Single(layer => layer.Key == StandingInstructions.BaseKey).Content.ShouldBe("Shortened guide");
     }
 
+    [Fact]
+    public void ShouldSendInstructionFilePathsWhenTheirTextNoLongerFits()
+    {
+        var policy = Policy();
+        var source = Preview();
+        var layers = source.Layers.ToArray();
+        layers[1] = layers[1] with
+        {
+            Content = "Project rules.\n" + new string('r', 200_000),
+            CompactContent = "Project rules.\nInstruction files:\n- C:\\data\\AGENTS.md",
+            BudgetTokens = 4_096
+        };
+        var overflowed = source with { Layers = layers, TotalTokens = layers.Sum(layer => layer.Tokens) };
+
+        var prepared = policy.PrepareStanding(overflowed, Connection(131_072), true);
+
+        // The person's rules stay; what gives way is the text of a file the model can read itself.
+        var project = prepared.Layers.Single(layer => layer.Key == StandingInstructions.ProjectKey);
+        project.Content.ShouldContain("Project rules.");
+        project.Content.ShouldContain("C:\\data\\AGENTS.md");
+        project.Content.ShouldNotContain("rrrr");
+        project.Truncated.ShouldBeTrue();
+        prepared.Profile.ShouldBe("Full");
+    }
+
     [Theory]
     [InlineData(262_144, SkillCatalogForm.Full)]
     [InlineData(196_608, SkillCatalogForm.Full)]

@@ -498,7 +498,13 @@ to run. See [Tool selection](21-tool-selection-and-adaptive-compaction.md).
 | `Ids` | its id | about 1,700 |
 | `Families` | its family (the id up to its first hyphen) with a count; `skill_search` with the family name lists it | about 450 |
 
-A form is never cut part way, because a model that sees some skills takes the rest for absent.
+A form is never cut part way, because a model that sees some skills takes the rest for absent. In
+every form the project's own skills come first, then the ones saved for the person, then the bundled
+ones, with the catalog's order inside each source. A project skill also hides a User or built-in
+skill with the same id, so what the model reads first is what would actually run. The ordering is a
+stable sort by source alone: a layer parsed back from text no longer knows a line's source, and
+the form chosen while the catalog is fitted to a budget must not reorder what the previous form
+wrote.
 When not even the families fit, only a two-sentence rule pointing to `skill_search` remains. The
 estimates are the conservative estimator's; with the default 32,768-token window the catalog is
 shown by family, with 49,152 by id, 65,536 in brief and from about 128,000 in full; 16,384 and

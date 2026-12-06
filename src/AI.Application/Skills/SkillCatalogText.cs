@@ -20,9 +20,10 @@ public enum SkillCatalogForm
 
 /// <summary>One skill as a catalog shows it.</summary>
 /// <param name="Summary">The one line a <see cref="SkillCatalogForm.Brief"/> list shows instead of a cut description.</param>
-public sealed record SkillCatalogEntry(string Id, string Description, string? Summary = null)
+/// <param name="Source">Where the skill comes from: a project, the person or the application.</param>
+public sealed record SkillCatalogEntry(string Id, string Description, string? Summary = null, string? Source = null)
 {
-    public static SkillCatalogEntry Of(SkillDefinition skill) => new(skill.Id, skill.Description, skill.Summary);
+    public static SkillCatalogEntry Of(SkillDefinition skill) => new(skill.Id, skill.Description, skill.Summary, skill.Source);
 }
 
 /// <summary>
@@ -47,8 +48,34 @@ public static class SkillCatalogText
         + "search mcp_app__skill_search by exact id for a skill's argument schema.";
 
     /// <summary>The standing catalog for the main chat, its rules first.</summary>
+    /// <remarks>
+    /// Entries are ordered by where they come from — the project's own skills, then the person's, then
+    /// the bundled ones — and by id inside a source. The catalog used to be one alphabetical list, so a
+    /// model reading it could not tell which skills were written for this project and which ship with
+    /// the application, and a project skill that replaces a bundled one was not the one read first.
+    /// </remarks>
     public static string Layer(IReadOnlyList<SkillCatalogEntry> skills, SkillCatalogForm form) =>
         Header(form) + string.Concat(Lines(skills, form).Select(line => "\n" + LinePrefix + line));
+
+    /// <summary>
+    /// The entries in catalog order: by source, and by id inside a source because that is the order the
+    /// catalog hands them in.
+    /// </summary>
+    /// <remarks>
+    /// The sort is stable and compares the source alone. A layer parsed back into entries no longer knows
+    /// which source a line came from, and a second ordering pass must not leave it another way than the
+    /// first wrote it, or the catalog would change every time it is shortened to fit a budget.
+    /// </remarks>
+    public static IReadOnlyList<SkillCatalogEntry> Ordered(IReadOnlyList<SkillCatalogEntry> skills) =>
+        skills.OrderBy(skill => Rank(skill.Source)).ToArray();
+
+    private static int Rank(string? source) => source switch
+    {
+        "Project" => 0,
+        "User" => 1,
+        "Built-in" => 2,
+        _ => 3
+    };
 
     /// <summary>The rules alone, for a budget that has no room for any form of the list.</summary>
     public const string RulesOnly =
@@ -71,11 +98,11 @@ public static class SkillCatalogText
     /// </remarks>
     public static IReadOnlyList<string> Lines(IReadOnlyList<SkillCatalogEntry> skills, SkillCatalogForm form) => form switch
     {
-        SkillCatalogForm.Full => skills.Select(skill => $"{skill.Id}: {Flat(skill.Description)}").ToArray(),
-        SkillCatalogForm.Brief => skills.Select(skill => $"{skill.Id}: {Brief(skill)}").ToArray(),
-        SkillCatalogForm.Ids => skills.Select(skill => skill.Id).ToArray(),
-        _ => skills.GroupBy(skill => Family(skill.Id), StringComparer.Ordinal)
-            .Select(group => group.Count() == 1 ? group.Single().Id : $"{group.Key} ({group.Count()} skills)")
+        SkillCatalogForm.Full => Ordered(skills).Select(skill => $"{skill.Id}: {Flat(skill.Description)}").ToArray(),
+        SkillCatalogForm.Brief => Ordered(skills).Select(skill => $"{skill.Id}: {Brief(skill)}").ToArray(),
+        SkillCatalogForm.Ids => Ordered(skills).Select(skill => skill.Id).ToArray(),
+        _ => Ordered(skills).GroupBy(skill => Family(skill.Id), StringComparer.Ordinal)
+            .Select(group => group.Count() == 1 ? group.First().Id : $"{group.Key} ({group.Count()} skills)")
             .ToArray()
     };
 
@@ -88,9 +115,12 @@ public static class SkillCatalogText
 
     private static string Header(SkillCatalogForm form) => form switch
     {
-        SkillCatalogForm.Full => "Skills are tested procedures. This is the complete list of enabled skills, as id: purpose." + Rules,
+        SkillCatalogForm.Full => "Skills are tested procedures. This is the complete list of enabled skills, as id: purpose. "
+            + "The project's own skills are listed first, then the ones saved for you, then bundled ones; within each the "
+            + "list is by id." + Rules,
         SkillCatalogForm.Brief => "Skills are tested procedures. This is the complete list of enabled skills, as id: a one-line "
-            + "purpose; mcp_app__skill_search with an id gives the whole description." + Rules,
+            + "purpose; the project's own skills come first, then yours, then bundled ones. "
+            + "mcp_app__skill_search with an id gives the whole description." + Rules,
         SkillCatalogForm.Ids => "Skills are tested procedures. This is the complete list of enabled skill ids; "
             + "mcp_app__skill_search with an id or English task words gives descriptions." + Rules,
         _ => "Skills are tested procedures. Enabled skills are listed by family; mcp_app__skill_search with a family name "

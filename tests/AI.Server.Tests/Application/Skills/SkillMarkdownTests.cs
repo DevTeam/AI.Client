@@ -52,6 +52,32 @@ public class SkillMarkdownTests
     }
 
     [Fact]
+    public void ShouldListTheProjectsOwnSkillsFirstAndKeepThatOrderOnAReparse()
+    {
+        var entries = new[]
+        {
+            new SkillCatalogEntry("app-guide-basics", "Walk through the application.", null, "Built-in"),
+            new SkillCatalogEntry("mermaid-create", "Draw a diagram.", null, "Built-in"),
+            new SkillCatalogEntry("chat-summary", "Summarize the chat.", null, "User"),
+            new SkillCatalogEntry("payment-review", "Review a payment change.", null, "Project")
+        };
+
+        var layer = SkillCatalogText.Layer(entries, SkillCatalogForm.Brief);
+
+        // A skill written for this project answers a request better than a bundled one, and a project
+        // skill also hides a bundled skill with the same id, so it is what the model reads first.
+        layer.ShouldContain("project's own skills come first");
+        var ids = SkillCatalogText.Parse(SkillCatalogText.Layer(entries, SkillCatalogForm.Full)).Select(entry => entry.Id);
+        // Within a source the order the catalog handed over stays as it is, which is by id.
+        ids.ShouldBe(["payment-review", "chat-summary", "app-guide-basics", "mermaid-create"]);
+        // The catalog is shortened and parsed back while it is fitted to a budget; a second pass must
+        // not reorder what the first one wrote, since the parsed entries no longer know their source.
+        var reparsed = SkillCatalogText.Parse(layer);
+        SkillCatalogText.Lines(reparsed, SkillCatalogForm.Ids)
+            .ShouldBe(["payment-review", "chat-summary", "app-guide-basics", "mermaid-create"]);
+    }
+
+    [Fact]
     public void ShouldCutABriefLineAtAClauseOrAWordRatherThanMidWord()
     {
         var clauses = new[] { new SkillCatalogEntry("a", "Fix a bug, add a test that fails, fix, rerun the tests and summarize the change.") };

@@ -370,7 +370,7 @@ public sealed partial class ChatExecutionTests
         request.ReservedOutputTokens.ShouldBeGreaterThan(0);
         request.OverheadTokens.ShouldBeGreaterThan(0);
 
-        call.Answer.SetResult(new string('a', 2_000));
+        call.Answer.SetResult(TextOfTokens(2_000));
         var completed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
         completed.Context.ShouldNotBeNull().HistoryTokens.ShouldBeGreaterThanOrEqualTo(request.HistoryTokens + 1_000);
     }
@@ -2123,7 +2123,7 @@ public sealed partial class ChatExecutionTests
         await using var fixture = await Fixture.CreateAsync();
 
         await fixture.SubmitAsync(new SubmitChatMessageRequest(
-            Guid.NewGuid(), Guid.NewGuid(), new string('x', 60_000)));
+            Guid.NewGuid(), Guid.NewGuid(), TextOfTokens(60_000)));
 
         var failed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Failed);
         failed.Error.ShouldNotBeNull().ShouldContain("too large for the model context window");
@@ -2138,8 +2138,9 @@ public sealed partial class ChatExecutionTests
         await using var fixture = await Fixture.CreateAsync();
         await fixture.SetConnectionLimitsAsync(65_536, 8_192);
 
+        // Above the default window and below the override, so the override is what lets it through.
         await fixture.SubmitAsync(new SubmitChatMessageRequest(
-            Guid.NewGuid(), Guid.NewGuid(), new string('x', 60_000)));
+            Guid.NewGuid(), Guid.NewGuid(), TextOfTokens(40_000)));
 
         var call = await fixture.NextCallAsync();
         call.Request.CredentialProfileId.ShouldNotBeNull();
@@ -2158,7 +2159,7 @@ public sealed partial class ChatExecutionTests
         await fixture.SetConnectionLimitsAsync(instructions.TotalTokens + 16_000, 2_000);
         fixture.Completion.SummaryAnswer = "The user asked for three reports.";
         var requests = Enumerable.Range(1, 4)
-            .Select(index => $"request-{index} " + new string((char)('a' + index), 10_000))
+            .Select(index => $"request-{index} " + TextOfTokens(10_000))
             .ToArray();
         var calls = new List<Call>();
         foreach (var request in requests)
@@ -2220,7 +2221,7 @@ public sealed partial class ChatExecutionTests
         for (var turn = 0; turn < 4; turn++)
         {
             await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(),
-                "Study architecture " + new string((char)('a' + turn), 10_000)));
+                "Study architecture " + TextOfTokens(10_000)));
             (await fixture.NextCallAsync()).Answer.SetResult("Continue the investigation.");
             await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
         }
@@ -2266,7 +2267,7 @@ public sealed partial class ChatExecutionTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var requests = Enumerable.Range(1, 6)
-            .Select(index => $"request-{index} " + new string((char)('a' + index), 10_000))
+            .Select(index => $"request-{index} " + TextOfTokens(10_000))
             .ToArray();
         Call? last = null;
         foreach (var request in requests)
@@ -3091,6 +3092,25 @@ public sealed partial class ChatExecutionTests
     private static readonly AI.Contracts.Settings.McpServerSettings ExternalServer = new(
         Guid.Parse("4d1f2a7e-9c3b-4e5a-8f6d-2b1c0a9e8d7f"), "External", "Stdio", true, "Ask", null, "probe.exe",
         [], null, [], false);
+
+    /// <summary>
+    /// Text of at least the requested number of estimated tokens, in whole sentences.
+    /// </summary>
+    /// <remarks>
+    /// A request is sized by tokens, not by characters: a vocabulary packs a long run of one repeated
+    /// character into a single token, so padding by characters no longer fills a context window.
+    /// The sentence is counted with the same offline vocabulary the server uses, and the model name
+    /// is the one <see cref="Fixture.CreateAsync"/> configures.
+    /// </remarks>
+    private static string TextOfTokens(int tokens)
+    {
+        const string Model = "model";
+        const string Sentence = "The quick brown fox jumps over the lazy dog while the report is read and the numbers are checked.";
+        if (!new ContextTextTokenizer().TryCount(Model, Sentence, out var perSentence) || perSentence <= 0)
+            return new string(' ', tokens * 2);
+        var repetitions = (int)((tokens + perSentence - 1) / perSentence);
+        return string.Join(' ', Enumerable.Repeat(Sentence, repetitions));
+    }
 
     private sealed class Fixture : IAsyncDisposable
     {

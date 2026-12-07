@@ -43,9 +43,9 @@ public sealed class SkillRouting(ISkillRunner runner, ISkillGuide guide, IGlobal
         }.Where(pair => pair.Value is not null).ToDictionary(pair => pair.Key, pair => pair.Value));
 
         var result = await runner.RunAsync(new SkillInvocation(SkillRouteSkill.Id, run.ProjectId, parameters,
-            run.ChatId, run.BranchId), cancellationToken);
+            run.ChatId, run.BranchId, TargetPaths: run.SkillTargetPaths), cancellationToken);
         if (result is not { Status: "Completed", Output: { ValueKind: JsonValueKind.Object } output }) return null;
-        var skills = await guide.EffectiveAsync(run.ProjectId, cancellationToken);
+        var skills = await guide.EffectiveAsync(run.ProjectId, run.SkillTargetPaths ?? [], cancellationToken);
         var chosen = Strings(output, "skills")
             .Select(id => skills.SingleOrDefault(skill => skill.Id == id))
             .OfType<SkillDefinition>()

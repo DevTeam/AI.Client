@@ -9,9 +9,11 @@ public sealed record ProjectInstructions(
     string Text,
     bool IncludeWorkspaceFiles,
     long Revision,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    bool IncludeWorkspaceSkills = true);
 
-public sealed record UpdateProjectInstructionsRequest(string Text, bool IncludeWorkspaceFiles, long Revision);
+public sealed record UpdateProjectInstructionsRequest(string Text, bool IncludeWorkspaceFiles, long Revision,
+    bool? IncludeWorkspaceSkills = null);
 
 /// <summary>The standing part of the system prompt, layer by layer, as the next run will send it.</summary>
 public sealed record ModelContextPreview(IReadOnlyList<ModelContextLayer> Layers, long TotalTokens,

@@ -19,5 +19,5 @@ public interface IStandingInstructions
     /// when it asks. Otherwise the skill catalog is left out rather than offering what cannot run.
     /// </param>
     Task<ModelContextPreview> BuildAsync(Guid projectId, bool appToolsAvailable, CancellationToken cancellationToken,
-        ConnectionSettings? connection = null, bool skillsRunnable = true);
+        ConnectionSettings? connection = null, bool skillsRunnable = true, IReadOnlyList<string>? skillTargetPaths = null);
 }

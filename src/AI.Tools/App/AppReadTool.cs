@@ -72,6 +72,7 @@ public enum AppResource
     /// 'query' narrows them to an id or text and then also returns each full SKILL.md.
     /// </summary>
     Skills,
+    WorkspaceSkillDiagnostics,
 
     /// <summary>Declared MCP tools and default decisions of one enabled server selected by resourceId; calls no tools.</summary>
     McpTools,
@@ -100,7 +101,7 @@ public sealed class AppReadTool(
     IToolDefaultDecision toolDefaults,
     IChatBranchSettingsResolver branchSettings,
     ICommandRuleService commandRules,
-    IAppToolReply reply) : IAppTool
+    IAppToolReply reply, IWorkspaceSkillCatalog? workspace = null) : IAppTool
 {
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply) => new Session(this, run, reply).Create();
 
@@ -131,8 +132,8 @@ public sealed class AppReadTool(
                               + "Omitted chatId for 'Chat', 'Messages' and 'Reviews' means the current chat. "
                               + "'Memory' lists the user's and the project's long-term memory; pass resourceId for one entry or "
                               + "query to search. 'Instructions' returns the project instructions and their revision. 'Skills' lists "
-                              + "built-in, User and Project skills; pass a skill id or text as query to get their full SKILL.md "
-                              + "and revision before editing one with app_skills. "
+                              + "built-in, User, Project and workspace skills in scope; pass a skill id or text as query "
+                              + "and targetPath for a nested workspace skill. WorkspaceSkillDiagnostics lists discovery issues. "
                               + "For these project-scoped resources, omitted projectId means the current project. "
                               + "'Runs' accepts optional projectId, chatId and branchId filters. 'Search' accepts the same optional "
                               + "filters and requires query; use it instead of reading chats one by one. Results are paged: pass "
@@ -161,9 +162,10 @@ public sealed class AppReadTool(
             DateTimeOffset? activityBefore = null,
             DateTimeOffset? activityAfter = null,
             bool? includeSchemas = null,
+            string? targetPath = null,
             CancellationToken cancellationToken = default) =>
             tool.ReadAsync(run, resource, projectId, chatId, branchId, resourceId, afterMessageId, cursor, limit, query, isRegex,
-                ignoreCase, roles, archiveScope, activityBefore, activityAfter, includeSchemas, cancellationToken);
+                ignoreCase, roles, archiveScope, activityBefore, activityAfter, includeSchemas, targetPath, cancellationToken);
     }
 
     private async Task<CallToolResult> ReadAsync(
@@ -184,13 +186,14 @@ public sealed class AppReadTool(
         DateTimeOffset? activityBefore = null,
         DateTimeOffset? activityAfter = null,
         bool? includeSchemas = null,
+        string? targetPath = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
             if (resource is AppResource.Project or AppResource.Chats or AppResource.Chat or AppResource.Messages
                 or AppResource.Resources or AppResource.Reviews or AppResource.Review or AppResource.Memory
-                or AppResource.Instructions or AppResource.Skills or AppResource.CommandRules)
+                or AppResource.Instructions or AppResource.Skills or AppResource.WorkspaceSkillDiagnostics or AppResource.CommandRules)
                 projectId ??= run.ProjectId == Guid.Empty ? null : run.ProjectId;
             // Chat-scoped reads of the project the run is in default to the run's own chat.
             if (resource is AppResource.Chat or AppResource.Messages or AppResource.Reviews or AppResource.CommandRules
@@ -203,7 +206,7 @@ public sealed class AppReadTool(
                 return reply.Reply(await SearchAsync(projectId, chatId, branchId, cursor, limit, query, isRegex, ignoreCase,
                     roles, archiveScope, cancellationToken));
             return reply.Reply(await PageAsync(resource, projectId, chatId, branchId, resourceId, afterMessageId, cursor, limit, query,
-                archiveScope, activityBefore, activityAfter, includeSchemas, cancellationToken));
+                archiveScope, activityBefore, activityAfter, includeSchemas, run, targetPath, cancellationToken));
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {
@@ -236,7 +239,7 @@ public sealed class AppReadTool(
         AppResource resource, Guid? projectId, Guid? chatId, Guid? branchId, Guid? resourceId,
         Guid? afterMessageId, string? cursor, int limit,
         string? query, ChatArchiveScope archiveScope, DateTimeOffset? activityBefore, DateTimeOffset? activityAfter,
-        bool? includeSchemas, CancellationToken cancellationToken)
+        bool? includeSchemas, ToolRunContext run, string? targetPath, CancellationToken cancellationToken)
     {
         switch (resource)
         {
@@ -410,7 +413,15 @@ public sealed class AppReadTool(
             }
             case AppResource.Skills:
             {
-                var all = await skills.ListAsync(projectId, cancellationToken);
+                var paths = projectId == run.ProjectId ? run.WorkspaceSkillTargets() : [];
+                if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+                var all = await skills.ListForPathsAsync(projectId, paths, cancellationToken);
+                if (projectId == run.ProjectId && query is not null && query == run.InvokedSkillId
+                    && !all.Any(skill => skill.Id == query)
+                    && await skills.GetByIdAsync(query, projectId, cancellationToken) is { } invoked)
+                    all = [.. all, invoked with { Id = query }];
+                all = all.Where(skill => !skill.DisableModelInvocation
+                    || projectId == run.ProjectId && skill.Id == run.InvokedSkillId).ToArray();
                 var matched = string.IsNullOrWhiteSpace(query)
                     ? all
                     : all.Where(skill => skill.Id == query || skill.Aliases?.Contains(query) == true
@@ -423,8 +434,16 @@ public sealed class AppReadTool(
                 return Paging.Page("Skills", (exact.Length > 0 ? exact : matched).Select(skill => new
                 {
                     skill.Id, skill.Name, skill.Description, skill.Source, skill.Kind, skill.Enabled, skill.Revision,
-                    skill.Aliases, skill.AllowedTools, Content = withContent ? skill.Content : null
+                    skill.Aliases, skill.AllowedTools, skill.UserInvocable, skill.DisableModelInvocation, skill.Fork,
+                    skill.ArgumentHint, skill.Workspace, Content = withContent ? skill.Content : null
                 }).ToArray(), cursor, limit, reply.Json);
+            }
+            case AppResource.WorkspaceSkillDiagnostics:
+            {
+                var id = Required(projectId, nameof(projectId));
+                var diagnostics = workspace is null ? []
+                    : (await workspace.DiscoverAsync(id, cancellationToken)).Diagnostics;
+                return Paging.Page("WorkspaceSkillDiagnostics", diagnostics, cursor, limit, reply.Json);
             }
             default:
                 throw new ArgumentException("Unknown resource.", nameof(resource));

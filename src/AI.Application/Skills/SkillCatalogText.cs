@@ -71,7 +71,7 @@ public static class SkillCatalogText
 
     private static int Rank(string? source) => source switch
     {
-        "Project" => 0,
+        "Project" or "Workspace" => 0,
         "User" => 1,
         "Built-in" => 2,
         _ => 3

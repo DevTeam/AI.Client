@@ -13,7 +13,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
     IGenericSkillExecutor? genericExecutor = null, [Tag("chat-reply-suggest")] ISkillExecutor? chatReplySuggestSkill = null,
     [Tag("skill-route")] ISkillExecutor? skillRouteSkill = null, [Tag("chat-tool-risk-assess")] ISkillExecutor? chatToolRiskAssessSkill = null,
     ITokenUsageMeter? usageMeter = null, [Tag("chat-comment-suggest")] ISkillExecutor? chatCommentSuggestSkill = null,
-    IJsonSchemaCache? schemas = null) : ISkillRunner
+    IJsonSchemaCache? schemas = null, IForkedSkillExecutor? forked = null) : ISkillRunner
 {
     private readonly IJsonSchemaCache _schemas = schemas ?? new JsonSchemaCache();
 
@@ -54,15 +54,22 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
         }
 
         SkillExecutionResult result;
+        var resolvedId = invocation.SkillId;
         // Whatever the skill asks a model is attributed to it. Inside a run the scope adds only the
         // purpose, and the turn it serves is inherited; outside one it also names the chat.
         using var usageScope = usageMeter?.Begin(new TokenUsageScope(Purpose(invocation.SkillId), invocation.ProjectId,
             invocation.CurrentChatId, invocation.BranchTitleId));
         try
         {
-            var skill = await catalog.GetByIdAsync(invocation.SkillId, invocation.ProjectId, cancellationToken);
-            if (skill is not { Enabled: true })
+            var skill = invocation.UserInitiated || invocation.TargetPaths is null
+                ? await catalog.GetByIdAsync(invocation.SkillId, invocation.ProjectId, cancellationToken)
+                : await catalog.GetForPathsAsync(invocation.SkillId, invocation.ProjectId, invocation.TargetPaths, cancellationToken);
+            if (skill is null || !skill.CanInvoke(invocation.UserInitiated))
                 throw new ArgumentException($"Skill '{invocation.SkillId}' is unavailable.");
+            resolvedId = skill.InvocationId;
+            if (skill.Workspace is not null && invocation.UserInitiated
+                && invocation.RunContext?.InvokedSkillArguments is { } userArguments)
+                invocation = invocation with { Parameters = JsonSerializer.SerializeToElement(new { arguments = userArguments }) };
             invocation = invocation with { Parameters = Coerce(Normalize(invocation.Parameters), skill.ParametersSchema) };
             var evaluation = _schemas.GetOrBuild(skill.ParametersSchema).Evaluate(invocation.Parameters,
                 new EvaluationOptions { OutputFormat = OutputFormat.List });
@@ -71,6 +78,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
                     + $"Pass an object matching: {skill.ParametersSchema.GetRawText()}");
             result = skill.Kind switch
             {
+                SkillKinds.Playbook when skill.Fork => await RunForkAsync(skill, invocation, cancellationToken),
                 SkillKinds.Playbook => Playbook(skill, invocation),
                 SkillKinds.Executor => _executors.TryGetValue(skill.Id, out var executor)
                     ? await executor.RunAsync(invocation, cancellationToken)
@@ -89,6 +97,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
         }
         var completed = started with
         {
+            SkillId = resolvedId,
             ChatId = result.ChatId,
             Status = result.Status,
             Message = result.Message,
@@ -191,18 +200,43 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
             .ToDictionary(property => property.Name, property => property.Value, StringComparer.Ordinal));
     }
 
+    private Task<SkillExecutionResult> RunForkAsync(SkillDefinition skill, SkillInvocation invocation,
+        CancellationToken cancellationToken)
+    {
+        if (forked is null || invocation.RunContext is not { } run)
+            throw new InvalidOperationException("Forked skills require an active chat run with delegation enabled.");
+        return forked.RunSkillAsync(run, skill.InvocationId, PrepareBody(skill, invocation, SkillMarkdown.MaxLength), cancellationToken);
+    }
+
+    private static string PrepareBody(SkillDefinition skill, SkillInvocation invocation, int limit)
+    {
+        var body = SkillMarkdown.Body(skill.Content, limit);
+        if (skill.Workspace is not { } source) return body;
+        var arguments = invocation.Parameters.TryGetProperty("arguments", out var value) ? value.GetString() ?? "" : "";
+        if (body.Contains("$ARGUMENTS", StringComparison.Ordinal))
+            body = body.Replace("$ARGUMENTS", arguments, StringComparison.Ordinal);
+        else if (arguments.Length > 0)
+            body += $"\n\nArguments: {arguments}";
+        return body + $"\n\n[Skill resource directory: {Path.GetDirectoryName(source.Path)}. "
+            + $"This skill applies to {source.ScopeDirectory} under the workspace root {source.RootDirectory}. "
+            + "Resolve its relative links from the skill resource directory and follow any AGENTS.md instructions "
+            + "from the workspace root through the directories where you work.]";
+    }
+
     private static SkillExecutionResult Playbook(SkillDefinition skill, SkillInvocation invocation)
     {        // A long result is compacted to its beginning and end once a later request has to be fitted, so a
         // playbook too long for one result is cut here, where the model can be told how to read the rest,
         // rather than in the middle of a step it never sees. A body that will be compacted says where the
         // whole text lives: running the skill again returns nothing new, and app_read does.
-        var body = SkillMarkdown.Body(skill.Content, MaxBodyCharacters);
-        var cut = body.Length < SkillMarkdown.Body(skill.Content).Length;
+        var body = PrepareBody(skill, invocation, MaxBodyCharacters);
+        var cut = SkillMarkdown.Body(skill.Content).Length > MaxBodyCharacters;
         var source = $"\n\n[These instructions are the body of SKILL.md, skill '{skill.Id}'. "
             + (cut ? $"They were cut at {MaxBodyCharacters} characters and are incomplete: read the whole skill with "
                 : "A later turn may compact a long tool result to its beginning and end; if these steps stop in the "
                 + $"middle, read the whole skill with ")
-            + $"app_read resource=Skills and query '{skill.Id}'. Running the skill again in this turn returns "
+            + $"app_read resource=Skills and query '{invocation.SkillId}'"
+            + (skill.Workspace is { } workspace ? $" with targetPath '{workspace.ScopeDirectory}'" : string.Empty)
+            + ". Running the skill again in this turn returns "
             + "nothing new.]";
         var output = JsonSerializer.SerializeToElement(new
         {

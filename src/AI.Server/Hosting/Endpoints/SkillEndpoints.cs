@@ -14,6 +14,11 @@ public sealed class SkillEndpoints : IEndpointModule
         routes.MapGet("/api/skills", async (Guid? projectId, ISkillCatalog catalog, CancellationToken token) =>
             Results.Ok(await catalog.ListAsync(projectId, token)));
         routes.MapGet("/api/skills/runs", (ISkillRunner runner) => Results.Ok(runner.ListRecent()));
+        routes.MapGet("/api/skills/resolve", async (string id, Guid? projectId, ISkillCatalog catalog, CancellationToken token) =>
+            await catalog.GetByIdAsync(id, projectId, token) is { } skill ? Results.Ok(skill) : Results.NotFound());
+        routes.MapGet("/api/projects/{projectId:guid}/workspace-skill-diagnostics",
+            async (Guid projectId, IWorkspaceSkillCatalog workspace, CancellationToken token) =>
+                Results.Ok((await workspace.DiscoverAsync(projectId, token)).Diagnostics));
         routes.MapPost("/api/skills", async (SkillWriteRequest request, ISkillCatalog catalog, CancellationToken token) =>
             ToResult(await catalog.SaveAsync(request, token)));
         routes.MapPut("/api/skills/{id}", async (string id, SkillWriteRequest request, ISkillCatalog catalog,

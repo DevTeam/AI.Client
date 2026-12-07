@@ -11,6 +11,7 @@ using AI.Application.Tools;
 using AI.Contracts.Chats;
 using AI.Contracts.Projects;
 using AI.Contracts.Settings;
+using AI.Contracts.Tools;
 using AI.Infrastructure.Storage;
 using AI.Infrastructure.Tests.Storage;
 using AI.Infrastructure.Tools;
@@ -34,6 +35,91 @@ public sealed class AppSkillsToolTests
 
         Return a JSON string with a short summary.
         """;
+
+    [Fact]
+    public async Task ShouldDiscoverWorkspaceSkillsByPathAndEnforceBothInvocationFlags()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var files = new MemoryFileSystem();
+        await using var composition = new SubtaskComposition(new ServerOptions("data", null, true), files,
+            new StaticCompletion(), Mock.Of<IToolSessionFactory>());
+        var project = await composition.Projects.CreateAsync(new CreateProjectRequest("Workspace", ""), token);
+        var root = Path.GetFullPath("workspace-skill-test");
+        var web = Path.Combine(root, "src", "Web");
+        var server = Path.Combine(root, "src", "Server");
+        await composition.Projects.AddDirectoryGrantAsync(project.Id, project.Revision,
+            new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", root, true, ["read"]), token);
+        var rootDocument = """
+            ---
+            name: verify
+            description: >-
+              Verify the
+              workspace.
+            ---
+            Follow the root procedure.
+            """;
+        var nestedDocument = """
+            ---
+            name: verify
+            description: Verify the web interface.
+            user-invocable: false
+            ---
+            Follow the web procedure with $ARGUMENTS.
+            """;
+        var manualDocument = """
+            ---
+            name: publish-report
+            description: Publish a report by request.
+            disable-model-invocation: true
+            ---
+            Follow the manual procedure.
+            """;
+        var nestedFile = Path.Combine(web, ".agents", "skills", "verify", "SKILL.md");
+        await files.WriteTextAsync(Path.Combine(root, ".agents", "skills", "verify", "SKILL.md"), rootDocument, token);
+        await files.WriteTextAsync(nestedFile, nestedDocument, token);
+        await files.WriteTextAsync(Path.Combine(web, ".github", "skills", "publish-report", "SKILL.md"), manualDocument, token);
+        await files.WriteTextAsync(Path.Combine(web, ".claude", "skills", "verify", "SKILL.md"), nestedDocument, token);
+        var chat = await composition.Chats.CreateAsync(project.Id, new CreateChatRequest("Verify"), token);
+        var run = new ToolRunContext(project.Id, chat.Id, chat.Id, true);
+        const string nested = "src/Web:verify";
+        const string manual = "src/Web:publish-report";
+        await using var session = await composition.Sessions.OpenAsync([], run, token);
+
+        async Task<ToolCallResult> Call(IToolSession active, string name, object arguments) =>
+            await active.CallAsync(active.Tools.Single(tool => tool.OriginalName == name),
+                JsonSerializer.Serialize(arguments), null, token);
+
+        var rootMatch = await Call(session, "skill_search", new { query = "verify", targetPath = server });
+        rootMatch.StructuredContent!.Value.GetProperty("skills")[0].GetProperty("id").GetString().ShouldBe("@root:verify");
+        (await composition.Skills.GetByIdAsync("verify", project.Id, token))!.Description.ShouldBe("Verify the workspace.");
+        var webMatch = await Call(session, "skill_search", new { query = "verify", targetPath = web });
+        webMatch.StructuredContent!.Value.GetProperty("skills")[0].GetProperty("id").GetString().ShouldBe(nested);
+        var diagnostic = await Call(session, "app_read", new { resource = "WorkspaceSkillDiagnostics" });
+        diagnostic.StructuredContent!.Value.GetProperty("total").GetInt32().ShouldBe(1);
+
+        (await Call(session, "run_skill", new { skillId = nested, targetPath = server })).IsError.ShouldBeTrue();
+        (await Call(session, "run_skill", new { skillId = manual, targetPath = web })).IsError.ShouldBeTrue();
+        var hidden = await Call(session, "app_read", new { resource = "Skills", query = manual, targetPath = web });
+        hidden.StructuredContent!.Value.GetProperty("total").GetInt32().ShouldBe(0);
+        var loaded = await Call(session, "run_skill", new { skillId = nested, targetPath = web, parameters = new { arguments = "the home page" } });
+        loaded.IsError.ShouldBeFalse(loaded.ModelContent);
+        loaded.StructuredContent!.Value.GetProperty("output").GetProperty("instructions").GetString()
+            .ShouldNotBeNull().ShouldContain("Follow the web procedure with the home page.");
+
+        var manualId = (await composition.Skills.GetByIdAsync(manual, project.Id, token))!.InvocationId;
+        manualId.ShouldNotBe(manual);
+        await using var manualSession = await composition.Sessions.OpenAsync([], run with { InvokedSkillId = manualId }, token);
+        (await Call(manualSession, "run_skill", new { skillId = manualId })).IsError.ShouldBeFalse();
+        await files.WriteTextAsync(nestedFile, nestedDocument.Replace("the web procedure", "the updated procedure", StringComparison.Ordinal), token);
+        (await composition.Skills.GetByIdAsync(nested, project.Id, token))!.Content.ShouldContain("the updated procedure");
+
+        var disabled = await Call(session, "app_instructions", new
+        {
+            operationId = Guid.NewGuid(), revision = 0, includeWorkspaceSkills = false
+        });
+        disabled.IsError.ShouldBeFalse(disabled.ModelContent);
+        (await composition.Skills.GetByIdAsync(nested, project.Id, token)).ShouldBeNull();
+    }
 
     [Fact]
     public async Task ShouldDiscoverAndLoadCliSetupWithoutChangingProjectAccess()

@@ -193,7 +193,7 @@ public sealed class StandingInstructions(
         + "with a short summary that only you see. The transcript is not changed.";
 
     public async Task<ModelContextPreview> BuildAsync(Guid projectId, bool appToolsAvailable, CancellationToken cancellationToken,
-        ConnectionSettings? connection = null, bool skillsRunnable = true)
+        ConnectionSettings? connection = null, bool skillsRunnable = true, IReadOnlyList<string>? skillTargetPaths = null)
     {
         var project = await projects.GetAsync(projectId, cancellationToken)
             ?? throw new InvalidOperationException("Project not found.");
@@ -211,7 +211,7 @@ public sealed class StandingInstructions(
             layers.Add(projectLayer);
         if (await MemoryLayerAsync(projectId, appToolsAvailable, cancellationToken) is { } memoryLayer)
             layers.Add(memoryLayer);
-        if (appToolsAvailable && skillsRunnable && await SkillsLayerAsync(projectId, cancellationToken) is { } skillsLayer)
+        if (appToolsAvailable && skillsRunnable && await SkillsLayerAsync(projectId, skillTargetPaths, cancellationToken) is { } skillsLayer)
             layers.Add(skillsLayer);
         connection ??= connectionChoice.Choose((await settings.LoadAsync(cancellationToken)).Connections, project.ConnectionId);
         return policy.PrepareStanding(new ModelContextPreview(layers, layers.Sum(layer => layer.Tokens)), connection, appToolsAvailable);
@@ -337,9 +337,10 @@ public sealed class StandingInstructions(
     /// The catalog of skills the run can start, in full. The adaptive policy shortens it to the form
     /// the connection's budget allows when the run starts.
     /// </summary>
-    private async Task<ModelContextLayer?> SkillsLayerAsync(Guid projectId, CancellationToken cancellationToken)
+    private async Task<ModelContextLayer?> SkillsLayerAsync(Guid projectId, IReadOnlyList<string>? targetPaths,
+        CancellationToken cancellationToken)
     {
-        var listed = (await skills.EffectiveAsync(projectId, cancellationToken))
+        var listed = (await skills.EffectiveAsync(projectId, targetPaths ?? [], cancellationToken))
             .Where(skill => skill.Kind != SkillKinds.Executor || skill.Id == "chat-rename")
             .ToArray();
         if (listed.Length == 0) return null;

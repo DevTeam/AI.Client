@@ -39,7 +39,7 @@ Instruction files are read on every run, not copied, so an edit to `AGENTS.md` a
 MemoryEntry: Id, Scope = User | Project, ProjectId?, Kind = Profile | Preference | Fact,
              Title (≤120), Body (≤4000), Tags (≤8), Pinned, Enabled,
              Author = User | Model, ChatId?, CreatedAt, UpdatedAt, Revision
-ProjectInstructions: ProjectId, Text, IncludeWorkspaceFiles, Revision, UpdatedAt?
+ProjectInstructions: ProjectId, Text, IncludeWorkspaceFiles, IncludeWorkspaceSkills, Revision, UpdatedAt?
 ```
 
 `Author` and `ChatId` record who wrote an entry last and, for the model, in which chat. Every write checks the expected revision.
@@ -59,7 +59,9 @@ Each file has `SchemaVersion: 1` and is written atomically. Deleting a project d
 - `app_read Memory` lists entries, returns one by `resourceId`, or searches with `query`: every word must appear in the title, body or tags.
 - `app_read Instructions` returns the stored instructions with their revision, and the size and sources of each layer. It does not return the layer text, which the model already has.
 - `app_memory Create | Update | Delete` writes memory. `Update` keeps every field the call omits, so correcting a body does not reset a pin.
-- `app_instructions` replaces the whole instructions text and needs the revision the model read.
+- `app_instructions` updates the instructions and their workspace settings using the revision the model read.
+  Supply the whole text when editing it. Omit text or either switch to keep that value. The
+  `includeWorkspaceSkills` switch controls [repository skill discovery](27-skills.md#workspace-skills).
 
 Both write tools default to `Ask`. The approval card shows the call's arguments, which hold the proposed entry or the full new text, before anything is saved. After the save, the tool row in the transcript states the effect ("Saved a new memory entry.").
 

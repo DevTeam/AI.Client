@@ -97,7 +97,7 @@ public sealed class SkillRouteSkill(
         var tools = parameters.TryGetProperty("tools", out var given)
             ? given.EnumerateArray().Select(item => item.GetString() ?? string.Empty).Where(item => item.Length > 0).ToArray()
             : [];
-        var available = (await guide.EffectiveAsync(invocation.ProjectId, token))
+        var available = (await guide.EffectiveAsync(invocation.ProjectId, invocation.TargetPaths ?? [], token))
             .Where(item => item.Kind != SkillKinds.Executor || item.Id == "chat-rename")
             .ToArray();
         if (available.Length == 0 && tools.Length == 0)

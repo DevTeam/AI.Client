@@ -9,7 +9,8 @@ using Pure.DI;
 
 /// <summary>Built-in, user and project SKILL.md files. Writes replace one file atomically.</summary>
 public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUserStorageLocation location,
-    IFileSystem files, IProjectService projects, ILogger<SkillCatalog> logger) : ISkillCatalog, IDisposable
+    IFileSystem files, IProjectService projects, ILogger<SkillCatalog> logger, IWorkspaceSkillCatalog? workspace = null)
+    : ISkillCatalog, IDisposable
 {
     private static readonly Action<ILogger, string, string, Exception?> Skipped =
         LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(1301, "SkillFileSkipped"),
@@ -31,20 +32,45 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
     public IReadOnlyList<SkillDefinition> List() => builtIns.List();
     public SkillDefinition? GetById(string id) => builtIns.GetById(id);
 
-    public async Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, CancellationToken cancellationToken) =>
+        ListAsync(projectId, null, cancellationToken);
+
+    public Task<IReadOnlyList<SkillDefinition>> ListForPathsAsync(Guid? projectId, IReadOnlyList<string> paths,
+        CancellationToken cancellationToken) => ListAsync(projectId, paths, cancellationToken);
+
+    private async Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, IReadOnlyList<string>? targetPaths,
+        CancellationToken cancellationToken)
     {
-        using var lease = await _gate.EnterAsync(cancellationToken);
-        var user = await LoadScopeAsync("User", null, cancellationToken);
-        var project = projectId is { } id
-            ? await LoadScopeAsync("Project", id, cancellationToken) : [];
-        return [.. builtIns.List(), .. user, .. project];
+        IReadOnlyList<SkillDefinition> stored;
+        using (await _gate.EnterAsync(cancellationToken))
+        {
+            var user = await LoadScopeAsync("User", null, cancellationToken);
+            var project = projectId is { } id
+                ? await LoadScopeAsync("Project", id, cancellationToken) : [];
+            stored = [.. builtIns.List(), .. user, .. project];
+        }
+        if (projectId is not { } current || workspace is null) return stored;
+        var found = await workspace.DiscoverAsync(current, cancellationToken, targetPaths);
+        return [.. stored, .. found.Skills];
     }
 
-    public async Task<SkillDefinition?> GetByIdAsync(string id, Guid? projectId, CancellationToken cancellationToken) =>
-        (await ListAsync(projectId, cancellationToken))
-        .Where(skill => skill.Id == id)
-        .OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0)
-        .FirstOrDefault();
+    public async Task<SkillDefinition?> GetByIdAsync(string id, Guid? projectId, CancellationToken cancellationToken)
+    {
+        if (id.Contains(':') && projectId is { } current && workspace is not null)
+            return await workspace.FindAsync(current, id, cancellationToken);
+        return Resolve(id, await ListAsync(projectId, [], cancellationToken));
+    }
+
+    public async Task<SkillDefinition?> GetForPathsAsync(string id, Guid projectId, IReadOnlyList<string> paths,
+        CancellationToken cancellationToken) => Resolve(id, await ListForPathsAsync(projectId, paths, cancellationToken));
+
+    private static SkillDefinition? Resolve(string id, IReadOnlyList<SkillDefinition> skills) =>
+        skills.Where(skill => skill.Id == id || skill.InvocationId == id)
+            .OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0)
+            .FirstOrDefault()
+        ?? skills.Where(skill => skill.Aliases?.Contains(id, StringComparer.OrdinalIgnoreCase) == true)
+            .OrderByDescending(skill => skill.Source == "Project" ? 3 : skill.Source == "User" ? 2 : skill.Source == "Workspace" ? 0 : 1)
+            .FirstOrDefault();
 
     public async Task<SkillWriteResult> SaveAsync(SkillWriteRequest request, CancellationToken cancellationToken)
     {

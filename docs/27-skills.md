@@ -1,6 +1,50 @@
 # Skills
 
-The Host embeds read-only built-in skills at `src/AI.Application/Skills/BuiltIn/<id>/SKILL.md`. Editable files live
+## Workspace skills
+
+Store a repository skill in `.agents/skills/<name>/SKILL.md` at the root of a workspace or at any
+directory that owns the procedure. AI.Client also recognizes `.claude/skills/` and `.github/skills/`.
+When these directories contain the same name at the same level, AI.Client checks them in that order
+and reports the duplicate. The file uses [Agent Skills](https://agentskills.io/specification) YAML
+frontmatter and Markdown. It stays in the working copy alongside its `scripts/`, `references/`,
+and `assets/`. Edits and branch or worktree changes apply on the next discovery.
+
+Project Settings → Instructions controls **Include workspace skills**, independently of
+the switch for instruction files. Discovery uses recursive project directory grants and skips
+links and generated or dependency trees when browsing. The Skills drawer shows the source path,
+scope, invocation switches and discovery diagnostics. Edit workspace skills in the repository.
+
+The root skill catalog is offered at the start of a project turn. Referenced files and directories,
+and paths subsequently used by the Host's file tools, add skills from their ancestor directories.
+The model receives names and descriptions until it invokes a skill. Use `targetPath` with
+`mcp_app__skill_search`, `mcp_app__run_skill` or `app_read` to select a directory explicitly.
+Root and nested skills with the same name have distinct IDs. For example, the primary root's
+`verify` is available as `/@root:verify` and has the short alias `/verify` when available.
+`/src/Web:verify` addresses the nested version. A single-segment scope uses `/./Web:verify` and
+additional roots have a root-specific prefix.
+The composer stores the selected qualified ID. Selecting a name never changes an existing
+application skill with that ID. `app_read resource=WorkspaceSkillDiagnostics` reports invalid and
+shadowed definitions.
+
+### Invocation
+
+| Frontmatter | User | Model |
+|---|---|---|
+| Defaults | Yes | Yes |
+| `user-invocable: false` | — | Yes |
+| `disable-model-invocation: true` | Yes | — |
+| Both restrictions | — | — |
+
+`argument-hint` guides the user in the command list. Workspace skills accept the optional
+`arguments` string and substitute `$ARGUMENTS` in the body when present. The inline playbook receives
+the skill directory for resolving relative resources. `context: fork` uses an independent chat agent
+with the subtask depth and tool policies of the parent run. It returns the outcome to the caller.
+`allowed-tools` in a workspace file is metadata. Actual tool availability and approval use existing
+AI.Client policies. Repository skills do not evaluate Claude shell-injection directives or register hooks.
+
+## Application skills
+
+The Host embeds read-only built-in skills at `src/AI.Application/Skills/BuiltIn/<id>/SKILL.md`. Editable application files live
 under the Host data directory:
 
 - `skills/user/<id>/SKILL.md` is available in every project.

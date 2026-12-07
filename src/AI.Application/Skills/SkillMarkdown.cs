@@ -84,7 +84,10 @@ public static class SkillMarkdown
             || finishOnSuccess?.Any(tool => !tools.Contains(tool, StringComparer.Ordinal)) == true)
             throw new ArgumentException("A playbook may set context_turns from 1 to 20 and finish_on_success to tools it declares.");
         return new SkillDefinition(id, name, description, source, content, enabled, parameters, result,
-            tools, projectId, revision, kind, aliases, icon, trigger, contextTurns, finishOnSuccess, summary);
+            tools, projectId, revision, kind, aliases, icon, trigger, contextTurns, finishOnSuccess, summary,
+            UserInvocable: Field("user-invocable") is not { } userInvocable || bool.Parse(userInvocable),
+            DisableModelInvocation: Field("disable-model-invocation") is { } modelInvocation && bool.Parse(modelInvocation),
+            ArgumentHint: Field("argument-hint"), Fork: Field("context") == "fork");
     }
 
     public static string WithMetadata(string content, long revision, bool enabled)

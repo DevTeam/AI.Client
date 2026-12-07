@@ -18,11 +18,19 @@ public sealed class SkillGuide(ISkillCatalog catalog) : ISkillGuide
     private const string RunSkillTool = ToolRef.AppPrefix + "run_skill";
 
     public async Task<IReadOnlyList<SkillDefinition>> EffectiveAsync(Guid? projectId, CancellationToken cancellationToken) =>
-        (await catalog.ListAsync(projectId == Guid.Empty ? null : projectId, cancellationToken))
+        Effective((await catalog.ListAsync(projectId == Guid.Empty ? null : projectId, cancellationToken))
+            .Where(skill => skill.Workspace is null or { IsRoot: true }));
+
+    public async Task<IReadOnlyList<SkillDefinition>> EffectiveAsync(Guid? projectId, IReadOnlyList<string> paths,
+        CancellationToken cancellationToken) =>
+        Effective(await catalog.ListForPathsAsync(projectId == Guid.Empty ? null : projectId, paths, cancellationToken));
+
+    private static SkillDefinition[] Effective(IEnumerable<SkillDefinition> available) =>
+        available
             .GroupBy(skill => skill.Id, StringComparer.Ordinal)
             .Select(group => group.OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0)
                 .First())
-            .Where(skill => skill.Enabled)
+            .Where(skill => skill.CanInvoke(userInitiated: false))
             .OrderBy(skill => skill.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -43,10 +51,9 @@ public sealed class SkillGuide(ISkillCatalog catalog) : ISkillGuide
             {
                 if (calls[call].Name != RunSkillTool || SkillId(calls[call].Arguments) is not { } id
                     || Failed(context, index, calls[call].Id)) continue;
-                var skill = (await EffectiveAsync(projectId, cancellationToken))
-                    .SingleOrDefault(item => item.Id == id);
+                var skill = await catalog.GetByIdAsync(id, projectId, cancellationToken);
                 // Only a playbook is followed across steps; any other skill finished inside its call.
-                return skill?.Kind == SkillKinds.Playbook ? skill : null;
+                return skill is { Kind: SkillKinds.Playbook, Enabled: true, Fork: false } ? skill : null;
             }
         }
         return null;

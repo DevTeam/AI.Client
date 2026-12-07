@@ -10,7 +10,9 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
         // such as "/usr/bin", is ordinary text.
         if (text.Length == 0 || text[0] != '/') return null;
         var query = text[1..];
-        return query.Any(character => char.IsWhiteSpace(character) || character == '/') ? null : query;
+        if (query.Any(char.IsWhiteSpace) || query.StartsWith('/') || query.Contains('\\')
+            || query.Contains('/') && !query.Contains(':')) return null;
+        return query;
     }
 
     public IReadOnlyList<SkillCommandMatch> Match(IReadOnlyList<SkillDefinition> skills, string query,
@@ -19,11 +21,12 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
         var effective = skills
             .GroupBy(skill => skill.Id, StringComparer.Ordinal)
             .Select(group => group.OrderByDescending(skill => Priority(skill.Source)).First())
-            .Where(skill => skill.Enabled);
+            .Where(skill => skill.CanInvoke(userInitiated: true))
+            .ToArray();
         var matches = new List<(SkillCommandMatch Match, int Rank)>();
         foreach (var skill in effective)
         {
-            if (Rank(skill, query) is { } ranked)
+            if (Rank(skill, query, effective.Any(other => other.Workspace is null && other.Id == skill.Workspace?.Name)) is { } ranked)
                 matches.Add((new SkillCommandMatch(skill, ranked.Highlights, ranked.Alias), ranked.Rank));
         }
         return matches
@@ -35,8 +38,23 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
             .ToArray();
     }
 
-    private static (int Rank, IReadOnlyList<int> Highlights, string? Alias)? Rank(SkillDefinition skill, string query)
+    private static (int Rank, IReadOnlyList<int> Highlights, string? Alias)? Rank(SkillDefinition skill, string query,
+        bool workspaceAliasTaken)
     {
+        if (skill.Workspace is { } workspace)
+        {
+            const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+            var command = workspace.IsRoot && skill.Aliases?.Contains(workspace.Name) == true && !workspaceAliasTaken
+                && !query.Contains('/') && !query.Contains(':')
+                ? workspace.Name : skill.Id;
+            if (command.StartsWith(query, comparison))
+                return (command.Equals(query, comparison) ? -1 : 0, Range(0, query.Length), command);
+            if (skill.Id.StartsWith(query, comparison))
+                return (1, Range(0, query.Length), skill.Id);
+            return workspace.Name.Contains(query, comparison) || skill.Description.Contains(query, comparison)
+                ? (3, [], command) : null;
+        }
+        if (query.Contains('/')) return null;
         if (query.Length == 0) return (0, [], null);
         var aliases = skill.Aliases ?? [];
         const StringComparison ordinal = StringComparison.OrdinalIgnoreCase;

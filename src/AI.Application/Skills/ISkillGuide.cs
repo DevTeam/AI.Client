@@ -15,6 +15,8 @@ public interface ISkillGuide
     /// and either hides a built-in with the same id. Sorted by id.
     /// </summary>
     Task<IReadOnlyList<SkillDefinition>> EffectiveAsync(Guid? projectId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SkillDefinition>> EffectiveAsync(Guid? projectId, IReadOnlyList<string> paths,
+        CancellationToken cancellationToken) => EffectiveAsync(projectId, cancellationToken);
 
     /// <summary>
     /// The latest playbook loaded in the conversation within the last few user turns, or null.

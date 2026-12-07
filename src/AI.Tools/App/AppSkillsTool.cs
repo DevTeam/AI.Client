@@ -27,6 +27,8 @@ public sealed class AppSkillsTool(ISkillCatalog catalog, IAppWrites writes) : IA
                               + "set dryRun=false to apply. Use a fresh operationId per change. 'kind: generic' skills run without "
                               + "tools on the data passed in parameters and need a result schema; 'kind: playbook' skills are "
                               + "instructions for the calling model, list the tools they use in 'tools' and have no result schema. "
+                              + "Use user-invocable and disable-model-invocation to control who can invoke a skill. "
+                              + "Workspace skills are edited in their source repository using the usual file tools. "
                               + "Read a skill's full document and revision with app_read resource=Skills."
             });
 

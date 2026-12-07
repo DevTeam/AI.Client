@@ -14,6 +14,21 @@ public sealed class SkillApi(HttpClient http) : ISkillApi
     public async Task<IReadOnlyList<SkillRunRecord>> ListRunsAsync(CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<IReadOnlyList<SkillRunRecord>>("api/skills/runs", cancellationToken) ?? [];
 
+    public async Task<SkillDefinition?> ResolveAsync(string id, Guid? projectId, CancellationToken cancellationToken)
+    {
+        var url = $"api/skills/resolve?id={Uri.EscapeDataString(id)}"
+            + (projectId is { } project ? $"&projectId={project}" : string.Empty);
+        using var response = await http.GetAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<SkillDefinition>(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<WorkspaceSkillDiagnostic>> ListWorkspaceDiagnosticsAsync(Guid projectId,
+        CancellationToken cancellationToken) =>
+        await http.GetFromJsonAsync<IReadOnlyList<WorkspaceSkillDiagnostic>>(
+            $"api/projects/{projectId}/workspace-skill-diagnostics", cancellationToken) ?? [];
+
     public async Task<SkillDefinition> SaveAsync(SkillWriteRequest request, CancellationToken cancellationToken)
     {
         var id = SkillId(request.Content);

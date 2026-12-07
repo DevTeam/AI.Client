@@ -7,6 +7,7 @@ using AI.Application.Chat;
 using AI.Application.Chats;
 using AI.Application.Projects;
 using AI.Application.Settings;
+using AI.Application.Skills;
 using AI.Application.Tools;
 using AI.Contracts.Runs;
 using AI.Contracts.Tools;
@@ -41,7 +42,8 @@ public sealed class AppSubtaskTool(
     IToolResultCodec toolResultCodec,
     IAppToolReply reply,
     Func<IToolAutoApprover> autoApprover,
-    ITokenUsageMeter usageMeter, IChatBranchSettingsResolver branchSettings, ISubtaskRuns runs) : IAppTool
+    ITokenUsageMeter usageMeter, IChatBranchSettingsResolver branchSettings, ISubtaskRuns runs,
+    IToolCatalogRegistry? skillCalls = null) : IAppTool, IForkedSkillExecutor
 {
     private const string EvidenceStart = "<subtask_evidence>";
     private const string EvidenceEnd = "</subtask_evidence>";
@@ -50,6 +52,25 @@ public sealed class AppSubtaskTool(
 
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply) => new Session(this, run, reply).Create();
     private CallToolResult Failed(string error) => reply.Reply(new SubtaskSnapshot("", "", "failed", Error: error), true);
+
+    public async Task<SkillExecutionResult> RunSkillAsync(ToolRunContext run, string skillId, string instructions,
+        CancellationToken cancellationToken)
+    {
+        if (!SubtaskNesting.CanDelegate(run.SubtaskDepth, await settings.LoadAsync(cancellationToken)))
+            return new("Failed", "Forked skill execution is unavailable at this delegation depth.");
+        if (skillCalls is not null && !skillCalls.TryRecordPlaybook(run, skillId, string.Empty))
+            return new("Skipped", "This forked skill already ran in this turn.");
+        var endpoint = await RequestTemplateAsync(run.ProjectId, run.ChatId, run.BranchId, null,
+            runs.NextConnection(run), cancellationToken);
+        var prompt = $"Execute the following skill and report the outcome.\n\n{instructions}\n\n"
+            + $"User request:\n{run.SkillUserMessage}";
+        var completed = await RunOneAsync(run, run.ProjectId, run.ChatId, endpoint.Template, endpoint.Name,
+            skillId, prompt, _ => { }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(completed.Outcome.Completed ? "Completed" : "Failed",
+            completed.Outcome.Error ?? "The forked skill finished.", run.ChatId,
+            Output: JsonSerializer.SerializeToElement(completed.Outcome, JsonSerializerOptions.Web));
+    }
 
     /// <summary>
     /// Binds the tool to the run that opened the session. The tool itself is shared by every

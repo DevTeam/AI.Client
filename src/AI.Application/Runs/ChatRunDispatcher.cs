@@ -739,7 +739,13 @@ public sealed class ChatRunDispatcher(
                         TeamStatus: teamStatus.Describe(chat, runtime.State.BranchId, _runtimes.Values
                             .Where(item => item.State.ChatId == chat.Id).Select(item => item.Snapshot).ToArray()),
                         ReasoningEffort: branchSettings.ReasoningEffort(chat, runtime.State.BranchId)
-                            ?? connection.ReasoningEffort);
+                            ?? connection.ReasoningEffort,
+                        InvokedSkillId: queued.Resources?.FirstOrDefault(item =>
+                            item.Kind == AI.Domain.Resources.ChatResourceKind.Skill)?.Path,
+                        SkillTargetPaths: queued.Resources?.Where(item =>
+                            item.Kind is AI.Domain.Resources.ChatResourceKind.File or AI.Domain.Resources.ChatResourceKind.Directory
+                            && item.Source == AI.Domain.Resources.ChatResourceSource.Workspace).Select(item => item.Path).ToArray(),
+                        InvokedSkillArguments: queued.Content);
                     if (connection.ImageInput == AI.Contracts.Settings.ImageInputMode.Disabled)
                         request = request with { ContextMessages = request.ContextMessages?
                             .Select(item => item with { ImageAssetIds = null }).ToArray() };

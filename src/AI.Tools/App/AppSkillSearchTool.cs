@@ -9,17 +9,18 @@ using ModelContextProtocol.Server;
 using System.Text.Json;
 
 public sealed record SkillSearchItem(string Id, string Name, string Description, string Source, string Kind,
-    JsonElement? ParametersSchema, JsonElement? ResultSchema);
+    JsonElement? ParametersSchema, JsonElement? ResultSchema, string? ScopeDirectory = null, string? ArgumentHint = null);
 public sealed record SkillSearchResult(IReadOnlyList<SkillSearchItem> Skills, bool MatchedQuery, string Guidance,
     int Remaining = 0, string? Error = null);
 
 [McpServerToolType]
-public sealed class AppSkillSearchTool(ISkillGuide skills, ISkillCandidateSelector selector) : IAppTool
+public sealed class AppSkillSearchTool(ISkillGuide skills, ISkillCandidateSelector selector, ISkillCatalog catalog) : IAppTool
 {
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply) =>
-        new Session(skills, selector, run, reply).Create();
+        new Session(skills, selector, catalog, run, reply).Create();
 
-    private sealed class Session(ISkillGuide skills, ISkillCandidateSelector selector, ToolRunContext run, IAppToolReply reply)
+    private sealed class Session(ISkillGuide skills, ISkillCandidateSelector selector, ISkillCatalog catalog,
+        ToolRunContext run, IAppToolReply reply)
     {
         public McpServerTool Create() => McpServerTool.Create(Search,
             new McpServerToolCreateOptions
@@ -31,21 +32,29 @@ public sealed class AppSkillSearchTool(ISkillGuide skills, ISkillCandidateSelect
                               + "MatchedQuery=false does not mean the catalog is empty. Broad results contain metadata only; "
                               + "search by exact skill ID to get its parameter and result schemas. A generic skill needs "
                               + "its data read with app_read and passed as parameters; a playbook returns instructions "
-                              + "for you to follow with your own tools. Run either with mcp_app__run_skill."
+                              + "for you to follow with your own tools. For a nested workspace skill, pass the file or directory "
+                              + "you are working on as targetPath here and to mcp_app__run_skill. Run a skill by its returned ID."
             });
 
         [McpServerTool(Name = "skill_search", ReadOnly = true, Destructive = false, Idempotent = true,
             OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(SkillSearchResult))]
-        private async Task<CallToolResult> Search(string? query = null, int limit = 30,
+        private async Task<CallToolResult> Search(string? query = null, int limit = 30, string? targetPath = null,
             CancellationToken cancellationToken = default)
         {
-            if (query is not null && !SearchText.IsEnglish(query))
-                return reply.Reply(new SkillSearchResult([], false, SearchText.EnglishOnly, Error: "The query is not in English."), true);
-            var available = (await skills.EffectiveAsync(run.ProjectId, cancellationToken))
-                .ToArray();
+            var paths = run.WorkspaceSkillTargets();
+            if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+            var available = (await skills.EffectiveAsync(run.ProjectId, paths, cancellationToken)).ToArray();
             var shown = Math.Clamp(limit, 1, 50);
             var term = query?.Trim().TrimStart('/');
-            var exact = available.FirstOrDefault(skill => skill.Id.Equals(term, StringComparison.OrdinalIgnoreCase));
+            var exact = available.FirstOrDefault(skill => skill.Id.Equals(term, StringComparison.OrdinalIgnoreCase))
+                ?? available.Where(skill => skill.Workspace is { } workspace
+                        && workspace.Name.Equals(term, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(skill => skill.Workspace!.ScopeDirectory.Length).FirstOrDefault();
+            if (exact is null && term is not null && term == run.InvokedSkillId)
+                exact = await catalog.GetByIdAsync(term, run.ProjectId, cancellationToken) is { } invoked
+                    ? invoked with { Id = term } : null;
+            if (exact is null && query is not null && !SearchText.IsEnglish(query))
+                return reply.Reply(new SkillSearchResult([], false, SearchText.EnglishOnly, Error: "The query is not in English."), true);
             IReadOnlyList<SkillDefinition> found = string.IsNullOrWhiteSpace(query)
                 ? available
                 : exact is not null ? [exact] : selector.FindCandidates(query, available, available.Length);
@@ -53,7 +62,7 @@ public sealed class AppSkillSearchTool(ISkillGuide skills, ISkillCandidateSelect
             var matches = found.Take(shown)
                 .Select(item => new SkillSearchItem(item.Id, item.Name, exact is null ? Brief(item.Description) : item.Description,
                     item.Source, item.Kind, exact is not null ? item.ParametersSchema : null,
-                    exact is not null ? item.ResultSchema : null))
+                    exact is not null ? item.ResultSchema : null, item.Workspace?.ScopeDirectory, item.ArgumentHint))
                 .ToArray();
             var remaining = found.Count - matches.Length;
             var guidance = available.Length == 0

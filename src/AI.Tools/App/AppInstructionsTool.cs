@@ -27,27 +27,28 @@ public sealed class AppInstructionsTool(IProjectInstructionsService instructions
                               + "project, sent in full on every run. Use it only when the user asks to change those rules. Read "
                               + "app_read resource=Instructions first, send the complete new text rather than a fragment, and "
                               + "pass the revision you read. includeWorkspaceFiles controls whether AGENTS.md and CLAUDE.md at the "
-                              + "project's directory roots are added; omit it to keep the current setting. The user reviews "
+                              + "project directories are added. includeWorkspaceSkills controls discovery of repository SKILL.md files. "
+                              + "Omit a switch to keep its current setting. The user reviews "
                               + "the change before it applies. Facts and preferences belong in app_memory, not here. "
                               + "Each change needs a fresh operationId."
             });
 
         [McpServerTool(Name = "app_instructions", ReadOnly = false, Destructive = true, Idempotent = true,
             OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(AppWriteResult))]
-        private Task<CallToolResult> ExecuteAsync(Guid operationId, string text, long revision,
-            bool? includeWorkspaceFiles = null, CancellationToken cancellationToken = default) =>
-            tool.ExecuteAsync(run, reply, operationId, text, revision, includeWorkspaceFiles, cancellationToken);
+        private Task<CallToolResult> ExecuteAsync(Guid operationId, long revision, string? text = null,
+            bool? includeWorkspaceFiles = null, bool? includeWorkspaceSkills = null, CancellationToken cancellationToken = default) =>
+            tool.ExecuteAsync(run, reply, operationId, text, revision, includeWorkspaceFiles, includeWorkspaceSkills, cancellationToken);
     }
 
-    private Task<CallToolResult> ExecuteAsync(ToolRunContext run, IAppToolReply json, Guid operationId, string text,
-        long revision, bool? includeWorkspaceFiles, CancellationToken cancellationToken) =>
+    private Task<CallToolResult> ExecuteAsync(ToolRunContext run, IAppToolReply json, Guid operationId, string? text,
+        long revision, bool? includeWorkspaceFiles, bool? includeWorkspaceSkills, CancellationToken cancellationToken) =>
         writes.RunAsync("UpdateInstructions", operationId, async builder =>
         {
             if (run.ProjectId == Guid.Empty) return builder.Failed("This run has no project.");
             var stored = await instructions.GetAsync(run.ProjectId, cancellationToken);
             if (stored is null) return builder.Failed("Project not found.", run.ProjectId);
             var result = await instructions.UpdateAsync(run.ProjectId, new UpdateProjectInstructionsRequest(
-                text, includeWorkspaceFiles ?? stored.IncludeWorkspaceFiles, revision), cancellationToken);
+                text ?? stored.Text, includeWorkspaceFiles ?? stored.IncludeWorkspaceFiles, revision, includeWorkspaceSkills), cancellationToken);
             var current = result.Instructions is { } document
                 ? JsonSerializer.SerializeToElement(document, json.Json) : (JsonElement?)null;
             return result.Status switch

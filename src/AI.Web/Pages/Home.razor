@@ -3717,6 +3717,22 @@ else if (_guideInvitation is { } guideInvitation)
             _chat.Message = corrected;
             submittedText = corrected;
             if (await TryAnswerPendingPromptAsync(_chat.Message)) return;
+            var message = _chat.Message;
+            var resources = SubmittedResources();
+            if (resources.Length < 20 && !resources.Any(resource => resource.Kind == ChatResourceKind.Skill)
+                && submittedProjectId is { } commandProject && message.StartsWith('/'))
+            {
+                var end = message.IndexOfAny([' ', '\t', '\r', '\n']);
+                var command = end < 0 ? message : message[..end];
+                if (SkillMatcher.GetQuery(command) is { Length: > 0 } id
+                    && await SkillApi.ResolveAsync(id, commandProject, CancellationToken.None) is { } skill
+                    && skill.CanInvoke(userInitiated: true))
+                {
+                    message = end < 0 ? string.Empty : message[end..].TrimStart();
+                    resources = [new ChatResource(Guid.NewGuid(), ChatResourceKind.Skill, skill.InvocationId, skill.Name), .. resources];
+                }
+                if (GetComposerDraftKey() != submittedDraftKey || _chat.Message != corrected) return;
+            }
             // The selected branch id remains stable while edit/fork modes temporarily move the
             // visible leaf to their parent. The server revalidates that branch atomically.
             var request = new ComposerSubmitRequest(
@@ -3729,10 +3745,10 @@ else if (_guideInvitation is { } guideInvitation)
                 _chat.CredentialProfileId,
                 _chat.BaseUrl,
                 _chat.Model,
-                _chat.Message,
+                message,
                 GetSelectedRun(),
                 _selectedChat is null ? null : GetSelectedRunBranchId(),
-                SubmittedResources(),
+                resources,
                 _newChatApprovalMode, _newChatReasoningEffort);
 
             var outcome = await Composer.SubmitAsync(request, CancellationToken.None);
@@ -7247,7 +7263,7 @@ else if (_guideInvitation is { } guideInvitation)
             _chatError = "A message can reference at most 20 resources. Remove one to add a skill.";
             return _chat.Message;
         }
-        _draftResources.Insert(0, new ChatResource(Guid.NewGuid(), ChatResourceKind.Skill, skill.Id, skill.Name));
+        _draftResources.Insert(0, new ChatResource(Guid.NewGuid(), ChatResourceKind.Skill, skill.InvocationId, skill.Name));
         _resourceDrafts[GetComposerDraftKey()] = _draftResources.ToArray();
         _recentSkillIds.Remove(skill.Id);
         _recentSkillIds.Insert(0, skill.Id);
@@ -7843,7 +7859,7 @@ else if (_guideInvitation is { } guideInvitation)
         lines.Start == lines.End ? $"{lines.Start}" : $"{lines.Start}-{lines.End}";
 
     private string SkillChipTitle(ChatResource skill) =>
-        _composerSkills.FirstOrDefault(item => item.Id == skill.Path) is { } definition
+        _composerSkills.FirstOrDefault(item => item.Id == skill.Path || item.InvocationId == skill.Path) is { } definition
             ? $"{definition.Name} · {SkillCommandMenu.SourceLabel(definition.Source)}\n{definition.Description}"
             : skill.Path;
 
@@ -8620,7 +8636,7 @@ else if (_guideInvitation is { } guideInvitation)
         try
         {
             _projectSkillCount = (await SkillApi.ListAsync(project.Id, CancellationToken.None))
-                .Count(skill => skill is { Source: "Project", Enabled: true });
+                .Count(skill => skill is { Source: "Project" or "Workspace", Enabled: true });
         }
         catch (HttpRequestException)
         {

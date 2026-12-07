@@ -19,7 +19,20 @@ public sealed record SkillDefinition(string Id, string Name, string Description,
     JsonElement? ResultSchema = null, IReadOnlyList<string>? AllowedTools = null,
     Guid? ProjectId = null, long Revision = 0, string Kind = SkillKinds.Generic,
     IReadOnlyList<string>? Aliases = null, string? Icon = null, SkillTrigger? Trigger = null,
-    int? ContextTurns = null, IReadOnlyList<string>? FinishOnSuccess = null, string? Summary = null);
+    int? ContextTurns = null, IReadOnlyList<string>? FinishOnSuccess = null, string? Summary = null,
+    bool UserInvocable = true, bool DisableModelInvocation = false, string? ArgumentHint = null,
+    bool Fork = false, WorkspaceSkillSource? Workspace = null)
+{
+    public bool CanInvoke(bool userInitiated) => Enabled && (userInitiated ? UserInvocable : !DisableModelInvocation);
+    public string InvocationId => Workspace?.StableId ?? Id;
+}
+
+public sealed record WorkspaceSkillSource(string Name, string Path, string ScopeDirectory, bool IsRoot,
+    string? DeclaredTools = null, string? RootDirectory = null, string? StableId = null);
+
+public sealed record WorkspaceSkillDiagnostic(string Path, string Message);
+
+public sealed record WorkspaceSkills(IReadOnlyList<SkillDefinition> Skills, IReadOnlyList<WorkspaceSkillDiagnostic> Diagnostics);
 
 public sealed record SkillTrigger(string Event, string When, int IdleSeconds, bool CancelWhenInactive = false,
     int InactivityGraceSeconds = 0)

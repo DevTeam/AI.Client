@@ -28,16 +28,16 @@ public partial class Home
                     Notifications.ShowError("The project in this link is unavailable.");
                     return;
                 }
-                var skills = await SkillApi.ListAsync(target.ProjectId == Guid.Empty ? null : target.ProjectId, CancellationToken.None);
-                var skill = skills.Where(item => item.Id == skillId)
-                    .OrderByDescending(item => item.Source == "Project" ? 2 : item.Source == "User" ? 1 : 0).FirstOrDefault();
+                var skill = await SkillApi.ResolveAsync(skillId, target.ProjectId == Guid.Empty ? null : target.ProjectId,
+                    CancellationToken.None);
                 if (skill is null) { Notifications.ShowError("The skill in this link is unavailable."); return; }
-                if (skill.Source == "Project" && target.ProjectId != _selectedProject?.Id)
+                var projectSkill = skill.Source is "Project" or "Workspace";
+                if (projectSkill && target.ProjectId != _selectedProject?.Id)
                     await NavigateToTargetAsync(new WorkspaceTarget(target.ProjectId, null, null, null, false));
-                var section = skill.Source == "Project" ? "ProjectSkills" : "Skills";
+                var section = projectSkill ? "ProjectSkills" : "Skills";
                 if (_globalSection != section) await OpenGlobalSection(section);
                 if (_globalSection != section) return;
-                _linkedSkillId = skillId;
+                _linkedSkillId = skill.Id;
                 _linkedSkillSource = skill.Source;
                 _linkedSelection++;
             }

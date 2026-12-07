@@ -17,4 +17,7 @@ public sealed record ChatCompletionRequest(
     string? ReasoningEffort = null,
     // Groups requests whose prefixes overlap, so a provider routes them to the same prompt cache;
     // see docs/39-subtask-context-inheritance.md.
-    string? PromptCacheKey = null);
+    string? PromptCacheKey = null,
+    string? InvokedSkillId = null,
+    IReadOnlyList<string>? SkillTargetPaths = null,
+    string? InvokedSkillArguments = null);

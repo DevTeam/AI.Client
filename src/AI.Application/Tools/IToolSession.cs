@@ -64,8 +64,13 @@ public sealed record ToolDirectoryGrant(string Root, bool Recursive, IReadOnlyLi
 /// </param>
 public sealed record ToolRunContext(Guid ProjectId, Guid ChatId, Guid BranchId, bool Interactive,
     ChatKind Kind = default, JsonElement? KindState = null, int KindStateVersion = 1,
-    bool OverlayPromptsAllowed = true, bool IsSubtask = false, int SubtaskDepth = 0)
+    bool OverlayPromptsAllowed = true, bool IsSubtask = false, int SubtaskDepth = 0,
+    string? InvokedSkillId = null, IReadOnlyList<string>? SkillTargetPaths = null, string? SkillUserMessage = null,
+    Skills.WorkspaceSkillPaths? ObservedSkillPaths = null, string? InvokedSkillArguments = null)
 {
+    public IReadOnlyList<string> WorkspaceSkillTargets() =>
+        [.. SkillTargetPaths ?? [], .. ObservedSkillPaths?.Snapshot() ?? []];
+
     /// <summary>
     /// No run at all: a session opened to inspect what the servers offer, never to call anything.
     /// Not interactive, because there is no conversation for an answer to return to.

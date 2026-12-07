@@ -13,8 +13,10 @@
              @onmousedown="() => OnPick.InvokeAsync(row)" @onmousedown:preventDefault
              @onmousemove="() => Hover(row)">
             <SkillIcon Icon="@match.Skill.Icon" />
-            <span class="skill-command-name">@if (match.Alias is not null) { @("/") }@foreach (var part in Parts(match)) { if (part.Matched) { <mark>@part.Text</mark> } else { @part.Text } }@if (match.Alias is not null) { <span class="skill-command-skill-name">@match.Skill.Name</span> }</span>
-            <span class="skill-command-description">@match.Skill.Description</span>
+            <span class="skill-command-name">@if (match.Alias is not null) { @("/") }@foreach (var part in Parts(match)) { if (part.Matched) { <mark>@part.Text</mark> } else { @part.Text } }@if (match.Alias is not null && match.Skill.Workspace is null) { <span class="skill-command-skill-name">@match.Skill.Name</span> }</span>
+            <span class="skill-command-description" title="@match.Skill.Workspace?.Path">@match.Skill.Description
+                @if (match.Skill.ArgumentHint is { Length: > 0 } hint) { <text> · @hint</text> }
+            </span>
             <span class="skill-command-source">@SourceLabel(match.Skill.Source)</span>
         </div>
     }
@@ -32,6 +34,7 @@
     public static string SourceLabel(string source) => source switch
     {
         "Project" => "Project",
+        "Workspace" => "Workspace",
         "User" => "User",
         _ => "Built-in"
     };

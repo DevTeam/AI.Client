@@ -28,7 +28,7 @@ public sealed class ProjectInstructionsService(IProjectInstructionsRepository re
             return new ProjectInstructionsUpdateResult(ProjectInstructionsUpdateStatus.Rejected, null,
                 $"Project instructions are longer than {TextLimit} characters.");
         var (saved, current) = await repository.SaveAsync(projectId, text, request.IncludeWorkspaceFiles,
-            request.Revision, clock.UtcNow, cancellationToken);
+            request.Revision, clock.UtcNow, cancellationToken, request.IncludeWorkspaceSkills);
         return saved
             ? new ProjectInstructionsUpdateResult(ProjectInstructionsUpdateStatus.Updated, current)
             : new ProjectInstructionsUpdateResult(ProjectInstructionsUpdateStatus.Conflict, current,

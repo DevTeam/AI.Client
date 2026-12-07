@@ -26,7 +26,7 @@
             {
                 var group = Group(source).Where(IsShown).ToArray();
                 if (group.Length == 0) continue;
-                @if (ProjectId is null) { <div class="memory-group-label">@source</div> }
+                <div class="memory-group-label">@source</div>
                 @foreach (var item in group)
                 {
                     <div class="settings-list-item @(item.Key == _selectedKey ? "selected" : string.Empty) @(item.Enabled ? string.Empty : "memory-disabled")">
@@ -48,18 +48,37 @@
                 }
             }
         </nav>
+        @if (ProjectId is not null)
+        {
+            <details class="settings-disclosure">
+                <summary class="settings-row">Workspace discovery</summary>
+                <button class="compact-action" type="button" @onclick="RefreshWorkspaceAsync">Refresh workspace skills</button>
+                @if (_diagnostics is { Count: 0 })
+                {
+                    <p class="settings-note" role="status">No discovery issues found.</p>
+                }
+                @foreach (var diagnostic in _diagnostics ?? [])
+                {
+                    <div class="settings-row is-stacked">
+                        <span class="settings-row-label skill-file-path">@diagnostic.Path</span>
+                        <span class="settings-row-hint skill-file-path">@diagnostic.Message</span>
+                    </div>
+                }
+            </details>
+        }
         <button class="icon-action settings-list-add" type="button" title="Add skill" aria-label="Add skill" disabled="@(!_loaded)" @onclick="Add"><AppIcon Name="plus" /></button>
     </div>
     @if (Selected is { } selected)
     {
         var stored = selected.Stored;
-        SkillRunRecord[] recent = stored is null ? [] : _runs.Where(run => run.SkillId == stored.Id).Take(10).ToArray();
+        SkillRunRecord[] recent = stored is null ? [] : _runs.Where(run => run.SkillId == stored.Id
+            || run.SkillId == stored.InvocationId).Take(10).ToArray();
         <form class="global-form settings-form skill-form" autocomplete="off" @onsubmit:preventDefault="true">
             <div class="settings-card">
                 @if (selected.ReadOnly)
                 {
                     <div class="settings-row">
-                        <span class="settings-row-text"><span class="settings-row-label">Enabled</span><span class="settings-row-hint">Built in, read only</span></span>
+                        <span class="settings-row-text"><span class="settings-row-label">Enabled</span><span class="settings-row-hint">@(stored?.Workspace is null ? "Built in" : "From the working copy")</span></span>
                         <span class="settings-row-value skill-state">@(selected.Enabled ? "On" : "Off")</span>
                     </div>
                 }
@@ -74,6 +93,41 @@
                         <span class="settings-row-label">Icon</span>
                         <span class="settings-field-control"><SkillIconPicker Value="@selected.Icon" ValueChanged="icon => selected.Icon = icon" /></span>
                     </div>
+                }
+                @if (stored?.Workspace is { } workspace)
+                {
+                    <div class="settings-row is-stacked">
+                        <span class="settings-row-label">Source file</span><span class="settings-row-hint skill-file-path">@workspace.Path</span>
+                        <span class="settings-row-label">Applies to</span><span class="settings-row-hint skill-file-path">@workspace.ScopeDirectory</span>
+                        <span class="settings-row-label">Qualified command</span><span class="settings-row-hint skill-file-path">/@stored.Id</span>
+                    </div>
+                }
+                @if (selected.ReadOnly)
+                {
+                    <div class="settings-row"><span class="settings-row-label">User invocation</span><span class="settings-row-value">@(selected.UserInvocable ? "On" : "Off")</span></div>
+                    <div class="settings-row"><span class="settings-row-label">Model invocation</span><span class="settings-row-value">@(selected.ModelInvocable ? "On" : "Off")</span></div>
+                    @if (stored is { Kind: SkillKinds.Playbook })
+                    {
+                        <div class="settings-row"><span class="settings-row-label">Run in a subagent</span><span class="settings-row-value">@(selected.Fork ? "On" : "Off")</span></div>
+                    }
+                }
+                else
+                {
+                    <label class="settings-row">
+                        <span class="settings-row-label">User invocation</span>
+                        <input class="settings-switch" type="checkbox" role="switch" @bind="selected.UserInvocable" />
+                    </label>
+                    <label class="settings-row">
+                        <span class="settings-row-label">Model invocation</span>
+                        <input class="settings-switch" type="checkbox" role="switch" @bind="selected.ModelInvocable" />
+                    </label>
+                    @if (stored is { Kind: SkillKinds.Playbook })
+                    {
+                        <label class="settings-row">
+                            <span class="settings-row-label">Run in a subagent</span>
+                            <input class="settings-switch" type="checkbox" role="switch" @bind="selected.Fork" />
+                        </label>
+                    }
                 }
                 @if (stored is { Description.Length: > 0 })
                 {
@@ -156,14 +210,20 @@
     [Parameter] public int LinkSelection { get; set; }
     private int _appliedSelection = -1;
 
-    protected override void OnParametersSet() => SelectLinkedSkill();
+    protected override Task OnParametersSetAsync() => SelectLinkedSkillAsync();
 
-    private void SelectLinkedSkill()
+    private async Task SelectLinkedSkillAsync()
     {
         if (!_loaded || SkillToEdit is null || _appliedSelection == LinkSelection) return;
         _appliedSelection = LinkSelection;
         var item = _items.FirstOrDefault(item => item.Stored?.Id == SkillToEdit
             && (SkillSource is null || item.Stored.Source == SkillSource));
+        if (item is null && SkillSource == "Workspace"
+            && await SkillApi.ResolveAsync(SkillToEdit, ProjectId, CancellationToken.None) is { Workspace: not null } skill)
+        {
+            item = new Item(skill);
+            _items.Add(item);
+        }
         if (item is null) Notifications.ShowError("The skill in this link is unavailable.");
         else _selectedKey = item.Key;
     }
@@ -188,13 +248,14 @@
     private IJSObjectReference? _transferModule;
     private readonly List<SkillDefinition> _removed = [];
     private IReadOnlyList<SkillRunRecord> _runs = [];
+    private IReadOnlyList<WorkspaceSkillDiagnostic>? _diagnostics;
     private Guid? _selectedKey;
     private bool _loaded;
     private string? _error;
     private string _filter = string.Empty;
 
     private string Scope => ProjectId is null ? "User" : "Project";
-    private string[] Sources => ProjectId is null ? ["Built-in", "User"] : ["Project"];
+    private string[] Sources => ProjectId is null ? ["Built-in", "User"] : ["Project", "Workspace"];
     private Item? Selected => _items.FirstOrDefault(item => item.Key == _selectedKey);
 
     /// <summary>The footer line of the drawer.</summary>
@@ -217,7 +278,7 @@
             _items.AddRange(skills.Where(skill => Sources.Contains(skill.Source)).Select(skill => new Item(skill)));
             _selectedKey = Sources.SelectMany(Group).FirstOrDefault()?.Key;
             _loaded = true;
-            SelectLinkedSkill();
+            await SelectLinkedSkillAsync();
             await RefreshRunsAsync();
             await Changed.InvokeAsync();
         }
@@ -390,6 +451,26 @@
         catch (HttpRequestException) { _error = "Skill runs could not be loaded."; }
     }
 
+    private async Task RefreshWorkspaceAsync()
+    {
+        if (ProjectId is not { } projectId) return;
+        try
+        {
+            var current = Selected?.Stored?.Workspace?.Path;
+            var skills = await SkillApi.ListAsync(projectId, CancellationToken.None);
+            _diagnostics = await SkillApi.ListWorkspaceDiagnosticsAsync(projectId, CancellationToken.None);
+            _items.RemoveAll(item => item.Source == "Workspace");
+            _items.AddRange(skills.Where(skill => skill.Source == "Workspace").Select(skill => new Item(skill)));
+            if (current is not null)
+                _selectedKey = _items.FirstOrDefault(item => item.Stored?.Workspace?.Path == current)?.Key
+                    ?? Shown.FirstOrDefault()?.Key;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Workspace skills could not be refreshed.";
+        }
+    }
+
     private static string Summary(Item item)
     {
         var parts = new List<string>();
@@ -401,7 +482,8 @@
 
     private static string Meta(Item item) => item switch
     {
-        { ReadOnly: true } => "Built-in skills are part of the application and cannot be edited here.",
+        { Stored.Workspace: not null } => "Edit this SKILL.md in the working copy.",
+        { ReadOnly: true } => "Built-in skill",
         { Stored: null } => "New skill · set the id, name, description, parameter and result schemas in the frontmatter · saved when the drawer closes",
         { Stored: { } stored } => $"Revision {stored.Revision} · saved when the drawer closes"
     };
@@ -419,11 +501,29 @@
         public string Content { get; set; } = stored?.Content ?? string.Empty;
         public bool Enabled { get; set; } = stored?.Enabled ?? true;
 
-        public bool ReadOnly => Source == "Built-in";
+        public bool ReadOnly => Source is "Built-in" or "Workspace";
 
-        public string Name => FrontmatterValue("name") ?? Stored?.Name ?? "New skill";
+        public string Name => Stored?.Workspace?.Name ?? FrontmatterValue("name") ?? Stored?.Name ?? "New skill";
 
-        public string? Id => FrontmatterValue("id");
+        public string? Id => Stored?.Workspace is not null ? Stored.Id : FrontmatterValue("id");
+
+        public bool UserInvocable
+        {
+            get => ReadOnly ? Stored?.UserInvocable ?? true : FrontmatterValue("user-invocable") != "false";
+            set => SetFrontmatter("user-invocable", value ? null : "false");
+        }
+
+        public bool ModelInvocable
+        {
+            get => ReadOnly ? Stored?.DisableModelInvocation != true : FrontmatterValue("disable-model-invocation") != "true";
+            set => SetFrontmatter("disable-model-invocation", value ? null : "true");
+        }
+
+        public bool Fork
+        {
+            get => ReadOnly ? Stored?.Fork == true : FrontmatterValue("context") == "fork";
+            set => SetFrontmatter("context", value ? "fork" : null);
+        }
 
         /// <summary>The icon line: a name or the skill's own path data; setting the default removes the line.</summary>
         public string Icon
@@ -448,6 +548,17 @@
         public bool IsUntouched => string.IsNullOrWhiteSpace(Content) || Content == Template;
 
         public bool IsDirty => !ReadOnly && (Stored is not { } skill || skill.Content != Content || skill.Enabled != Enabled);
+
+        private void SetFrontmatter(string key, string? value)
+        {
+            var lines = Content.ReplaceLineEndings("\n").Split('\n').ToList();
+            var end = lines[0] == "---" ? lines.IndexOf("---", 1) : -1;
+            if (end < 0) return;
+            var current = lines.FindIndex(1, end - 1, line => line.StartsWith(key + ": ", StringComparison.Ordinal));
+            if (current >= 0) lines.RemoveAt(current);
+            if (value is not null) lines.Insert(current >= 0 ? current : 1, $"{key}: {value}");
+            Content = string.Join('\n', lines);
+        }
 
         private string? FrontmatterValue(string key) => Content.ReplaceLineEndings("\n").Split('\n')
             .FirstOrDefault(line => line.StartsWith(key + ": ", StringComparison.Ordinal))?[(key.Length + 2)..].Trim() is { Length: > 0 } value

@@ -38,6 +38,8 @@ public sealed class AppSkillRunTool(ISkillRunner runner, IToolCatalogRegistry ca
                 SerializerOptions = reply.Json,
                 Description = "Run a skill from the skill catalog or mcp_app__skill_search. Pass its ID and a 'parameters' JSON object matching its "
                               + "schema; pass {} when every parameter is optional and none applies. The application supplies the current project scope; chat IDs outside it are rejected. "
+                              + "Pass targetPath when selecting a nested workspace skill by its returned ID. "
+                              + "A forked skill runs in a subagent and returns its result. "
                               + "A generic skill runs in an isolated model without tools: read its data with app_read first and pass it "
                               + "in the arguments; it returns JSON in output. A playbook returns output.instructions and output.context "
                               + "(current project, chat and branch ids): follow the instructions right away in this turn with your "
@@ -48,13 +50,17 @@ public sealed class AppSkillRunTool(ISkillRunner runner, IToolCatalogRegistry ca
 
         [McpServerTool(Name = "run_skill", ReadOnly = false, Destructive = true, Idempotent = false,
             OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(SkillRunRecord))]
-        private async Task<CallToolResult> RunAsync(string skillId, JsonElement? parameters = null,
+        private async Task<CallToolResult> RunAsync(string skillId, JsonElement? parameters = null, string? targetPath = null,
             CancellationToken cancellationToken = default)
         {
             if (run.ProjectId == Guid.Empty)
                 return reply.Reply(new SkillRunRecord(Guid.Empty, skillId, run.ProjectId, null, "Failed",
                     "A project context is required to run a skill.", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow), true);
-            var result = await runner.RunAsync(new SkillInvocation(skillId, run.ProjectId, parameters ?? default, run.ChatId, run.BranchId), cancellationToken);
+            var paths = run.WorkspaceSkillTargets();
+            if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+            var result = await runner.RunAsync(new SkillInvocation(skillId, run.ProjectId, parameters ?? default,
+                run.ChatId, run.BranchId, UserInitiated: run.InvokedSkillId == skillId, TargetPaths: paths,
+                RunContext: run), cancellationToken);
             // A playbook's steps need the tools it declares; pinning them here saves the model a
             // tool_search before it can take the first step. Permissions are unaffected.
             if (result.Output is { ValueKind: JsonValueKind.Object } output && output.TryGetProperty("kind", out var kind)

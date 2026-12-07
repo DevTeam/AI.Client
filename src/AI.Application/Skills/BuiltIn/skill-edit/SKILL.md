@@ -3,15 +3,18 @@ id: skill-edit
 name: Skill edit
 icon: wand
 kind: playbook
-description: Change a User or Project skill as the user describes and save it after they review the change.
+description: Change a saved User or Project skill, or edit a workspace skill in its repository.
 parameters: {"type":"object","properties":{"skill_id":{"type":"string","description":"The skill to change"},"change":{"type":"string","description":"What to change, in the user's words"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_skills"]
+tools: ["app_read","ask_user","app_skills","read_text_file","edit_file"]
 ---
 
 1. Find the skill with `app_read` resource=Skills; with `skill_id` as the query you get its full
    SKILL.md, source and revision. Without it, list the skills and ask with `ask_user` which one.
 2. Built-in skills are read-only and their ids are reserved. To change one, offer to save a copy
-   under a new id in the User scope.
+   under a new id in the User scope. For a Workspace skill, use its source path with the ordinary
+   file tools. Read the current SKILL.md, preserve its YAML fields and relative resource links,
+   make the requested edit in the working copy, and report the changed file. Use the remaining
+   steps for saved User or Project skills.
 3. Apply `change` and keep the conventions from `skill-create`: the id system, an `icon` from
    its list, one-line JSON schemas, and playbooks that list `tools` and have no `result`. Leave
    the `revision` and `enabled` lines to the application. Replace every full MCP tool name

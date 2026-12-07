@@ -26,7 +26,7 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
     private const int TrailingLineBytes = 4_096;
 
     /// <summary>Directories that never hold project rules, and are large enough to cost a walk of their own.</summary>
-    private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", ".hg", ".svn", ".vs", ".idea", "bin", "obj", "node_modules", "packages", "vendor",
         "__pycache__", ".venv", "target", "dist", "build", ".next", ".nuxt"

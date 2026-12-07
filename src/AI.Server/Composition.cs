@@ -114,7 +114,7 @@ internal sealed class Composition
                 ChatTemporaryDirectory, SystemShell,
                 MemoryService, ProjectInstructionsService, FilePreviewFormats, FilePreviewTextReader,
                 TextFilePreviewFormat, WorkspaceUndoGuard, ExecutableLocator, CommandParser, CommandRuleService, ToolRuleProfiles,
-                WorkspaceInstructionFileReader, StandingInstructions, GlobalSettingsService,
+                WorkspaceInstructionFileReader, WorkspaceSkillCatalog, StandingInstructions, GlobalSettingsService,
                 OpenAiCompatibleConnectionModelsResolver, ConnectionImageProbe, ChatContext, ModelMessageHeader, TeamStatusBrief,
                 LocalUserDirectory, LocalUserResolver, UserScopeMiddleware>()
             // The adapters behind ADR-014's ports, in a call of their own for the same reason.
@@ -159,6 +159,7 @@ internal sealed class Composition
                 DefaultToolSessionFactory, DirectoryFilePreviewFormat, ArchiveFilePreviewFormat, MediaFilePreviewFormat,
                 MarkupFilePreviewFormat>(Tag.Unique)
             .Transient<AppToolSessionFactory>(Tag.Type)
+            .Bind<IForkedSkillExecutor>().To<AppSubtaskTool>()
             .Transient((
                 [Tag("base")] IChatCompletionClient baseClient,
                 ILogger<RetryingChatCompletionClient> retryLogger,

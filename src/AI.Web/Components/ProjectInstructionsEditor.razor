@@ -15,6 +15,10 @@
             <span class="settings-row-text"><span class="settings-row-label">Include AGENTS.md and CLAUDE.md</span><span class="settings-row-hint">From the project directories</span></span>
             <input class="settings-switch" type="checkbox" role="switch" disabled="@(_stored is null)" @bind="_includeFiles" />
         </label>
+        <label class="settings-row">
+            <span class="settings-row-text"><span class="settings-row-label">Include workspace skills</span><span class="settings-row-hint">Discover SKILL.md files in the granted project directories</span></span>
+            <input class="settings-switch" type="checkbox" role="switch" disabled="@(_stored is null)" @bind="_includeSkills" />
+        </label>
         @if (ProjectLayer is { } layer)
         {
             <details class="settings-disclosure">
@@ -77,11 +81,13 @@
     private ModelContextPreview? _preview;
     private string _text = string.Empty;
     private bool _includeFiles = true;
+    private bool _includeSkills = true;
     private string? _error;
     private string? _previewError;
     private Guid _loadedFor;
 
-    public bool IsDirty => _stored is { } stored && (stored.Text != _text.Trim() || stored.IncludeWorkspaceFiles != _includeFiles);
+    public bool IsDirty => _stored is { } stored && (stored.Text != _text.Trim()
+        || stored.IncludeWorkspaceFiles != _includeFiles || stored.IncludeWorkspaceSkills != _includeSkills);
 
     private ModelContextLayer? ProjectLayer => _preview?.Layers.FirstOrDefault(layer => layer.Key == "project.instructions");
 
@@ -100,9 +106,10 @@
         try
         {
             _stored = await MemoryApi.UpdateInstructionsAsync(ProjectId,
-                new UpdateProjectInstructionsRequest(_text, _includeFiles, stored.Revision), CancellationToken.None);
+                new UpdateProjectInstructionsRequest(_text, _includeFiles, stored.Revision, _includeSkills), CancellationToken.None);
             _text = _stored.Text;
             _includeFiles = _stored.IncludeWorkspaceFiles;
+            _includeSkills = _stored.IncludeWorkspaceSkills;
             await RefreshPreviewAsync();
             return true;
         }
@@ -126,6 +133,7 @@
         if (_stored is null) return;
         _text = _stored.Text;
         _includeFiles = _stored.IncludeWorkspaceFiles;
+        _includeSkills = _stored.IncludeWorkspaceSkills;
         _error = null;
     }
 
@@ -139,6 +147,7 @@
             _stored = await MemoryApi.GetInstructionsAsync(ProjectId, CancellationToken.None);
             _text = _stored.Text;
             _includeFiles = _stored.IncludeWorkspaceFiles;
+            _includeSkills = _stored.IncludeWorkspaceSkills;
             _error = null;
         }
         catch (Exception error) when (error is HttpRequestException or InvalidOperationException)

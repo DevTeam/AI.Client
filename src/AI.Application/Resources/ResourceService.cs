@@ -163,9 +163,9 @@ public sealed class ResourceService(IProjectService projects, IDirectoryBrowser 
             // The effective skill of this project, as app_run_skill would resolve it: a disabled
             // project skill hides an enabled user skill of the same ID rather than falling back.
             var skill = await skills.GetByIdAsync(reference.Path, projectId, cancellationToken);
-            if (skill is not { Enabled: true })
+            if (skill is null || !skill.CanInvoke(userInitiated: true))
                 throw new InvalidOperationException($"The skill {reference.Path} is not available in this project.");
-            byId.Add(reference.Id, new ChatResource(reference.Id, ChatResourceKind.Skill, skill.Id, skill.Name));
+            byId.Add(reference.Id, new ChatResource(reference.Id, ChatResourceKind.Skill, skill.InvocationId, skill.Name));
         }
         await AddNamedAsync(projectId, chatId, references, byId, cancellationToken);
         foreach (var file in files)

@@ -8,6 +8,7 @@ using AI.Application.Tools;
 using AI.Contracts.Chats;
 using AI.Contracts.Projects;
 using AI.Contracts.Settings;
+using AI.Contracts.Skills;
 using AI.Contracts.Tools;
 using AI.Infrastructure.Tests.Storage;
 using AI.Mcp.App;
@@ -41,6 +42,33 @@ public sealed class AppSubtaskToolTests
 
     private static JsonElement Outcome(ToolCallResult result, int index = 0) =>
         result.StructuredContent!.Value.GetProperty("tasks")[index].GetProperty("result");
+
+    [Fact]
+    public async Task ForkedSkillReturnsOnlyTheChildOutcome()
+    {
+        await using var fixture = await SubtaskFixture.CreateAsync();
+        var token = TestContext.Current.CancellationToken;
+        await fixture.SaveSkillAsync("""
+            ---
+            id: fork-sample
+            name: Fork sample
+            description: Run a focused check in a child context.
+            kind: playbook
+            context: fork
+            parameters: {"type":"object"}
+            ---
+            This instruction must reach the child only.
+            """);
+        fixture.Completion.Answer(Evidence);
+        await using var session = await fixture.OpenAsync();
+
+        var result = await CallAsync(session, "run_skill", new { skillId = "fork-sample" }, token);
+
+        result.IsError.ShouldBeFalse(result.ModelContent);
+        result.StructuredContent!.Value.GetProperty("output").GetProperty("answer").GetString().ShouldBe("Result verified.");
+        result.ModelContent.ShouldNotContain("This instruction must reach the child only");
+        fixture.Completion.Requests.ShouldHaveSingleItem().Message.ShouldContain("This instruction must reach the child only");
+    }
 
     [Fact]
     public async Task LaunchReturnsBeforeCompletionAndCollectionKeepsTheTranscriptOutOfModelContext()
@@ -333,6 +361,13 @@ public sealed class AppSubtaskToolTests
             var stored = await Settings.LoadAsync(CancellationToken.None);
             await Settings.SaveAsync(stored with { ChatAutomation = new ChatAutomationSettings(MaxSubtaskDepth: depth) },
                 CancellationToken.None);
+        }
+
+        public async Task SaveSkillAsync(string document)
+        {
+            var saved = await _composition.Skills.SaveAsync(new SkillWriteRequest("Project", ProjectId, document),
+                TestContext.Current.CancellationToken);
+            saved.Status.ShouldBe("Saved", saved.Error);
         }
 
         public ValueTask DisposeAsync() => _composition.DisposeAsync();

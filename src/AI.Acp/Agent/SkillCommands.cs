@@ -9,7 +9,8 @@ public sealed class SkillCommands : ISkillCommands
 {
     public async Task<IReadOnlyList<AvailableCommand>> ListAsync(IHostApi api, Guid projectId, CancellationToken cancellationToken) =>
         [.. Commands(await api.ListSkillsAsync(projectId, cancellationToken))
-            .Select(command => new AvailableCommand(command.Name, command.Skill.Description, new AvailableCommandInput("what to do")))];
+            .Select(command => new AvailableCommand(command.Name, command.Skill.Description,
+                new AvailableCommandInput(command.Skill.ArgumentHint ?? "what to do")))];
 
     public async Task<(ChatResource Skill, string Text)?> ResolveAsync(IHostApi api, Guid projectId, string text,
         CancellationToken cancellationToken)
@@ -22,14 +23,16 @@ public sealed class SkillCommands : ISkillCommands
             .FirstOrDefault(command => string.Equals(command.Name, name, StringComparison.OrdinalIgnoreCase)).Skill;
         if (skill is null) return null;
         var rest = end < 0 ? string.Empty : text[end..].Trim();
-        return (new ChatResource(Guid.CreateVersion7(), ChatResourceKind.Skill, skill.Id, skill.Name), rest);
+        return (new ChatResource(Guid.CreateVersion7(), ChatResourceKind.Skill, skill.InvocationId, skill.Name), rest);
     }
 
     /// <summary>Each enabled skill under its id and its aliases; a name two skills share goes to the first.</summary>
     private static IEnumerable<(string Name, SkillDefinition Skill)> Commands(IReadOnlyList<SkillDefinition> skills)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var skill in skills.Where(skill => skill.Enabled))
+        foreach (var skill in skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
+                     .Select(group => group.OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0).First())
+                     .Where(skill => skill.CanInvoke(userInitiated: true)))
         {
             foreach (var name in (IEnumerable<string>)[skill.Id, .. skill.Aliases ?? []])
             {

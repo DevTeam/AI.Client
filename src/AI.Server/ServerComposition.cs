@@ -46,6 +46,7 @@ internal sealed partial class ServerComposition : ServiceProviderFactory<ServerC
             .Root<IChatScheduleService>()
             .Root<IScheduledChatQuery>()
             .Root<ISkillCatalog>()
+            .Root<IWorkspaceSkillCatalog>()
             .Root<ISkillRunner>()
             .Root<IChatSearchService>()
             .Root<ITokenUsageService>()

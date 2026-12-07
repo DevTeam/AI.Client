@@ -45,7 +45,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
     IClock clock, IIdGenerator ids, Func<IChatKindPolicyRegistry> kindPolicies, IChatPlans plans,
     IConnectionContextWindowDetector contextWindows, IExecutableLocator executables,
     Func<IToolAutoApprover> autoApprover, ISubtaskRuns subtaskRuns, IToolSetMemory toolSets,
-    IToolCallStandIn standIn, IParallelToolReads parallelReads) : IAgentHarness
+    IToolCallStandIn standIn, IParallelToolReads parallelReads, ISkillGuide? skillGuide = null) : IAgentHarness
 {
     public Task<WorkspaceChangeSet> RunAsync(AgentRunRequest request, IAgentRunSink sink, CancellationToken cancellationToken) =>
         RunCoreAsync(request.ProjectId, request.ChatId, request.BranchId, request.Completion, sink.PersistAsync, sink.TextAsync,
@@ -119,7 +119,10 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames)).ToArray();
         var subtask = parentBranchId is not null;
         var run = new ToolRunContext(projectId, chatId, branchId, interactive, kindPolicy.Kind, request.KindState,
-            request.KindStateVersion, overlayPromptsAllowed, subtask, subtaskDepth);
+            request.KindStateVersion, overlayPromptsAllowed, subtask, subtaskDepth,
+            behavior.AllowDirectoryGrants ? request.InvokedSkillId : null,
+            behavior.AllowDirectoryGrants ? request.SkillTargetPaths : null, request.Message,
+            behavior.AllowDirectoryGrants && !subtask ? new WorkspaceSkillPaths() : null, request.InvokedSkillArguments);
         await using var subtaskScope = subtaskRuns.Begin(run, token);
         using var catalogScope = toolCatalog.Begin(run);
         using var instructionScope = instructions.Begin(run);
@@ -689,6 +692,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             // or approval-bound calls are barriers. Results are still recorded in the batch's order.
             using var alongside = CancellationTokenSource.CreateLinkedTokenSource(token);
             var reads = new Dictionary<int, StartedToolRead>();
+            var observedSkillPath = false;
             try
             {
                 for (var index = 0; index < calls.Count; index++)
@@ -848,6 +852,9 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     var message = ToolMessage(call.Id, repeated ? result with { ModelContent = RepeatedRead(firstReads[seen]) } : result);
                     await persist(message, token);
                     context.Add(message);
+                    var reference = ToolRef.Parse(call.Name);
+                    if (!result.IsError && reference.IsBuiltIn && run.ObservedSkillPaths is { } observed)
+                        observedSkillPath |= observed.Observe(reference.Name, call.Arguments);
                     if (!result.IsError
                         && callable.Any(tool => tool.ModelDefinition.Name == call.Name && tool.ServerId == AppMcpServer.Id
                             && tool.OriginalName is "subtask_wait" or "subtask_stop"))
@@ -877,6 +884,9 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     catch (Exception) { /* Its outcome went with the batch. */ }
             }
             if (turnFinished) return await FinishAsync(string.Empty);
+            if (observedSkillPath && skillGuide is not null && servers.Contains(AppMcpServer.Id)
+                && await SkillsRunnableAsync(run, permitted, kindPolicy, token))
+                await AddWorkspaceSkillContextAsync(run, skillGuide, token);
             stalledSteps = learned ? 0 : stalledSteps + 1;
             if (toolImages.Count > 0 && configuredConnection?.ImageInput != ImageInputMode.Disabled)
                 context.Add(new ChatCompletionMessage("user", "Images returned by the preceding tools:",
@@ -1049,7 +1059,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         ModelContextPreview preview;
         try
         {
-            preview = await standingInstructions.BuildAsync(run.ProjectId, appToolsAvailable, token, connection, skillsRunnable);
+            preview = await standingInstructions.BuildAsync(run.ProjectId, appToolsAvailable, token, connection, skillsRunnable,
+                run.SkillTargetPaths);
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -1062,6 +1073,19 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                 preview.Layers.Count - index, ModelInstructionLifetime.Run, ModelInstructionPlacement.Standing,
                 UsesCapabilityInstructions: preview.Profile == "Compact" && preview.Layers[index].Key == StandingInstructions.BaseKey));
         }
+    }
+
+    private async Task AddWorkspaceSkillContextAsync(ToolRunContext run, ISkillGuide guide, CancellationToken token)
+    {
+        var skills = (await guide.EffectiveAsync(run.ProjectId, run.WorkspaceSkillTargets(), token))
+            .Where(skill => skill.Workspace is { IsRoot: false })
+            .Select(SkillCatalogEntry.Of).ToArray();
+        if (skills.Length == 0) return;
+        var content = "Skills available for directories used by this turn. Use the qualified ID from this list "
+            + "when the task concerns its directory.\n"
+            + string.Join('\n', SkillCatalogText.Lines(skills.Take(20).ToArray(), SkillCatalogForm.Brief))
+            + "\nUse mcp_app__skill_search with targetPath to find further skills.";
+        instructions.Upsert(run, new ModelInstruction("run.workspace-skills", content, 750, ModelInstructionLifetime.Run));
     }
 
     /// <summary>

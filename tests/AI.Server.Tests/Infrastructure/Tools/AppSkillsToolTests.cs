@@ -121,6 +121,60 @@ public sealed class AppSkillsToolTests
         (await composition.Skills.GetByIdAsync(nested, project.Id, token)).ShouldBeNull();
     }
 
+    /// <summary>
+    /// In a monorepo two subtrees can hold skills of the same name. Work done in one of them must
+    /// not decide which one an explicit target path answers for.
+    /// </summary>
+    [Fact]
+    public async Task ShouldAnswerAnExplicitTargetPathOnlyFromItsOwnSubtree()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var files = new MemoryFileSystem();
+        await using var composition = new SubtaskComposition(new ServerOptions("data", null, true), files,
+            new StaticCompletion(), Mock.Of<IToolSessionFactory>());
+        var project = await composition.Projects.CreateAsync(new CreateProjectRequest("Workspace", ""), token);
+        var root = Path.GetFullPath("workspace-target-path-test");
+        var checkout = Path.Combine(root, "src", "Web", "Checkout");
+        var api = Path.Combine(root, "src", "Api");
+        await composition.Projects.AddDirectoryGrantAsync(project.Id, project.Revision,
+            new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", root, true, ["read"]), token);
+        static string Document(string title) => $"""
+            ---
+            name: verify
+            description: Verify the {title}.
+            ---
+            Follow the {title} procedure with $ARGUMENTS.
+            """;
+        await files.WriteTextAsync(Path.Combine(checkout, ".agents", "skills", "verify", "SKILL.md"),
+            Document("checkout"), token);
+        await files.WriteTextAsync(Path.Combine(api, ".agents", "skills", "verify", "SKILL.md"),
+            Document("api"), token);
+        var chat = await composition.Chats.CreateAsync(project.Id, new CreateChatRequest("Verify"), token);
+        async Task<ToolCallResult> Call(IToolSession active, string name, object arguments) =>
+            await active.CallAsync(active.Tools.Single(tool => tool.OriginalName == name),
+                JsonSerializer.Serialize(arguments), null, token);
+
+        // The deeper of the two paths, so a lookup that simply prefers the longest one picks it.
+        var observed = new WorkspaceSkillPaths();
+        observed.Observe("read_text_file", JsonSerializer.Serialize(new { path = Path.Combine(checkout, "AGENTS.md") }));
+        await using var session = await composition.Sessions.OpenAsync([],
+            new ToolRunContext(project.Id, chat.Id, chat.Id, true, ObservedSkillPaths: observed), token);
+
+        var found = await Call(session, "skill_search", new { query = "verify", targetPath = api });
+        found.IsError.ShouldBeFalse(found.ModelContent);
+        found.StructuredContent!.Value.GetProperty("skills")[0].GetProperty("id").GetString().ShouldBe("src/Api:verify");
+        var loaded = await Call(session, "run_skill",
+            new { skillId = "src/Api:verify", targetPath = api, parameters = new { arguments = "the api" } });
+        loaded.IsError.ShouldBeFalse(loaded.ModelContent);
+        loaded.StructuredContent!.Value.GetProperty("output").GetProperty("instructions").GetString()
+            .ShouldNotBeNull().ShouldContain("Follow the api procedure with the api.");
+
+        // The same paths without an explicit one: the work done in Checkout decides, as before.
+        var noticed = await Call(session, "skill_search", new { query = "verify" });
+        noticed.StructuredContent!.Value.GetProperty("skills")[0].GetProperty("id").GetString()
+            .ShouldBe("src/Web/Checkout:verify");
+    }
+
     [Fact]
     public async Task ShouldDiscoverAndLoadCliSetupWithoutChangingProjectAccess()
     {

@@ -413,8 +413,7 @@ public sealed class AppReadTool(
             }
             case AppResource.Skills:
             {
-                var paths = projectId == run.ProjectId ? run.WorkspaceSkillTargets() : [];
-                if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+                var paths = projectId == run.ProjectId ? run.WorkspaceSkillTargets(targetPath) : [];
                 var all = await skills.ListForPathsAsync(projectId, paths, cancellationToken);
                 if (projectId == run.ProjectId && query is not null && query == run.InvokedSkillId
                     && !all.Any(skill => skill.Id == query)

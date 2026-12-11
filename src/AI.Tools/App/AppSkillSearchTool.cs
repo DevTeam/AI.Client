@@ -41,8 +41,7 @@ public sealed class AppSkillSearchTool(ISkillGuide skills, ISkillCandidateSelect
         private async Task<CallToolResult> Search(string? query = null, int limit = 30, string? targetPath = null,
             CancellationToken cancellationToken = default)
         {
-            var paths = run.WorkspaceSkillTargets();
-            if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+            var paths = run.WorkspaceSkillTargets(targetPath);
             var available = (await skills.EffectiveAsync(run.ProjectId, paths, cancellationToken)).ToArray();
             var shown = Math.Clamp(limit, 1, 50);
             var term = query?.Trim().TrimStart('/');

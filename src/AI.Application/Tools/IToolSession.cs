@@ -72,6 +72,14 @@ public sealed record ToolRunContext(Guid ProjectId, Guid ChatId, Guid BranchId, 
         [.. SkillTargetPaths ?? [], .. ObservedSkillPaths?.Snapshot() ?? []];
 
     /// <summary>
+    /// The paths a skill lookup answers for. A path the caller names explicitly stands in place of
+    /// the ones noticed in the run: in a monorepo the subtree a skill was picked from before must
+    /// not decide which of two same-named skills answers for another subtree.
+    /// </summary>
+    public IReadOnlyList<string> WorkspaceSkillTargets(string? targetPath) =>
+        string.IsNullOrWhiteSpace(targetPath) ? WorkspaceSkillTargets() : [targetPath];
+
+    /// <summary>
     /// No run at all: a session opened to inspect what the servers offer, never to call anything.
     /// Not interactive, because there is no conversation for an answer to return to.
     /// </summary>

@@ -56,8 +56,7 @@ public sealed class AppSkillRunTool(ISkillRunner runner, IToolCatalogRegistry ca
             if (run.ProjectId == Guid.Empty)
                 return reply.Reply(new SkillRunRecord(Guid.Empty, skillId, run.ProjectId, null, "Failed",
                     "A project context is required to run a skill.", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow), true);
-            var paths = run.WorkspaceSkillTargets();
-            if (!string.IsNullOrWhiteSpace(targetPath)) paths = [.. paths, targetPath];
+            var paths = run.WorkspaceSkillTargets(targetPath);
             var result = await runner.RunAsync(new SkillInvocation(skillId, run.ProjectId, parameters ?? default,
                 run.ChatId, run.BranchId, UserInitiated: run.InvokedSkillId == skillId, TargetPaths: paths,
                 RunContext: run), cancellationToken);

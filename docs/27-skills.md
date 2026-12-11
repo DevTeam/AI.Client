@@ -17,7 +17,9 @@ scope, invocation switches and discovery diagnostics. Edit workspace skills in t
 The root skill catalog is offered at the start of a project turn. Referenced files and directories,
 and paths subsequently used by the Host's file tools, add skills from their ancestor directories.
 The model receives names and descriptions until it invokes a skill. Use `targetPath` with
-`mcp_app__skill_search`, `mcp_app__run_skill` or `app_read` to select a directory explicitly.
+`mcp_app__skill_search`, `mcp_app__run_skill` or `app_read` to select a directory explicitly: an
+explicit path answers on its own, with the skills of its ancestor directories, and the paths a run
+noticed earlier are not consulted, so two subtrees of a monorepo never decide for each other.
 Root and nested skills with the same name have distinct IDs. For example, the primary root's
 `verify` is available as `/@root:verify` and has the short alias `/verify` when available.
 `/src/Web:verify` addresses the nested version. A single-segment scope uses `/./Web:verify` and

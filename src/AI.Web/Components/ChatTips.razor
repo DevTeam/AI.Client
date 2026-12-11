@@ -157,7 +157,7 @@ else
         if (ProjectId is not { } projectId) return;
         try
         {
-            var count = (await SkillApi.ListAsync(projectId, CancellationToken.None)).Count(skill => skill.Enabled);
+            var count = (await SkillApi.ListBriefAsync(projectId, CancellationToken.None)).Count(skill => skill.Enabled);
             if (_skillsProjectId == projectId) _skillCount = count;
         }
         catch (HttpRequestException)

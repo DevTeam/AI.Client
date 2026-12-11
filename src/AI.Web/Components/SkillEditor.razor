@@ -457,10 +457,12 @@
         try
         {
             var current = Selected?.Stored?.Workspace?.Path;
-            var skills = await SkillApi.ListAsync(projectId, CancellationToken.None);
-            _diagnostics = await SkillApi.ListWorkspaceDiagnosticsAsync(projectId, CancellationToken.None);
+            // One walk over the project's directories answers with both the skills and their
+            // discovery issues; asking for the two separately walked them twice.
+            var discovered = await SkillApi.DiscoverWorkspaceAsync(projectId, CancellationToken.None);
+            _diagnostics = discovered.Diagnostics;
             _items.RemoveAll(item => item.Source == "Workspace");
-            _items.AddRange(skills.Where(skill => skill.Source == "Workspace").Select(skill => new Item(skill)));
+            _items.AddRange(discovered.Skills.Select(skill => new Item(skill)));
             if (current is not null)
                 _selectedKey = _items.FirstOrDefault(item => item.Stored?.Workspace?.Path == current)?.Key
                     ?? Shown.FirstOrDefault()?.Key;

@@ -11,6 +11,14 @@ public sealed class SkillApi(HttpClient http) : ISkillApi
         await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
             projectId is { } id ? $"api/skills?projectId={id}" : "api/skills", cancellationToken) ?? [];
 
+    public async Task<IReadOnlyList<SkillDefinition>> ListBriefAsync(Guid? projectId, CancellationToken cancellationToken) =>
+        await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
+            projectId is { } id ? $"api/skills?projectId={id}&brief=true" : "api/skills?brief=true", cancellationToken) ?? [];
+
+    public async Task<WorkspaceSkills> DiscoverWorkspaceAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await http.GetFromJsonAsync<WorkspaceSkills>($"api/projects/{projectId}/workspace-skills", cancellationToken)
+        ?? new WorkspaceSkills([], []);
+
     public async Task<IReadOnlyList<SkillRunRecord>> ListRunsAsync(CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<IReadOnlyList<SkillRunRecord>>("api/skills/runs", cancellationToken) ?? [];
 

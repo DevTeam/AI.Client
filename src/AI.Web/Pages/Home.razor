@@ -4158,7 +4158,7 @@ else if (_guideInvitation is { } guideInvitation)
         {
             try
             {
-                _composerSkills = await SkillApi.ListAsync(project.Id, CancellationToken.None);
+                _composerSkills = await SkillApi.ListBriefAsync(project.Id, CancellationToken.None);
                 _composerSkillsProjectId = project.Id;
                 await InvokeAsync(StateHasChanged);
             }
@@ -7144,7 +7144,9 @@ else if (_guideInvitation is { } guideInvitation)
         {
             try
             {
-                _composerSkills = await SkillApi.ListAsync(project.Id, CancellationToken.None);
+                // Names, descriptions and ids are all the list shows, so the documents stay unread
+                // until a skill is actually opened or run.
+                _composerSkills = await SkillApi.ListBriefAsync(project.Id, CancellationToken.None);
                 _composerSkillsProjectId = project.Id;
             }
             catch (HttpRequestException)
@@ -8635,7 +8637,7 @@ else if (_guideInvitation is { } guideInvitation)
         }
         try
         {
-            _projectSkillCount = (await SkillApi.ListAsync(project.Id, CancellationToken.None))
+            _projectSkillCount = (await SkillApi.ListBriefAsync(project.Id, CancellationToken.None))
                 .Count(skill => skill is { Source: "Project" or "Workspace", Enabled: true });
         }
         catch (HttpRequestException)

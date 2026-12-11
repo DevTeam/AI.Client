@@ -11,11 +11,21 @@ public sealed class SkillEndpoints : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder routes)
     {
-        routes.MapGet("/api/skills", async (Guid? projectId, ISkillCatalog catalog, CancellationToken token) =>
-            Results.Ok(await catalog.ListAsync(projectId, token)));
+        // The composer's slash menu lists names and descriptions only: its skills are asked for
+        // brief, so a project of workspace skills costs a walk and no document text.
+        routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, ISkillCatalog catalog, CancellationToken token) =>
+        {
+            var skills = await catalog.ListAsync(projectId, token);
+            return Results.Ok(brief == true ? skills.Select(skill => skill with { Content = string.Empty }).ToArray() : skills);
+        });
         routes.MapGet("/api/skills/runs", (ISkillRunner runner) => Results.Ok(runner.ListRecent()));
         routes.MapGet("/api/skills/resolve", async (string id, Guid? projectId, ISkillCatalog catalog, CancellationToken token) =>
             await catalog.GetByIdAsync(id, projectId, token) is { } skill ? Results.Ok(skill) : Results.NotFound());
+        // Both what the drawer lists and the discovery issues it reports, from one walk: a refresh
+        // used to ask for them separately and pay for the project's directories twice.
+        routes.MapGet("/api/projects/{projectId:guid}/workspace-skills",
+            async (Guid projectId, IWorkspaceSkillCatalog workspace, CancellationToken token) =>
+                Results.Ok(await workspace.DiscoverAsync(projectId, token)));
         routes.MapGet("/api/projects/{projectId:guid}/workspace-skill-diagnostics",
             async (Guid projectId, IWorkspaceSkillCatalog workspace, CancellationToken token) =>
                 Results.Ok((await workspace.DiscoverAsync(projectId, token)).Diagnostics));

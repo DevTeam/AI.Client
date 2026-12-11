@@ -1,0 +1,69 @@
+namespace AI.Server.Tests.Hosting;
+
+using System.Net.Http.Json;
+using AI.Contracts.Projects;
+using AI.Contracts.Skills;
+using AI.Server.Hosting;
+using Shouldly;
+using Xunit;
+
+/// <summary>
+/// The two reads the Skills UI makes: the brief catalog behind the composer's slash list, and the
+/// workspace skills together with their discovery issues from one walk.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class SkillsEndpointTests
+{
+    [Fact]
+    public async Task ServesTheBriefCatalogAndOneWalkForWorkspaceSkillsAndTheirDiagnostics()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(AppContext.BaseDirectory, "skills-http-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var skillDirectory = Path.Combine(root, ".agents", "skills", "verify");
+            Directory.CreateDirectory(skillDirectory);
+            await File.WriteAllTextAsync(Path.Combine(skillDirectory, "SKILL.md"), """
+                ---
+                name: verify
+                description: Verify the workspace.
+                ---
+
+                Follow the verify procedure.
+                """, token);
+            var brokenDirectory = Path.Combine(root, ".agents", "skills", "broken");
+            Directory.CreateDirectory(brokenDirectory);
+            await File.WriteAllTextAsync(Path.Combine(brokenDirectory, "SKILL.md"), "not a skill", token);
+
+            await using var server = await ServerHost.StartAsync(
+                new ServerOptions(Path.Combine(root, "data"), "http://127.0.0.1:0", false, StopOnProcessSignals: false), token);
+            using var http = new HttpClient { BaseAddress = server.Address };
+            using var created = await http.PostAsJsonAsync("api/projects", new CreateProjectRequest("Skills", ""), token);
+            created.EnsureSuccessStatusCode();
+            var project = (await created.Content.ReadFromJsonAsync<ProjectDetails>(token))!;
+            var grants = new[] { new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", root, true, ["read"]) };
+            using var granted = await http.PutAsJsonAsync($"api/projects/{project.Id}/security",
+                new UpdateProjectSecurityRequest(project.Revision, grants, [], []), token);
+            granted.EnsureSuccessStatusCode();
+
+            // One walk answers with the skill and with the file it could not read.
+            var discovered = await http.GetFromJsonAsync<WorkspaceSkills>(
+                $"api/projects/{project.Id}/workspace-skills", token);
+            discovered!.Skills.Select(skill => skill.Id).ShouldBe(["@root:verify"]);
+            discovered.Skills[0].Content.ShouldContain("Follow the verify procedure.");
+            discovered.Diagnostics.ShouldContain(diagnostic => diagnostic.Path.Contains("broken", StringComparison.Ordinal));
+
+            // The slash list and the counts only need names and descriptions, so the documents stay out.
+            var brief = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
+                $"api/skills?projectId={project.Id}&brief=true", token);
+            brief!.ShouldContain(skill => skill.Id == "@root:verify" && skill.Content.Length == 0);
+
+            // Without the flag the document is still there, which is what the editor reads.
+            var whole = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
+                $"api/skills?projectId={project.Id}", token);
+            whole!.Single(skill => skill.Id == "@root:verify").Content.ShouldContain("Follow the verify procedure.");
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+}

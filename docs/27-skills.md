@@ -16,6 +16,11 @@ scope, invocation switches and discovery diagnostics. Edit workspace skills in t
 
 The root skill catalog is offered at the start of a project turn. Referenced files and directories,
 and paths subsequently used by the Host's file tools, add skills from their ancestor directories.
+The composer's slash list and the counts beside it ask for the brief form of the catalog, which
+carries names and descriptions but no SKILL.md body; the document is read when a skill is opened or
+run. The Skills drawer reads `/api/projects/{projectId}/workspace-skills`, which answers with the
+discovered workspace skills and the discovery diagnostics from one walk over the project's
+directories.
 The model receives names and descriptions until it invokes a skill. Use `targetPath` with
 `mcp_app__skill_search`, `mcp_app__run_skill` or `app_read` to select a directory explicitly: an
 explicit path answers on its own, with the skills of its ancestor directories, and the paths a run

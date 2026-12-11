@@ -207,7 +207,8 @@ public sealed class StandingInstructions(
         };
         var layers = new List<ModelContextLayer> { baseLayer };
         if (await ProjectLayerAsync(project.Id, project.Name, project.Description,
-                project.DirectoryGrants.Select(grant => grant.CanonicalRoot).ToArray(), cancellationToken) is { } projectLayer)
+                project.DirectoryGrants.Select(grant => grant.CanonicalRoot).ToArray(), skillTargetPaths ?? [],
+                cancellationToken) is { } projectLayer)
             layers.Add(projectLayer);
         if (await MemoryLayerAsync(projectId, appToolsAvailable, cancellationToken) is { } memoryLayer)
             layers.Add(memoryLayer);
@@ -218,11 +219,15 @@ public sealed class StandingInstructions(
     }
 
     private async Task<ModelContextLayer?> ProjectLayerAsync(Guid projectId, string name, string description,
-        IReadOnlyList<string> roots, CancellationToken cancellationToken)
+        IReadOnlyList<string> roots, IReadOnlyList<string> targetPaths, CancellationToken cancellationToken)
     {
         var stored = await instructions.GetAsync(projectId, cancellationToken);
-        var found = stored.IncludeWorkspaceFiles ? await files.ReadAsync(roots, cancellationToken) : InstructionFiles.Empty;
-        if (description.Length == 0 && stored.Text.Length == 0 && found.Root.Count == 0 && found.Nested.Count == 0) return null;
+        var found = !stored.IncludeWorkspaceFiles ? InstructionFiles.Empty
+            : targetPaths.Count == 0 ? await files.ReadAsync(roots, cancellationToken)
+            : await files.ReadAsync(roots, targetPaths, cancellationToken);
+        var chain = found.Chain ?? [];
+        if (description.Length == 0 && stored.Text.Length == 0 && found.Root.Count == 0 && chain.Count == 0
+            && found.Nested.Count == 0) return null;
 
         var text = new StringBuilder()
             .Append("Project instructions for \"").Append(name).Append("\". The user wrote these for this project; follow them.");
@@ -245,6 +250,14 @@ public sealed class StandingInstructions(
                 + (file.Truncated ? TruncationNote(file.Path) : string.Empty));
             truncated |= file.Truncated;
         }
+        // The rules a target path inherits: the same file form as the root ones, named by path, and
+        // read whole. A nested skill is chosen by that path, so its subtree's rules apply with it.
+        foreach (var file in chain)
+        {
+            Append(file.Path, $"\n\n--- Instruction file {file.Path} (for the path this run works on) ---\n{file.Text}"
+                + (file.Truncated ? TruncationNote(file.Path) : string.Empty));
+            truncated |= file.Truncated;
+        }
         // A nested file applies to its own subtree, so its path is listed instead of its text: the
         // model reads it when its work takes it there, and a monorepo stops costing every run the
         // whole of its rules. Reading one is an ordinary file read, which also works for a file the
@@ -263,7 +276,7 @@ public sealed class StandingInstructions(
         // The same layer with the file bodies replaced by their paths. The person's own rules are what
         // no budget may cut; a long AGENTS.md is a rule set the model can read for itself, so a project
         // whose files no longer fit its share loses their text rather than the whole run.
-        return found.Root.Count > 0 ? layer with { CompactContent = Compact(found) } : layer;
+        return found.Root.Count > 0 || chain.Count > 0 ? layer with { CompactContent = Compact(found) } : layer;
 
         string Compact(InstructionFiles instructionFiles)
         {
@@ -274,6 +287,7 @@ public sealed class StandingInstructions(
             compact.Append("\n\nInstruction files of this project were too large to include here. Read the one that concerns "
                 + "your work with read_text_file before changing anything, and follow it alongside these rules:");
             foreach (var file in instructionFiles.Root) compact.Append("\n- ").Append(file.Path);
+            foreach (var file in instructionFiles.Chain ?? []) compact.Append("\n- ").Append(file.Path);
             foreach (var path in instructionFiles.Nested) compact.Append("\n- ").Append(path);
             return compact.ToString();
         }

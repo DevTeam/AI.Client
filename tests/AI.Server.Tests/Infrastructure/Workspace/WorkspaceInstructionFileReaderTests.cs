@@ -160,4 +160,37 @@ public sealed class WorkspaceInstructionFileReaderTests
         found.Root.ShouldBeEmpty();
         found.Nested.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task ShouldReadTheInstructionFilesOfATargetPathFromItsRootDown()
+    {
+        _files.Files[Path.Combine(Root, "AGENTS.md")] = "Root rules.";
+        _files.Files[Path.Combine(Root, "src", "AGENTS.md")] = "Sources rules.";
+        _files.Files[Path.Combine(Root, "src", "Web", "CLAUDE.md")] = "Web rules.";
+        _files.Files[Path.Combine(Root, "src", "Api", "AGENTS.md")] = "Api rules.";
+
+        var found = await _reader.ReadAsync([Root], [Path.Combine(Root, "src", "Web")],
+            TestContext.Current.CancellationToken);
+
+        // The path's own rules apply beside the project's, outermost first; another subtree's do not.
+        found.Chain.ShouldNotBeNull().Select(file => file.Text).ShouldBe(["Sources rules.", "Web rules."]);
+        found.Root.Select(file => file.Text).ShouldBe(["Root rules."]);
+        // A chain file is sent whole, so it is not listed again as a subtree rule.
+        found.Nested.ShouldBe([Path.Combine(Root, "src", "Api", "AGENTS.md")]);
+    }
+
+    [Fact]
+    public async Task ShouldDeriveTheChainOfAFileTargetAndStopAtASkippedDirectory()
+    {
+        _files.Files[Path.Combine(Root, "src", "AGENTS.md")] = "Sources rules.";
+        _files.Files[Path.Combine(Root, "node_modules", "pkg", "AGENTS.md")] = "Not the project's.";
+
+        var fromFile = await _reader.ReadAsync([Root], [Path.Combine(Root, "src", "Web", "index.ts")],
+            TestContext.Current.CancellationToken);
+        var skipped = await _reader.ReadAsync([Root], [Path.Combine(Root, "node_modules", "pkg")],
+            TestContext.Current.CancellationToken);
+
+        fromFile.Chain.ShouldNotBeNull().Select(file => file.Path).ShouldBe([Path.Combine(Root, "src", "AGENTS.md")]);
+        skipped.Chain.ShouldBeEmpty();
+    }
 }

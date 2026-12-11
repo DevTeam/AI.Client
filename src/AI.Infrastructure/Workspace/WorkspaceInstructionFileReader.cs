@@ -32,9 +32,14 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
         "__pycache__", ".venv", "target", "dist", "build", ".next", ".nuxt"
     };
 
-    public async Task<InstructionFiles> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken)
+    public async Task<InstructionFiles> ReadAsync(IReadOnlyList<string> roots, CancellationToken cancellationToken) =>
+        await ReadAsync(roots, [], cancellationToken);
+
+    public async Task<InstructionFiles> ReadAsync(IReadOnlyList<string> roots, IReadOnlyList<string> targetPaths,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(targetPaths);
         var distinct = roots.Distinct(Comparer(paths)).ToArray();
         var found = new List<InstructionFile>();
         foreach (var root in distinct)
@@ -42,8 +47,66 @@ public sealed class WorkspaceInstructionFileReader(IFileSystem files, IPath path
         {
             if (await ReadAsync(Path.Combine(root, name), cancellationToken) is { } file) found.Add(file);
         }
-        var nested = await FindNestedAsync(distinct, found, cancellationToken);
-        return new InstructionFiles(found, nested.Paths, nested.Truncated);
+        var chain = await ReadChainAsync(distinct, targetPaths, found, cancellationToken);
+        var nested = await FindNestedAsync(distinct, [.. found, .. chain], cancellationToken);
+        return new InstructionFiles(found, nested.Paths, nested.Truncated, chain);
+    }
+
+    /// <summary>
+    /// The instruction files from a root down to each directory the run names as its target, read
+    /// whole. A nested skill and the rules of its subtree then apply together: the skill is chosen by
+    /// the path, and the rules that path inherits are already in the prompt instead of being one more
+    /// file the model has to think to look for. The walk stops at a skipped directory, at a link, and
+    /// at the read limit, and a file the roots already carry is not read twice.
+    /// </summary>
+    private async Task<IReadOnlyList<InstructionFile>> ReadChainAsync(IReadOnlyList<string> roots,
+        IReadOnlyList<string> targetPaths, IReadOnlyList<InstructionFile> rootFiles, CancellationToken cancellationToken)
+    {
+        var comparer = Comparer(paths);
+        var seen = new HashSet<string>(rootFiles.Select(file => file.Path), comparer);
+        var chain = new List<InstructionFile>();
+        foreach (var path in targetPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            string target;
+            try { target = Path.GetFullPath(path); }
+            catch (ArgumentException) { continue; }
+            // A link is in the chain only as the path it resolves to, which is how the ancestor walk
+            // stays inside the granted root.
+            foreach (var root in roots.OrderByDescending(root => root.Length))
+            {
+                if (!IsBelow(root, target)) continue;
+                for (var directory = Path.TrimEndingDirectorySeparator(target);
+                     directory is not null && !comparer.Equals(directory, root);
+                     directory = Path.GetDirectoryName(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (Skipped(Path.GetRelativePath(root, directory))) break;
+                    foreach (var name in FileNames)
+                    {
+                        var file = Path.Combine(directory, name);
+                        if (!seen.Add(file)) continue;
+                        if (await ReadAsync(file, cancellationToken) is { } found) chain.Add(found);
+                    }
+                }
+                break;
+            }
+        }
+        // Outermost first: a file read last is the one closest to the work, and it says so by order.
+        return chain.OrderBy(file => file.Path.Count(character => character is '/' or '\\'))
+            .ThenBy(file => file.Path, comparer).ToArray();
+    }
+
+    private static bool Skipped(string relativePath) =>
+        relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(SkippedDirectories.Contains);
+
+    private static bool IsBelow(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        return relative == "." || !Path.IsPathRooted(relative)
+            && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
     /// <summary>

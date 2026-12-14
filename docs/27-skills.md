@@ -78,8 +78,11 @@ is listed on every run, so a SKILL.md that has not changed — and a broken one 
 warning — is not read and validated again until its write time or length changes. A save or a delete
 of that file drops the cached copy straight away.
 
-Frontmatter requires `id`, `name` (up to 120 characters), `description` (up to 1000, so it can
-list the phrasings routing matches) and a JSON Schema object on the `parameters` line. Optional
+Frontmatter requires `name` (up to 120 characters) and `description` (up to 1024, the Agent Skills
+limit, so it can list the phrasings routing matches), and both are enough: a document written for
+another client loads as it is. The id comes from `id`, or is made from the name (`JIRA issue review`
+→ `jira-issue-review`); `parameters` falls back to the `arguments` string; and a document that
+declares tools without a `kind` is the playbook the calling model follows. Optional
 `summary` (up to 120 characters) is the one line the brief catalog shows instead of cutting the
 description: declare it when the description opens with context that reads poorly as a purpose. A
 skill without one is shown by the first clause of its description, or by its first words when no

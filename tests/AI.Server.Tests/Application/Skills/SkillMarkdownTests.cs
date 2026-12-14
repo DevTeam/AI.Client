@@ -195,7 +195,6 @@ public class SkillMarkdownTests
     [InlineData("allowed-tools: app_read", "allowed-tools: app_read\nresult: {\"type\":\"object\"}")]
     [InlineData("allowed-tools: app_read", "tools: [\"app.read\"]")]
     [InlineData("allowed-tools: app_read", "tools: [\"app read\"]")]
-    [InlineData("kind: playbook\n", "")]
     public void ShouldRejectInconsistentKinds(string from, string to)
     {
         Should.Throw<ArgumentException>(() => SkillMarkdown.Parse(Playbook.Replace(from, to), "User"));

@@ -9,8 +9,21 @@ public static class SkillMarkdown
 {
     public const int MaxLength = 48_000;
     public const int MaxNameLength = 120;
-    public const int MaxDescriptionLength = 1_000;
+    // A description holds the phrasings routing matches a request against; the Agent Skills limit
+    // is 1024, so this Host accepts exactly that much.
+    public const int MaxDescriptionLength = 1_024;
     public const int MaxSummaryLength = 120;
+
+    /// <summary>
+    /// The parameters a skill receives when its document declares none: a file written for another
+    /// client carries only a name and a description, and its inline text is the whole input.
+    /// </summary>
+    private static readonly JsonElement ArgumentsSchema = JsonSerializer.SerializeToElement(new
+    {
+        type = "object",
+        properties = new { arguments = new { type = "string" } },
+        additionalProperties = false,
+    });
 
     public static SkillDefinition Parse(string content, string source, Guid? projectId = null)
     {
@@ -24,9 +37,16 @@ public static class SkillMarkdown
             .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
             .Select(line => line[(key.Length + 2)..].Trim())
             .FirstOrDefault();
-        var id = Field("id") ?? throw new ArgumentException("SKILL.md needs id.");
+        // A document written for another client, and every document of the Agent Skills format, needs
+        // only a name and a description: the directory name is the id, the body is the whole input and
+        // an inline body that declares tools is a playbook.
+        var name = Field("name");
+        var id = Field("id") ?? (name is null ? null : Slug(name));
+        if (string.IsNullOrEmpty(id))
+            throw new ArgumentException("SKILL.md needs an id, or a name to make one from.");
         if (!IsCommand(id))
             throw new ArgumentException("Skill id must be lowercase letters, digits and hyphens, starting with a letter.");
+        name ??= id;
         var aliases = ListItems(Field("aliases")).ToArray();
         if (aliases.Length > 8 || aliases.Any(alias => !IsAlias(alias) || alias == id)
             || aliases.Distinct(StringComparer.Ordinal).Count() != aliases.Length)
@@ -35,7 +55,6 @@ public static class SkillMarkdown
         if (icon is not null && !SkillIcons.IsValid(icon))
             throw new ArgumentException($"Skill icon must be one of: {string.Join(", ", SkillIcons.Names)}; "
                 + $"or SVG path data on a 24x24 grid, starting with M, up to {SkillIcons.MaxPathLength} characters.");
-        var name = Field("name") ?? throw new ArgumentException("SKILL.md needs name.");
         var description = Field("description") ?? throw new ArgumentException("SKILL.md needs description.");
         // The description is what routing matches a request against, so it has room for the
         // phrasings people use, not just a one-line summary.
@@ -46,8 +65,15 @@ public static class SkillMarkdown
         var summary = Field("summary");
         if (summary is { Length: > MaxSummaryLength })
             throw new ArgumentException($"A skill summary is up to {MaxSummaryLength} characters.");
-        var parameters = Schema(Field("parameters") ?? throw new ArgumentException("SKILL.md needs parameters."), "parameters");
-        var kind = Field("kind") ?? SkillKinds.Generic;
+        var parameters = Field("parameters") is { } parametersText ? Schema(parametersText, "parameters") : ArgumentsSchema;
+        // Agent Skills declares the tools on one `allowed-tools` line and keeps them either as a
+        // space-separated list, as Claude Code writes them, or as a YAML/JSON array. The older `tools`
+        // line of this Host is read as well, so a skill saved before the field was renamed still runs.
+        var tools = ToolNames(Field("allowed-tools"), legacy: false)
+            .Concat(ToolNames(Field("tools"), legacy: true)).Distinct(StringComparer.Ordinal).ToArray();
+        // `allowed-tools` is the only tool declaration the format has, so a document that names tools
+        // and no kind is the playbook the calling model follows; an empty list declares nothing.
+        var kind = Field("kind") ?? (tools.Length > 0 ? SkillKinds.Playbook : SkillKinds.Generic);
         if (kind is not (SkillKinds.Generic or SkillKinds.Playbook or SkillKinds.Executor))
             throw new ArgumentException("Skill kind must be generic, playbook or executor.");
         if (kind == SkillKinds.Executor && source != "Built-in")
@@ -55,11 +81,6 @@ public static class SkillMarkdown
         var result = Field("result") is { } resultText ? Schema(resultText, "result") : (JsonElement?)null;
         if (kind == SkillKinds.Playbook && result is not null)
             throw new ArgumentException("A playbook has no result schema; the calling model reports its outcome.");
-        // Agent Skills declares the tools on one `allowed-tools` line and keeps them either as a
-        // space-separated list, as Claude Code writes them, or as a YAML/JSON array. The older `tools`
-        // line of this Host is read as well, so a skill saved before the field was renamed still runs.
-        var tools = ToolNames(Field("allowed-tools"), legacy: false)
-            .Concat(ToolNames(Field("tools"), legacy: true)).Distinct(StringComparer.Ordinal).ToArray();
         if (tools.Length > 0 && kind != SkillKinds.Playbook)
             throw new ArgumentException("Only playbooks declare tools; a generic skill receives its data in parameters.");
         var enabled = Field("enabled") is not { } enabledText || bool.Parse(enabledText);
@@ -166,6 +187,18 @@ public static class SkillMarkdown
         text.Length is >= 1 and <= 64 && (text[0] is >= 'a' and <= 'z' || digitFirst && text[0] is >= '0' and <= '9')
         && text[^1] != '-'
         && text.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+
+    /// <summary>The id a document without one gets from its name: "JIRA issue review" is <c>jira-issue-review</c>.</summary>
+    private static string Slug(string name)
+    {
+        var builder = new System.Text.StringBuilder(name.Length);
+        foreach (var character in name.Trim().ToLowerInvariant())
+        {
+            if (character is >= 'a' and <= 'z' or >= '0' and <= '9') builder.Append(character);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+        return builder.ToString().Trim('-');
+    }
 
     private static JsonElement Schema(string text, string field)
     {

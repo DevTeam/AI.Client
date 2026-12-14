@@ -57,10 +57,19 @@ under the Host data directory:
 - `skills/user/<id>/SKILL.md` is available in every project.
 - `skills/projects/<projectId>/<id>/SKILL.md` is available in that project.
 
-When a user and project skill have the same ID, the project skill runs in that project. Built-in
-IDs are reserved. Skills are edited like Memory: Settings → Skills shows the built-in and User
-skills, and the project's popup menu opens Skills for that project's own. Both use the same
-editor with the full SKILL.md; edits and removals stay local and are written when the drawer
+When skills share an ID, the Project version takes priority in that project, followed by User
+and Built-in. Built-in executor IDs are reserved. Older files using these IDs are skipped with a
+warning. Workspace skills keep their qualified commands.
+
+Open Settings → Skills for User customizations or the project's Skills drawer for Project
+customizations. Select a built-in playbook or generic skill and choose **Customize** to copy its
+full `SKILL.md` with the same ID. The editor shows the active version for that scope. The selected
+version supplies the instructions, schemas and aliases. Turn off **Model invocation** to keep only
+manual invocation, or turn off **Enabled** to disable the command without falling back to another
+version. **Remove customization** restores the next version in the scope order. Internal background
+assistant instructions continue to come from the bundled documents.
+
+Both drawers use the same editor with the full SKILL.md. Edits and removals stay local and are written when the drawer
 closes, and a failed save keeps the drawer open with "Discard changes". Saving checks the
 `revision` field and atomically replaces one file; a stale revision returns a conflict. Changing
 the `id` saves a new skill and deletes the old one. Built-in skills stay read-only. Project skills
@@ -116,8 +125,8 @@ The selected skill's Copy action copies its SKILL.md.
   the preview says how many were left. `__MACOSX` entries are ignored.
 - **Matching is by id**, which names the skill's file. A new id is added, an identical skill is
   Unchanged, and a different one offers Replace, Keep both (added as `<id>-2` and `Name (2)`) or
-  Skip. A skill whose id belongs to a built-in skill can only be kept as a numbered copy, because
-  the Host refuses that id.
+  Skip. Importing over a built-in playbook or generic skill offers **Customize** and starts
+  with **Skip** selected. A reserved executor ID can only be kept as a numbered copy.
 - **Skills written for other clients** usually have only `name` and `description`. The import
   makes the id from the name (`PDF tools` → `pdf-tools`), adds `kind: playbook` and empty
   `parameters`, joins a folded or literal YAML description into one line and takes quotes off the

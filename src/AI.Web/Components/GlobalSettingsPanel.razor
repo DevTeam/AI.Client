@@ -595,7 +595,7 @@
     @if (_import is not null && IsSkillsSection && _skillEditor is not null)
     {
         <SkillImportPage @key="_import.Key" Trail="@Title" InitialText="@_import.Text" InitialArchive="@_import.Archive" Source="@_import.Source"
-                         Skills="@_skillEditor.TransferItems" BuiltInIds="@_skillEditor.BuiltInIds"
+                         Skills="@_skillEditor.TransferItems" BuiltIns="@_skillEditor.BuiltIns"
                          Applied="ApplySkillImport" Cancelled="() => _import = null" />
     }
     else if (_import is { } import)

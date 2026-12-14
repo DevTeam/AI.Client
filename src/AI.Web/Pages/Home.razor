@@ -8616,9 +8616,15 @@ else if (_guideInvitation is { } guideInvitation)
 
     private async Task CloseGlobalSettings()
     {
+        var closedSkills = _globalSection is "Skills" or "ProjectSkills";
         _globalSection = null;
         _connectionToEdit = null;
         _globalSettingsPanel = null;
+        if (closedSkills)
+        {
+            _composerSkillsProjectId = null;
+            await UpdateSkillSuggestionsAsync(reload: true);
+        }
         await LoadSidebarCountsAsync();
     }
 

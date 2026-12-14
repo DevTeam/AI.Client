@@ -9,7 +9,7 @@
 @implements IAsyncDisposable
 
 @* One editor for both catalogs, like Memory: the person's own skills beside the built-in ones, or
-   one project's. It keeps every edit locally and writes them all when the drawer closes. *@
+   one project's with inherited built-in skills. It keeps every edit locally and writes them when the drawer closes. *@
 <div class="global-editor-layout skill-editor">
     <div class="settings-list-column">
         <SettingsFilterField @bind-Value="_filter" Placeholder="Filter skills" Shown="@Shown.Count" Total="@_items.Count" Submitted="SelectFirstShown" />
@@ -38,7 +38,7 @@
                         {
                             <span class="settings-item-actions">
                                 <button class="icon-action settings-item-copy" type="button" title="Copy SKILL.md" aria-label="Copy skill as SKILL.md" @onclick="CopySelectedAsync"><AppIcon Name="copy" /></button>
-                                @if (!item.ReadOnly)
+                                @if (!item.ReadOnly && !IsCustomization(item))
                                 {
                                     <button class="icon-action settings-item-remove" type="button" title="Remove skill" aria-label="Remove skill" @onclick="Remove"><AppIcon Name="trash" /></button>
                                 }
@@ -75,10 +75,28 @@
             || run.SkillId == stored.InvocationId).Take(10).ToArray();
         <form class="global-form settings-form skill-form" autocomplete="off" @onsubmit:preventDefault="true">
             <div class="settings-card">
+                @if (CanCustomize(selected))
+                {
+                    var active = ActiveVersion(selected.Id);
+                    <div class="settings-row">
+                        <span class="settings-row-text">
+                            <span class="settings-row-label">Active version</span>
+                            <span class="settings-row-hint">@active?.Source@(active is { Enabled: false } ? " · Disabled" : null)</span>
+                        </span>
+                        @if (selected.ReadOnly)
+                        {
+                            <button class="compact-action" type="button" @onclick="CustomizeAsync">@(active?.Source == Scope ? "Edit customization" : "Customize")</button>
+                        }
+                        else
+                        {
+                            <button class="compact-action" type="button" @onclick="Remove">Remove customization</button>
+                        }
+                    </div>
+                }
                 @if (selected.ReadOnly)
                 {
                     <div class="settings-row">
-                        <span class="settings-row-text"><span class="settings-row-label">Enabled</span><span class="settings-row-hint">@(stored?.Workspace is null ? "Built in" : "From the working copy")</span></span>
+                        <span class="settings-row-text"><span class="settings-row-label">Enabled</span><span class="settings-row-hint">@(stored?.Workspace is null ? selected.Source : "From the working copy")</span></span>
                         <span class="settings-row-value skill-state">@(selected.Enabled ? "On" : "Off")</span>
                     </div>
                 }
@@ -106,7 +124,7 @@
                 {
                     <div class="settings-row"><span class="settings-row-label">User invocation</span><span class="settings-row-value">@(selected.UserInvocable ? "On" : "Off")</span></div>
                     <div class="settings-row"><span class="settings-row-label">Model invocation</span><span class="settings-row-value">@(selected.ModelInvocable ? "On" : "Off")</span></div>
-                    @if (stored is { Kind: SkillKinds.Playbook })
+                    @if (selected.IsPlaybook)
                     {
                         <div class="settings-row"><span class="settings-row-label">Run in a subagent</span><span class="settings-row-value">@(selected.Fork ? "On" : "Off")</span></div>
                     }
@@ -121,7 +139,7 @@
                         <span class="settings-row-label">Model invocation</span>
                         <input class="settings-switch" type="checkbox" role="switch" @bind="selected.ModelInvocable" />
                     </label>
-                    @if (stored is { Kind: SkillKinds.Playbook })
+                    @if (selected.IsPlaybook)
                     {
                         <label class="settings-row">
                             <span class="settings-row-label">Run in a subagent</span>
@@ -216,12 +234,12 @@
     {
         if (!_loaded || SkillToEdit is null || _appliedSelection == LinkSelection) return;
         _appliedSelection = LinkSelection;
-        var item = _items.FirstOrDefault(item => item.Stored?.Id == SkillToEdit
-            && (SkillSource is null || item.Stored.Source == SkillSource));
+        var item = SkillSource is null ? ActiveVersion(SkillToEdit)
+            : _items.FirstOrDefault(item => item.Stored?.Id == SkillToEdit && item.Source == SkillSource);
         if (item is null && SkillSource == "Workspace"
             && await SkillApi.ResolveAsync(SkillToEdit, ProjectId, CancellationToken.None) is { Workspace: not null } skill)
         {
-            item = new Item(skill);
+            item = new Item(skill, Scope);
             _items.Add(item);
         }
         if (item is null) Notifications.ShowError("The skill in this link is unavailable.");
@@ -244,7 +262,7 @@
         """;
 
     private readonly List<Item> _items = [];
-    private IReadOnlyCollection<string> _builtInIds = [];
+    private readonly Dictionary<string, SkillDefinition> _builtIns = new(StringComparer.Ordinal);
     private IJSObjectReference? _transferModule;
     private readonly List<SkillDefinition> _removed = [];
     private IReadOnlyList<SkillRunRecord> _runs = [];
@@ -255,7 +273,7 @@
     private string _filter = string.Empty;
 
     private string Scope => ProjectId is null ? "User" : "Project";
-    private string[] Sources => ProjectId is null ? ["Built-in", "User"] : ["Project", "Workspace"];
+    private string[] Sources => ProjectId is null ? ["Built-in", "User"] : ["Project", "Workspace", "User", "Built-in"];
     private Item? Selected => _items.FirstOrDefault(item => item.Key == _selectedKey);
 
     /// <summary>The footer line of the drawer.</summary>
@@ -274,8 +292,11 @@
         try
         {
             var skills = await SkillApi.ListAsync(ProjectId, CancellationToken.None);
-            _builtInIds = skills.Where(skill => skill.Source == "Built-in").Select(skill => skill.Id).ToHashSet(StringComparer.Ordinal);
-            _items.AddRange(skills.Where(skill => Sources.Contains(skill.Source)).Select(skill => new Item(skill)));
+            foreach (var skill in skills.Where(skill => skill.Source == "Built-in"))
+                _builtIns.Add(skill.Id, skill);
+            _items.AddRange(skills.Where(skill => skill.Source == Scope || skill.Source == "Built-in"
+                || ProjectId is not null && (skill.Source == "Workspace" || skill.Source == "User" && _builtIns.ContainsKey(skill.Id)))
+                .Select(skill => new Item(skill, Scope)));
             _selectedKey = Sources.SelectMany(Group).FirstOrDefault()?.Key;
             _loaded = true;
             await SelectLinkedSkillAsync();
@@ -317,7 +338,12 @@
                 item.Stored = await SkillApi.SaveAsync(new SkillWriteRequest(Scope, ProjectId, item.Content,
                     renamed ? 0 : previous?.Revision ?? 0, item.Enabled), CancellationToken.None);
                 item.Content = item.Stored.Content;
-                if (renamed) await SkillApi.DeleteAsync(previous!, CancellationToken.None);
+                if (renamed && previous is not null)
+                {
+                    _removed.Add(previous);
+                    await SkillApi.DeleteAsync(previous, CancellationToken.None);
+                    _removed.Remove(previous);
+                }
             }
             Notifications.ShowSuccess(removedCount > 0 && savedCount == 0
                 ? removedCount == 1 ? "Skill deleted." : "Skills deleted."
@@ -338,8 +364,8 @@
     /// <summary>The skills are listed and can be exported or imported into.</summary>
     public bool Loaded => _loaded;
 
-    /// <summary>Ids of the application's own skills, which no other skill may take.</summary>
-    public IReadOnlyCollection<string> BuiltInIds => _builtInIds;
+    /// <summary>The bundled originals used to explain ID conflicts in the import preview.</summary>
+    public IReadOnlyDictionary<string, SkillDefinition> BuiltIns => _builtIns;
 
     /// <summary>The skills of the edited scope as they would be exported now, unsaved edits included.</summary>
     public IReadOnlyList<SkillTransferItem> TransferItems => _items
@@ -368,10 +394,11 @@
                 continue;
             }
 
-            var id = ImportPlanner.UniqueId(skill.Id, _items.Select(item => item.Id).OfType<string>().Concat(_builtInIds));
+            var id = choice.Action == SettingsImportAction.Replace ? skill.Id
+                : ImportPlanner.UniqueId(skill.Id, _items.Where(item => !item.ReadOnly).Select(item => item.Id)
+                    .OfType<string>().Concat(_builtIns.Keys));
             if (id != skill.Id) skill = TransferCodec.WithIdentity(skill, id, $"{skill.Name} ({id[(skill.Id.Length + 1)..]})");
-            var added = new Item(null) { Source = Scope, Content = skill.Content, Enabled = skill.Enabled };
-            _items.Add(added);
+            var added = AddEditable(skill);
             first ??= added;
         }
 
@@ -425,11 +452,37 @@
 
     private void SelectFirstShown() => _selectedKey = Shown.FirstOrDefault()?.Key ?? _selectedKey;
 
+    private bool CanCustomize(Item item) => item.Id is { } id && _builtIns.TryGetValue(id, out var skill)
+        && !skill.HasReservedId();
+
+    private bool IsCustomization(Item item) => !item.ReadOnly && CanCustomize(item);
+
+    private Item? ActiveVersion(string? id) => id is null ? null : _items.Where(item => item.Id == id)
+        .MaxBy(item => item.ScopePriority());
+
+    private async Task CustomizeAsync()
+    {
+        if (Selected is not { } selected || !CanCustomize(selected) || ActiveVersion(selected.Id) is not { } active) return;
+        var item = active.ReadOnly ? AddEditable(TransferCodec.ToTransfer(active.Content, active.Enabled)) : active;
+        _filter = string.Empty;
+        _selectedKey = item.Key;
+        await Changed.InvokeAsync();
+    }
+
+    private Item AddEditable(SkillTransferItem skill)
+    {
+        var pending = _removed.FirstOrDefault(item => item.Id == skill.Id);
+        if (pending is not null) _removed.Remove(pending);
+        var item = new Item(pending, Scope) { Content = skill.Content, Enabled = skill.Enabled };
+        _items.Add(item);
+        return item;
+    }
+
     private async Task Add()
     {
         // A new skill is named "My skill" until edited, which the filter could hide.
         _filter = string.Empty;
-        var item = new Item(null) { Source = Scope, Content = Template };
+        var item = new Item(null, Scope) { Content = Template };
         _items.Add(item);
         _selectedKey = item.Key;
         await Changed.InvokeAsync();
@@ -441,7 +494,7 @@
         var index = _items.IndexOf(item);
         _items.Remove(item);
         if (item.Stored is { } stored) _removed.Add(stored);
-        _selectedKey = _items.Count == 0 ? null : _items[Math.Min(index, _items.Count - 1)].Key;
+        _selectedKey = (ActiveVersion(item.Id) ?? _items.ElementAtOrDefault(Math.Min(index, _items.Count - 1)))?.Key;
         await Changed.InvokeAsync();
     }
 
@@ -462,7 +515,7 @@
             var discovered = await SkillApi.DiscoverWorkspaceAsync(projectId, CancellationToken.None);
             _diagnostics = discovered.Diagnostics;
             _items.RemoveAll(item => item.Source == "Workspace");
-            _items.AddRange(discovered.Skills.Select(skill => new Item(skill)));
+            _items.AddRange(discovered.Skills.Select(skill => new Item(skill, Scope)));
             if (current is not null)
                 _selectedKey = _items.FirstOrDefault(item => item.Stored?.Workspace?.Path == current)?.Key
                     ?? Shown.FirstOrDefault()?.Key;
@@ -485,7 +538,8 @@
     private static string Meta(Item item) => item switch
     {
         { Stored.Workspace: not null } => "Edit this SKILL.md in the working copy.",
-        { ReadOnly: true } => "Built-in skill",
+        { Source: "Built-in" } => "Built-in skill",
+        { ReadOnly: true } => "Inherited from your personal skills",
         { Stored: null } => "New skill · set the id, name, description, parameter and result schemas in the frontmatter · saved when the drawer closes",
         { Stored: { } stored } => $"Revision {stored.Revision} · saved when the drawer closes"
     };
@@ -495,15 +549,19 @@
             new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
     /// <summary>An editable copy; <see cref="IsDirty"/> compares it with what is stored.</summary>
-    private sealed class Item(SkillDefinition? stored)
+    private sealed class Item(SkillDefinition? stored, string scope)
     {
         public Guid Key { get; } = Guid.NewGuid();
         public SkillDefinition? Stored { get; set; } = stored;
-        public string Source { get; init; } = stored?.Source ?? "User";
+        public string Source { get; } = stored?.Source ?? scope;
         public string Content { get; set; } = stored?.Content ?? string.Empty;
         public bool Enabled { get; set; } = stored?.Enabled ?? true;
 
-        public bool ReadOnly => Source is "Built-in" or "Workspace";
+        public bool ReadOnly => Source != scope;
+
+        public bool IsPlaybook => ReadOnly ? Stored?.Kind == SkillKinds.Playbook : FrontmatterValue("kind") == SkillKinds.Playbook;
+
+        public int ScopePriority() => SkillDefinition.ScopePriority(Source);
 
         public string Name => Stored?.Workspace?.Name ?? FrontmatterValue("name") ?? Stored?.Name ?? "New skill";
 

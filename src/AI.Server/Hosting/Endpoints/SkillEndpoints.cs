@@ -16,7 +16,10 @@ public sealed class SkillEndpoints : IEndpointModule
         routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, ISkillCatalog catalog, CancellationToken token) =>
         {
             var skills = await catalog.ListAsync(projectId, token);
-            return Results.Ok(brief == true ? skills.Select(skill => skill with { Content = string.Empty }).ToArray() : skills);
+            return Results.Ok(brief == true
+                ? skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
+                    .Select(group => group.MaxBy(skill => skill.ScopePriority())! with { Content = string.Empty }).ToArray()
+                : skills);
         });
         routes.MapGet("/api/skills/runs", (ISkillRunner runner) => Results.Ok(runner.ListRecent()));
         routes.MapGet("/api/skills/resolve", async (string id, Guid? projectId, ISkillCatalog catalog, CancellationToken token) =>

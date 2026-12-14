@@ -1,4 +1,5 @@
 @using AI.Web.Skills
+@using AI.Contracts.Skills
 @inject ISkillTransferCodec Codec
 @inject ISkillImportPlanner Planner
 @inject IJSRuntime JsRuntime
@@ -37,10 +38,13 @@
             <ul class="settings-import-list">
                 @foreach (var row in _rows)
                 {
+                    var overridesBuiltIn = IsNewCustomization(row.Candidate);
                     <SettingsImportRowView T="SkillTransferItem" Row="row" Name="@row.Candidate.AddAs.Name" Kind="@row.Candidate.AddAs.Id"
                                            Detail="@row.Candidate.AddAs.Description" Changed="StateHasChanged"
+                                           ReplaceLabel="@(overridesBuiltIn ? "Customize" : "Replace")"
+                                           ConflictNote="@(overridesBuiltIn ? "Customize assigns the built-in command to the imported skill in this scope." : null)"
                                            KeepBothNote="Added under a numbered id."
-                                           BuiltInNote="A built-in skill has this id; added under a numbered id." />
+                                           BuiltInNote="A built-in executor reserves this id. The imported skill uses a numbered id." />
                 }
                 @foreach (var skipped in _plan.Skipped)
                 {
@@ -72,7 +76,8 @@
     /// <summary>The skills of the scope being edited, as they would be exported now.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<SkillTransferItem> Skills { get; set; } = [];
 
-    [Parameter, EditorRequired] public IReadOnlyCollection<string> BuiltInIds { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, SkillDefinition> BuiltIns { get; set; }
+        = new Dictionary<string, SkillDefinition>();
 
     [Parameter] public EventCallback<IReadOnlyList<SettingsImportChoice<SkillTransferItem>>> Applied { get; set; }
 
@@ -246,9 +251,15 @@
             return;
         }
 
-        _plan = Planner.Plan(parsed, Skills, BuiltInIds);
-        _rows = [.. _plan.Skills.Select(candidate => new SettingsImportRow<SkillTransferItem>(candidate))];
+        _plan = Planner.Plan(parsed, Skills, BuiltIns);
+        _rows = [.. _plan.Skills.Select(candidate => new SettingsImportRow<SkillTransferItem>(candidate)
+        {
+            Action = IsNewCustomization(candidate) ? SettingsImportAction.Skip : candidate.DefaultAction
+        })];
     }
+
+    private bool IsNewCustomization(SettingsImportCandidate<SkillTransferItem> candidate) =>
+        candidate is { Existing: null, CanReplace: true } && BuiltIns.ContainsKey(candidate.AddAs.Id);
 
     private Task ApplyAsync() => Applied.InvokeAsync(_rows
         .Where(row => row.Action != SettingsImportAction.Skip)

@@ -1,5 +1,7 @@
 namespace AI.Web.Tests.Skills;
 
+using System.Text.Json;
+using AI.Contracts.Skills;
 using AI.Web.Settings;
 using AI.Web.Skills;
 using Shouldly;
@@ -12,8 +14,15 @@ public class SkillImportPlannerTests
     private readonly SkillTransferCodec _codec = new();
     private readonly SkillImportPlanner _planner = new();
 
-    private SettingsImportCandidate<SkillTransferItem> Plan(string text, IReadOnlyList<SkillTransferItem>? current = null, IReadOnlyCollection<string>? builtIns = null) =>
-        _planner.Plan(_codec.Parse(text), current ?? [], builtIns ?? []).Skills.Single();
+    private SettingsImportCandidate<SkillTransferItem> Plan(string text, IReadOnlyList<SkillTransferItem>? current = null,
+        string? builtInKind = null)
+    {
+        var builtIns = new Dictionary<string, SkillDefinition>();
+        if (builtInKind is not null)
+            builtIns.Add("release-notes", new("release-notes", "Release notes", "Write release notes.", "Built-in",
+                Skill, true, JsonSerializer.SerializeToElement(new { }), Kind: builtInKind));
+        return _planner.Plan(_codec.Parse(text), current ?? [], builtIns).Skills.Single();
+    }
 
     [Fact]
     public void ShouldAddANewSkill()
@@ -44,13 +53,23 @@ public class SkillImportPlannerTests
     }
 
     [Fact]
-    public void ShouldOnlyKeepBothWhenABuiltInSkillHoldsTheId()
+    public void ShouldOnlyKeepBothWhenAnExecutorReservesTheId()
     {
-        var candidate = Plan(Skill, builtIns: ["release-notes"]);
+        var candidate = Plan(Skill, builtInKind: SkillKinds.Executor);
 
         candidate.Match.ShouldBe(SettingsImportMatch.Conflict);
         candidate.CanReplace.ShouldBeFalse();
         candidate.DefaultAction.ShouldBe(SettingsImportAction.KeepBoth);
+    }
+
+    [Fact]
+    public void ShouldAllowAnImportedPlaybookToCustomizeABuiltInSkill()
+    {
+        var candidate = Plan(Skill, builtInKind: SkillKinds.Playbook);
+
+        candidate.Match.ShouldBe(SettingsImportMatch.Conflict);
+        candidate.Existing.ShouldBeNull();
+        candidate.ReplaceWith!.Id.ShouldBe("release-notes");
     }
 
     [Fact]

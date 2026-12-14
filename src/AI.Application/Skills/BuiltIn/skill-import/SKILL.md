@@ -50,7 +50,9 @@ reads at most 5 MiB and does not crawl sites. Follow API pagination separately f
    the current Project and Chat when present, and Instructions for project-specific constraints.
    Follow all pages. List existing skills with `skill_search`; inspect matching full documents
    and revisions with `app_read` resource=Skills. Reuse an already suitable enabled skill unless
-   the user requested a separate import. Built-in ids and aliases must not be overwritten.
+   the user requested a separate import. Reserve built-in executor ids and avoid alias conflicts.
+   When a document would customize a built-in playbook or generic skill, include the affected
+   command and scope in the review before saving it under the same id.
 2. For a supplied source, read that source first. A repository with multiple relevant skills
    needs a bounded candidate list, not a bulk import. With only a name or task, search the source
    catalog automatically, matching the actual descriptions and instructions to the user's goal.
@@ -99,7 +101,7 @@ reads at most 5 MiB and does not crawl sites. Follow API pagination separately f
    destination, adaptations and remaining requirements before applying. Ask for replacement only
    when an existing mutable skill would be changed without that authorization; retain its full
    pre-import content and enabled state for possible restoration, and use its current
-   revision, otherwise revision=0 with a unique id. A dismissed/expired/interrupted replacement
+   revision. A new skill or a new customization uses revision=0. A dismissed/expired/interrupted replacement
    question never authorizes overwrite. Re-read immediately before `app_skills` Save with the
    full content, scope, enabled state and a fresh operationId. Fix validation errors; on a conflict
    re-read and preserve intervening changes rather than forcing an overwrite.

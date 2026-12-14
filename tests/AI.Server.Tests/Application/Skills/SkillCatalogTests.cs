@@ -1,5 +1,6 @@
 namespace AI.Application.Tests.Skills;
 
+using System.Text.Json;
 using AI.Application.Projects;
 using AI.Application.Skills;
 using AI.Contracts.Projects;
@@ -64,7 +65,7 @@ public sealed class SkillCatalogTests
     [InlineData("../escape")]
     [InlineData("Project Name")]
     [InlineData("chat-rename")]
-    public async Task ShouldRejectUnsafeOrBundledIds(string id)
+    public async Task ShouldRejectUnsafeOrReservedIds(string id)
     {
         using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
             Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
@@ -74,6 +75,63 @@ public sealed class SkillCatalogTests
         var result = await catalog.SaveAsync(new SkillWriteRequest("User", null, content), CancellationToken.None);
 
         result.Status.ShouldBe("Rejected");
+    }
+
+    [Fact]
+    public async Task ShouldUseAndRemoveCustomizationsInScopeOrder()
+    {
+        var projectId = Guid.CreateVersion7();
+        var projects = new Mock<IProjectService>();
+        projects.Setup(service => service.GetAsync(projectId, It.IsAny<CancellationToken>())).ReturnsAsync(Project(projectId));
+        using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
+            Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"), new MemoryFileSystem(),
+            projects.Object, NullLogger<SkillCatalog>.Instance);
+        const string id = "code-tests-run";
+        var original = catalog.GetById(id)!;
+        var user = original.Content.Replace("id: code-tests-run", "id: code-tests-run\naliases: [\"test-suite\"]", StringComparison.Ordinal);
+        var project = user.Replace("test-suite", "project-suite", StringComparison.Ordinal);
+        var token = TestContext.Current.CancellationToken;
+
+        (await catalog.SaveAsync(new("User", null, user), token)).Status.ShouldBe("Saved");
+        (await catalog.SaveAsync(new("Project", projectId, project, Enabled: false), token)).Status.ShouldBe("Saved");
+        (await catalog.GetByIdAsync(id, null, token))!.Source.ShouldBe("User");
+        var effective = (await catalog.GetByIdAsync(id, projectId, token))!;
+        effective.Source.ShouldBe("Project");
+        effective.CanInvoke(userInitiated: true).ShouldBeFalse();
+        (await new SkillGuide(catalog).EffectiveAsync(projectId, token)).ShouldNotContain(skill => skill.Id == id);
+        (await catalog.GetByIdAsync("test-suite", projectId, token)).ShouldBeNull();
+        (await catalog.GetByIdAsync("project-suite", projectId, token)).ShouldBe(effective);
+
+        var runner = new SkillRunner(catalog, Mock.Of<ISkillExecutor>(executor => executor.SkillId == "chat-rename"));
+        var invocation = new SkillInvocation(id, projectId, JsonSerializer.SerializeToElement(new { }), UserInitiated: true);
+        (await runner.RunAsync(invocation, token)).Status.ShouldBe("Failed");
+
+        var manual = project.Replace("kind: playbook", "kind: playbook\ndisable-model-invocation: true", StringComparison.Ordinal)
+            + "\nUse PROJECT_TEST_SUITE.\n";
+        (await catalog.SaveAsync(new("Project", projectId, manual, Revision: 1), token)).Status.ShouldBe("Saved");
+        (await runner.RunAsync(invocation with { UserInitiated = false }, token)).Status.ShouldBe("Failed");
+        (await runner.RunAsync(invocation, token)).Output!.Value.GetProperty("instructions").GetString()!.ShouldContain("PROJECT_TEST_SUITE");
+
+        (await catalog.DeleteAsync(id, "Project", projectId, 2, token)).Status.ShouldBe("Deleted");
+        (await catalog.GetByIdAsync("test-suite", projectId, token))!.Source.ShouldBe("User");
+        (await catalog.DeleteAsync(id, "User", null, 1, token)).Status.ShouldBe("Deleted");
+        (await catalog.GetByIdAsync(id, projectId, token)).ShouldBeSameAs(original);
+    }
+
+    [Fact]
+    public async Task ShouldIgnoreFilesThatUseReservedIds()
+    {
+        var files = new MemoryFileSystem();
+        using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
+            Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"), files,
+            Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
+        var token = TestContext.Current.CancellationToken;
+        const string id = "chat-rename";
+        await files.WriteTextAsync(Path.Combine("skills-test", "skills", "user", id, "SKILL.md"),
+            Document.Replace("explain-project", id, StringComparison.Ordinal), token);
+
+        (await catalog.ListAsync(null, token)).Single(skill => skill.Id == id).Kind.ShouldBe(SkillKinds.Executor);
+        (await catalog.GetByIdAsync(id, null, token))!.Source.ShouldBe("Built-in");
     }
 
     [Fact]

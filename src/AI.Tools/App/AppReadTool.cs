@@ -419,6 +419,8 @@ public sealed class AppReadTool(
                     && !all.Any(skill => skill.Id == query)
                     && await skills.GetByIdAsync(query, projectId, cancellationToken) is { } invoked)
                     all = [.. all, invoked with { Id = query }];
+                var active = all.GroupBy(skill => skill.Id, StringComparer.Ordinal)
+                    .ToDictionary(group => group.Key, group => group.MaxBy(skill => skill.ScopePriority())!, StringComparer.Ordinal);
                 all = all.Where(skill => !skill.DisableModelInvocation
                     || projectId == run.ProjectId && skill.Id == run.InvokedSkillId).ToArray();
                 var matched = string.IsNullOrWhiteSpace(query)
@@ -430,11 +432,13 @@ public sealed class AppReadTool(
                 // Without a query this is a catalog; the documents themselves are only worth their
                 // size once the caller has said which skill it is about to change.
                 var withContent = !string.IsNullOrWhiteSpace(query);
-                return Paging.Page("Skills", (exact.Length > 0 ? exact : matched).Select(skill => new
+                return Paging.Page("Skills", (exact.Length > 0 ? exact : matched)
+                    .OrderByDescending(skill => ReferenceEquals(skill, active[skill.Id])).Select(skill => new
                 {
                     skill.Id, skill.Name, skill.Description, skill.Source, skill.Kind, skill.Enabled, skill.Revision,
                     skill.Aliases, skill.AllowedTools, skill.UserInvocable, skill.DisableModelInvocation, skill.Fork,
-                    skill.ArgumentHint, skill.Workspace, Content = withContent ? skill.Content : null
+                    IsActiveVersion = ReferenceEquals(skill, active[skill.Id]), skill.ArgumentHint, skill.Workspace,
+                    Content = withContent ? skill.Content : null
                 }).ToArray(), cursor, limit, reply.Json);
             }
             case AppResource.WorkspaceSkillDiagnostics:

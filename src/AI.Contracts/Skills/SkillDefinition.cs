@@ -25,6 +25,12 @@ public sealed record SkillDefinition(string Id, string Name, string Description,
 {
     public bool CanInvoke(bool userInitiated) => Enabled && (userInitiated ? UserInvocable : !DisableModelInvocation);
     public string InvocationId => Workspace?.StableId ?? Id;
+
+    public bool HasReservedId() => Source == "Built-in" && Kind == SkillKinds.Executor;
+
+    public int ScopePriority() => ScopePriority(Source);
+
+    public static int ScopePriority(string source) => source switch { "Project" => 2, "User" => 1, _ => 0 };
 }
 
 public sealed record WorkspaceSkillSource(string Name, string Path, string ScopeDirectory, bool IsRoot,

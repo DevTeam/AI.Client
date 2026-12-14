@@ -30,11 +30,12 @@ public sealed class SkillCommands : ISkillCommands
     private static IEnumerable<(string Name, SkillDefinition Skill)> Commands(IReadOnlyList<SkillDefinition> skills)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var skill in skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
-                     .Select(group => group.OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0).First())
-                     .Where(skill => skill.CanInvoke(userInitiated: true)))
+        var effective = skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
+            .Select(group => group.MaxBy(skill => skill.ScopePriority())!).ToArray();
+        var ids = effective.Select(skill => skill.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var skill in effective.Where(skill => skill.CanInvoke(userInitiated: true)))
         {
-            foreach (var name in (IEnumerable<string>)[skill.Id, .. skill.Aliases ?? []])
+            foreach (var name in (IEnumerable<string>)[skill.Id, .. (skill.Aliases ?? []).Where(alias => !ids.Contains(alias))])
             {
                 if (name.Length > 0 && !name.Any(char.IsWhiteSpace) && seen.Add(name)) yield return (name, skill);
             }

@@ -23,7 +23,8 @@ public sealed class AppSkillsTool(ISkillCatalog catalog, IAppWrites writes) : IA
                 SerializerOptions = reply.Json,
                 Description = "Create, update, disable or delete a User or current Project SKILL.md. Save needs full "
                               + "SKILL.md content, scope, revision (0 to create) and enabled. Read the current skill first "
-                              + "and pass its revision to update. Built-in skills are read-only. Delete rehearses by default; "
+                              + "and pass its revision to update. A User or Project skill with the same ID customizes a built-in "
+                              + "playbook or generic skill. Built-in executors reserve their IDs. Delete rehearses by default; "
                               + "set dryRun=false to apply. Use a fresh operationId per change. 'kind: generic' skills run without "
                               + "tools on the data passed in parameters and need a result schema; 'kind: playbook' skills are "
                               + "instructions for the calling model, list the tools they use in 'tools' and have no result schema. "

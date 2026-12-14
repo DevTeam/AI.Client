@@ -66,11 +66,11 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
 
     private static SkillDefinition? Resolve(string id, IReadOnlyList<SkillDefinition> skills) =>
         skills.Where(skill => skill.Id == id || skill.InvocationId == id)
-            .OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0)
-            .FirstOrDefault()
-        ?? skills.Where(skill => skill.Aliases?.Contains(id, StringComparer.OrdinalIgnoreCase) == true)
-            .OrderByDescending(skill => skill.Source == "Project" ? 3 : skill.Source == "User" ? 2 : skill.Source == "Workspace" ? 0 : 1)
-            .FirstOrDefault();
+            .MaxBy(skill => skill.ScopePriority())
+        ?? skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
+            .Select(group => group.MaxBy(skill => skill.ScopePriority())!)
+            .Where(skill => skill.Aliases?.Contains(id, StringComparer.OrdinalIgnoreCase) == true)
+            .MaxBy(skill => skill.Workspace is null ? skill.ScopePriority() + 1 : 0);
 
     public async Task<SkillWriteResult> SaveAsync(SkillWriteRequest request, CancellationToken cancellationToken)
     {
@@ -82,11 +82,9 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         if (request.Scope == "User" && request.ProjectId is not null)
             return new("Rejected", Error: "A user skill cannot name a project.");
         SkillDefinition parsed;
-        try { parsed = SkillMarkdown.Parse(request.Content, request.Scope, request.ProjectId); }
+        try { parsed = ParseEditable(request.Content, request.Scope, request.ProjectId); }
         catch (Exception error) when (error is ArgumentException or FormatException or System.Text.Json.JsonException)
         { return new("Rejected", Error: error.Message); }
-        if (builtIns.GetById(parsed.Id) is not null)
-            return new("Rejected", Error: "A bundled skill already uses this ID.");
 
         using var lease = await _gate.EnterAsync(cancellationToken);
         var own = await LoadScopeAsync(request.Scope, request.ProjectId, cancellationToken);
@@ -143,7 +141,7 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
             if (string.IsNullOrEmpty(id)) continue;
             if (path != PathFor(scope, projectId, id)) continue;
             present.Add(path);
-            if (await ParseAsync(path, scope, projectId, cancellationToken) is { } skill) skills.Add(skill);
+            if (await ParseAsync(path, id, scope, projectId, cancellationToken) is { } skill) skills.Add(skill);
         }
         foreach (var path in _parsed.Keys.Where(path => path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
                      && !present.Contains(path)).ToArray())
@@ -156,7 +154,7 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
     /// the rules a save enforces; skipping it keeps every other skill, and every run that lists them,
     /// working — and the skip is remembered too, so a broken file is not re-read every turn.
     /// </summary>
-    private async Task<SkillDefinition?> ParseAsync(string path, string scope, Guid? projectId,
+    private async Task<SkillDefinition?> ParseAsync(string path, string id, string scope, Guid? projectId,
         CancellationToken cancellationToken)
     {
         var entry = await files.GetEntryAsync(path, cancellationToken);
@@ -166,7 +164,12 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         var content = await files.ReadTextAsync(path, cancellationToken);
         if (content is null) return null;
         SkillDefinition? parsed;
-        try { parsed = SkillMarkdown.Parse(content, scope, projectId); }
+        try
+        {
+            var skill = ParseEditable(content, scope, projectId);
+            if (skill.Id != id) throw new ArgumentException("The skill ID must match its directory name.");
+            parsed = skill;
+        }
         catch (Exception error) when (error is ArgumentException or FormatException or System.Text.Json.JsonException)
         {
             Skipped(logger, path, error.Message, null);
@@ -174,6 +177,14 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
         }
         _parsed[path] = new(entry.LastWriteTime, entry.Length, parsed);
         return parsed;
+    }
+
+    private SkillDefinition ParseEditable(string content, string scope, Guid? projectId)
+    {
+        var skill = SkillMarkdown.Parse(content, scope, projectId);
+        if (builtIns.GetById(skill.Id)?.HasReservedId() == true)
+            throw new ArgumentException("A built-in executor reserves this skill ID.");
+        return skill;
     }
 
     private string DirectoryFor(string scope, Guid? projectId) => scope == "User"

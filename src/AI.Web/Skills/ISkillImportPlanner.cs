@@ -7,8 +7,9 @@ namespace AI.Web.Skills;
 public interface ISkillImportPlanner
 {
     /// <param name="current">The skills of the scope, as they would be exported now.</param>
-    /// <param name="builtInIds">Ids the application's own skills hold; no other skill may use them.</param>
-    SkillImportPlan Plan(SkillTransferParseResult parsed, IReadOnlyList<SkillTransferItem> current, IReadOnlyCollection<string> builtInIds);
+    /// <param name="builtIns">Bundled skills that the import could override or whose IDs are reserved.</param>
+    SkillImportPlan Plan(SkillTransferParseResult parsed, IReadOnlyList<SkillTransferItem> current,
+        IReadOnlyDictionary<string, AI.Contracts.Skills.SkillDefinition> builtIns);
 
     /// <summary><paramref name="id"/>, or "id-2", "id-3" … when it is taken.</summary>
     string UniqueId(string id, IEnumerable<string> taken);

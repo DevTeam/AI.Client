@@ -28,8 +28,7 @@ public sealed class SkillGuide(ISkillCatalog catalog) : ISkillGuide
     private static SkillDefinition[] Effective(IEnumerable<SkillDefinition> available) =>
         available
             .GroupBy(skill => skill.Id, StringComparer.Ordinal)
-            .Select(group => group.OrderByDescending(skill => skill.Source == "Project" ? 2 : skill.Source == "User" ? 1 : 0)
-                .First())
+            .Select(group => group.MaxBy(skill => skill.ScopePriority())!)
             .Where(skill => skill.CanInvoke(userInitiated: false))
             .OrderBy(skill => skill.Id, StringComparer.Ordinal)
             .ToArray();

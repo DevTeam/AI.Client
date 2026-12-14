@@ -56,4 +56,32 @@ public sealed class SkillNavigationRenderingTests
         notifications.Verify(item => item.ShowError(It.IsAny<string>()), Times.Never);
         api.Verify(item => item.SaveAsync(It.IsAny<SkillWriteRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Theory]
+    [InlineData(SkillKinds.Playbook, true)]
+    [InlineData(SkillKinds.Executor, false)]
+    public async Task ShouldShowCustomizeForEligibleBuiltInsInTheProjectDrawer(string kind, bool customizable)
+    {
+        var projectId = Guid.NewGuid();
+        var builtIn = new SkillDefinition("sample", "Sample", "Example", "Built-in",
+            "---\nid: sample\nname: Sample\n---\nBody", true, JsonSerializer.SerializeToElement(new { }), Kind: kind);
+        var api = new Mock<ISkillApi>();
+        api.Setup(item => item.ListAsync(projectId, It.IsAny<CancellationToken>())).ReturnsAsync([builtIn]);
+        api.Setup(item => item.ListRunsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        await using var services = new ServiceCollection()
+            .AddSingleton(api.Object).AddSingleton(Mock.Of<INotificationService>())
+            .AddSingleton<ISettingsListFilter, SettingsListFilter>()
+            .AddSingleton<ISkillTransferCodec, SkillTransferCodec>()
+            .AddSingleton<ISkillImportPlanner, SkillImportPlanner>()
+            .AddSingleton(Mock.Of<IJSRuntime>()).BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var component = await renderer.RenderComponentAsync<SkillEditor>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { [nameof(SkillEditor.ProjectId)] = projectId }));
+            var html = component.ToHtmlString();
+            html.ShouldContain("Body</textarea>");
+            html.Contains(">Customize</button>", StringComparison.Ordinal).ShouldBe(customizable);
+        });
+    }
 }

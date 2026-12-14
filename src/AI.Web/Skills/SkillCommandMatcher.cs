@@ -20,31 +20,32 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
     {
         var effective = skills
             .GroupBy(skill => skill.Id, StringComparer.Ordinal)
-            .Select(group => group.OrderByDescending(skill => Priority(skill.Source)).First())
-            .Where(skill => skill.CanInvoke(userInitiated: true))
+            .Select(group => group.MaxBy(skill => skill.ScopePriority())!)
             .ToArray();
+        var ids = effective.Where(skill => skill.Workspace is null).Select(skill => skill.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var matches = new List<(SkillCommandMatch Match, int Rank)>();
-        foreach (var skill in effective)
+        foreach (var skill in effective.Where(skill => skill.CanInvoke(userInitiated: true)))
         {
-            if (Rank(skill, query, effective.Any(other => other.Workspace is null && other.Id == skill.Workspace?.Name)) is { } ranked)
+            if (Rank(skill, query, ids) is { } ranked)
                 matches.Add((new SkillCommandMatch(skill, ranked.Highlights, ranked.Alias), ranked.Rank));
         }
         return matches
             .OrderBy(item => item.Rank)
             .ThenBy(item => RecentIndex(recentIds, item.Match.Skill.Id))
-            .ThenByDescending(item => Priority(item.Match.Skill.Source))
+            .ThenByDescending(item => item.Match.Skill.ScopePriority())
             .ThenBy(item => item.Match.Skill.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(item => item.Match)
             .ToArray();
     }
 
     private static (int Rank, IReadOnlyList<int> Highlights, string? Alias)? Rank(SkillDefinition skill, string query,
-        bool workspaceAliasTaken)
+        HashSet<string> ids)
     {
         if (skill.Workspace is { } workspace)
         {
             const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
-            var command = workspace.IsRoot && skill.Aliases?.Contains(workspace.Name) == true && !workspaceAliasTaken
+            var command = workspace.IsRoot && skill.Aliases?.Contains(workspace.Name) == true && !ids.Contains(workspace.Name)
                 && !query.Contains('/') && !query.Contains(':')
                 ? workspace.Name : skill.Id;
             if (command.StartsWith(query, comparison))
@@ -56,8 +57,9 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
         }
         if (query.Contains('/')) return null;
         if (query.Length == 0) return (0, [], null);
-        var aliases = skill.Aliases ?? [];
         const StringComparison ordinal = StringComparison.OrdinalIgnoreCase;
+        if (skill.Id.Equals(query, ordinal)) return (-2, [], null);
+        var aliases = (skill.Aliases ?? []).Where(alias => !ids.Contains(alias)).ToArray();
         // "/compact" typed in full goes straight to the skill that claims it.
         if (aliases.FirstOrDefault(alias => alias.Equals(query, ordinal)) is { } exact)
             return (-1, Range(0, query.Length), exact);
@@ -111,5 +113,4 @@ public sealed class SkillCommandMatcher : ISkillCommandMatcher
         return int.MaxValue;
     }
 
-    private static int Priority(string source) => source switch { "Project" => 2, "User" => 1, _ => 0 };
 }

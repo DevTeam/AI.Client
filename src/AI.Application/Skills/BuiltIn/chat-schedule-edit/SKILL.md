@@ -1,12 +1,13 @@
 ---
-id: chat-schedule-edit
 name: chat-schedule-edit
-icon: chat-schedule-edit
-aliases: reschedule
-kind: playbook
 description: Change, pause or resume the selected branch's schedule — time, recurrence, task, success, retry and cleanup rules — asking only for values the user has not named.
-parameters: {"type":"object","properties":{"change":{"type":"string","description":"What to change, in the user's words"}},"additionalProperties":false}
 allowed-tools: app_read app_schedule app_security ask_user run_skill
+metadata:
+  id: 'chat-schedule-edit'
+  icon: 'chat-schedule-edit'
+  aliases: 'reschedule'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"change\":{\"type\":\"string\",\"description\":\"What to change, in the user\\u0027s words\"}},\"additionalProperties\":false}"
 ---
 
 Nobody is watching a run: a tool call whose effective policy is `Ask`, or a path outside the

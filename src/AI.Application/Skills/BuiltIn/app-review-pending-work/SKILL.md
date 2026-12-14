@@ -1,11 +1,12 @@
 ---
-id: app-review-pending-work
 name: app-review-pending-work
-icon: list-checks
-kind: playbook
 description: Review open plans, unanswered questions and linked working directories as one task.
-parameters: {"type":"object","additionalProperties":false}
 allowed-tools: ask_user
+metadata:
+  id: 'app-review-pending-work'
+  icon: 'list-checks'
+  kind: 'playbook'
+  parameters: '{"type":"object","additionalProperties":false}'
 ---
 
 Use runStatus observations to decide whether the user has a useful point of return. Treat an explicit

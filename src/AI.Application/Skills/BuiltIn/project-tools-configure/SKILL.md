@@ -1,11 +1,12 @@
 ---
-id: project-tools-configure
 name: project-tools-configure
-icon: shield
-kind: playbook
 description: Automatically choose and apply recommended MCP tool permissions for the project scope, including call limits and timeouts; Use for project permission setup or MCP permission setup without an explicit scope.
-parameters: {"type":"object","properties":{"servers":{"type":"array","items":{"type":"string"},"description":"Exact MCP server names supplied by the user; omitted means all servers in this scope"},"tools":{"type":"array","items":{"type":"string"},"description":"Exact original tool names supplied by the user; omitted means all declared tools of the selected servers"}},"additionalProperties":false}
 allowed-tools: app_read app_security ask_user run_skill
+metadata:
+  id: 'project-tools-configure'
+  icon: 'shield'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"servers":{"type":"array","items":{"type":"string"},"description":"Exact MCP server names supplied by the user; omitted means all servers in this scope"},"tools":{"type":"array","items":{"type":"string"},"description":"Exact original tool names supplied by the user; omitted means all declared tools of the selected servers"}},"additionalProperties":false}'
 ---
 
 Configure the project scope only. The request to configure recommended permissions authorizes

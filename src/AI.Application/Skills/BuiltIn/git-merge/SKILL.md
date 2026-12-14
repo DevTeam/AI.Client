@@ -1,12 +1,13 @@
 ---
-id: git-merge
 name: git-merge
-icon: git-merge
-aliases: merge
-kind: playbook
 description: Merge a chosen branch into the current branch, asking once how to integrate when the target moved ahead — rebase first, a merge commit or a flat result — and offering automatic conflict resolution, keeping a recovery ref; never pushes.
-parameters: {"type":"object","properties":{"branch":{"type":"string","description":"Source branch"}},"additionalProperties":false}
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
+metadata:
+  id: 'git-merge'
+  icon: 'git-merge'
+  aliases: 'merge'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"branch":{"type":"string","description":"Source branch"}},"additionalProperties":false}'
 ---
 
 Use `process_run` with git argument arrays in the repository root, never shell interpolation.

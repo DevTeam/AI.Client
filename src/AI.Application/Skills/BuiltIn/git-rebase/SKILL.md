@@ -1,12 +1,13 @@
 ---
-id: git-rebase
 name: git-rebase
-icon: git-rebase
-aliases: rebase
-kind: playbook
 description: Rebase the current branch onto a chosen branch, rewriting its commits, keeping a recovery ref and pausing at conflicts; it asks once, before touching anything, whether a rebase is the right way to integrate and whether a history containing merge commits should be flattened.
-parameters: {"type":"object","properties":{"branch":{"type":"string","description":"Target branch"}},"additionalProperties":false}
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
+metadata:
+  id: 'git-rebase'
+  icon: 'git-rebase'
+  aliases: 'rebase'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"branch":{"type":"string","description":"Target branch"}},"additionalProperties":false}'
 ---
 
 Use `process_run` with git argument arrays in the repository root, never shell interpolation.

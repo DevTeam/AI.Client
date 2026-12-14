@@ -1,12 +1,13 @@
 ---
-id: memory-save
 name: memory-save
-icon: memory
-aliases: remember
-kind: playbook
 description: Remember a fact or preference for later chats, updating a matching memory instead of duplicating it.
-parameters: {"type":"object","properties":{"fact":{"type":"string","description":"What to remember, in the user's words"},"scope":{"type":"string","enum":["User","Project"],"description":"Only when the user said where it belongs"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_memory
+metadata:
+  id: 'memory-save'
+  icon: 'memory'
+  aliases: 'remember'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"fact\":{\"type\":\"string\",\"description\":\"What to remember, in the user\\u0027s words\"},\"scope\":{\"type\":\"string\",\"enum\":[\"User\",\"Project\"],\"description\":\"Only when the user said where it belongs\"}},\"additionalProperties\":false}"
 ---
 
 1. Take the fact from `fact` or from what the user just said. Save only what the user said or

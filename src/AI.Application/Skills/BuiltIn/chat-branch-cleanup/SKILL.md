@@ -1,12 +1,13 @@
 ---
-id: chat-branch-cleanup
 name: chat-branch-cleanup
-icon: git-branch
-aliases: prune
-kind: playbook
 description: Delete abandoned branches of this chat that the user picks; the main and current branches are never offered.
-parameters: {"type":"object","properties":{},"additionalProperties":false}
 allowed-tools: app_read ask_user app_chats
+metadata:
+  id: 'chat-branch-cleanup'
+  icon: 'git-branch'
+  aliases: 'prune'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{},"additionalProperties":false}'
 ---
 
 1. Take `projectId`, `chatId` and `branchId` from output.context and read the chat with `app_read`

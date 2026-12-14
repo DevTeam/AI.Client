@@ -1,12 +1,13 @@
 ---
-id: chat-fork
 name: chat-fork
-icon: fork
-aliases: fork
-kind: playbook
 description: Start a new branch of this chat from an earlier message to try another approach without losing the current one.
-parameters: {"type":"object","properties":{"message":{"type":"string","description":"The user message to redo, as the user described it"},"prompt":{"type":"string","description":"The new message for the branch, if the user gave it"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_runs app_navigate
+metadata:
+  id: 'chat-fork'
+  icon: 'fork'
+  aliases: 'fork'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"message":{"type":"string","description":"The user message to redo, as the user described it"},"prompt":{"type":"string","description":"The new message for the branch, if the user gave it"}},"additionalProperties":false}'
 ---
 
 1. Take `projectId`, `chatId` and `branchId` from output.context. Read the branch's messages with

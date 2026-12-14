@@ -1,11 +1,12 @@
 ---
-id: git-merge-auto
 name: git-merge-auto
-icon: git-merge-auto
-kind: playbook
 description: Merge a chosen branch into the current branch and resolve compatible conflicts automatically, asking once how to integrate when the target moved ahead — rebase first, a merge commit or a flat result — and keeping a recovery ref; never pushes.
-parameters: {"type":"object","properties":{"branch":{"type":"string","description":"Source branch"}},"additionalProperties":false}
 allowed-tools: read_text_file grep_files process_run process_wait process_stop ask_user run_skill read_multiple_files edit_file write_file
+metadata:
+  id: 'git-merge-auto'
+  icon: 'git-merge-auto'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"branch":{"type":"string","description":"Source branch"}},"additionalProperties":false}'
 ---
 
 Use `process_run` with git argument arrays in the repository root, never shell interpolation.

@@ -1,11 +1,12 @@
 ---
-id: app-guide-navigation
 name: app-guide-navigation
-icon: book
-kind: playbook
 description: Explain message search, left and right panels, keyboard shortcuts and notifications using visible application controls.
-parameters: {"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string","description":"Explicit language for guide explanations and questions; otherwise use the user's conversation language."},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}
 allowed-tools: app_navigate ask_user
+metadata:
+  id: 'app-guide-navigation'
+  icon: 'book'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"
 ---
 
 Resolve the guide language once: an explicit language requested by the person or supplied

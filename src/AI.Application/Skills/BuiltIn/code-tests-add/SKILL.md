@@ -1,11 +1,12 @@
 ---
-id: code-tests-add
 name: code-tests-add
-icon: code-tests-add
-kind: playbook
 description: Add tests for selected behavior, uncovered edge cases or regressions using the project's existing test framework, then run them; never commits.
-parameters: {"type":"object","properties":{"behavior":{"type":"string","description":"The behavior or regression to cover"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories process_run process_wait process_stop ask_user write_file edit_file create_directory move_file delete_file run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
+metadata:
+  id: 'code-tests-add'
+  icon: 'code-tests-add'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"behavior":{"type":"string","description":"The behavior or regression to cover"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

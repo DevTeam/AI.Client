@@ -1,12 +1,13 @@
 ---
-id: disk-review
 name: disk-review
-icon: hard-drive
-aliases: disk
-kind: playbook
 description: Free space on a Windows drive — measure what fills it, separate safe deletions from moves onto another disk, and apply only the actions the user confirms one by one, reporting the freed space.
-parameters: {"type":"object","properties":{"drive":{"type":"string","description":"Drive letter to free, such as C:"},"targetDrive":{"type":"string","description":"Drive that may receive moved data or spill files, such as D:"},"mode":{"type":"string","enum":["analyze","cleanup"],"description":"analyze reports only; cleanup applies the actions the user confirms"}},"additionalProperties":false}
 allowed-tools: app_read tool_search process_run trigger_wait ask_user
+metadata:
+  id: 'disk-review'
+  icon: 'hard-drive'
+  aliases: 'disk'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"drive":{"type":"string","description":"Drive letter to free, such as C:"},"targetDrive":{"type":"string","description":"Drive that may receive moved data or spill files, such as D:"},"mode":{"type":"string","enum":["analyze","cleanup"],"description":"analyze reports only; cleanup applies the actions the user confirms"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

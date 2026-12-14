@@ -1,12 +1,13 @@
 ---
-id: instructions-edit
 name: instructions-edit
-icon: scroll
-aliases: instructions
-kind: playbook
 description: Change the current project's instructions or workspace instruction and skill settings as the user describes.
-parameters: {"type":"object","properties":{"change":{"type":"string","description":"What to add, change or remove, in the user's words"}},"additionalProperties":false}
 allowed-tools: app_read app_instructions ask_user
+metadata:
+  id: 'instructions-edit'
+  icon: 'scroll'
+  aliases: 'instructions'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"change\":{\"type\":\"string\",\"description\":\"What to add, change or remove, in the user\\u0027s words\"}},\"additionalProperties\":false}"
 ---
 
 1. Take the change from `change` or from the user's message. Read the instructions with `app_read`

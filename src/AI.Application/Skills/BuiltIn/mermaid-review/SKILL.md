@@ -1,11 +1,12 @@
 ---
-id: mermaid-review
 name: mermaid-review
-icon: mermaid-review
-kind: playbook
 description: Review a Mermaid diagram for syntax, source fidelity, readability, accessibility and target compatibility without editing project files.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"The requested diagram or change"},"source":{"type":"string","description":"Mermaid source or supplied requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected files/directories"},"target":{"type":"string","description":"Destination renderer/version or requested output path"}},"additionalProperties":false}
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill
+metadata:
+  id: 'mermaid-review'
+  icon: 'mermaid-review'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"The requested diagram or change"},"source":{"type":"string","description":"Mermaid source or supplied requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected files/directories"},"target":{"type":"string","description":"Destination renderer/version or requested output path"}},"additionalProperties":false}'
 ---
 
 The user's instructions take precedence. Follow project instructions and documentation conventions.

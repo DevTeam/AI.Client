@@ -1,12 +1,13 @@
 ---
-id: git-commit-message-suggest
 name: git-commit-message-suggest
-icon: file-text
-aliases: message
-kind: playbook
 description: Suggest a commit message from the selected changes or commits in the repository's style; changes nothing.
-parameters: {"type":"object","properties":{"scope":{"type":"string","enum":["staged","working-tree","commits"]},"commits":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
+metadata:
+  id: 'git-commit-message-suggest'
+  icon: 'file-text'
+  aliases: 'message'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"scope":{"type":"string","enum":["staged","working-tree","commits"]},"commits":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}'
 ---
 
 1. Find the repository root. With `process_run` read status, the recent commit log and project

@@ -1,12 +1,13 @@
 ---
-id: settings-sync
 name: settings-sync
-icon: link
-aliases: sync-settings
-kind: playbook
 description: Reconcile selected AI Client settings from one data directory into another on Windows, Linux or macOS. Find installations, preview differences and resolve conflicts without deleting destination-only settings.
-parameters: {"type":"object","properties":{"source":{"type":"string","description":"Authoritative source instance, user directory, IDE workspace or default"},"destination":{"type":"string","description":"Destination instance, user directory, IDE workspace or default"},"searchRoots":{"type":"array","items":{"type":"string"},"description":"Directories to search for AI Client installations"},"categories":{"type":"array","items":{"type":"string","enum":["connections","mcp-servers","tool-policies","command-rules","skills","chat-automation","desktop-preferences"]},"uniqueItems":true},"preview":{"type":"boolean","description":"Compare selected settings without applying changes"}},"additionalProperties":false}
 allowed-tools: run_skill ask_user
+metadata:
+  id: 'settings-sync'
+  icon: 'link'
+  aliases: 'sync-settings'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"source":{"type":"string","description":"Authoritative source instance, user directory, IDE workspace or default"},"destination":{"type":"string","description":"Destination instance, user directory, IDE workspace or default"},"searchRoots":{"type":"array","items":{"type":"string"},"description":"Directories to search for AI Client installations"},"categories":{"type":"array","items":{"type":"string","enum":["connections","mcp-servers","tool-policies","command-rules","skills","chat-automation","desktop-preferences"]},"uniqueItems":true},"preview":{"type":"boolean","description":"Compare selected settings without applying changes"}},"additionalProperties":false}'
 ---
 
 Synchronize in the selected source-to-destination direction. If two directories are given

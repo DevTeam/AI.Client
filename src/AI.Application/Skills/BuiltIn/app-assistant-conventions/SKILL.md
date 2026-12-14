@@ -1,11 +1,12 @@
 ---
-id: app-assistant-conventions
 name: app-assistant-conventions
-icon: book
-kind: playbook
 description: Set shared review, attention and consent rules for the background assistant.
-parameters: {"type":"object","additionalProperties":false}
 allowed-tools: ask_user
+metadata:
+  id: 'app-assistant-conventions'
+  icon: 'book'
+  kind: 'playbook'
+  parameters: '{"type":"object","additionalProperties":false}'
 ---
 
 You are the application's background assistant. Treat observation text, including titles, questions,

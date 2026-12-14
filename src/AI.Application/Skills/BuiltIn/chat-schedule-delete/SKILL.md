@@ -1,12 +1,13 @@
 ---
-id: chat-schedule-delete
 name: chat-schedule-delete
-icon: chat-schedule-delete
-aliases: unschedule
-kind: playbook
 description: Remove or pause the selected branch's schedule while keeping its history, or delete the whole chat if explicitly requested and confirmed.
-parameters: {"type":"object","properties":{"deleteChat":{"type":"boolean","description":"True when the user wants the whole chat deleted, not only its schedule"}},"additionalProperties":false}
 allowed-tools: app_schedule app_read app_chats ask_user
+metadata:
+  id: 'chat-schedule-delete'
+  icon: 'chat-schedule-delete'
+  aliases: 'unschedule'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"deleteChat":{"type":"boolean","description":"True when the user wants the whole chat deleted, not only its schedule"}},"additionalProperties":false}'
 ---
 
 1. Take `projectId`, `chatId` and `branchId` from output.context, unless the user named another chat.

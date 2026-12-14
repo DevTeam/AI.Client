@@ -1,11 +1,12 @@
 ---
-id: code-changes-review
 name: code-changes-review
-icon: diff
-kind: playbook
 description: Review the uncommitted changes before a commit: summarize them, find stray files, debug leftovers, unrelated edits and likely bugs, and clean up only what the user approves.
-parameters: {"type":"object","properties":{"base":{"type":"string","description":"Branch or commit to compare with instead of the last commit, if the user named one"}},"additionalProperties":false}
 allowed-tools: list_directory search_files grep_files read_text_file read_multiple_files get_file_info edit_file delete_file list_allowed_directories process_run ask_user
+metadata:
+  id: 'code-changes-review'
+  icon: 'diff'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"base":{"type":"string","description":"Branch or commit to compare with instead of the last commit, if the user named one"}},"additionalProperties":false}'
 ---
 
 1. Find the repository root among the granted directories; without `.git`, say that this skill

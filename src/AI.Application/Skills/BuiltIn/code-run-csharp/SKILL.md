@@ -1,12 +1,13 @@
 ---
-id: code-run-csharp
 name: code-run-csharp
-aliases: c# cs csharp cs-run
-icon: code-run-csharp
-kind: playbook
 description: Compute exact answers over many files or records with one C# script through cs_run - aggregate, reconcile or audit totals, parse CSV, JSON or logs, statistics and percentiles, find duplicates or differences, convert data, algorithms and exact arithmetic; changes files only within the user's authorized scope.
-parameters: {"type":"object","properties":{"task":{"type":"string","description":"The calculation or automation goal"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Input or output paths provided by the user"}},"additionalProperties":false}
 allowed-tools: cs_run list_allowed_directories read_text_file list_directory write_file process_run ask_user
+metadata:
+  id: 'code-run-csharp'
+  aliases: 'c# cs csharp cs-run'
+  icon: 'code-run-csharp'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"task":{"type":"string","description":"The calculation or automation goal"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Input or output paths provided by the user"}},"additionalProperties":false}'
 ---
 
 The user's instructions take precedence; this playbook grants no access. Report in the user's

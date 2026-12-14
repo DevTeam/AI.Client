@@ -1,11 +1,12 @@
 ---
-id: app-guide-projects
 name: app-guide-projects
-icon: book
-kind: playbook
 description: Explain project organization, folder access, instructions and project settings with a visible application guide.
-parameters: {"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string","description":"Explicit language for guide explanations and questions; otherwise use the user's conversation language."},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}
 allowed-tools: app_navigate ask_user
+metadata:
+  id: 'app-guide-projects'
+  icon: 'book'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"
 ---
 
 Resolve the guide language once: an explicit language requested by the person or supplied

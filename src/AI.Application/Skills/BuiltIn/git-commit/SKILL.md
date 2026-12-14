@@ -1,12 +1,13 @@
 ---
-id: git-commit
 name: git-commit
-icon: git-commit
-aliases: commit
-kind: playbook
 description: Commit the paths that belong to the task after the user asks to, leaving unrelated and stray paths untouched: a clear request is committed without a question, and only an open scope or a requested message is asked once; never pushes.
-parameters: {"type":"object","properties":{"message":{"type":"string","description":"The commit message or its gist, if the user gave one"}},"additionalProperties":false}
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
+metadata:
+  id: 'git-commit'
+  icon: 'git-commit'
+  aliases: 'commit'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"message":{"type":"string","description":"The commit message or its gist, if the user gave one"}},"additionalProperties":false}'
 ---
 
 Run this skill only when the user asked for a commit.

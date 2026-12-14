@@ -1,12 +1,13 @@
 ---
-id: memory-forget
 name: memory-forget
-icon: eraser
-aliases: forget
-kind: playbook
 description: Delete memory entries the user wants forgotten, after showing exactly which ones match.
-parameters: {"type":"object","properties":{"about":{"type":"string","description":"What to forget, in the user's words"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_memory
+metadata:
+  id: 'memory-forget'
+  icon: 'eraser'
+  aliases: 'forget'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"about\":{\"type\":\"string\",\"description\":\"What to forget, in the user\\u0027s words\"}},\"additionalProperties\":false}"
 ---
 
 1. Take what to forget from `about` or from the user's message. Search with `app_read`

@@ -1,11 +1,12 @@
 ---
-id: chat-compact
 name: chat-compact
-icon: minimize
-kind: playbook
 description: Free the model's context: summarize this chat and continue in a new chat that starts from the summary.
-parameters: {"type":"object","properties":{"focus":{"type":"string","description":"What the summary must keep, if the user said"},"next":{"type":"string","description":"The task to continue with in the new chat, if the user said"}},"additionalProperties":false}
 allowed-tools: app_read app_chats app_runs app_navigate
+metadata:
+  id: 'chat-compact'
+  icon: 'minimize'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"focus":{"type":"string","description":"What the summary must keep, if the user said"},"next":{"type":"string","description":"The task to continue with in the new chat, if the user said"}},"additionalProperties":false}'
 ---
 
 Running this skill is the user's request to move on with a smaller context, so do not ask

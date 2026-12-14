@@ -1,14 +1,15 @@
 ---
-id: app-review-observations
 name: app-review-observations
-icon: activity
-kind: playbook
 description: Decide whether application observations need a suggestion or a question for the user.
-parameters: {"type":"object","additionalProperties":false}
 allowed-tools: ask_user assistant_publish_suggestions
-trigger: {"event":"user_activity_changed","when":"active","idleSeconds":120,"cancelWhenInactive":true,"inactivityGraceSeconds":8}
-context_turns: 3
-finish_on_success: ["assistant_publish_suggestions"]
+metadata:
+  id: 'app-review-observations'
+  icon: 'activity'
+  kind: 'playbook'
+  parameters: '{"type":"object","additionalProperties":false}'
+  trigger: '{"event":"user_activity_changed","when":"active","idleSeconds":120,"cancelWhenInactive":true,"inactivityGraceSeconds":8}'
+  context_turns: '3'
+  finish_on_success: '["assistant_publish_suggestions"]'
 ---
 
 Review the latest batch of observations and decide which, if any, warrant the user's attention.

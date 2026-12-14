@@ -1,12 +1,13 @@
 ---
-id: settings-add-connections
 name: settings-add-connections
-icon: link
-aliases: connections
-kind: playbook
 description: Add or merge Connections from OpenAI-compatible API URLs and discovered models, preserving existing settings and credentials, then offer a comparison and selection of defaults or subtask connections.
-parameters: {"type":"object","properties":{"urls":{"type":"array","items":{"type":"string"},"description":"API Base URLs supplied by the user"},"models":{"type":"array","items":{"type":"string"},"description":"Exact model ids to add, only when the user supplied them"}},"additionalProperties":false}
 allowed-tools: app_read app_security ask_user run_skill
+metadata:
+  id: 'settings-add-connections'
+  icon: 'link'
+  aliases: 'connections'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"urls":{"type":"array","items":{"type":"string"},"description":"API Base URLs supplied by the user"},"models":{"type":"array","items":{"type":"string"},"description":"Exact model ids to add, only when the user supplied them"}},"additionalProperties":false}'
 ---
 
 1. Read `app_read` resource=Settings, following all pages. If no URLs were supplied in the

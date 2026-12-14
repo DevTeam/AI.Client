@@ -1,12 +1,13 @@
 ---
-id: debug-memory-analyze
 name: debug-memory-analyze
-icon: gauge
-aliases: memory-leak memory-growth
-kind: playbook
 description: Diagnose why a running .NET process holds or grows its memory — measure it over time, decide between a managed leak, cache growth, unmanaged memory and normal retention, then prove the growing types with a managed heap dump; changes nothing in the code and never restarts or stops the process.
-parameters: {"type":"object","properties":{"process":{"type":"string","description":"Process id or process name the user named"},"symptom":{"type":"string","description":"What the user observed, such as growth, an out-of-memory failure or a hang"},"scenario":{"type":"string","description":"Workload that produces the growth, when known"},"window":{"type":"string","description":"Observation window the user allows, such as 5 minutes"}},"additionalProperties":false}
 allowed-tools: app_read tool_search list_allowed_directories process_run process_wait trigger_wait process_stop read_text_file grep_files search_files cs_run ask_user plan_update run_skill
+metadata:
+  id: 'debug-memory-analyze'
+  icon: 'gauge'
+  aliases: 'memory-leak memory-growth'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"process":{"type":"string","description":"Process id or process name the user named"},"symptom":{"type":"string","description":"What the user observed, such as growth, an out-of-memory failure or a hang"},"scenario":{"type":"string","description":"Workload that produces the growth, when known"},"window":{"type":"string","description":"Observation window the user allows, such as 5 minutes"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

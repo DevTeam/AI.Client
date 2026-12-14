@@ -1,12 +1,13 @@
 ---
-id: code-release-notes-create
 name: code-release-notes-create
-icon: scroll
-aliases: release-notes notes
-kind: playbook
 description: Generate Markdown release notes from a Git range — resolve the range and previous tag, collect commits and merged pull requests, group them by type and impact for the audience, then write the file only after confirmation; it changes no source file and never pushes.
-parameters: {"type":"object","properties":{"from":{"type":"string","description":"Start revision, tag or branch, when the user named one"},"to":{"type":"string","description":"End revision, when it differs from the current branch head"},"version":{"type":"string","description":"Version the notes describe, when the user named one"},"audience":{"type":"string","description":"Who reads the notes, such as users, operators or developers"},"language":{"type":"string","description":"Language of the notes, when it differs from the conversation language"},"technical":{"type":"boolean","description":"Whether class, method and file names may stay in the entries"},"path":{"type":"string","description":"File to write, when the user named one"},"format":{"type":"string","enum":["keep-a-changelog","sections","bullets"],"description":"Layout of the notes"}},"additionalProperties":false}
 allowed-tools: app_read list_allowed_directories process_run read_text_file write_file ask_user
+metadata:
+  id: 'code-release-notes-create'
+  icon: 'scroll'
+  aliases: 'release-notes notes'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"from":{"type":"string","description":"Start revision, tag or branch, when the user named one"},"to":{"type":"string","description":"End revision, when it differs from the current branch head"},"version":{"type":"string","description":"Version the notes describe, when the user named one"},"audience":{"type":"string","description":"Who reads the notes, such as users, operators or developers"},"language":{"type":"string","description":"Language of the notes, when it differs from the conversation language"},"technical":{"type":"boolean","description":"Whether class, method and file names may stay in the entries"},"path":{"type":"string","description":"File to write, when the user named one"},"format":{"type":"string","enum":["keep-a-changelog","sections","bullets"],"description":"Layout of the notes"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

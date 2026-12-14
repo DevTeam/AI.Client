@@ -1,12 +1,13 @@
 ---
-id: doc-edit-text
 name: doc-edit-text
-icon: pen-tool
-aliases: edit-text
-kind: playbook
 description: Edit and improve a post, article or other document — correctness, clarity, structure, style and voice — with a quoted diagnosis, an edited version that keeps the author's voice, a change log and measured before-and-after numbers; writes a file only after explicit confirmation and never invents facts.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"What the text should achieve and for whom, when the user said it"},"text":{"type":"string","description":"The text itself, when pasted into the message"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories holding the text, only when supplied or selected"},"language":{"type":"string","description":"Language of the text, when it differs from the conversation language"},"level":{"type":"string","enum":["light","standard","deep"],"description":"Requested intervention level"},"channel":{"type":"string","description":"Where the text will be published, when known"}},"additionalProperties":false}
 allowed-tools: app_read tool_search list_allowed_directories read_text_file write_file edit_file cs_run ask_user
+metadata:
+  id: 'doc-edit-text'
+  icon: 'pen-tool'
+  aliases: 'edit-text'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"What the text should achieve and for whom, when the user said it"},"text":{"type":"string","description":"The text itself, when pasted into the message"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories holding the text, only when supplied or selected"},"language":{"type":"string","description":"Language of the text, when it differs from the conversation language"},"level":{"type":"string","enum":["light","standard","deep"],"description":"Requested intervention level"},"channel":{"type":"string","description":"Where the text will be published, when known"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

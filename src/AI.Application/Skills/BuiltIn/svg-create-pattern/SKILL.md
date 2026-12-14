@@ -1,11 +1,12 @@
 ---
-id: svg-create-pattern
 name: svg-create-pattern
-icon: svg-create-pattern
-kind: playbook
 description: Draw a reusable SVG pattern or ornament with deliberate tile geometry, palette and verified seamless repetition.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"Requested image or visual change"},"source":{"type":"string","description":"Supplied SVG source or requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected source/destination paths"},"target":{"type":"string","description":"Requested size, embedding mode or output destination"}},"additionalProperties":false}
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
+metadata:
+  id: 'svg-create-pattern'
+  icon: 'svg-create-pattern'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"Requested image or visual change"},"source":{"type":"string","description":"Supplied SVG source or requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected source/destination paths"},"target":{"type":"string","description":"Requested size, embedding mode or output destination"}},"additionalProperties":false}'
 ---
 
 The user's instructions take precedence. Follow project visual conventions and preserve unrelated

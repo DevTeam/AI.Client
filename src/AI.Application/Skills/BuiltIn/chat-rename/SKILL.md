@@ -1,11 +1,12 @@
 ---
-id: chat-rename
 name: chat-rename
-icon: edit
-aliases: title
-kind: executor
 description: Name a new chat, or rename an existing chat when the user asks.
-parameters: {"type":"object","properties":{"chat_id":{"oneOf":[{"const":"current"},{"type":"string","format":"uuid"}],"description":"Use current for this chat, or a chat ID from the current project"},"mode":{"type":"string","enum":["automatic","requested"],"description":"automatic only names a pending new chat; requested renames an existing chat on the user's request"}},"required":["chat_id","mode"],"additionalProperties":false}
+metadata:
+  id: 'chat-rename'
+  icon: 'edit'
+  aliases: 'title'
+  kind: 'executor'
+  parameters: "{\"type\":\"object\",\"properties\":{\"chat_id\":{\"oneOf\":[{\"const\":\"current\"},{\"type\":\"string\",\"format\":\"uuid\"}],\"description\":\"Use current for this chat, or a chat ID from the current project\"},\"mode\":{\"type\":\"string\",\"enum\":[\"automatic\",\"requested\"],\"description\":\"automatic only names a pending new chat; requested renames an existing chat on the user\\u0027s request\"}},\"required\":[\"chat_id\",\"mode\"],\"additionalProperties\":false}"
 ---
 
 When the chat's messages are not given to you, read them with the `read_chat` tool before

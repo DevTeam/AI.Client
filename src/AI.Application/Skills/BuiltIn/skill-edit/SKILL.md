@@ -1,11 +1,12 @@
 ---
-id: skill-edit
 name: skill-edit
-icon: wand
-kind: playbook
 description: Change a saved User or Project skill, or edit a workspace skill in its repository.
-parameters: {"type":"object","properties":{"skill_id":{"type":"string","description":"The skill to change"},"change":{"type":"string","description":"What to change, in the user's words"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_skills read_text_file edit_file
+metadata:
+  id: 'skill-edit'
+  icon: 'wand'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"skill_id\":{\"type\":\"string\",\"description\":\"The skill to change\"},\"change\":{\"type\":\"string\",\"description\":\"What to change, in the user\\u0027s words\"}},\"additionalProperties\":false}"
 ---
 
 1. Find the skill with `app_read` resource=Skills; with `skill_id` as the query you get its full

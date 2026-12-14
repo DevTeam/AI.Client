@@ -1,11 +1,12 @@
 ---
-id: devops-container-create
 name: devops-container-create
-icon: devops-container-create
-kind: playbook
 description: Create a Dockerfile and ignore rules for the selected service, build a local image and verify startup when available; never pushes images or deploys.
-parameters: {"type":"object","properties":{"service":{"type":"string","description":"The service to containerize"},"image":{"type":"string","description":"The requested local image name/tag"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Configuration files or directories explicitly named or selected"}},"additionalProperties":false}
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run process_wait process_stop ask_user write_file edit_file create_directory move_file delete_file run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
+metadata:
+  id: 'devops-container-create'
+  icon: 'devops-container-create'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"service":{"type":"string","description":"The service to containerize"},"image":{"type":"string","description":"The requested local image name/tag"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Configuration files or directories explicitly named or selected"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

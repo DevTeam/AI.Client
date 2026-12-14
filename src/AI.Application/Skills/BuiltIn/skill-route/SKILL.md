@@ -1,10 +1,11 @@
 ---
-id: skill-route
 name: skill-route
-icon: target
-kind: executor
 description: Pick the skills and the first tools that fit the user's latest message, before the chat model's first step; changes nothing. Settings → Chat turns it off.
-parameters: {"type":"object","properties":{"message":{"type":"string","description":"The user's latest message"},"previous":{"type":"string","description":"The end of the assistant's previous answer"},"active_skill":{"type":"string","description":"The playbook the conversation is following"},"tools":{"type":"array","items":{"type":"string"},"maxItems":160,"description":"Available tools as 'name: description'"}},"required":["message"],"additionalProperties":false}
+metadata:
+  id: 'skill-route'
+  icon: 'target'
+  kind: 'executor'
+  parameters: "{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\",\"description\":\"The user\\u0027s latest message\"},\"previous\":{\"type\":\"string\",\"description\":\"The end of the assistant\\u0027s previous answer\"},\"active_skill\":{\"type\":\"string\",\"description\":\"The playbook the conversation is following\"},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"maxItems\":160,\"description\":\"Available tools as \\u0027name: description\\u0027\"}},\"required\":[\"message\"],\"additionalProperties\":false}"
 ---
 
 You route the user's latest message in an assistant that works on the user's projects, files and

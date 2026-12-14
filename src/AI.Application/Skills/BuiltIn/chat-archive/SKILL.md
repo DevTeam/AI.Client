@@ -1,12 +1,13 @@
 ---
-id: chat-archive
 name: chat-archive
-icon: archive
-kind: playbook
 description: Archive or restore named chats, clean up a project's old unscheduled conversations by date and time, or undo a specific archive operation while preserving history and branches.
-aliases: archive
-parameters: {"type":"object","properties":{"action":{"type":"string","enum":["archive","restore","cleanup","undo"]},"projectId":{"type":"string","format":"uuid"},"chatId":{"type":"string","format":"uuid"},"before":{"type":"string","format":"date-time","description":"Exclusive last-activity cutoff with an explicit timezone offset"},"archiveOperationId":{"type":"string","format":"uuid"},"removeSchedules":{"type":"boolean","description":"Remove every branch schedule before archiving, only when explicitly requested"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_chats app_schedule
+metadata:
+  id: 'chat-archive'
+  icon: 'archive'
+  kind: 'playbook'
+  aliases: 'archive'
+  parameters: '{"type":"object","properties":{"action":{"type":"string","enum":["archive","restore","cleanup","undo"]},"projectId":{"type":"string","format":"uuid"},"chatId":{"type":"string","format":"uuid"},"before":{"type":"string","format":"date-time","description":"Exclusive last-activity cutoff with an explicit timezone offset"},"archiveOperationId":{"type":"string","format":"uuid"},"removeSchedules":{"type":"boolean","description":"Remove every branch schedule before archiving, only when explicitly requested"}},"additionalProperties":false}'
 ---
 
 1. Use the user's request to choose archive, restore, project cleanup or undo. If they only invoked

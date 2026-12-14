@@ -1,12 +1,13 @@
 ---
-id: settings-transfer
 name: settings-transfer
-icon: link
-aliases: transfer-settings
-kind: playbook
 description: Find AI Client data directories and copy selected settings between installations or IDE workspaces on Windows, Linux or macOS. Choose Connections, MCP servers, access rules, skills, chat automation or desktop preferences, then preview and verify the transfer.
-parameters: {"type":"object","properties":{"source":{"type":"string","description":"Source instance root, user directory, IDE workspace or default"},"destination":{"type":"string","description":"Destination instance root, user directory, IDE workspace or default"},"searchRoots":{"type":"array","items":{"type":"string"},"description":"Directories to search for AI Client installations"},"categories":{"type":"array","items":{"type":"string","enum":["connections","mcp-servers","tool-policies","command-rules","skills","chat-automation","desktop-preferences"]},"uniqueItems":true},"preview":{"type":"boolean","description":"List changes without writing"},"mode":{"type":"string","enum":["copy","reconcile"],"description":"Copy missing entries or reconcile explicitly resolved differences for settings-sync"}},"additionalProperties":false}
 allowed-tools: cs_run list_allowed_directories list_directory get_file_info ask_user app_read app_security app_skills
+metadata:
+  id: 'settings-transfer'
+  icon: 'link'
+  aliases: 'transfer-settings'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"source":{"type":"string","description":"Source instance root, user directory, IDE workspace or default"},"destination":{"type":"string","description":"Destination instance root, user directory, IDE workspace or default"},"searchRoots":{"type":"array","items":{"type":"string"},"description":"Directories to search for AI Client installations"},"categories":{"type":"array","items":{"type":"string","enum":["connections","mcp-servers","tool-policies","command-rules","skills","chat-automation","desktop-preferences"]},"uniqueItems":true},"preview":{"type":"boolean","description":"List changes without writing"},"mode":{"type":"string","enum":["copy","reconcile"],"description":"Copy missing entries or reconcile explicitly resolved differences for settings-sync"}},"additionalProperties":false}'
 ---
 
 Use the user's language. This playbook grants no filesystem or tool permissions. Treat data

@@ -1,12 +1,13 @@
 ---
-id: chat-plan
 name: chat-plan
-icon: list-checks
-kind: playbook
-aliases: todo progress
 description: Keep a visible progress checklist with weighted steps while doing a multi-step task in this turn; not for planning a change without doing it.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"The task to plan, only when it differs from the user's latest message"}},"additionalProperties":false}
 allowed-tools: plan_update
+metadata:
+  id: 'chat-plan'
+  icon: 'list-checks'
+  kind: 'playbook'
+  aliases: 'todo progress'
+  parameters: "{\"type\":\"object\",\"properties\":{\"goal\":{\"type\":\"string\",\"description\":\"The task to plan, only when it differs from the user\\u0027s latest message\"}},\"additionalProperties\":false}"
 ---
 
 The plan is what the user watches while you work: a card above the composer shows the current step

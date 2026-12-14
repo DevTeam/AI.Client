@@ -1,12 +1,13 @@
 ---
-id: git-manage-worktree
 name: git-manage-worktree
-icon: git-branch
-aliases: worktree
-kind: playbook
 description: Create an isolated Git worktree on a new local branch or finish with it — remove it together with its branch, keep its branch, or keep both — after asking once about the branch that already carries uncommitted changes; never loses work.
-parameters: {"type":"object","properties":{"action":{"type":"string","enum":["create","remove"]},"repositoryPath":{"type":"string"},"worktreePath":{"type":"string"},"branchName":{"type":"string"},"baseCommit":{"type":"string"}},"additionalProperties":false}
 allowed-tools: list_allowed_directories process_run ask_user read_text_file get_file_info create_directory run_skill
+metadata:
+  id: 'git-manage-worktree'
+  icon: 'git-branch'
+  aliases: 'worktree'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"action":{"type":"string","enum":["create","remove"]},"repositoryPath":{"type":"string"},"worktreePath":{"type":"string"},"branchName":{"type":"string"},"baseCommit":{"type":"string"}},"additionalProperties":false}'
 ---
 
 Use `process_run` with Git argument arrays, an absolute `workingDirectory`, and no shell

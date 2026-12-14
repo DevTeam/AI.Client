@@ -1,12 +1,13 @@
 ---
-id: project-configure
 name: project-configure
-icon: project
-aliases: project-setup setup
-kind: playbook
 description: Set up the current project from a brief or a short interview: learn its domain and goals, remember durable facts, adjust needed directories and tool permissions, find relevant MCP servers and skills, and create selected recurring chats.
-parameters: {"type":"object","properties":{"brief":{"type":"string","description":"The user's explanation of the project's domain, goals and constraints, when supplied"}},"additionalProperties":false}
 allowed-tools: app_read ask_user skill_search tool_search run_skill
+metadata:
+  id: 'project-configure'
+  icon: 'project'
+  aliases: 'project-setup setup'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"brief\":{\"type\":\"string\",\"description\":\"The user\\u0027s explanation of the project\\u0027s domain, goals and constraints, when supplied\"}},\"additionalProperties\":false}"
 ---
 
 Set up the **current** project, whatever its domain. A software repository, an infrastructure

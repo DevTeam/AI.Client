@@ -1,11 +1,12 @@
 ---
-id: code-refactor
 name: code-refactor
-icon: code-refactor
-kind: playbook
 description: Refactor selected code to improve its structure while preserving behavior and public contracts, then verify the changes; never commits.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"The structural improvement to make"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run process_wait process_stop cs_run ask_user write_file edit_file create_directory move_file delete_file run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
+metadata:
+  id: 'code-refactor'
+  icon: 'code-refactor'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"The structural improvement to make"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}'
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

@@ -1,12 +1,13 @@
 ---
-id: skill-create
 name: skill-create
-icon: sparkles
-aliases: new-skill
-kind: playbook
 description: Create a User or Project skill from the user's description: interview, draft SKILL.md and save it after review.
-parameters: {"type":"object","properties":{"goal":{"type":"string","description":"What the skill should do, in the user's words"},"scope":{"type":"string","enum":["User","Project"],"description":"Only when the user said"}},"additionalProperties":false}
 allowed-tools: app_read ask_user app_skills skill_search
+metadata:
+  id: 'skill-create'
+  icon: 'sparkles'
+  aliases: 'new-skill'
+  kind: 'playbook'
+  parameters: "{\"type\":\"object\",\"properties\":{\"goal\":{\"type\":\"string\",\"description\":\"What the skill should do, in the user\\u0027s words\"},\"scope\":{\"type\":\"string\",\"enum\":[\"User\",\"Project\"],\"description\":\"Only when the user said\"}},\"additionalProperties\":false}"
 ---
 
 Skill conventions:

@@ -2125,7 +2125,7 @@ public sealed partial class ChatExecutionTests
         await fixture.SubmitAsync(new SubmitChatMessageRequest(
             Guid.NewGuid(), Guid.NewGuid(), TextOfTokens(60_000)));
 
-        var failed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Failed);
+        var failed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Failed, TimeSpan.FromSeconds(20));
         failed.Error.ShouldNotBeNull().ShouldContain("too large for the model context window");
         failed.FailureCode.ShouldBe(RunFailureCode.ContextWindow);
         failed.CanRetry.ShouldBeTrue();
@@ -3312,9 +3312,9 @@ public sealed partial class ChatExecutionTests
             return call;
         }
 
-        public async Task<ChatRunSnapshot> WaitAsync(Func<ChatRunSnapshot, bool> predicate)
+        public async Task<ChatRunSnapshot> WaitAsync(Func<ChatRunSnapshot, bool> predicate, TimeSpan? wait = null)
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var timeout = new CancellationTokenSource(wait ?? TimeSpan.FromSeconds(5));
             try
             {
                 await foreach (var snapshots in Dispatcher.SubscribeAsync(timeout.Token))

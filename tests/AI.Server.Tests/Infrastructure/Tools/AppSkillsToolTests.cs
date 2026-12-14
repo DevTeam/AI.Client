@@ -12,6 +12,7 @@ using AI.Contracts.Chats;
 using AI.Contracts.Projects;
 using AI.Contracts.Settings;
 using AI.Contracts.Tools;
+using AI.FileSystem;
 using AI.Infrastructure.Storage;
 using AI.Infrastructure.Tests.Storage;
 using AI.Infrastructure.Tools;
@@ -39,7 +40,7 @@ public sealed class AppSkillsToolTests
     public async Task ShouldDiscoverWorkspaceSkillsByPathAndEnforceBothInvocationFlags()
     {
         var token = TestContext.Current.CancellationToken;
-        var files = new MemoryFileSystem();
+        var files = new MemoryFileSystem(new SystemPath());
         await using var composition = new SubtaskComposition(new ServerOptions("data", null, true), files,
             new StaticCompletion(), Mock.Of<IToolSessionFactory>());
         var project = await composition.Projects.CreateAsync(new CreateProjectRequest("Workspace", ""), token);
@@ -128,7 +129,7 @@ public sealed class AppSkillsToolTests
     public async Task ShouldAnswerAnExplicitTargetPathOnlyFromItsOwnSubtree()
     {
         var token = TestContext.Current.CancellationToken;
-        var files = new MemoryFileSystem();
+        var files = new MemoryFileSystem(new SystemPath());
         await using var composition = new SubtaskComposition(new ServerOptions("data", null, true), files,
             new StaticCompletion(), Mock.Of<IToolSessionFactory>());
         var project = await composition.Projects.CreateAsync(new CreateProjectRequest("Workspace", ""), token);

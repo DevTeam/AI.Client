@@ -3,7 +3,6 @@ name: app-guide-models
 description: Explain model requests, context budgets, connection choices, tools and costs with an interactive application guide.
 allowed-tools: app_navigate ask_user
 metadata:
-  id: 'app-guide-models'
   icon: 'book'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string"},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}'

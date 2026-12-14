@@ -2,7 +2,6 @@
 name: chat-tool-risk-assess
 description: Judge whether one pending tool call is safe to run without asking the user; changes nothing.
 metadata:
-  id: 'chat-tool-risk-assess'
   icon: 'shield'
   kind: 'executor'
   parameters: "{\"type\":\"object\",\"properties\":{\"chat_id\":{\"oneOf\":[{\"const\":\"current\"},{\"type\":\"string\",\"format\":\"uuid\"}],\"description\":\"Use current for this chat, or a chat ID from the current project\"},\"branch_id\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The branch whose latest user request the call serves; the main branch when omitted\"},\"tool_name\":{\"type\":\"string\",\"description\":\"The tool\\u0027s protocol name\"},\"tool_ref\":{\"type\":\"string\",\"description\":\"The tool\\u0027s name in the chat, with its server prefix\"},\"tool_title\":{\"type\":\"string\",\"description\":\"The tool\\u0027s display name\"},\"tool_description\":{\"type\":\"string\",\"description\":\"What the tool\\u0027s server says it does\"},\"annotations\":{\"type\":\"string\",\"description\":\"The server\\u0027s own read-only/destructive/open-world hints, as JSON\"},\"command\":{\"type\":\"string\",\"description\":\"For a tool command rules decide: the call as the application read it, its findings and the rule that matched, as JSON\"},\"arguments\":{\"type\":\"string\",\"description\":\"The call\\u0027s arguments, as JSON\"}},\"required\":[\"chat_id\",\"tool_name\",\"arguments\"],\"additionalProperties\":false}"

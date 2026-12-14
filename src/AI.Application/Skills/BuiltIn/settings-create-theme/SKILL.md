@@ -3,7 +3,6 @@ name: settings-create-theme
 description: Build a new colour theme for the application window from a description, a mood, a brand colour or an attached image, preview it live and save it once the user agrees.
 allowed-tools: app_theme ask_user
 metadata:
-  id: 'settings-create-theme'
   icon: 'palette'
   aliases: 'theme new-theme'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: app-review-observations
 description: Decide whether application observations need a suggestion or a question for the user.
 allowed-tools: ask_user assistant_publish_suggestions
 metadata:
-  id: 'app-review-observations'
   icon: 'activity'
   kind: 'playbook'
   parameters: '{"type":"object","additionalProperties":false}'

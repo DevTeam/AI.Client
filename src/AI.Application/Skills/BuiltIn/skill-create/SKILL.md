@@ -3,7 +3,6 @@ name: skill-create
 description: Create a User or Project skill from the user's description: interview, draft SKILL.md and save it after review.
 allowed-tools: app_read ask_user app_skills skill_search
 metadata:
-  id: 'skill-create'
   icon: 'sparkles'
   aliases: 'new-skill'
   kind: 'playbook'

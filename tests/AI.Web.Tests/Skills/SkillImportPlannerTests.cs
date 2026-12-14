@@ -9,7 +9,7 @@ using Xunit;
 
 public class SkillImportPlannerTests
 {
-    private const string Skill = "---\nid: release-notes\nname: Release notes\ndescription: Write release notes.\nkind: playbook\nparameters: {}\n---\nBody";
+    private const string Skill = "---\nname: release-notes\ndescription: Write release notes.\nkind: playbook\nparameters: {}\n---\nBody";
 
     private readonly SkillTransferCodec _codec = new();
     private readonly SkillImportPlanner _planner = new();

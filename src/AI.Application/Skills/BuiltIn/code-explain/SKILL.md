@@ -3,7 +3,6 @@ name: code-explain
 description: Explain selected code, its callers, data flow, design decisions and limitations with source references; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user app_read spawn_subtask subtask_wait subtask_stop run_skill tool_search
 metadata:
-  id: 'code-explain'
   icon: 'code-explain'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"focus":{"type":"string","description":"The symbol, behavior or question to explain"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}'

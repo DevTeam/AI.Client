@@ -3,7 +3,6 @@ name: chat-fork
 description: Start a new branch of this chat from an earlier message to try another approach without losing the current one.
 allowed-tools: app_read ask_user app_runs app_navigate
 metadata:
-  id: 'chat-fork'
   icon: 'fork'
   aliases: 'fork'
   kind: 'playbook'

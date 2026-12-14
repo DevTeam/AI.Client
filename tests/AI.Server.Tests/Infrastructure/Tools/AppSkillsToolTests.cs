@@ -25,8 +25,7 @@ public sealed class AppSkillsToolTests
 {
     private const string CustomSkill = """
         ---
-        id: short-summary
-        name: Short summary
+        name: short-summary
         description: Produce a brief summary.
         parameters: {"type":"object","properties":{},"additionalProperties":false}
         result: {"type":"string"}

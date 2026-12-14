@@ -3,7 +3,6 @@ name: mermaid-create
 description: Create a Mermaid diagram from the user's explanation or inspected sources, selecting a compatible type and returning source or requested documentation edits.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 metadata:
-  id: 'mermaid-create'
   icon: 'mermaid-create'
   aliases: 'mermaid'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: chat-schedule-create
 description: Set up a task to run later or repeatedly on the selected branch or a new chat; asks for missing time, success, retry and cleanup rules and prepares the access its runs need.
 allowed-tools: app_read app_schedule app_chats app_security ask_user app_navigate
 metadata:
-  id: 'chat-schedule-create'
   icon: 'chat-schedule-create'
   aliases: 'schedule'
   kind: 'playbook'

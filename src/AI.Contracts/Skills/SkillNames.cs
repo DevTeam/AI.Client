@@ -27,6 +27,27 @@ public static class SkillNames
         return string.Join(' ', words);
     }
 
+    /// <summary>
+    /// The id a name stands for. The format has no id field, so this is where every document's id
+    /// comes from: a name that is already one keeps it, and a readable title is turned into it, so
+    /// "PDF tools" is <c>pdf-tools</c> and "Release notes (2)" is <c>release-notes-2</c>.
+    /// </summary>
+    public static string IdFromName(string name)
+    {
+        if (IsSlug(name)) return name;
+        var builder = new System.Text.StringBuilder(name.Length);
+        foreach (var character in name.Trim().ToLowerInvariant())
+        {
+            if (character is >= 'a' and <= 'z' or >= '0' and <= '9') builder.Append(character);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+
+        var slug = builder.ToString().Trim('-');
+        // An id starts with a letter, so a title such as "1C code" gets one in front of its slug.
+        if (slug.Length > 0 && slug[0] is not (>= 'a' and <= 'z')) slug = "skill-" + slug;
+        return slug.Length <= 64 ? slug : slug[..64].TrimEnd('-');
+    }
+
     /// <summary>Whether a value is the one form the format allows for a name: lowercase words joined by single hyphens.</summary>
     public static bool IsSlug(string name) => name.Length is >= 1 and <= 64
         && name[0] != '-' && name[^1] != '-'

@@ -3,7 +3,6 @@ name: mermaid-create-gitgraph
 description: Create a Mermaid GitGraph of an actual or proposed branching workflow without changing repository history or fabricating commit ancestry.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 metadata:
-  id: 'mermaid-create-gitgraph'
   icon: 'mermaid-create-gitgraph'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"The requested diagram or change"},"source":{"type":"string","description":"Mermaid source or supplied requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected files/directories"},"target":{"type":"string","description":"Destination renderer/version or requested output path"}},"additionalProperties":false}'

@@ -3,7 +3,6 @@ name: git-cherry-pick
 description: Apply one or several selected commits to the current branch in the chosen order, keeping a recovery ref and pausing at conflicts; it asks once, before applying anything, whether conflicts may be resolved automatically, never rewriting history or pushing.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-cherry-pick'
   icon: 'git-commit'
   aliases: 'cherry'
   kind: 'playbook'

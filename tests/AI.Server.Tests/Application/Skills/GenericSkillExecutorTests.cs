@@ -36,8 +36,7 @@ public sealed class GenericSkillExecutorTests
         var executor = new GenericSkillExecutor(projects.Object, settings.Object, secrets.Object, completion.Object);
         var skill = SkillMarkdown.Parse("""
             ---
-            id: project-name-suggest
-            name: Project name suggest
+            name: project-name-suggest
             description: Suggest a project name from its details; changes nothing.
             parameters: {"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"}},"required":["name","description"],"additionalProperties":false}
             result: {"type":"object","properties":{"name":{"type":"string","minLength":3,"maxLength":80}},"required":["name"],"additionalProperties":false}

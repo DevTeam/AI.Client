@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using AI.Contracts.Skills;
 using AI.Web.Settings;
 
 public sealed class SkillTransferCodec : ISkillTransferCodec
@@ -40,8 +41,10 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
         }
 
         var text = string.Join('\n', lines).Trim();
-        return new SkillTransferItem(
-            Field(lines, "id") ?? string.Empty, Field(lines, "name") ?? string.Empty,
+        // The format has no id field: the id is the name, or is made from the title the name holds.
+        var name = Field(lines, "name") ?? string.Empty;
+        var id = SkillNames.IdFromName(name);
+        return new SkillTransferItem(id, SkillNames.IsSlug(name) ? SkillNames.Title(id) : name,
             Field(lines, "description") ?? string.Empty, text, enabled);
     }
 
@@ -154,14 +157,14 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
         }
     }
 
-    public SkillTransferItem WithIdentity(SkillTransferItem skill, string id, string name)
+    public SkillTransferItem WithIdentity(SkillTransferItem skill, string id)
     {
         var lines = skill.Content.Split('\n').ToList();
         var end = FrontmatterEnd(lines);
         if (end < 0) return skill;
-        SetField(lines, end, "id", id);
-        SetField(lines, end, "name", name);
-        return skill with { Id = id, Name = name, Content = string.Join('\n', lines) };
+        // The name is the id, so keeping both under the new id and the old one is a rename of the name.
+        SetField(lines, end, "name", id);
+        return skill with { Id = id, Name = SkillNames.Title(id), Content = string.Join('\n', lines) };
     }
 
     private static string Portable(SkillTransferItem skill)
@@ -306,22 +309,6 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
         text.Length is >= 1 and <= MaxIdLength && text[0] is >= 'a' and <= 'z' && text[^1] != '-'
         && text.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
 
-    /// <summary>An id made from a name: "PDF tools" becomes <c>pdf-tools</c>.</summary>
-    private static string? Slug(string name)
-    {
-        var builder = new StringBuilder(name.Length);
-        foreach (var character in name.ToLowerInvariant())
-        {
-            if (character is >= 'a' and <= 'z' or >= '0' and <= '9') builder.Append(character);
-            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
-        }
-
-        var slug = builder.ToString().Trim('-');
-        if (slug.Length == 0) return null;
-        if (slug[0] is not (>= 'a' and <= 'z')) slug = $"skill-{slug}";
-        return slug.Length <= MaxIdLength ? slug : slug[..MaxIdLength].TrimEnd('-');
-    }
-
     /// <summary>
     /// A YAML scalar as one line: block scalars (<c>description: &gt;</c> and indented lines) are
     /// joined, and quotes the Host would keep as part of the text are taken off.
@@ -429,8 +416,14 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
                 .FirstOrDefault() is { Length: > 0 } value ? value : null;
 
             var name = Get("name");
-            var id = Get("id");
-            var label = name ?? id ?? hint;
+            var label = name ?? hint;
+            if (name is null)
+            {
+                Skip(label, "It has no name, and the format makes the name the skill's id.");
+                return;
+            }
+
+            var id = SkillNames.IdFromName(name);
             var description = Get("description");
             if (description is null)
             {
@@ -438,7 +431,7 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
                 return;
             }
 
-            if (description.Length > MaxDescriptionLength || name?.Length > MaxNameLength)
+            if (description.Length > MaxDescriptionLength || name.Length > MaxNameLength)
             {
                 Skip(label, $"A skill name is up to {MaxNameLength} characters and a description up to {MaxDescriptionLength.ToString("N0", CultureInfo.InvariantCulture)}.");
                 return;
@@ -447,32 +440,15 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
             // Agent Skills written for other clients name the skill and stop there; what this app
             // needs besides is filled in, and the note asks for a look before it is saved.
             var added = new List<string>(4);
-            if (id is null)
+            if (!IsId(id))
             {
-                id = Slug(name ?? string.Empty);
-                if (id is null)
-                {
-                    Skip(label, "It has neither an id nor a name to make one from.");
-                    return;
-                }
-
-                front.RemoveAll(line => IsField(line, "id"));
-                front.Insert(0, $"id: {id}");
-                added.Add("id");
-            }
-            else if (!IsId(id))
-            {
-                Skip(label, "Its id must be lowercase letters, digits and hyphens, starting with a letter.");
+                Skip(label, "Its name must be lowercase letters, digits and hyphens, starting with a letter.");
                 return;
             }
 
-            if (name is null)
-            {
-                name = id;
-                front.RemoveAll(line => IsField(line, "name"));
-                front.Insert(front.FindIndex(line => IsField(line, "id")) + 1, $"name: {name}");
-                added.Add("name");
-            }
+            // The format has no id field: an older file may still carry one, and the name is what the
+            // skill is called by now.
+            front.RemoveAll(line => IsField(line, "id"));
 
             var kind = Get("kind");
             if (kind == "executor")
@@ -503,7 +479,8 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
 
             var content = string.Join('\n', new[] { Fence }.Concat(front).Append(Fence).Concat(lines.Skip(end + 1))).Trim();
             _skills.Add(new ImportedSettingsItem<SkillTransferItem>(
-                new SkillTransferItem(id, name, description, content, enabledOverride ?? enabled), false, allNotes));
+                new SkillTransferItem(id, SkillNames.IsSlug(name) ? SkillNames.Title(id) : name, description,
+                    content, enabledOverride ?? enabled), false, allNotes));
         }
     }
 }

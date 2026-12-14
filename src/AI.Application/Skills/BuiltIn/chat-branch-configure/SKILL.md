@@ -3,7 +3,6 @@ name: chat-branch-configure
 description: Show which model, reasoning effort, tool approval mode and tool rules a branch runs with and where each comes from, override them for this branch, or make the branch inherit them again; use when the user asks about or changes settings of the current branch or another branch.
 allowed-tools: app_read app_chats app_security ask_user
 metadata:
-  id: 'chat-branch-configure'
   icon: 'git-branch'
   aliases: 'branch'
   kind: 'playbook'

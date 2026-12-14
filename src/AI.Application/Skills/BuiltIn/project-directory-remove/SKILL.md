@@ -3,7 +3,6 @@ name: project-directory-remove
 description: Revoke the current project's access to directories the user picks from its grants.
 allowed-tools: app_read ask_user app_security
 metadata:
-  id: 'project-directory-remove'
   icon: 'folder-minus'
   aliases: 'remove-dir'
   kind: 'playbook'

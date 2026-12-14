@@ -3,7 +3,6 @@ name: app-assistant-conventions
 description: Set shared review, attention and consent rules for the background assistant.
 allowed-tools: ask_user
 metadata:
-  id: 'app-assistant-conventions'
   icon: 'book'
   kind: 'playbook'
   parameters: '{"type":"object","additionalProperties":false}'

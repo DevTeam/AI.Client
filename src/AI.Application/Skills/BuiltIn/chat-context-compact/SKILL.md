@@ -3,7 +3,6 @@ name: chat-context-compact
 description: Replace the finished work of the current turn with a short summary only the model sees, or undo that; the transcript stays unchanged.
 allowed-tools: context_compact
 metadata:
-  id: 'chat-context-compact'
   icon: 'archive'
   kind: 'playbook'
   aliases: 'compact'

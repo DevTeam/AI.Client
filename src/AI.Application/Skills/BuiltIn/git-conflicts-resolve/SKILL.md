@@ -3,7 +3,6 @@ name: git-conflicts-resolve
 description: Resolve conflicts in an existing merge, rebase, cherry-pick or revert, stage resolved files and continue the authorized operation after checks.
 allowed-tools: read_text_file grep_files process_run process_wait process_stop ask_user run_skill read_multiple_files edit_file write_file
 metadata:
-  id: 'git-conflicts-resolve'
   icon: 'wand'
   aliases: 'conflicts'
   kind: 'playbook'

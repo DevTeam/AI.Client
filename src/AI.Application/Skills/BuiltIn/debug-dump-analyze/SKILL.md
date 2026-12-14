@@ -3,7 +3,6 @@ name: debug-dump-analyze
 description: Analyze a crash, hang or memory dump (Windows minidump, .NET dump, Linux core file, Java heap or thread dump) with installed debuggers to find the faulting thread, deadlock or leak; capturing a new dump of a live process needs explicit confirmation; changes nothing else.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories process_run ask_user run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
-  id: 'debug-dump-analyze'
   icon: 'debug-dump-analyze'
   aliases: 'dump'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: settings-sync
 description: Reconcile selected AI Client settings from one data directory into another on Windows, Linux or macOS. Find installations, preview differences and resolve conflicts without deleting destination-only settings.
 allowed-tools: run_skill ask_user
 metadata:
-  id: 'settings-sync'
   icon: 'link'
   aliases: 'sync-settings'
   kind: 'playbook'

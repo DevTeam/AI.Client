@@ -3,7 +3,6 @@ name: instructions-edit
 description: Change the current project's instructions or workspace instruction and skill settings as the user describes.
 allowed-tools: app_read app_instructions ask_user
 metadata:
-  id: 'instructions-edit'
   icon: 'scroll'
   aliases: 'instructions'
   kind: 'playbook'

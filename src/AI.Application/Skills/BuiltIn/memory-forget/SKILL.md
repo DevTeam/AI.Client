@@ -3,7 +3,6 @@ name: memory-forget
 description: Delete memory entries the user wants forgotten, after showing exactly which ones match.
 allowed-tools: app_read ask_user app_memory
 metadata:
-  id: 'memory-forget'
   icon: 'eraser'
   aliases: 'forget'
   kind: 'playbook'

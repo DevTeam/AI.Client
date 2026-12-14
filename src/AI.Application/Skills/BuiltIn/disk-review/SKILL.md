@@ -3,7 +3,6 @@ name: disk-review
 description: Free space on a Windows drive — measure what fills it, separate safe deletions from moves onto another disk, and apply only the actions the user confirms one by one, reporting the freed space.
 allowed-tools: app_read tool_search process_run trigger_wait ask_user
 metadata:
-  id: 'disk-review'
   icon: 'hard-drive'
   aliases: 'disk'
   kind: 'playbook'

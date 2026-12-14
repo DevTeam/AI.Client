@@ -3,7 +3,6 @@ name: devops-backup-verify
 description: Check backup freshness, integrity and restoration of selected data in an explicitly isolated test destination, report recoverability; never overwrites live data.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run cs_run ask_user write_file edit_file create_directory move_file delete_file run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
-  id: 'devops-backup-verify'
   icon: 'devops-backup-verify'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"environment":{"type":"string","description":"The source environment"},"service":{"type":"string","description":"The data service or backup set"},"backup":{"type":"string","description":"The backup version or identifier"},"destination":{"type":"string","description":"The explicitly isolated restoration destination"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Configuration files or directories explicitly named or selected"}},"additionalProperties":false}'

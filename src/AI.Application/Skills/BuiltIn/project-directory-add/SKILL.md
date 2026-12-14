@@ -3,7 +3,6 @@ name: project-directory-add
 description: Grant the current project access to more directories, choosing read-only or read-write access.
 allowed-tools: app_read ask_user app_security
 metadata:
-  id: 'project-directory-add'
   icon: 'folder-plus'
   aliases: 'add-dir'
   kind: 'playbook'

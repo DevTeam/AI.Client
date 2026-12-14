@@ -3,7 +3,6 @@ name: git-merge
 description: Merge a chosen branch into the current branch, asking once how to integrate when the target moved ahead — rebase first, a merge commit or a flat result — and offering automatic conflict resolution, keeping a recovery ref; never pushes.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-merge'
   icon: 'git-merge'
   aliases: 'merge'
   kind: 'playbook'

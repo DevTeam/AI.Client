@@ -3,7 +3,6 @@ name: project-create
 description: Create a project from directories the user picks, with a suggested name and access level, then open its first chat and hand it the work the user asked for there.
 allowed-tools: ask_user app_projects app_security app_chats app_runs app_navigate
 metadata:
-  id: 'project-create'
   icon: 'project'
   aliases: 'new-project'
   kind: 'playbook'

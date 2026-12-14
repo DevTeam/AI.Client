@@ -3,7 +3,6 @@ name: git-history-review
 description: Review the history and diffs of selected branches or commits; changes nothing.
 allowed-tools: read_text_file grep_files list_allowed_directories process_run ask_user run_skill
 metadata:
-  id: 'git-history-review'
   icon: 'history'
   aliases: 'history'
   kind: 'playbook'

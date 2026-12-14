@@ -10,13 +10,13 @@ public class SkillTransferCodecTests
 {
     private const string Stored = """
         ---
-        revision: 3
-        enabled: true
-        id: release-notes
-        name: Release notes
-        description: Write release notes from merged changes.
+        name: release-notes
+        description: Write release notes from changed files.
         kind: playbook
         parameters: {"type":"object","properties":{},"additionalProperties":false}
+        metadata:
+          revision: '3'
+          enabled: 'true'
         ---
 
         Read the merged changes and write the notes.
@@ -31,10 +31,12 @@ public class SkillTransferCodecTests
 
         var text = _codec.ExportText([skill]);
 
-        text.ShouldStartWith("---\nid: release-notes\n");
+        text.ShouldStartWith("---\nname: release-notes\n");
         text.ShouldNotContain("revision:");
         text.ShouldNotContain("enabled:");
+        text.ShouldNotContain("id:");
         text.ShouldEndWith("write the notes.");
+        // The format has no id field: the id is the name, and the title is made from it.
         skill.Id.ShouldBe("release-notes");
         skill.Name.ShouldBe("Release notes");
     }
@@ -55,13 +57,14 @@ public class SkillTransferCodecTests
     public void ShouldRoundTripSeveralSkillsAsJson()
     {
         var first = _codec.ToTransfer(Stored, true);
-        var second = _codec.WithIdentity(first, "release-notes-2", "Release notes (2)");
+        var second = _codec.WithIdentity(first, "release-notes-2");
 
         var parsed = _codec.Parse(_codec.ExportText([first, second]));
 
         parsed.Error.ShouldBeNull();
         parsed.Skills.Select(item => item.Settings.Id).ShouldBe(["release-notes", "release-notes-2"]);
-        parsed.Skills[1].Settings.Name.ShouldBe("Release notes (2)");
+        parsed.Skills[1].Settings.Name.ShouldBe("Release notes 2");
+        parsed.Skills[1].Settings.Content.ShouldStartWith("---\nname: release-notes-2\n");
         parsed.Skills[0].Notes.ShouldBeEmpty();
     }
 
@@ -69,7 +72,7 @@ public class SkillTransferCodecTests
     public void ShouldRoundTripSeveralSkillsAsAZipOfSkillFolders()
     {
         var first = _codec.ToTransfer(Stored, true);
-        var second = _codec.WithIdentity(first, "changelog", "Changelog");
+        var second = _codec.WithIdentity(first, "changelog");
 
         var archive = _codec.ExportArchive([first, second]);
 
@@ -107,11 +110,11 @@ public class SkillTransferCodecTests
         item.Settings.Id.ShouldBe("pdf-tools");
         item.Settings.Name.ShouldBe("PDF tools");
         item.Settings.Description.ShouldBe("Extract text and tables from PDF files, fill forms and merge documents.");
-        item.Settings.Content.ShouldStartWith("---\nid: pdf-tools\nname: PDF tools\ndescription: Extract text");
+        item.Settings.Content.ShouldStartWith("---\nname: PDF tools\ndescription: Extract text");
         item.Settings.Content.ShouldContain("kind: playbook\nparameters: {\"type\":\"object\"");
         item.Settings.Content.ShouldContain("license: Apache-2.0");
         item.Settings.Content.ShouldEndWith("Use pypdf to read the file.");
-        item.Notes.ShouldContain(note => note.Contains("id, kind, parameters added", StringComparison.Ordinal));
+        item.Notes.ShouldContain(note => note.Contains("kind, parameters added", StringComparison.Ordinal));
         item.Notes.ShouldContain(note => note.Contains("allowed-tools", StringComparison.Ordinal));
     }
 
@@ -126,9 +129,9 @@ public class SkillTransferCodecTests
     }
 
     [Theory]
-    [InlineData("---\nid: x\nname: X\n---\nBody", "It has no description")]
-    [InlineData("---\nid: Bad_Id\nname: X\ndescription: d\nparameters: {}\n---\nBody", "Its id must be")]
-    [InlineData("---\nid: run\nname: Run\ndescription: d\nkind: executor\nparameters: {}\n---\nBody", "Executor skills")]
+    [InlineData("---\nname: x\n---\nBody", "It has no description")]
+    [InlineData("---\nname: ...\ndescription: d\nparameters: {}\n---\nBody", "Its name must be")]
+    [InlineData("---\nname: run\ndescription: d\nkind: executor\nparameters: {}\n---\nBody", "Executor skills")]
     public void ShouldSkipWhatTheHostWouldRefuse(string text, string reason)
     {
         var parsed = _codec.Parse(text);

@@ -3,7 +3,6 @@ name: memory-save
 description: Remember a fact or preference for later chats, updating a matching memory instead of duplicating it.
 allowed-tools: app_read ask_user app_memory
 metadata:
-  id: 'memory-save'
   icon: 'memory'
   aliases: 'remember'
   kind: 'playbook'

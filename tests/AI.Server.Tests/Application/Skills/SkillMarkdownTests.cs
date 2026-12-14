@@ -17,8 +17,7 @@ public class SkillMarkdownTests
 {
     private static readonly string Playbook = string.Join('\n',
         "---",
-        "id: project-describe-short",
-        "name: Project describe short",
+        "name: project-describe-short",
         "kind: playbook",
         "description: Describe the project in one line; changes nothing.",
         """parameters: {"type":"object","properties":{"focus":{"type":"string"}},"additionalProperties":false}""",
@@ -113,8 +112,11 @@ public class SkillMarkdownTests
     {
         SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: c# cs csharp\n"), "User")
             .Aliases.ShouldBe(["c#", "cs", "csharp"]);
-        Should.Throw<ArgumentException>(() =>
-            SkillMarkdown.Parse(Playbook.Replace("id: project-describe-short", "id: c#"), "User"));
+        // A hash belongs to an alias, not to an id: a name that spells one is a title, and the id
+        // made from it has none.
+        var titled = SkillMarkdown.Parse(Playbook.Replace("name: project-describe-short", "name: C# code"), "User");
+        titled.Id.ShouldBe("c-code");
+        titled.Name.ShouldBe("C# code");
     }
 
     [Fact]
@@ -123,7 +125,7 @@ public class SkillMarkdownTests
         SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: 1c-code 1c 1c#\n"), "User")
             .Aliases.ShouldBe(["1c-code", "1c", "1c#"]);
         Should.Throw<ArgumentException>(() =>
-            SkillMarkdown.Parse(Playbook.Replace("id: project-describe-short", "id: 1c-code"), "User"));
+            SkillMarkdown.Parse(Playbook.Replace("name: project-describe-short", "name: 1c-code"), "User"));
     }
 
     [Fact]

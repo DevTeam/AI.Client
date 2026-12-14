@@ -3,7 +3,6 @@ name: settings-improve-theme
 description: Adjust a saved colour theme or the one in use from short instructions such as warmer, softer or more readable, preview each step live and save it in place or as a copy.
 allowed-tools: app_theme ask_user
 metadata:
-  id: 'settings-improve-theme'
   icon: 'brush'
   aliases: 'tweak-theme fix-theme'
   kind: 'playbook'

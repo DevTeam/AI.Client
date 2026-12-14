@@ -3,7 +3,6 @@ name: git-rebase
 description: Rebase the current branch onto a chosen branch, rewriting its commits, keeping a recovery ref and pausing at conflicts; it asks once, before touching anything, whether a rebase is the right way to integrate and whether a history containing merge commits should be flattened.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-rebase'
   icon: 'git-rebase'
   aliases: 'rebase'
   kind: 'playbook'

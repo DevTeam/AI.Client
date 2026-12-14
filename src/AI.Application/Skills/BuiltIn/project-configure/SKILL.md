@@ -3,7 +3,6 @@ name: project-configure
 description: Set up the current project from a brief or a short interview: learn its domain and goals, remember durable facts, adjust needed directories and tool permissions, find relevant MCP servers and skills, and create selected recurring chats.
 allowed-tools: app_read ask_user skill_search tool_search run_skill
 metadata:
-  id: 'project-configure'
   icon: 'project'
   aliases: 'project-setup setup'
   kind: 'playbook'

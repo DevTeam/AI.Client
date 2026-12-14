@@ -17,8 +17,7 @@ public sealed class SkillCatalogTests
 {
     private const string Document = """
         ---
-        id: explain-project
-        name: Explain project
+        name: explain-project
         description: Summarize the current project.
         parameters: {"type":"object","properties":{},"additionalProperties":false}
         result: {"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"]}
@@ -44,7 +43,7 @@ public sealed class SkillCatalogTests
         user.Status.ShouldBe("Saved");
         user.Skill!.Revision.ShouldBe(1);
         var project = await catalog.SaveAsync(new SkillWriteRequest("Project", projectId,
-            Document.Replace("Explain project", "Explain this project", StringComparison.Ordinal)), CancellationToken.None);
+            Document.Replace("the current project", "the current workspace", StringComparison.Ordinal)), CancellationToken.None);
         project.Status.ShouldBe("Saved");
         project.Skill!.Revision.ShouldBe(1);
         (await catalog.GetByIdAsync("explain-project", projectId, CancellationToken.None))!.Source.ShouldBe("Project");
@@ -62,15 +61,14 @@ public sealed class SkillCatalogTests
     }
 
     [Theory]
-    [InlineData("../escape")]
-    [InlineData("Project Name")]
+    [InlineData("...")]
     [InlineData("chat-rename")]
-    public async Task ShouldRejectUnsafeOrReservedIds(string id)
+    public async Task ShouldRejectANameThatMakesNoIdOrAReservedOne(string name)
     {
         using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
             Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
             new MemoryFileSystem(), Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
-        var content = Document.Replace("explain-project", id, StringComparison.Ordinal);
+        var content = Document.Replace("name: explain-project", $"name: {name}", StringComparison.Ordinal);
 
         var result = await catalog.SaveAsync(new SkillWriteRequest("User", null, content), CancellationToken.None);
 
@@ -129,7 +127,7 @@ public sealed class SkillCatalogTests
         var token = TestContext.Current.CancellationToken;
         const string id = "chat-rename";
         await files.WriteTextAsync(Path.Combine("skills-test", "skills", "user", id, "SKILL.md"),
-            Document.Replace("explain-project", id, StringComparison.Ordinal), token);
+            Document.Replace("name: explain-project", $"name: {id}", StringComparison.Ordinal), token);
 
         (await catalog.ListAsync(null, token)).Single(skill => skill.Id == id).Kind.ShouldBe(SkillKinds.Executor);
         (await catalog.GetByIdAsync(id, null, token))!.Source.ShouldBe("Built-in");
@@ -143,7 +141,7 @@ public sealed class SkillCatalogTests
             Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
             files, Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
         (await catalog.SaveAsync(new SkillWriteRequest("User", null, Document), CancellationToken.None)).Status.ShouldBe("Saved");
-        var broken = Document.Replace("explain-project", "broken-aliases", StringComparison.Ordinal)
+        var broken = Document.Replace("name: explain-project", "name: broken-aliases", StringComparison.Ordinal)
             .Replace("tools: []", "tools: []\naliases: [\"Bad Alias\"]", StringComparison.Ordinal);
         await files.WriteTextAsync(Path.Combine("skills-test", "skills", "user", "broken-aliases", "SKILL.md"), broken,
             CancellationToken.None);
@@ -171,11 +169,11 @@ public sealed class SkillCatalogTests
         // a file is parsed and validated once.
         files.ReadPaths.Count(item => item == path).ShouldBe(1);
 
-        await files.WriteTextAsync(path, Document.Replace("Explain project", "Explain the project", StringComparison.Ordinal)
+        await files.WriteTextAsync(path, Document.Replace("the current project", "the current workspace", StringComparison.Ordinal)
             + "\n", CancellationToken.None);
         var renamed = await catalog.GetByIdAsync("explain-project", null, CancellationToken.None);
 
-        renamed!.Name.ShouldBe("Explain the project");
+        renamed!.Description.ShouldBe("Summarize the current workspace.");
         files.ReadPaths.Count(item => item == path).ShouldBe(2);
     }
 
@@ -187,7 +185,7 @@ public sealed class SkillCatalogTests
             Mock.Of<IUserStorageLocation>(location => location.RootDirectory == "skills-test"),
             files, Mock.Of<IProjectService>(), NullLogger<SkillCatalog>.Instance);
         var path = Path.Combine("skills-test", "skills", "user", "broken-aliases", "SKILL.md");
-        await files.WriteTextAsync(path, Document.Replace("explain-project", "broken-aliases", StringComparison.Ordinal)
+        await files.WriteTextAsync(path, Document.Replace("name: explain-project", "name: broken-aliases", StringComparison.Ordinal)
             .Replace("tools: []", "tools: []\naliases: [\"Bad Alias\"]", StringComparison.Ordinal), CancellationToken.None);
 
         await catalog.ListAsync(null, CancellationToken.None);

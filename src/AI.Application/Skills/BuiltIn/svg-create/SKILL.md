@@ -3,7 +3,6 @@ name: svg-create
 description: Create an editable SVG image from the user's description, choosing suitable vector geometry and delivering a complete preview or requested files.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 metadata:
-  id: 'svg-create'
   icon: 'svg-create'
   aliases: 'svg'
   kind: 'playbook'

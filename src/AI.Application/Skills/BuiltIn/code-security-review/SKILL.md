@@ -3,7 +3,6 @@ name: code-security-review
 description: Review selected code for authorization, trust boundaries, input validation and secret handling, reporting supported vulnerabilities and mitigations; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories process_run ask_user app_read spawn_subtask subtask_wait subtask_stop run_skill tool_search
 metadata:
-  id: 'code-security-review'
   icon: 'code-security-review'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"focus":{"type":"string","description":"Threats, entry points or security requirements to review"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories to work on, only when provided or already selected"}},"additionalProperties":false}'

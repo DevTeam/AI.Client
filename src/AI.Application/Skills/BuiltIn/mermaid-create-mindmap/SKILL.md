@@ -3,7 +3,6 @@ name: mermaid-create-mindmap
 description: Create a Mermaid mindmap from concepts or an inspected outline with a clear hierarchy, consistent indentation and supported styling.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 metadata:
-  id: 'mermaid-create-mindmap'
   icon: 'mermaid-create-mindmap'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"The requested diagram or change"},"source":{"type":"string","description":"Mermaid source or supplied requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected files/directories"},"target":{"type":"string","description":"Destination renderer/version or requested output path"}},"additionalProperties":false}'

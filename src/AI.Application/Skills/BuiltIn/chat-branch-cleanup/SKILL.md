@@ -3,7 +3,6 @@ name: chat-branch-cleanup
 description: Delete abandoned branches of this chat that the user picks; the main and current branches are never offered.
 allowed-tools: app_read ask_user app_chats
 metadata:
-  id: 'chat-branch-cleanup'
   icon: 'git-branch'
   aliases: 'prune'
   kind: 'playbook'

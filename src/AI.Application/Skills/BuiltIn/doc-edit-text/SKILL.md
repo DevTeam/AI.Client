@@ -3,7 +3,6 @@ name: doc-edit-text
 description: Edit and improve a post, article or other document — correctness, clarity, structure, style and voice — with a quoted diagnosis, an edited version that keeps the author's voice, a change log and measured before-and-after numbers; writes a file only after explicit confirmation and never invents facts.
 allowed-tools: app_read tool_search list_allowed_directories read_text_file write_file edit_file cs_run ask_user
 metadata:
-  id: 'doc-edit-text'
   icon: 'pen-tool'
   aliases: 'edit-text'
   kind: 'playbook'

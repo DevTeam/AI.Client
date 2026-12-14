@@ -3,8 +3,8 @@ namespace AI.Web.Skills;
 /// <summary>
 /// Skills as text to copy and paste, and as files to save and load. One skill is its SKILL.md; a
 /// set is a JSON list of them to copy, or a .zip with a folder per skill to save, which is the
-/// Agent Skills layout other clients read and write. SKILL.md files written for those clients,
-/// without this app's id, kind and parameters, are adapted on the way in.
+/// Agent Skills layout other clients read and write. SKILL.md files written for those clients, with
+/// only a name and a description, are adapted on the way in.
 /// </summary>
 public interface ISkillTransferCodec
 {
@@ -24,5 +24,5 @@ public interface ISkillTransferCodec
     SkillTransferParseResult ParseArchive(byte[] archive);
 
     /// <summary>The same skill under another id and name, for keeping both.</summary>
-    SkillTransferItem WithIdentity(SkillTransferItem skill, string id, string name);
+    SkillTransferItem WithIdentity(SkillTransferItem skill, string id);
 }

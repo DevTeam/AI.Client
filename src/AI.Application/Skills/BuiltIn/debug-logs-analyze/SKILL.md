@@ -3,7 +3,6 @@ name: debug-logs-analyze
 description: Analyze application or system logs over a bounded time window, including rolled and compressed files, against the host's actual current time; report the causal chain, gaps and whether the verbosity and retention were enough, and propose a targeted increase; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories zip_list zip_read process_run cs_run trigger_wait ask_user run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
-  id: 'debug-logs-analyze'
   icon: 'debug-logs-analyze'
   aliases: 'logs'
   kind: 'playbook'

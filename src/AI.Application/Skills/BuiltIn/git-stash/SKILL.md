@@ -3,7 +3,6 @@ name: git-stash
 description: Save local work in a named stash or apply a selected stash, preserving the stash until restoration is verified; never drops work automatically.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-stash'
   icon: 'archive'
   aliases: 'stash'
   kind: 'playbook'

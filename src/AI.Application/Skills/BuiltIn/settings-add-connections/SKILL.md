@@ -3,7 +3,6 @@ name: settings-add-connections
 description: Add or merge Connections from OpenAI-compatible API URLs and discovered models, preserving existing settings and credentials, then offer a comparison and selection of defaults or subtask connections.
 allowed-tools: app_read app_security ask_user run_skill
 metadata:
-  id: 'settings-add-connections'
   icon: 'link'
   aliases: 'connections'
   kind: 'playbook'

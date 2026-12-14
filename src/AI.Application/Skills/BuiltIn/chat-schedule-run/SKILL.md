@@ -3,7 +3,6 @@ name: chat-schedule-run
 description: Run the scheduled task of this chat — inside a scheduled run branch carry out the task, check its success criteria and report the outcome; anywhere else start a run now. Used by the application's dispatcher for every scheduled run.
 allowed-tools: app_schedule app_read ask_user tool_search plan_update
 metadata:
-  id: 'chat-schedule-run'
   icon: 'chat-schedule-run'
   aliases: 'run-now'
   kind: 'playbook'

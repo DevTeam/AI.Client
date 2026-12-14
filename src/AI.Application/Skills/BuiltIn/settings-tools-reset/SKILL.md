@@ -3,7 +3,6 @@ name: settings-tools-reset
 description: Reset selected MCP tool permission overrides and command rules in a requested branch, chat, project or global scope to inherited policies; use when the user requests reset, not recommended configuration.
 allowed-tools: app_read app_security ask_user
 metadata:
-  id: 'settings-tools-reset'
   icon: 'shield'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"scope":{"type":"string","enum":["branch","chat","project","global"]},"servers":{"type":"array","items":{"type":"string"}},"tools":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}'

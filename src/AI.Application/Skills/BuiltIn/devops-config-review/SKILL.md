@@ -3,7 +3,6 @@ name: devops-config-review
 description: Review deployment and environment configuration for missing settings, conflicting values, secret exposure and unsafe defaults, reporting findings; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run cs_run ask_user app_read spawn_subtask subtask_wait subtask_stop run_skill tool_search
 metadata:
-  id: 'devops-config-review'
   icon: 'devops-config-review'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"environment":{"type":"string","description":"The environment to inspect"},"service":{"type":"string","description":"The service to inspect"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Configuration files or directories explicitly named or selected"}},"additionalProperties":false}'

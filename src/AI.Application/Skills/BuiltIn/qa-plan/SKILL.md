@@ -3,7 +3,6 @@ name: qa-plan
 description: Create a risk-based QA plan with scope, environments, test layers, dependencies and exit criteria; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user tool_search run_skill app_read spawn_subtask subtask_wait subtask_stop
 metadata:
-  id: 'qa-plan'
   icon: 'qa-plan'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"The feature, release or quality goal to plan"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Files or directories explicitly supplied or selected"}},"additionalProperties":false}'

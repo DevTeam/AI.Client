@@ -3,7 +3,6 @@ name: debug-trace-analyze
 description: Analyze distributed traces, spans and runtime or performance traces (OpenTelemetry, Jaeger/Zipkin JSON, .nettrace, ETW, perf, strace, browser HAR or performance profiles) to find the critical path, the failing or slow span and its cause; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories zip_list zip_read process_run cs_run ask_user run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
-  id: 'debug-trace-analyze'
   icon: 'debug-trace-analyze'
   aliases: 'trace'
   kind: 'playbook'

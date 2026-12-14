@@ -3,7 +3,6 @@ name: code-release-notes-create
 description: Generate Markdown release notes from a Git range — resolve the range and previous tag, collect commits and merged pull requests, group them by type and impact for the audience, then write the file only after confirmation; it changes no source file and never pushes.
 allowed-tools: app_read list_allowed_directories process_run read_text_file write_file ask_user
 metadata:
-  id: 'code-release-notes-create'
   icon: 'scroll'
   aliases: 'release-notes notes'
   kind: 'playbook'

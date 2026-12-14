@@ -3,7 +3,6 @@ name: app-guide-basic
 description: Walk through AI Client with visible pointers and short explanations of projects, chats, branches and settings.
 allowed-tools: app_navigate ask_user
 metadata:
-  id: 'app-guide-basic'
   icon: 'book'
   kind: 'playbook'
   parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"

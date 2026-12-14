@@ -3,7 +3,6 @@ name: svg-create-icon
 description: Draw original SVG icons with consistent geometry, optical alignment and readable details at the intended small sizes.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 metadata:
-  id: 'svg-create-icon'
   icon: 'svg-create-icon'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"goal":{"type":"string","description":"Requested image or visual change"},"source":{"type":"string","description":"Supplied SVG source or requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected source/destination paths"},"target":{"type":"string","description":"Requested size, embedding mode or output destination"}},"additionalProperties":false}'

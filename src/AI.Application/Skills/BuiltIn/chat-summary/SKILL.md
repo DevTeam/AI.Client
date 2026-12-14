@@ -3,7 +3,6 @@ name: chat-summary
 description: Summarize this chat or another one in the project: decisions, open tasks and touched files; changes nothing.
 allowed-tools: app_read
 metadata:
-  id: 'chat-summary'
   icon: 'list-checks'
   aliases: 'summary sum'
   kind: 'playbook'

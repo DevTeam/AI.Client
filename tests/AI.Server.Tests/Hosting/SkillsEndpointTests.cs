@@ -65,20 +65,23 @@ public sealed class SkillsEndpointTests
             whole!.Single(skill => skill.Id == "@root:verify").Content.ShouldContain("Follow the verify procedure.");
 
             var builtIn = whole!.Single(skill => skill.Id == "code-tests-run");
+            // The name is the id, so a project skill replaces a bundled one of the same id by keeping
+            // that name; what it changes is the description a request is matched against.
             using var customized = await http.PostAsJsonAsync("api/skills",
-                new SkillWriteRequest("Project", project.Id, builtIn.Content.Replace("name: code-tests-run",
-                    "name: Project test suite", StringComparison.Ordinal)), token);
+                new SkillWriteRequest("Project", project.Id, builtIn.Content.Replace("Run focused and final test suites",
+                    "Run the project's focused and final test suites", StringComparison.Ordinal)), token);
             customized.EnsureSuccessStatusCode();
 
             brief = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>($"api/skills?projectId={project.Id}&brief=true", token);
-            brief!.Single(skill => skill.Id == builtIn.Id).Name.ShouldBe("Project test suite");
+            brief!.Single(skill => skill.Id == builtIn.Id).Description.ShouldStartWith("Run the project's");
             var active = await http.GetFromJsonAsync<SkillDefinition>($"api/skills/resolve?projectId={project.Id}&id={builtIn.Id}", token);
-            active!.Name.ShouldBe("Project test suite");
+            active!.Description.ShouldStartWith("Run the project's");
 
             using var removed = await http.DeleteAsync($"api/skills/{builtIn.Id}?scope=Project&projectId={project.Id}&revision={active.Revision}", token);
             removed.EnsureSuccessStatusCode();
             active = await http.GetFromJsonAsync<SkillDefinition>($"api/skills/resolve?projectId={project.Id}&id={builtIn.Id}", token);
-            active!.Name.ShouldBe(builtIn.Name);
+            active!.Source.ShouldBe(builtIn.Source);
+            active.Description.ShouldBe(builtIn.Description);
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }

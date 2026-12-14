@@ -2,7 +2,6 @@
 name: chat-comment-suggest
 description: Draft the user's review comment on a fragment of a chat message or of a changed file; changes nothing.
 metadata:
-  id: 'chat-comment-suggest'
   icon: 'lightbulb'
   kind: 'executor'
   parameters: '{"type":"object","properties":{"chat_id":{"oneOf":[{"const":"current"},{"type":"string","format":"uuid"}],"description":"Use current for this chat, or a chat ID from the current project"},"quote":{"type":"string","minLength":1,"description":"The fragment the comment is about: the selected message text or the commented lines"},"message_id":{"type":"string","format":"uuid","description":"The chat message the quote is from"},"path":{"type":"string","description":"The changed file the quote is from"},"diff":{"type":"string","description":"The diff around the commented lines"}},"required":["chat_id","quote"],"additionalProperties":false}'

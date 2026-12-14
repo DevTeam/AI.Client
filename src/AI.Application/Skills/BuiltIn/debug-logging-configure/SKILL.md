@@ -3,7 +3,6 @@ name: debug-logging-configure
 description: Review the effective log levels, sinks and rolling/retention policy and, after confirmation, raise or restore verbosity for specific categories and adjust retention for a diagnosis, recording how to revert; never restarts a process it did not start.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories edit_file process_run trigger_wait ask_user app_read spawn_subtask subtask_wait subtask_stop run_skill tool_search
 metadata:
-  id: 'debug-logging-configure'
   icon: 'debug-logging-configure'
   aliases: 'log-level'
   kind: 'playbook'

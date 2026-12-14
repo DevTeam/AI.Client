@@ -3,7 +3,6 @@ name: chat-archive
 description: Archive or restore named chats, clean up a project's old unscheduled conversations by date and time, or undo a specific archive operation while preserving history and branches.
 allowed-tools: app_read ask_user app_chats app_schedule
 metadata:
-  id: 'chat-archive'
   icon: 'archive'
   kind: 'playbook'
   aliases: 'archive'

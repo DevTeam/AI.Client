@@ -41,18 +41,14 @@ public static class SkillMarkdown
             .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
             .Select(line => line[(key.Length + 2)..].Trim())
             .FirstOrDefault() ?? metadata.GetValueOrDefault(key);
-        // The format requires `name` and a `description`. The name is the skill's directory name, so a
-        // document of this format names itself with its id; a document written for another client may
-        // still carry a readable title there, which is kept as the name it is shown by.
+        // The format requires `name` and a `description`, and has no id field: the name is the id,
+        // which is why the format makes it the skill's directory name. A document written for another
+        // client may name itself with a readable title there, and the id is made from that title.
         var declaredName = Field("name") ?? throw new ArgumentException("SKILL.md needs name.");
-        var id = Field("id") ?? Slug(declaredName);
-        if (string.IsNullOrEmpty(id))
-            throw new ArgumentException("SKILL.md needs an id, or a name to make one from.");
+        var id = SkillNames.IdFromName(declaredName);
         if (!IsCommand(id))
-            throw new ArgumentException("Skill id must be lowercase letters, digits and hyphens, starting with a letter.");
+            throw new ArgumentException("Skill name must be lowercase letters, digits and hyphens, starting with a letter.");
         var name = SkillNames.IsSlug(declaredName) ? SkillNames.Title(id) : declaredName;
-        if (SkillNames.IsSlug(declaredName) && declaredName != id)
-            throw new ArgumentException("A skill name spelled as its id must equal that id, which is its directory name.");
         var aliases = ListItems(Field("aliases")).ToArray();
         if (aliases.Length > 8 || aliases.Any(alias => !IsAlias(alias) || alias == id)
             || aliases.Distinct(StringComparer.Ordinal).Count() != aliases.Length)
@@ -285,18 +281,6 @@ public static class SkillMarkdown
         text.Length is >= 1 and <= 64 && (text[0] is >= 'a' and <= 'z' || digitFirst && text[0] is >= '0' and <= '9')
         && text[^1] != '-'
         && text.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
-
-    /// <summary>The id a document without one gets from its name: "JIRA issue review" is <c>jira-issue-review</c>.</summary>
-    private static string Slug(string name)
-    {
-        var builder = new System.Text.StringBuilder(name.Length);
-        foreach (var character in name.Trim().ToLowerInvariant())
-        {
-            if (character is >= 'a' and <= 'z' or >= '0' and <= '9') builder.Append(character);
-            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
-        }
-        return builder.ToString().Trim('-');
-    }
 
     private static JsonElement Schema(string text, string field)
     {

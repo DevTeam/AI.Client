@@ -3,7 +3,6 @@ name: debug-stacktrace-analyze
 description: Analyze a stack trace or exception report from any runtime, map its frames to the source at the revision that actually ran, and explain the failing path and root cause with a suggested fix; changes nothing.
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info list_allowed_directories process_run ask_user run_skill app_read spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
-  id: 'debug-stacktrace-analyze'
   icon: 'debug-stacktrace-analyze'
   aliases: 'stacktrace'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: chat-continue-cli
 description: Recover the state of a Claude Code or Codex session with its CLI — find the session file, read its goal, decisions, touched files and open tasks, and continue the work inside this chat without replaying or redoing what the session already did.
 allowed-tools: app_read ask_user list_allowed_directories list_directory grep_files read_text_file process_run run_skill
 metadata:
-  id: 'chat-continue-cli'
   icon: 'history'
   aliases: 'continue-session recover-session'
   kind: 'playbook'

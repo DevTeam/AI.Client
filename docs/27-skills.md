@@ -72,7 +72,7 @@ assistant instructions continue to come from the bundled documents.
 Both drawers use the same editor with the full SKILL.md. Edits and removals stay local and are written when the drawer
 closes, and a failed save keeps the drawer open with "Discard changes". Saving checks the
 `revision` field and atomically replaces one file; a stale revision returns a conflict. Changing
-the `id` saves a new skill and deletes the old one. Built-in skills stay read-only. Project skills
+the `name` saves a new skill and deletes the old one. Built-in skills stay read-only. Project skills
 are deleted with their project. A file is parsed and validated once per version of it: the catalog
 is listed on every run, so a SKILL.md that has not changed — and a broken one that is skipped with a
 warning — is not read and validated again until its write time or length changes. A save or a delete
@@ -80,8 +80,10 @@ of that file drops the cached copy straight away.
 
 Frontmatter requires `name` (up to 120 characters) and `description` (up to 1024, the Agent Skills
 limit, so it can list the phrasings routing matches), and both are enough: a document written for
-another client loads as it is. The id comes from `id`, or is made from the name (`JIRA issue review`
-→ `jira-issue-review`); `parameters` falls back to the `arguments` string; and a document that
+another client loads as it is. The id is made from the name (`JIRA issue review`
+→ `jira-issue-review`), and a name that is already an id is the id itself: the Agent Skills format
+has no id field, so `name` is the one the file declares. `parameters` falls back to the `arguments`
+string; and a document that
 declares tools without a `kind` is the playbook the calling model follows. Optional
 `summary` (up to 120 characters) is the one line the brief catalog shows instead of cutting the
 description: declare it when the description opens with context that reads poorly as a purpose. A
@@ -138,8 +140,7 @@ The selected skill's Copy action copies its SKILL.md.
   with **Skip** selected. A reserved executor ID can only be kept as a numbered copy.
 - **Skills written for other clients** usually have only `name` and `description`. The import
   makes the id from the name (`PDF tools` → `pdf-tools`), adds `kind: playbook` and empty
-  `parameters`, joins a folded or literal YAML description into one line and takes quotes off the
-  name and description; the row says what was added. `allowed-tools` is kept as written: a name in
+  `parameters`, joins a folded or literal YAML description into one line and takes quotes off the  name and description; the row says what was added. `allowed-tools` is kept as written: a name in
   this Host's spelling pre-approves that tool, and one in another client's syntax, such as
   `Bash(git:*)`, is text only and the row says so. Documents without a description, with an invalid id, of kind
   `executor` or longer than 48,000 characters are listed as not imported, with the reason.
@@ -158,8 +159,10 @@ The selected skill's Copy action copies its SKILL.md.
   `svg-create` → "SVG create", `mcp-import` → "MCP import", `code-run-csharp` →
   "Code run C#". The file declares the `name` line as the id itself, which is what the Agent Skills
   format requires and what makes a skill file portable to another client; the readable title is
-  made from the id by `SkillNames.Title`, so both stay in step. A `name` that is already a slug must
-  equal the id, and one written for another client as a title ("PDF tools") is kept as it is.
+  made from the id by `SkillNames.Title`, so both stay in step. The format has no id field, so
+  `name` is the only place an id comes from: `SkillNames.IdFromName` keeps a name that is already
+  an id and turns a title into one ("PDF tools" → `pdf-tools`), and a file written for another
+  client is kept with its title as the name it is shown by.
 - `description` is one sentence that starts with a verb, leads with the task the skill is for and
   names every side effect. The model chooses from the catalog by it.
 - Playbooks confirm every change with `ask_user` unless the exact value came from the user, put

@@ -3,7 +3,6 @@ name: chat-plan
 description: Keep a visible progress checklist with weighted steps while doing a multi-step task in this turn; not for planning a change without doing it.
 allowed-tools: plan_update
 metadata:
-  id: 'chat-plan'
   icon: 'list-checks'
   kind: 'playbook'
   aliases: 'todo progress'

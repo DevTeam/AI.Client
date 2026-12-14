@@ -3,7 +3,6 @@ name: debug-memory-analyze
 description: Diagnose why a running .NET process holds or grows its memory — measure it over time, decide between a managed leak, cache growth, unmanaged memory and normal retention, then prove the growing types with a managed heap dump; changes nothing in the code and never restarts or stops the process.
 allowed-tools: app_read tool_search list_allowed_directories process_run process_wait trigger_wait process_stop read_text_file grep_files search_files cs_run ask_user plan_update run_skill
 metadata:
-  id: 'debug-memory-analyze'
   icon: 'gauge'
   aliases: 'memory-leak memory-growth'
   kind: 'playbook'

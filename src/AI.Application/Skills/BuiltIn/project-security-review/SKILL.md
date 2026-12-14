@@ -3,7 +3,6 @@ name: project-security-review
 description: Review the current project's directory grants and tool policies and suggest tighter settings; changes nothing.
 allowed-tools: app_read
 metadata:
-  id: 'project-security-review'
   icon: 'shield'
   aliases: 'grants'
   kind: 'playbook'

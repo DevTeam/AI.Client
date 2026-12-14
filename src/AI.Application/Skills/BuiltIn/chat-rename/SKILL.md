@@ -2,7 +2,6 @@
 name: chat-rename
 description: Name a new chat, or rename an existing chat when the user asks.
 metadata:
-  id: 'chat-rename'
   icon: 'edit'
   aliases: 'title'
   kind: 'executor'

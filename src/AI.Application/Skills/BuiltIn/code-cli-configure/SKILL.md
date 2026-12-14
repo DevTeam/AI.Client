@@ -3,7 +3,6 @@ name: code-cli-configure
 description: Configure an existing CLI or explicitly requested process_run_sandboxed execution, including dotnet/.NET, gh, Git, npm/Node and pip/Python, or diagnose inaccessible installation, configuration and cache directories. Connect the user's existing directories through visible project grants; distinguish sandbox failures from authentication, missing programs and failing tests.
 allowed-tools: tool_search app_read app_security ask_user list_allowed_directories process_run process_run_sandboxed get_file_info list_directory read_text_file fetch
 metadata:
-  id: 'code-cli-configure'
   icon: 'code-run-shell'
   aliases: 'cli-setup cli-configure'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: chat-schedule-delete
 description: Remove or pause the selected branch's schedule while keeping its history, or delete the whole chat if explicitly requested and confirmed.
 allowed-tools: app_schedule app_read app_chats ask_user
 metadata:
-  id: 'chat-schedule-delete'
   icon: 'chat-schedule-delete'
   aliases: 'unschedule'
   kind: 'playbook'

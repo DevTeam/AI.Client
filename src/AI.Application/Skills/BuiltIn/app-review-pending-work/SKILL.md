@@ -3,7 +3,6 @@ name: app-review-pending-work
 description: Review open plans, unanswered questions and linked working directories as one task.
 allowed-tools: ask_user
 metadata:
-  id: 'app-review-pending-work'
   icon: 'list-checks'
   kind: 'playbook'
   parameters: '{"type":"object","additionalProperties":false}'

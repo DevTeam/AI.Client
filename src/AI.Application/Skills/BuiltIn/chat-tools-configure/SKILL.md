@@ -3,7 +3,6 @@ name: chat-tools-configure
 description: Automatically choose and apply recommended MCP tool permissions for the chat scope, including call limits and timeouts; use when the user requests chat tool permission setup.
 allowed-tools: app_read app_security ask_user run_skill
 metadata:
-  id: 'chat-tools-configure'
   icon: 'shield'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"servers":{"type":"array","items":{"type":"string"},"description":"Exact MCP server names supplied by the user; omitted means all servers in this scope"},"tools":{"type":"array","items":{"type":"string"},"description":"Exact original tool names supplied by the user; omitted means all declared tools of the selected servers"}},"additionalProperties":false}'

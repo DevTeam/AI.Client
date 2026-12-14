@@ -2,7 +2,6 @@
 name: skill-route
 description: Pick the skills and the first tools that fit the user's latest message, before the chat model's first step; changes nothing. Settings → Chat turns it off.
 metadata:
-  id: 'skill-route'
   icon: 'target'
   kind: 'executor'
   parameters: "{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\",\"description\":\"The user\\u0027s latest message\"},\"previous\":{\"type\":\"string\",\"description\":\"The end of the assistant\\u0027s previous answer\"},\"active_skill\":{\"type\":\"string\",\"description\":\"The playbook the conversation is following\"},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"maxItems\":160,\"description\":\"Available tools as \\u0027name: description\\u0027\"}},\"required\":[\"message\"],\"additionalProperties\":false}"

@@ -3,7 +3,6 @@ name: git-commit-message-suggest
 description: Suggest a commit message from the selected changes or commits in the repository's style; changes nothing.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-commit-message-suggest'
   icon: 'file-text'
   aliases: 'message'
   kind: 'playbook'

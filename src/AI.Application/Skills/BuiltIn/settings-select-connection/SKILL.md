@@ -3,7 +3,6 @@ name: settings-select-connection
 description: Select an existing enabled Connection as the global default, for the current project or chat, or for the subtask pool, preserving other settings after confirmation.
 allowed-tools: app_read app_security app_projects app_chats ask_user
 metadata:
-  id: 'settings-select-connection'
   icon: 'settings'
   aliases: 'default-model'
   kind: 'playbook'

@@ -3,7 +3,6 @@ name: chat-schedule-edit
 description: Change, pause or resume the selected branch's schedule — time, recurrence, task, success, retry and cleanup rules — asking only for values the user has not named.
 allowed-tools: app_read app_schedule app_security ask_user run_skill
 metadata:
-  id: 'chat-schedule-edit'
   icon: 'chat-schedule-edit'
   aliases: 'reschedule'
   kind: 'playbook'

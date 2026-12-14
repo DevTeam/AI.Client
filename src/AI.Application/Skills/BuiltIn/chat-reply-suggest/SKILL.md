@@ -2,7 +2,6 @@
 name: chat-reply-suggest
 description: Draft the user's likely next message to the last answer of a chat branch; changes nothing.
 metadata:
-  id: 'chat-reply-suggest'
   icon: 'lightbulb'
   kind: 'executor'
   parameters: '{"type":"object","properties":{"chat_id":{"oneOf":[{"const":"current"},{"type":"string","format":"uuid"}],"description":"Use current for this chat, or a chat ID from the current project"},"branch_id":{"type":"string","format":"uuid","description":"The branch whose last answer to reply to; the main branch when omitted"},"message_id":{"type":"string","format":"uuid","description":"The answer the draft is for; nothing is drafted once the branch has moved past it"}},"required":["chat_id"],"additionalProperties":false}'

@@ -3,7 +3,6 @@ name: settings-transfer
 description: Find AI Client data directories and copy selected settings between installations or IDE workspaces on Windows, Linux or macOS. Choose Connections, MCP servers, access rules, skills, chat automation or desktop preferences, then preview and verify the transfer.
 allowed-tools: cs_run list_allowed_directories list_directory get_file_info ask_user app_read app_security app_skills
 metadata:
-  id: 'settings-transfer'
   icon: 'link'
   aliases: 'transfer-settings'
   kind: 'playbook'

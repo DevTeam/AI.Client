@@ -3,7 +3,6 @@ name: settings-review-connections
 description: Compare Connections on small synthetic tasks and measured run times, report failures and recommend a default and subtask pool, then apply approved selections, deactivations or deletions.
 allowed-tools: app_read spawn_subtask subtask_wait subtask_stop app_security app_projects app_chats ask_user
 metadata:
-  id: 'settings-review-connections'
   icon: 'chart'
   aliases: 'models'
   kind: 'playbook'

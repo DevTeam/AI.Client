@@ -3,7 +3,6 @@ name: chat-execution-select
 description: Choose direct work, subtasks or a team within the current task, including a teammate's assignment.
 allowed-tools: app_read spawn_subtask subtask_wait subtask_stop run_skill ask_user tool_search
 metadata:
-  id: 'chat-execution-select'
   icon: 'workflow'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{},"additionalProperties":false}'

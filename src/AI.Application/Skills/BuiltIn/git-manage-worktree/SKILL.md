@@ -3,7 +3,6 @@ name: git-manage-worktree
 description: Create an isolated Git worktree on a new local branch or finish with it — remove it together with its branch, keep its branch, or keep both — after asking once about the branch that already carries uncommitted changes; never loses work.
 allowed-tools: list_allowed_directories process_run ask_user read_text_file get_file_info create_directory run_skill
 metadata:
-  id: 'git-manage-worktree'
   icon: 'git-branch'
   aliases: 'worktree'
   kind: 'playbook'

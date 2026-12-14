@@ -3,7 +3,6 @@ name: git-revert
 description: Undo one or several selected commits with new revert commits, keeping a recovery ref and pausing at conflicts; it asks once, before reverting anything, whether conflicts may be resolved automatically, never rewrites history or pushes.
 allowed-tools: read_text_file grep_files process_run ask_user run_skill
 metadata:
-  id: 'git-revert'
   icon: 'history'
   aliases: 'revert'
   kind: 'playbook'

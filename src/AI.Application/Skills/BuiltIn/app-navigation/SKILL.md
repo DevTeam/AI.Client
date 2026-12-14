@@ -3,7 +3,6 @@ name: app-navigation
 description: Open or show application settings, connections, tools, skills, memory, widgets, projects, chats and branches; provide clickable application navigation links. Открыть настройки или перейти к разделу приложения, проекту, чату, ветке.
 allowed-tools: app_navigate app_read ask_user
 metadata:
-  id: 'app-navigation'
   icon: 'link'
   kind: 'playbook'
   parameters: '{"type":"object","properties":{"destination":{"type":"string","description":"The section, project, chat or branch requested by the user."}},"additionalProperties":false}'

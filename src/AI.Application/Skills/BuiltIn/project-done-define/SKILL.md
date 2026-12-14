@@ -3,7 +3,6 @@ name: project-done-define
 description: Write or change the current project's definition of done — the checks a task with a checkable outcome must pass — as a section of the project instructions.
 allowed-tools: app_read app_instructions ask_user list_directory search_files read_text_file read_multiple_files
 metadata:
-  id: 'project-done-define'
   icon: 'clipboard-check'
   kind: 'playbook'
   aliases: 'dod definition-of-done'

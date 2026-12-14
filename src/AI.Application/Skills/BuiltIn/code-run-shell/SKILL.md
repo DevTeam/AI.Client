@@ -3,7 +3,6 @@ name: code-run-shell
 description: Run programs and shell commands through process_run on Windows, Linux or macOS, including PowerShell; may change files or external data only within the user's authorized scope, with risk, duration and encoding checks.
 allowed-tools: tool_search run_skill list_allowed_directories process_run process_wait process_stop trigger_wait read_text_file get_file_info list_directory write_file create_directory ask_user
 metadata:
-  id: 'code-run-shell'
   aliases: 'shell cli powershell pwsh process-run'
   icon: 'code-run-shell'
   kind: 'playbook'

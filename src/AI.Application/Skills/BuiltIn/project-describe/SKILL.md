@@ -3,7 +3,6 @@ name: project-describe
 description: Write or improve the current project's description from its directories, then apply it after confirmation.
 allowed-tools: app_read list_directory read_text_file ask_user app_projects
 metadata:
-  id: 'project-describe'
   icon: 'file-text'
   aliases: 'describe'
   kind: 'playbook'

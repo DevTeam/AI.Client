@@ -3,7 +3,6 @@ name: app-guide-schedules
 description: Show how a chat runs on a schedule: setting one up without sending, the Schedule widget, run branches and their outcomes, and pausing, changing or removing a schedule.
 allowed-tools: app_navigate ask_user
 metadata:
-  id: 'app-guide-schedules'
   icon: 'book'
   kind: 'playbook'
   parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"

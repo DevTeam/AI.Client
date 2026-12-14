@@ -50,8 +50,7 @@ public sealed class AppSubtaskToolTests
         var token = TestContext.Current.CancellationToken;
         await fixture.SaveSkillAsync("""
             ---
-            id: fork-sample
-            name: Fork sample
+            name: fork-sample
             description: Run a focused check in a child context.
             kind: playbook
             context: fork

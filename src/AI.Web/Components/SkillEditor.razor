@@ -250,15 +250,12 @@
 
     private const string Template = """
         ---
-        id: my-skill
-        name: My skill
+        name: my-skill
         description: Describe when this skill should be used.
         parameters: {"type":"object","properties":{},"additionalProperties":false}
-        result: {"type":"string"}
-        tools: []
         ---
 
-        Describe the task and return a JSON result matching the result schema.
+        Describe the task and return a JSON result matching the parameters schema.
         """;
 
     private readonly List<Item> _items = [];
@@ -397,7 +394,7 @@
             var id = choice.Action == SettingsImportAction.Replace ? skill.Id
                 : ImportPlanner.UniqueId(skill.Id, _items.Where(item => !item.ReadOnly).Select(item => item.Id)
                     .OfType<string>().Concat(_builtIns.Keys));
-            if (id != skill.Id) skill = TransferCodec.WithIdentity(skill, id, $"{skill.Name} ({id[(skill.Id.Length + 1)..]})");
+            if (id != skill.Id) skill = TransferCodec.WithIdentity(skill, id);
             var added = AddEditable(skill);
             first ??= added;
         }
@@ -480,7 +477,7 @@
 
     private async Task Add()
     {
-        // A new skill is named "My skill" until edited, which the filter could hide.
+        // A new skill is named after the id in its template, which the filter could hide.
         _filter = string.Empty;
         var item = new Item(null, Scope) { Content = Template };
         _items.Add(item);
@@ -565,7 +562,8 @@
 
         public string Name => Stored?.Workspace?.Name ?? FrontmatterValue("name") ?? Stored?.Name ?? "New skill";
 
-        public string? Id => Stored?.Workspace is not null ? Stored.Id : FrontmatterValue("id");
+        // The format has no id field: a skill being edited is the one its name makes.
+        public string? Id => Stored?.Workspace is not null ? Stored.Id : FrontmatterValue("name") is { } name ? SkillNames.IdFromName(name) : null;
 
         public bool UserInvocable
         {

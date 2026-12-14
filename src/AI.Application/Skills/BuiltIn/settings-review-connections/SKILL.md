@@ -2,11 +2,11 @@
 id: settings-review-connections
 name: Settings review connections
 icon: chart
-aliases: ["models"]
+aliases: models
 kind: playbook
 description: Compare Connections on small synthetic tasks and measured run times, report failures and recommend a default and subtask pool, then apply approved selections, deactivations or deletions.
 parameters: {"type":"object","properties":{"connections":{"type":"array","items":{"type":"string"},"description":"Connection names or ids selected by the user"},"goal":{"type":"string","description":"The user's priority: quality, speed, cost or a particular kind of work"}},"additionalProperties":false}
-tools: ["app_read","spawn_subtask","subtask_wait","subtask_stop","app_security","app_projects","app_chats","ask_user"]
+allowed-tools: app_read spawn_subtask subtask_wait subtask_stop app_security app_projects app_chats ask_user
 ---
 
 1. Read all Settings pages with `app_read`. Match connections by exact name or id; ask about

@@ -2,11 +2,11 @@
 id: settings-select-connection
 name: Settings select connection
 icon: settings
-aliases: ["default-model"]
+aliases: default-model
 kind: playbook
 description: Select an existing enabled Connection as the global default, for the current project or chat, or for the subtask pool, preserving other settings after confirmation.
 parameters: {"type":"object","properties":{"connection":{"type":"string","description":"Existing connection name or id specified by the user"},"scope":{"type":"string","enum":["Global","Project","Chat","Branch","Subtasks"],"description":"Where to apply the selection"},"inherit":{"type":"boolean","description":"Restore inheritance for Project, Chat or Branch, only when requested"}},"additionalProperties":false}
-tools: ["app_read","app_security","app_projects","app_chats","ask_user"]
+allowed-tools: app_read app_security app_projects app_chats ask_user
 ---
 
 1. Read Settings, the current Project and current Chat with `app_read`; follow all pages. Explain

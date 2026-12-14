@@ -27,8 +27,7 @@ public static class SkillMarkdown
         var id = Field("id") ?? throw new ArgumentException("SKILL.md needs id.");
         if (!IsCommand(id))
             throw new ArgumentException("Skill id must be lowercase letters, digits and hyphens, starting with a letter.");
-        var aliases = Field("aliases") is { } aliasesText
-            ? JsonSerializer.Deserialize<string[]>(aliasesText) ?? [] : [];
+        var aliases = ListItems(Field("aliases")).ToArray();
         if (aliases.Length > 8 || aliases.Any(alias => !IsAlias(alias) || alias == id)
             || aliases.Distinct(StringComparer.Ordinal).Count() != aliases.Length)
             throw new ArgumentException("Skill aliases are up to 8 distinct commands spelled like an id, which may also start with a digit and end in #, and different from it.");
@@ -56,15 +55,13 @@ public static class SkillMarkdown
         var result = Field("result") is { } resultText ? Schema(resultText, "result") : (JsonElement?)null;
         if (kind == SkillKinds.Playbook && result is not null)
             throw new ArgumentException("A playbook has no result schema; the calling model reports its outcome.");
-        var tools = Field("tools") is { } toolsText
-            ? JsonSerializer.Deserialize<string[]>(toolsText) ?? [] : [];
+        // Agent Skills declares the tools on one `allowed-tools` line and keeps them either as a
+        // space-separated list, as Claude Code writes them, or as a YAML/JSON array. The older `tools`
+        // line of this Host is read as well, so a skill saved before the field was renamed still runs.
+        var tools = ToolNames(Field("allowed-tools"), legacy: false)
+            .Concat(ToolNames(Field("tools"), legacy: true)).Distinct(StringComparer.Ordinal).ToArray();
         if (tools.Length > 0 && kind != SkillKinds.Playbook)
             throw new ArgumentException("Only playbooks declare tools; a generic skill receives its data in parameters.");
-        // MCP servers name tools in any case (1C_EditMetadata), and a skill names them without the
-        // per-installation mcp_<server id>__ prefix, so the name is kept as the server spells it.
-        if (tools.Any(tool => tool.Length is < 1 or > 64
-                || tool.Any(character => character is not (>= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '-'))))
-            throw new ArgumentException("Tool names must be letters, digits, underscores and hyphens, up to 64 characters.");
         var enabled = Field("enabled") is not { } enabledText || bool.Parse(enabledText);
         var revision = Field("revision") is { } revisionText
             ? long.Parse(revisionText, System.Globalization.CultureInfo.InvariantCulture) : 0;
@@ -125,6 +122,41 @@ public static class SkillMarkdown
         var lineBreak = body.LastIndexOf('\n', Math.Min(limit, body.Length - 1));
         return body[..(lineBreak > limit / 2 ? lineBreak : limit)].TrimEnd();
     }
+
+    /// <summary>
+    /// Tool names of an <c>allowed-tools</c> line, whose list may be space- or comma-separated or a
+    /// JSON array, or of the older <c>tools</c> array. A skill written for another client names tools
+    /// this Host does not have, such as <c>Bash(git:*)</c>, and those names are dropped instead of
+    /// failing the save; a malformed name in this Host's own <c>tools</c> array is still an error.
+    /// </summary>
+    private static List<string> ToolNames(string? text, bool legacy)
+    {
+        // MCP servers name tools in any case (1C_EditMetadata), and a skill names them without the
+        // per-installation mcp_<server id>__ prefix, so the name is kept as the server spells it.
+        var kept = new List<string>();
+        foreach (var name in ListItems(text))
+        {
+            if (IsToolName(name)) kept.Add(name);
+            else if (legacy)
+                throw new ArgumentException("Tool names must be letters, digits, underscores and hyphens, up to 64 characters.");
+        }
+        return kept;
+    }
+
+    /// <summary>
+    /// The items of a one-line list: space-separated like the Agent Skills <c>allowed-tools</c> line,
+    /// comma-separated as YAML writes a flow sequence, or a JSON array, which is how this Host wrote
+    /// <c>aliases</c> and <c>tools</c> before both became the standard line.
+    /// </summary>
+    private static List<string> ListItems(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        if (text.TrimStart().StartsWith('[')) return JsonSerializer.Deserialize<string[]>(text)?.ToList() ?? [];
+        return text.Split([' ', ',', '\t'], StringSplitOptions.RemoveEmptyEntries).ToList();
+    }
+
+    private static bool IsToolName(string name) => name.Length is >= 1 and <= 64
+        && name.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '-');
 
     // An alias is only ever compared as text, so unlike an id it may start with a digit, as "1c-code" does.
     private static bool IsAlias(string text) =>

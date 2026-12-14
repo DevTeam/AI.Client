@@ -93,7 +93,7 @@ public class SkillTransferCodecTests
               Extract text and tables from PDF files,
               fill forms and merge documents.
             license: Apache-2.0
-            allowed-tools: Read, Bash
+            allowed-tools: Bash(git:*) Read
             ---
 
             # PDF tools

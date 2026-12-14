@@ -5,7 +5,7 @@ icon: git-rebase-auto
 kind: playbook
 description: Rebase the current branch onto a chosen branch and resolve compatible conflicts automatically, keeping a recovery ref; it asks once, before touching anything, whether a rebase is the right way to integrate and whether a history containing merge commits should be flattened.
 parameters: {"type":"object","properties":{"branch":{"type":"string","description":"Target branch"}},"additionalProperties":false}
-tools: ["read_text_file","grep_files","process_run","process_wait","process_stop","ask_user","run_skill","read_multiple_files","edit_file","write_file"]
+allowed-tools: read_text_file grep_files process_run process_wait process_stop ask_user run_skill read_multiple_files edit_file write_file
 ---
 
 Use `process_run` with git argument arrays in the repository root, never shell interpolation.

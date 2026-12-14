@@ -2,11 +2,11 @@
 id: git-conflicts-resolve
 name: Git conflicts resolve
 icon: wand
-aliases: ["conflicts"]
+aliases: conflicts
 kind: playbook
 description: Resolve conflicts in an existing merge, rebase, cherry-pick or revert, stage resolved files and continue the authorized operation after checks.
 parameters: {"type":"object","properties":{},"additionalProperties":false}
-tools: ["read_text_file","grep_files","process_run","process_wait","process_stop","ask_user","run_skill","read_multiple_files","edit_file","write_file"]
+allowed-tools: read_text_file grep_files process_run process_wait process_stop ask_user run_skill read_multiple_files edit_file write_file
 ---
 
 1. Find the repository root and inspect status, unmerged entries and Git operation metadata.

@@ -5,7 +5,7 @@ icon: book
 kind: playbook
 description: Explain model requests, context budgets, connection choices, tools and costs with an interactive application guide.
 parameters: {"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string"},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}
-tools: ["app_navigate","ask_user"]
+allowed-tools: app_navigate ask_user
 ---
 
 Resolve the guide language once: an explicit language requested by the person or supplied

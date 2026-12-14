@@ -5,7 +5,7 @@ icon: shield
 kind: playbook
 description: List, add, change or remove command rules that decide process_run calls by the command they run and file tool calls by the paths they change, globally, for the project or for this chat; use when the user asks to allow, ask about or forbid particular commands or paths rather than a whole tool.
 parameters: {"type":"object","properties":{"request":{"type":"string","description":"What the user wants allowed, asked about or forbidden, in their words"},"scope":{"type":"string","enum":["global","project","chat"],"description":"Where the rules apply; omitted means the scope the user named, else project"}},"additionalProperties":false}
-tools: ["app_read","app_security","ask_user"]
+allowed-tools: app_read app_security ask_user
 ---
 
 Command rules refine one built-in tool inside its own permission: the tool's policy stays the outer

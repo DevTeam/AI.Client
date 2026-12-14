@@ -2,11 +2,11 @@
 id: skill-create
 name: Skill create
 icon: sparkles
-aliases: ["new-skill"]
+aliases: new-skill
 kind: playbook
 description: Create a User or Project skill from the user's description: interview, draft SKILL.md and save it after review.
 parameters: {"type":"object","properties":{"goal":{"type":"string","description":"What the skill should do, in the user's words"},"scope":{"type":"string","enum":["User","Project"],"description":"Only when the user said"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_skills","skill_search"]
+allowed-tools: app_read ask_user app_skills skill_search
 ---
 
 Skill conventions:
@@ -54,9 +54,13 @@ Skill conventions:
   "changes nothing").
 - `kind: generic` turns its parameters into JSON in an isolated model without tools and needs a
   `result` schema. `kind: playbook` is followed by the calling model with its ordinary tools,
-  lists them in `tools` and has no `result`. Prefer a playbook whenever the skill reads or
+  lists them in `allowed-tools` and has no `result`. Prefer a playbook whenever the skill reads or
   changes application data or files.
-- Name an MCP tool, in `tools` and in the body, by its bare name: the part after `__` in
+- `allowed-tools` is the Agent Skills line: the tool names on one line, separated by spaces, as
+  `allowed-tools: app_read read_text_file ask_user`.
+- `aliases` follows the same shape: short commands on one line, separated by spaces, as
+  `aliases: compact sq`, up to 8 of them.
+- Name an MCP tool, in `allowed-tools` and in the body, by its bare name: the part after `__` in
   `mcp_<server id>__1C_EditMetadata` is `1C_EditMetadata`. The server id in the prefix belongs
   to one installation and changes when the server is added again or settings are imported, so
   a full name stops matching; the bare name matches the tool on whatever server provides it.
@@ -89,7 +93,7 @@ asks for it there by name.
   permission: it reports the process holding the file and names it, because freeing it is the
   user's decision. For a process the playbook itself started it names that exact process or PID in
   `ask_user` (answerStyle='buttons') and acts only on an explicit affirmative answer; a declined, dismissed, expired or
-  interrupted answer leaves it running. Such a skill lists `ask_user` in `tools`.
+  interrupted answer leaves it running. Such a skill lists `ask_user` in `allowed-tools`.
 - Write the body in English. Quoted labels in it are examples: the calling model writes questions,
   options and answers in the user's language.
 
@@ -97,7 +101,7 @@ asks for it there by name.
 2. Ask in one `ask_user` call only for what is still missing: the scope (User for every project,
    Project for this one), the inputs, and whether it may change data.
 3. Draft the full SKILL.md: frontmatter lines `id`, `name`, `icon`, `kind`, `description`,
-   `parameters`, then `tools` or `result`, then `---` and the body.
+   `parameters`, then `allowed-tools` or `result`, then `---` and the body.
 4. Show the draft in your answer and call `ask_user` (answerStyle='buttons') labelled "Save" with "Save (Recommended)" and
    "Change something"; a typed answer is the change to make, after which you ask again. Dismissed
    saves; expired or interrupted leaves the draft unsaved in your answer.

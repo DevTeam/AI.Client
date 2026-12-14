@@ -2,11 +2,11 @@
 id: git-cherry-pick
 name: Git cherry pick
 icon: git-commit
-aliases: ["cherry"]
+aliases: cherry
 kind: playbook
 description: Apply one or several selected commits to the current branch in the chosen order, keeping a recovery ref and pausing at conflicts; it asks once, before applying anything, whether conflicts may be resolved automatically, never rewriting history or pushing.
 parameters: {"type":"object","properties":{"commits":{"type":"array","items":{"type":"string"}},"repositoryPath":{"type":"string","description":"Absolute checkout to integrate into; required when the target is a teammate's worktree"}},"additionalProperties":false}
-tools: ["read_text_file","grep_files","process_run","ask_user","run_skill"]
+allowed-tools: read_text_file grep_files process_run ask_user run_skill
 ---
 
 Use `process_run` with git argument arrays in the selected checkout, never shell interpolation.

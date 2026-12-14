@@ -2,11 +2,11 @@
 id: settings-create-theme
 name: Settings create theme
 icon: palette
-aliases: ["theme", "new-theme"]
+aliases: theme new-theme
 kind: playbook
 description: Build a new colour theme for the application window from a description, a mood, a brand colour or an attached image, preview it live and save it once the user agrees.
 parameters: {"type":"object","properties":{"description":{"type":"string","description":"What the theme should feel like, in the user's words"}},"additionalProperties":false}
-tools: ["app_theme","ask_user"]
+allowed-tools: app_theme ask_user
 ---
 
 A theme is four seeds, and the window derives every other colour from them:

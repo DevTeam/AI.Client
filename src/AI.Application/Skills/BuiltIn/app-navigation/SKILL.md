@@ -5,7 +5,7 @@ icon: link
 kind: playbook
 description: Open or show application settings, connections, tools, skills, memory, widgets, projects, chats and branches; provide clickable application navigation links. Открыть настройки или перейти к разделу приложения, проекту, чату, ветке.
 parameters: {"type":"object","properties":{"destination":{"type":"string","description":"The section, project, chat or branch requested by the user."}},"additionalProperties":false}
-tools: ["app_navigate","app_read","ask_user"]
+allowed-tools: app_navigate app_read ask_user
 ---
 
 For a direct navigation request, perform it in this turn. Do not replace opening a section with

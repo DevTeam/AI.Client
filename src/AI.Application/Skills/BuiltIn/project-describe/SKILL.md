@@ -2,11 +2,11 @@
 id: project-describe
 name: Project describe
 icon: file-text
-aliases: ["describe"]
+aliases: describe
 kind: playbook
 description: Write or improve the current project's description from its directories, then apply it after confirmation.
 parameters: {"type":"object","properties":{"focus":{"type":"string","description":"What the description should stress, if the user said"}},"additionalProperties":false}
-tools: ["app_read","list_directory","read_text_file","ask_user","app_projects"]
+allowed-tools: app_read list_directory read_text_file ask_user app_projects
 ---
 
 1. Read the current project with `app_read` resource=Project and keep its `revision`.

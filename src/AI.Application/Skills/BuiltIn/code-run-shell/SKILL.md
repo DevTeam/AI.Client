@@ -1,12 +1,12 @@
 ---
 id: code-run-shell
 name: Code run shell
-aliases: ["shell","cli","powershell","pwsh","process-run"]
+aliases: shell cli powershell pwsh process-run
 icon: code-run-shell
 kind: playbook
 description: Run programs and shell commands through process_run on Windows, Linux or macOS, including PowerShell; may change files or external data only within the user's authorized scope, with risk, duration and encoding checks.
 parameters: {"type":"object","properties":{"task":{"type":"string","description":"The command or automation goal"},"shell":{"type":"string","description":"Shell explicitly chosen by the user"},"workingDirectory":{"type":"string","description":"Working directory provided by the user"}},"additionalProperties":false}
-tools: ["tool_search","run_skill","list_allowed_directories","process_run","process_wait","process_stop","trigger_wait","read_text_file","get_file_info","list_directory","write_file","create_directory","ask_user"]
+allowed-tools: tool_search run_skill list_allowed_directories process_run process_wait process_stop trigger_wait read_text_file get_file_info list_directory write_file create_directory ask_user
 ---
 
 For disposable scripts, logs or intermediate results, find the `purpose: "chatTemporary"` root with

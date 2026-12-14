@@ -2,11 +2,11 @@
 id: git-stash
 name: Git stash
 icon: archive
-aliases: ["stash"]
+aliases: stash
 kind: playbook
 description: Save local work in a named stash or apply a selected stash, preserving the stash until restoration is verified; never drops work automatically.
 parameters: {"type":"object","properties":{"action":{"type":"string","enum":["save","apply"]},"message":{"type":"string"}},"additionalProperties":false}
-tools: ["read_text_file","grep_files","process_run","ask_user","run_skill"]
+allowed-tools: read_text_file grep_files process_run ask_user run_skill
 ---
 
 1. Read status, branch and `git stash list` in the repository root. Check for an in-progress

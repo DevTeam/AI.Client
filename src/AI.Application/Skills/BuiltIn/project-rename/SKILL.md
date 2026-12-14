@@ -2,11 +2,11 @@
 id: project-rename
 name: Project rename
 icon: tag
-aliases: ["rename"]
+aliases: rename
 kind: playbook
 description: Rename the current project: offer three names from its details and apply the one the user picks.
 parameters: {"type":"object","properties":{"name":{"type":"string","description":"The exact new name, only when the user already gave one"},"hint":{"type":"string","description":"What the user wants the name to convey, if they said"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_projects"]
+allowed-tools: app_read ask_user app_projects
 ---
 
 1. Read the current project with `app_read` resource=Project. Keep its `revision`. Use its name,

@@ -2,11 +2,11 @@
 id: chat-continue-cli
 name: Chat continue CLI
 icon: history
-aliases: ["continue-session","recover-session"]
+aliases: continue-session recover-session
 kind: playbook
 description: Recover the state of a Claude Code or Codex session with its CLI — find the session file, read its goal, decisions, touched files and open tasks, and continue the work inside this chat without replaying or redoing what the session already did.
 parameters: {"type":"object","properties":{"cli":{"type":"string","enum":["claude-code","codex","auto"],"description":"Which CLI produced the session"},"session":{"type":"string","description":"Session id or a path to a transcript, when known"},"directory":{"type":"string","description":"Directory the session worked in"},"task":{"type":"string","description":"What to continue with, in the user's words"}},"additionalProperties":false}
-tools: ["app_read","ask_user","list_allowed_directories","list_directory","grep_files","read_text_file","process_run","run_skill"]
+allowed-tools: app_read ask_user list_allowed_directories list_directory grep_files read_text_file process_run run_skill
 ---
 
 Before exploring multiple independent areas, read the full shared execution policy with

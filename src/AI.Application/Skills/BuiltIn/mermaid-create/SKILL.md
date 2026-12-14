@@ -2,11 +2,11 @@
 id: mermaid-create
 name: Mermaid create
 icon: mermaid-create
-aliases: ["mermaid"]
+aliases: mermaid
 kind: playbook
 description: Create a Mermaid diagram from the user's explanation or inspected sources, selecting a compatible type and returning source or requested documentation edits.
 parameters: {"type":"object","properties":{"goal":{"type":"string","description":"The requested diagram or change"},"source":{"type":"string","description":"Mermaid source or supplied requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected files/directories"},"target":{"type":"string","description":"Destination renderer/version or requested output path"},"type":{"type":"string","description":"Diagram type, when explicitly requested"}},"additionalProperties":false}
-tools: ["list_directory","directory_tree","search_files","grep_files","read_text_file","read_multiple_files","get_file_info","process_run","ask_user","fetch","tool_search","run_skill","write_file","edit_file","create_directory"]
+allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill write_file edit_file create_directory
 ---
 
 The user's instructions take precedence. Follow project instructions and documentation conventions.

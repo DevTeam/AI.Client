@@ -5,7 +5,7 @@ icon: skill-import
 kind: playbook
 description: Find and import an external skill by URL, local path, name or task, adapt it to available tools, configure dependencies, verify the saved User or Project skill and offer a functional test that runs only with the user's agreement.
 parameters: {"type":"object","properties":{"source":{"type":"string","description":"Repository, SKILL.md URL or local path supplied by the user"},"goal":{"type":"string","description":"Skill name or capability to find when no source was supplied"},"scope":{"type":"string","enum":["User","Project"],"description":"Destination scope explicitly requested by the user"}},"additionalProperties":false}
-tools: ["app_read","tool_search","fetch","skill_search","app_skills","run_skill","ask_user","list_directory","read_text_file","read_multiple_files","get_file_info","create_directory","write_file"]
+allowed-tools: app_read tool_search fetch skill_search app_skills run_skill ask_user list_directory read_text_file read_multiple_files get_file_info create_directory write_file
 ---
 
 The user's instructions take precedence. An import request authorizes finding, adapting and

@@ -2,11 +2,11 @@
 id: memory-review
 name: Memory review
 icon: eye
-aliases: ["tidy"]
+aliases: tidy
 kind: playbook
 description: Tidy long-term memory: merge duplicates, resolve contradictions and drop stale entries the user approves.
 parameters: {"type":"object","properties":{"scope":{"type":"string","enum":["User","Project","All"],"description":"Which memory to review; All by default"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_memory"]
+allowed-tools: app_read ask_user app_memory
 ---
 
 1. Read every entry with `app_read` resource=Memory, following the cursor; keep ids and revisions.

@@ -2,11 +2,11 @@
 id: git-revert
 name: Git revert
 icon: history
-aliases: ["revert"]
+aliases: revert
 kind: playbook
 description: Undo one or several selected commits with new revert commits, keeping a recovery ref and pausing at conflicts; it asks once, before reverting anything, whether conflicts may be resolved automatically, never rewrites history or pushes.
 parameters: {"type":"object","properties":{"commits":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}
-tools: ["read_text_file","grep_files","process_run","ask_user","run_skill"]
+allowed-tools: read_text_file grep_files process_run ask_user run_skill
 ---
 
 Use `process_run` with git argument arrays in the repository root, never shell interpolation.

@@ -5,7 +5,7 @@ icon: shield
 kind: playbook
 description: Reset selected MCP tool permission overrides and command rules in a requested branch, chat, project or global scope to inherited policies; use when the user requests reset, not recommended configuration.
 parameters: {"type":"object","properties":{"scope":{"type":"string","enum":["branch","chat","project","global"]},"servers":{"type":"array","items":{"type":"string"}},"tools":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}
-tools: ["app_read","app_security","ask_user"]
+allowed-tools: app_read app_security ask_user
 ---
 
 1. Resolve scope from parameters or the user's request; use the current chat if unspecified, and

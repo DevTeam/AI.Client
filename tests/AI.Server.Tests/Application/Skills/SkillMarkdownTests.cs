@@ -22,7 +22,7 @@ public class SkillMarkdownTests
         "kind: playbook",
         "description: Describe the project in one line; changes nothing.",
         """parameters: {"type":"object","properties":{"focus":{"type":"string"}},"additionalProperties":false}""",
-        """tools: ["app_read"]""",
+        """allowed-tools: app_read""",
         "---",
         "",
         "1. Read the project with `app_read`.");
@@ -30,7 +30,7 @@ public class SkillMarkdownTests
     [Fact]
     public void ShouldDefaultToGenericAndReadPlaybooks()
     {
-        var generic = SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "").Replace("tools: [\"app_read\"]\n", ""), "User");
+        var generic = SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "").Replace("allowed-tools: app_read\n", ""), "User");
         var playbook = SkillMarkdown.Parse(Playbook, "User");
 
         generic.Kind.ShouldBe(SkillKinds.Generic);
@@ -95,14 +95,23 @@ public class SkillMarkdownTests
     public void ShouldReadAliases()
     {
         SkillMarkdown.Parse(Playbook, "User").Aliases.ShouldBe([]);
-        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: [\"compact\", \"sq\"]\n"), "User")
+        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: compact sq\n"), "User")
+            .Aliases.ShouldBe(["compact", "sq"]);
+    }
+
+    [Fact]
+    public void ShouldReadAliasesFromTheOlderJsonArrayToo()
+    {
+        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: [\"compact\",\"sq\"]\n"), "User")
+            .Aliases.ShouldBe(["compact", "sq"]);
+        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: compact, sq\n"), "User")
             .Aliases.ShouldBe(["compact", "sq"]);
     }
 
     [Fact]
     public void ShouldAllowSharpAliasesWithoutChangingIdSyntax()
     {
-        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: [\"c#\", \"cs\", \"csharp\"]\n"), "User")
+        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: c# cs csharp\n"), "User")
             .Aliases.ShouldBe(["c#", "cs", "csharp"]);
         Should.Throw<ArgumentException>(() =>
             SkillMarkdown.Parse(Playbook.Replace("id: project-describe-short", "id: c#"), "User"));
@@ -111,7 +120,7 @@ public class SkillMarkdownTests
     [Fact]
     public void ShouldAllowDigitFirstAliasesWithoutChangingIdSyntax()
     {
-        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: [\"1c-code\", \"1c\", \"1c#\"]\n"), "User")
+        SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: 1c-code 1c 1c#\n"), "User")
             .Aliases.ShouldBe(["1c-code", "1c", "1c#"]);
         Should.Throw<ArgumentException>(() =>
             SkillMarkdown.Parse(Playbook.Replace("id: project-describe-short", "id: 1c-code"), "User"));
@@ -156,17 +165,36 @@ public class SkillMarkdownTests
     [Fact]
     public void ShouldKeepAnMcpToolNameAsTheServerSpellsIt()
     {
-        var skill = SkillMarkdown.Parse(Playbook.Replace("tools: [\"app_read\"]", "tools: [\"1C_EditMetadata\",\"get-file\"]"), "User");
+        var skill = SkillMarkdown.Parse(Playbook.Replace("allowed-tools: app_read", "allowed-tools: 1C_EditMetadata get-file"), "User");
 
         skill.AllowedTools.ShouldBe(["1C_EditMetadata", "get-file"]);
     }
 
+    [Fact]
+    public void ShouldReadToolsFromEitherTheStandardLineOrTheOlderArray()
+    {
+        var spaced = SkillMarkdown.Parse(Playbook, "User");
+        var array = SkillMarkdown.Parse(Playbook.Replace("allowed-tools: app_read", "allowed-tools: [\"app_read\",\"ask_user\"]"), "User");
+        var legacy = SkillMarkdown.Parse(Playbook.Replace("allowed-tools: app_read", "tools: [\"app_read\",\"ask_user\"]"), "User");
+        var both = SkillMarkdown.Parse(Playbook.Replace("allowed-tools: app_read", "allowed-tools: app_read\ntools: [\"app_read\"]"), "User");
+
+        spaced.AllowedTools.ShouldBe(["app_read"]);
+        array.AllowedTools.ShouldBe(["app_read", "ask_user"]);
+        legacy.AllowedTools.ShouldBe(["app_read", "ask_user"]);
+        both.AllowedTools.ShouldBe(["app_read"]);
+    }
+
+    [Fact]
+    public void ShouldDropToolNamesAnotherClientUsesOnTheStandardLine() =>
+        SkillMarkdown.Parse(Playbook.Replace("allowed-tools: app_read", "allowed-tools: Bash(git:*) app_read"), "User")
+            .AllowedTools.ShouldBe(["app_read"]);
+
     [Theory]
     [InlineData("kind: playbook", "kind: script")]
     [InlineData("kind: playbook", "kind: executor")]
-    [InlineData("tools: [\"app_read\"]", "tools: [\"app_read\"]\nresult: {\"type\":\"object\"}")]
-    [InlineData("tools: [\"app_read\"]", "tools: [\"app.read\"]")]
-    [InlineData("tools: [\"app_read\"]", "tools: [\"app read\"]")]
+    [InlineData("allowed-tools: app_read", "allowed-tools: app_read\nresult: {\"type\":\"object\"}")]
+    [InlineData("allowed-tools: app_read", "tools: [\"app.read\"]")]
+    [InlineData("allowed-tools: app_read", "tools: [\"app read\"]")]
     [InlineData("kind: playbook\n", "")]
     public void ShouldRejectInconsistentKinds(string from, string to)
     {

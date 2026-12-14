@@ -379,7 +379,10 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
                     continue;
                 }
 
-                if (IsField(line, "allowed-tools")) foreignTools = true;
+                // Another client writes allowed-tools with its own syntax, as Bash(git:*); those
+                // names are another client's, so the note asks for a look at the list.
+                if (IsField(line, "allowed-tools")
+                    && line["allowed-tools:".Length..].Contains('(', StringComparison.Ordinal)) foreignTools = true;
                 var key = IsField(line, "name") ? "name" : IsField(line, "description") ? "description" : null;
                 if (key is null)
                 {
@@ -465,7 +468,7 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
             if (added.Count > 0)
                 allNotes.Add($"Written for another client: {string.Join(", ", added)} added. Check them, and the tools it names, after import.");
             if (foreignTools)
-                allNotes.Add("allowed-tools is another client's list and is not used; a playbook names this app's tools in tools.");
+                allNotes.Add("allowed-tools names tools of another client; only bare tool names, as this app writes them, pre-approve anything here.");
             if (notes is not null) allNotes.AddRange(notes);
 
             var content = string.Join('\n', new[] { Fence }.Concat(front).Append(Fence).Concat(lines.Skip(end + 1))).Trim();

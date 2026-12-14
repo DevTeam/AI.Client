@@ -5,7 +5,7 @@ icon: shield
 kind: playbook
 description: Automatically choose and apply recommended MCP tool permissions for the chat scope, including call limits and timeouts; use when the user requests chat tool permission setup.
 parameters: {"type":"object","properties":{"servers":{"type":"array","items":{"type":"string"},"description":"Exact MCP server names supplied by the user; omitted means all servers in this scope"},"tools":{"type":"array","items":{"type":"string"},"description":"Exact original tool names supplied by the user; omitted means all declared tools of the selected servers"}},"additionalProperties":false}
-tools: ["app_read","app_security","ask_user","run_skill"]
+allowed-tools: app_read app_security ask_user run_skill
 ---
 
 Configure the chat scope only. The request to configure recommended permissions authorizes

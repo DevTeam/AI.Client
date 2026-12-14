@@ -83,8 +83,9 @@ list the phrasings routing matches) and a JSON Schema object on the `parameters`
 `summary` (up to 120 characters) is the one line the brief catalog shows instead of cutting the
 description: declare it when the description opens with context that reads poorly as a purpose. A
 skill without one is shown by the first clause of its description, or by its first words when no
-clause ends early, never mid-word. Optional `aliases` is a JSON array of up to 8 short commands spelled like an id, except that an alias
-may also start with a digit (`1c-code`) or end in `#` (`c#`), for example `aliases: ["compact"]`: typing one in full after `/` puts the skill first in the list. A row found
+clause ends early, never mid-word. Optional `aliases` is a space-separated list of up to 8 short commands spelled like an id, except that an alias
+may also start with a digit (`1c-code`) or end in `#` (`c#`), for example `aliases: compact` or `aliases: c# cs csharp`: typing one in full after `/` puts the skill first in the list. A JSON array is still
+read, so a skill saved before the list became plain text keeps working. A row found
 by an alias (in full, by its start, or by its letters in order, so `/coma` still finds it) leads with
 the best matching `/alias`, highlighted, and names the skill after it; the chip keeps the name. Also,
 `mcp_app__skill_search` and `app_read resource=Skills` find the skill by it. An alias never replaces the id,
@@ -93,8 +94,13 @@ which chips and `mcp_app__run_skill` still use. `kind` selects how the skill run
 | kind | Runs in | Declares |
 |---|---|---|
 | `generic` (default) | an isolated model call without tools; the returned JSON is validated against `result` | optional `result`, no `tools` |
-| `playbook` | the calling model's own turn, with its ordinary permission-checked tools | `tools` it uses, no `result` |
+| `playbook` | the calling model's own turn, with its ordinary permission-checked tools | `allowed-tools` it uses, no `result` |
 | `executor` | bundled code; only built-in skills | — |
+
+A playbook names its tools on the Agent Skills line, space-separated (`allowed-tools: app_read read_text_file`);
+a JSON array is accepted too, and the older `tools` array of this Host is still read, so a skill saved
+before the field was renamed keeps working. A name in another client's syntax, such as `Bash(git:*)`,
+is not a tool here and is dropped when the skill is saved, while the import keeps it as text.
 
 A playbook run does no model call: `mcp_app__run_skill` validates the arguments and returns
 `output.instructions` (the body after the frontmatter), the arguments, the declared tools and
@@ -102,7 +108,7 @@ A playbook run does no model call: `mcp_app__run_skill` validates the arguments 
 otherwise. At most 20,000 characters of the body are sent; a longer one is cut on a line break and
 says so in the text, and every body ends with where the whole skill is read
 (`app_read resource=Skills` with the id), because a later request may compact a long tool result to
-its beginning and end. The model then follows the steps in the same turn. The run pins the declared `tools`
+its beginning and end. The model then follows the steps in the same turn. The run pins the declared `allowed-tools`
 so they are in the next step's schema without a `tool_search`; it does not grant anything. A skill's text cannot grant directory access or other
 application permissions, and every write still goes through tool approval.
 
@@ -130,8 +136,9 @@ The selected skill's Copy action copies its SKILL.md.
 - **Skills written for other clients** usually have only `name` and `description`. The import
   makes the id from the name (`PDF tools` → `pdf-tools`), adds `kind: playbook` and empty
   `parameters`, joins a folded or literal YAML description into one line and takes quotes off the
-  name and description; the row says what was added. `allowed-tools` names another client's tools
-  and is kept as text but not used. Documents without a description, with an invalid id, of kind
+  name and description; the row says what was added. `allowed-tools` is kept as written: a name in
+  this Host's spelling pre-approves that tool, and one in another client's syntax, such as
+  `Bash(git:*)`, is text only and the row says so. Documents without a description, with an invalid id, of kind
   `executor` or longer than 48,000 characters are listed as not imported, with the reason.
   The `skill-import` playbook remains the way to find, adapt and test a skill from a repository.
 

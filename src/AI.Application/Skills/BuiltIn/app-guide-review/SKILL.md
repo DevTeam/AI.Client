@@ -5,7 +5,7 @@ icon: book
 kind: playbook
 description: Explain reviewing file changes and attaching review comments as context to a chat.
 parameters: {"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string","description":"Explicit language for guide explanations and questions; otherwise use the user's conversation language."},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}
-tools: ["app_navigate","ask_user"]
+allowed-tools: app_navigate ask_user
 ---
 
 Resolve the guide language once: an explicit language requested by the person or supplied

@@ -2,11 +2,11 @@
 id: project-directory-remove
 name: Project directory remove
 icon: folder-minus
-aliases: ["remove-dir"]
+aliases: remove-dir
 kind: playbook
 description: Revoke the current project's access to directories the user picks from its grants.
 parameters: {"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"},"description":"Granted directories the user already named"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_security"]
+allowed-tools: app_read ask_user app_security
 ---
 
 1. Read the current project with `app_read` resource=Project and keep its `revision` and grants.

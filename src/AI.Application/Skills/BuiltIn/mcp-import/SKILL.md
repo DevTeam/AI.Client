@@ -2,11 +2,11 @@
 id: mcp-import
 name: MCP import
 icon: settings-import-mcp
-aliases: ["mcp"]
+aliases: mcp
 kind: playbook
 description: Find and import an external MCP server by source, name or capability, configure dependencies, merge settings, verify discovery and report whether its tools can be called in this run; testing and skill creation require the user's agreement.
 parameters: {"type":"object","properties":{"source":{"type":"string","description":"Registry entry, repository, documentation, configuration URL or local file supplied by the user"},"goal":{"type":"string","description":"MCP server name or capability to find without a supplied source"}},"additionalProperties":false}
-tools: ["app_read","tool_search","fetch","app_security","app_navigate","ask_user","run_skill","skill_search","app_skills","app_chats","app_runs","read_text_file","list_directory","get_file_info","process_run"]
+allowed-tools: app_read tool_search fetch app_security app_navigate ask_user run_skill skill_search app_skills app_chats app_runs read_text_file list_directory get_file_info process_run
 ---
 
 The user's instructions take precedence. An import request authorizes finding the server,

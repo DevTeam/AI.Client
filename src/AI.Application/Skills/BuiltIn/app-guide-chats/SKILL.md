@@ -5,7 +5,7 @@ icon: book
 kind: playbook
 description: Explain composing messages, context references, queueing and new chats using the application controls.
 parameters: {"type":"object","properties":{"mode":{"type":"string","enum":["show","click"]},"language":{"type":"string","description":"Explicit language for guide explanations and questions; otherwise use the user's conversation language."},"interest":{"type":"string","description":"What the person wants to understand; skip the opening interest question when already supplied."}},"additionalProperties":false}
-tools: ["app_navigate","ask_user"]
+allowed-tools: app_navigate ask_user
 ---
 
 Resolve the guide language once: an explicit language requested by the person or supplied

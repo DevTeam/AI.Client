@@ -2,11 +2,11 @@
 id: chat-schedule-create
 name: Chat schedule create
 icon: chat-schedule-create
-aliases: ["schedule"]
+aliases: schedule
 kind: playbook
 description: Set up a task to run later or repeatedly on the selected branch or a new chat; asks for missing time, success, retry and cleanup rules and prepares the access its runs need.
 parameters: {"type":"object","properties":{"task":{"type":"string","description":"What each run should do, if the user said it"},"when":{"type":"string","description":"When it should run, in the user's words"},"newChat":{"type":"boolean","description":"True when the user wants a separate new chat instead of this one"}},"additionalProperties":false}
-tools: ["app_read","app_schedule","app_chats","app_security","ask_user","app_navigate"]
+allowed-tools: app_read app_schedule app_chats app_security ask_user app_navigate
 ---
 
 Do not carry out the task in this turn: the user asked for it to run on a schedule, and this skill

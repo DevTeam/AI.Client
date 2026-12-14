@@ -2,11 +2,11 @@
 id: project-security-review
 name: Project security review
 icon: shield
-aliases: ["grants"]
+aliases: grants
 kind: playbook
 description: Review the current project's directory grants and tool policies and suggest tighter settings; changes nothing.
 parameters: {"type":"object","properties":{},"additionalProperties":false}
-tools: ["app_read"]
+allowed-tools: app_read
 ---
 
 1. Read the current project with `app_read` resource=Project and the global settings with

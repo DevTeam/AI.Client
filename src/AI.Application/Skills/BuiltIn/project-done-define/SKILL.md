@@ -3,10 +3,10 @@ id: project-done-define
 name: Project done define
 icon: clipboard-check
 kind: playbook
-aliases: ["dod", "definition-of-done"]
+aliases: dod definition-of-done
 description: Write or change the current project's definition of done — the checks a task with a checkable outcome must pass — as a section of the project instructions.
 parameters: {"type":"object","properties":{"change":{"type":"string","description":"What to add, change or remove, when the user named it"}},"additionalProperties":false}
-tools: ["app_read","app_instructions","ask_user","list_directory","search_files","read_text_file","read_multiple_files"]
+allowed-tools: app_read app_instructions ask_user list_directory search_files read_text_file read_multiple_files
 ---
 
 The definition of done is a section of the project instructions that every run reads. When a task

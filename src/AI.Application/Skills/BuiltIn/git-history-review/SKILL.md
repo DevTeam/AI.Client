@@ -2,11 +2,11 @@
 id: git-history-review
 name: Git history review
 icon: history
-aliases: ["history"]
+aliases: history
 kind: playbook
 description: Review the history and diffs of selected branches or commits; changes nothing.
 parameters: {"type":"object","properties":{"branch":{"type":"string"},"commits":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}
-tools: ["read_text_file","grep_files","list_allowed_directories","process_run","ask_user","run_skill"]
+allowed-tools: read_text_file grep_files list_allowed_directories process_run ask_user run_skill
 ---
 
 1. Find the repository root and read status and recent history with `process_run`.

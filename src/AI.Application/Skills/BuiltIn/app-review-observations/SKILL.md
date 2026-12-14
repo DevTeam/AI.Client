@@ -5,7 +5,7 @@ icon: activity
 kind: playbook
 description: Decide whether application observations need a suggestion or a question for the user.
 parameters: {"type":"object","additionalProperties":false}
-tools: ["ask_user","assistant_publish_suggestions"]
+allowed-tools: ask_user assistant_publish_suggestions
 trigger: {"event":"user_activity_changed","when":"active","idleSeconds":120,"cancelWhenInactive":true,"inactivityGraceSeconds":8}
 context_turns: 3
 finish_on_success: ["assistant_publish_suggestions"]

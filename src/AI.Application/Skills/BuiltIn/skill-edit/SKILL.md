@@ -5,7 +5,7 @@ icon: wand
 kind: playbook
 description: Change a saved User or Project skill, or edit a workspace skill in its repository.
 parameters: {"type":"object","properties":{"skill_id":{"type":"string","description":"The skill to change"},"change":{"type":"string","description":"What to change, in the user's words"}},"additionalProperties":false}
-tools: ["app_read","ask_user","app_skills","read_text_file","edit_file"]
+allowed-tools: app_read ask_user app_skills read_text_file edit_file
 ---
 
 1. Find the skill with `app_read` resource=Skills; with `skill_id` as the query you get its full
@@ -17,9 +17,9 @@ tools: ["app_read","ask_user","app_skills","read_text_file","edit_file"]
    make the requested edit in the working copy, and report the changed file. Use the remaining
    steps for saved User or Project skills.
 3. Apply `change` and keep the conventions from `skill-create`: the id system, an `icon` from
-   its list, one-line JSON schemas, and playbooks that list `tools` and have no `result`. Leave
+   its list, one-line JSON schemas, and playbooks that list `allowed-tools` and have no `result`. Leave
    the `revision` and `enabled` lines to the application. Replace every full MCP tool name
-   (`mcp_` followed by 32 hex digits and `__`) in `tools` and the body by its bare name, and
+   (`mcp_` followed by 32 hex digits and `__`) in `allowed-tools` and the body by its bare name, and
    include that in the before and after.
 4. Show only the changed lines as a short before and after, and call `ask_user` (answerStyle='buttons') labelled "Save"
    with "Save (Recommended)" and "Discard"; a typed answer is a further change. Dismissed saves;

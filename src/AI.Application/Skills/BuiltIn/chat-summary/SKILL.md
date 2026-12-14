@@ -2,11 +2,11 @@
 id: chat-summary
 name: Chat summary
 icon: list-checks
-aliases: ["summary","sum"]
+aliases: summary sum
 kind: playbook
 description: Summarize this chat or another one in the project: decisions, open tasks and touched files; changes nothing.
 parameters: {"type":"object","properties":{"chat_id":{"oneOf":[{"const":"current"},{"type":"string","format":"uuid"}],"description":"current or a chat id from this project"},"length":{"type":"string","enum":["short","full"],"description":"short is up to five bullets; full adds sections"}},"additionalProperties":false}
-tools: ["app_read"]
+allowed-tools: app_read
 ---
 
 1. For `current` or no `chat_id`, summarize the conversation you can see. For another chat, read

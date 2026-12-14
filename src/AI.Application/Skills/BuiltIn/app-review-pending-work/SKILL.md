@@ -5,7 +5,7 @@ icon: list-checks
 kind: playbook
 description: Review open plans, unanswered questions and linked working directories as one task.
 parameters: {"type":"object","additionalProperties":false}
-tools: ["ask_user"]
+allowed-tools: ask_user
 ---
 
 Use runStatus observations to decide whether the user has a useful point of return. Treat an explicit

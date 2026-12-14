@@ -5,7 +5,7 @@ icon: svg-review
 kind: playbook
 description: Review SVG source and rendered output for correctness, readability, accessibility, portability and unnecessary complexity without editing files.
 parameters: {"type":"object","properties":{"goal":{"type":"string","description":"Requested image or visual change"},"source":{"type":"string","description":"Supplied SVG source or requirements"},"paths":{"type":"array","items":{"type":"string"},"maxItems":200,"description":"Explicitly supplied or selected source/destination paths"},"target":{"type":"string","description":"Requested size, embedding mode or output destination"}},"additionalProperties":false}
-tools: ["list_directory","directory_tree","search_files","grep_files","read_text_file","read_multiple_files","get_file_info","process_run","ask_user","fetch","tool_search","run_skill"]
+allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info process_run ask_user fetch tool_search run_skill
 ---
 
 The user's instructions take precedence. Follow project visual conventions and preserve unrelated

@@ -2,11 +2,11 @@
 id: settings-improve-theme
 name: Settings improve theme
 icon: brush
-aliases: ["tweak-theme", "fix-theme"]
+aliases: tweak-theme fix-theme
 kind: playbook
 description: Adjust a saved colour theme or the one in use from short instructions such as warmer, softer or more readable, preview each step live and save it in place or as a copy.
 parameters: {"type":"object","properties":{"change":{"type":"string","description":"What to change, in the user's words"},"theme":{"type":"string","description":"The saved theme's name, when it is not the one in use"}},"additionalProperties":false}
-tools: ["app_theme","ask_user"]
+allowed-tools: app_theme ask_user
 ---
 
 A theme is four seeds: `background` (`#rrggbb`), `family` (`dark` or `light`), `contrast` and

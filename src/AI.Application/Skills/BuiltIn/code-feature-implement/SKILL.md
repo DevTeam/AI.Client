@@ -1,6 +1,6 @@
 ---
 name: code-feature-implement
-description: Implement a feature or code change end to end: explore, plan, edit files, run the build and tests, remove leftovers and summarize the change; never commits.
+description: "Implement a feature or code change end to end: explore, plan, edit files, run the build and tests, remove leftovers and summarize the change; never commits."
 allowed-tools: list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info write_file edit_file create_directory move_file delete_file list_allowed_directories process_run process_wait process_stop ask_user spawn_subtask subtask_wait subtask_stop run_skill app_read tool_search
 metadata:
   icon: 'code'

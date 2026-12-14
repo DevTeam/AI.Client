@@ -1,6 +1,6 @@
 ---
 name: team-contribute
-description: Work as a teammate in a branch: do the assigned part and report to its parent lead branch.
+description: "Work as a teammate in a branch: do the assigned part and report to its parent lead branch."
 allowed-tools: app_read app_runs ask_user run_skill list_directory directory_tree search_files grep_files read_text_file read_multiple_files get_file_info write_file edit_file create_directory process_run spawn_subtask subtask_wait subtask_stop tool_search
 metadata:
   icon: 'users'

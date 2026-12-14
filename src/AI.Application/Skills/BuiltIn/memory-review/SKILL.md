@@ -1,6 +1,6 @@
 ---
 name: memory-review
-description: Tidy long-term memory: merge duplicates, resolve contradictions and drop stale entries the user approves.
+description: "Tidy long-term memory: merge duplicates, resolve contradictions and drop stale entries the user approves."
 allowed-tools: app_read ask_user app_memory
 metadata:
   icon: 'eye'

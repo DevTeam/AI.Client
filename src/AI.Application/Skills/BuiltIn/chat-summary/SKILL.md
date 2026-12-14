@@ -1,6 +1,6 @@
 ---
 name: chat-summary
-description: Summarize this chat or another one in the project: decisions, open tasks and touched files; changes nothing.
+description: "Summarize this chat or another one in the project: decisions, open tasks and touched files; changes nothing."
 allowed-tools: app_read
 metadata:
   icon: 'list-checks'

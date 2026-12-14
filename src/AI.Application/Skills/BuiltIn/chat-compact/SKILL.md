@@ -1,6 +1,6 @@
 ---
 name: chat-compact
-description: Free the model's context: summarize this chat and continue in a new chat that starts from the summary.
+description: "Free the model's context: summarize this chat and continue in a new chat that starts from the summary."
 allowed-tools: app_read app_chats app_runs app_navigate
 metadata:
   icon: 'minimize'

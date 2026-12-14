@@ -57,7 +57,7 @@ public static class SkillMarkdown
         if (icon is not null && !SkillIcons.IsValid(icon))
             throw new ArgumentException($"Skill icon must be one of: {string.Join(", ", SkillIcons.Names)}; "
                 + $"or SVG path data on a 24x24 grid, starting with M, up to {SkillIcons.MaxPathLength} characters.");
-        var description = Field("description") ?? throw new ArgumentException("SKILL.md needs description.");
+        var description = Unquote(Field("description") ?? throw new ArgumentException("SKILL.md needs description."));
         // The description is what routing matches a request against, so it has room for the
         // phrasings people use, not just a one-line summary.
         if (name.Length > MaxNameLength || description.Length > MaxDescriptionLength)
@@ -196,7 +196,7 @@ public static class SkillMarkdown
     /// what a JSON schema written as <c>"{\"type\":\"object\"}"</c> needs to come back whole.
     /// </summary>
     private static string Unquote(string value) => value.Length >= 2 && value[0] == value[^1]
-        ? value[0] == '"' ? Unescape(value[1..^1]) : value[1..^1]
+        ? value[0] switch { '"' => Unescape(value[1..^1]), '\'' => value[1..^1].Replace("''", "'"), _ => value }
         : value;
 
     private static string Unescape(string value)

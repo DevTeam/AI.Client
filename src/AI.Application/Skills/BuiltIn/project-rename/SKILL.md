@@ -1,6 +1,6 @@
 ---
 name: project-rename
-description: Rename the current project: offer three names from its details and apply the one the user picks.
+description: "Rename the current project: offer three names from its details and apply the one the user picks."
 allowed-tools: app_read ask_user app_projects
 metadata:
   icon: 'tag'

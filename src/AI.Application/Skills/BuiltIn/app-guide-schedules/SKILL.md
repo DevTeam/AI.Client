@@ -1,6 +1,6 @@
 ---
 name: app-guide-schedules
-description: Show how a chat runs on a schedule: setting one up without sending, the Schedule widget, run branches and their outcomes, and pausing, changing or removing a schedule.
+description: "Show how a chat runs on a schedule: setting one up without sending, the Schedule widget, run branches and their outcomes, and pausing, changing or removing a schedule."
 allowed-tools: app_navigate ask_user
 metadata:
   icon: 'book'

@@ -1,6 +1,6 @@
 ---
 name: app-guide-team
-description: Show how a task runs as a team: teammate branches and identities, team messages and intents, the Team widget and starting a team.
+description: "Show how a task runs as a team: teammate branches and identities, team messages and intents, the Team widget and starting a team."
 allowed-tools: app_navigate ask_user
 metadata:
   icon: 'book'

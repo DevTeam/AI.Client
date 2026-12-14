@@ -39,6 +39,16 @@ public class SkillMarkdownTests
     }
 
     [Fact]
+    public void ShouldReadAQuotedYamlDescription()
+    {
+        var markdown = Playbook.Replace(
+            "description: Describe the project in one line; changes nothing.",
+            """description: "Describe the project: use \"one line\"." """.TrimEnd());
+
+        SkillMarkdown.Parse(markdown, "User").Description.ShouldBe("""Describe the project: use "one line".""");
+    }
+
+    [Fact]
     public void ShouldReadASummaryThatTheBriefCatalogShows()
     {
         SkillMarkdown.Parse(Playbook, "User").Summary.ShouldBeNull();

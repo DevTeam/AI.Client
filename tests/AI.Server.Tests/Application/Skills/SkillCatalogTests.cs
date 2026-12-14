@@ -88,7 +88,8 @@ public sealed class SkillCatalogTests
             projects.Object, NullLogger<SkillCatalog>.Instance);
         const string id = "code-tests-run";
         var original = catalog.GetById(id)!;
-        var user = original.Content.Replace("id: code-tests-run", "id: code-tests-run\naliases: [\"test-suite\"]", StringComparison.Ordinal);
+        // Aliases stay a top-level field; the rest of the Host's own keys live in `metadata` now.
+        var user = original.Content.Replace("metadata:", "aliases: test-suite\nmetadata:", StringComparison.Ordinal);
         var project = user.Replace("test-suite", "project-suite", StringComparison.Ordinal);
         var token = TestContext.Current.CancellationToken;
 
@@ -106,7 +107,7 @@ public sealed class SkillCatalogTests
         var invocation = new SkillInvocation(id, projectId, JsonSerializer.SerializeToElement(new { }), UserInitiated: true);
         (await runner.RunAsync(invocation, token)).Status.ShouldBe("Failed");
 
-        var manual = project.Replace("kind: playbook", "kind: playbook\ndisable-model-invocation: true", StringComparison.Ordinal)
+        var manual = project.Replace("metadata:", "disable-model-invocation: true\nmetadata:", StringComparison.Ordinal)
             + "\nUse PROJECT_TEST_SUITE.\n";
         (await catalog.SaveAsync(new("Project", projectId, manual, Revision: 1), token)).Status.ShouldBe("Saved");
         (await runner.RunAsync(invocation with { UserInitiated = false }, token)).Status.ShouldBe("Failed");

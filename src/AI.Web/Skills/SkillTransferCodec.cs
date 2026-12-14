@@ -34,8 +34,9 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
         var end = FrontmatterEnd(lines);
         if (end > 0)
         {
-            // Revision and the switch are this Host's bookkeeping, written on every save.
-            lines = [lines[0], .. lines.Take(end).Skip(1).Where(line => !IsField(line, "revision") && !IsField(line, "enabled")), .. lines.Skip(end)];
+            // Revision and the switch are this Host's bookkeeping, written on every save: they sit in
+            // the `metadata` map now, and an older file may still hold them on a line of their own.
+            lines = [lines[0], .. WithoutBookkeeping(lines.Take(end).Skip(1).ToList()), .. lines.Skip(end)];
         }
 
         var text = string.Join('\n', lines).Trim();
@@ -252,6 +253,35 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
 
     private static bool IsField(string line, string key) =>
         line.StartsWith(key + ":", StringComparison.Ordinal);
+
+    /// <summary>The frontmatter without <c>revision</c> and <c>enabled</c>, wherever the file keeps them.</summary>
+    private static IEnumerable<string> WithoutBookkeeping(List<string> front)
+    {
+        for (var index = 0; index < front.Count; index++)
+        {
+            var line = front[index];
+            if (IsField(line, "revision") || IsField(line, "enabled")) continue;
+            if (!line.StartsWith("metadata:", StringComparison.Ordinal))
+            {
+                yield return line;
+                continue;
+            }
+
+            var nested = new List<string>();
+            var next = index + 1;
+            while (next < front.Count && front[next] is { Length: > 0 } item && item[0] is ' ' or '\t')
+            {
+                var pair = item.TrimStart();
+                if (!IsField(pair, "revision") && !IsField(pair, "enabled")) nested.Add(item);
+                next++;
+            }
+
+            index = next - 1;
+            if (nested.Count == 0) continue;
+            yield return line;
+            foreach (var kept in nested) yield return kept;
+        }
+    }
 
     /// <summary>The first value of <paramref name="key"/>, read the way the Host reads it.</summary>
     private static string? Field(List<string> lines, string key)

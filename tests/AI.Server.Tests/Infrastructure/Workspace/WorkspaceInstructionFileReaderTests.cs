@@ -9,7 +9,9 @@ using Xunit;
 
 public sealed class WorkspaceInstructionFileReaderTests
 {
-    private const string Root = @"C:\data\shop";
+    // A root of the host's own shape: the reader resolves a target path against the file system it
+    // runs on, so a hard-coded C:\ root would never match it on another platform.
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "shop");
     private readonly MemoryFileSystem _files = new();
     private readonly WorkspaceInstructionFileReader _reader;
 
@@ -155,7 +157,7 @@ public sealed class WorkspaceInstructionFileReaderTests
     {
         _files.Files[Path.Combine(Root, "AGENTS.md")] = "   ";
 
-        var found = await _reader.ReadAsync([Root, @"C:\data\absent"], TestContext.Current.CancellationToken);
+        var found = await _reader.ReadAsync([Root, Path.Combine(Path.GetTempPath(), "absent")], TestContext.Current.CancellationToken);
 
         found.Root.ShouldBeEmpty();
         found.Nested.ShouldBeEmpty();

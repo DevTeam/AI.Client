@@ -1,6 +1,6 @@
 ---
 id: settings-tools-reset
-name: Settings tools reset
+name: settings-tools-reset
 icon: shield
 kind: playbook
 description: Reset selected MCP tool permission overrides and command rules in a requested branch, chat, project or global scope to inherited policies; use when the user requests reset, not recommended configuration.

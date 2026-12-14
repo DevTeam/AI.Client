@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-gitgraph
-name: Mermaid create gitgraph
+name: mermaid-create-gitgraph
 icon: mermaid-create-gitgraph
 kind: playbook
 description: Create a Mermaid GitGraph of an actual or proposed branching workflow without changing repository history or fabricating commit ancestry.

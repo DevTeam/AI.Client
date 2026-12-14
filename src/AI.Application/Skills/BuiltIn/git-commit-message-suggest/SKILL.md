@@ -1,6 +1,6 @@
 ---
 id: git-commit-message-suggest
-name: Git commit message suggest
+name: git-commit-message-suggest
 icon: file-text
 aliases: message
 kind: playbook

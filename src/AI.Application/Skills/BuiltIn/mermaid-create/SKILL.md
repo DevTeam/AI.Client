@@ -1,6 +1,6 @@
 ---
 id: mermaid-create
-name: Mermaid create
+name: mermaid-create
 icon: mermaid-create
 aliases: mermaid
 kind: playbook

@@ -1,6 +1,6 @@
 ---
 id: app-guide-projects
-name: App guide projects
+name: app-guide-projects
 icon: book
 kind: playbook
 description: Explain project organization, folder access, instructions and project settings with a visible application guide.

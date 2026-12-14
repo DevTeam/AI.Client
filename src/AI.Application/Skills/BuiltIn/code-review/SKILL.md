@@ -1,6 +1,6 @@
 ---
 id: code-review
-name: Code review
+name: code-review
 icon: code-review
 kind: playbook
 description: Review selected code, working-tree changes, branches or commits for correctness, compatibility and concurrency with actionable source evidence; changes nothing.

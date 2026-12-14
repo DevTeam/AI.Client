@@ -1,6 +1,6 @@
 ---
 id: git-rebase-auto
-name: Git rebase auto
+name: git-rebase-auto
 icon: git-rebase-auto
 kind: playbook
 description: Rebase the current branch onto a chosen branch and resolve compatible conflicts automatically, keeping a recovery ref; it asks once, before touching anything, whether a rebase is the right way to integrate and whether a history containing merge commits should be flattened.

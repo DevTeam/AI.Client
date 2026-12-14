@@ -1,6 +1,6 @@
 ---
 id: settings-sync
-name: Settings sync
+name: settings-sync
 icon: link
 aliases: sync-settings
 kind: playbook

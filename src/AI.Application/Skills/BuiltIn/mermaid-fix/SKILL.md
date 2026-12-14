@@ -1,6 +1,6 @@
 ---
 id: mermaid-fix
-name: Mermaid fix
+name: mermaid-fix
 icon: mermaid-fix
 kind: playbook
 description: Fix a Mermaid syntax or rendering failure using the actual source, diagnostic and target runtime while preserving the intended diagram.

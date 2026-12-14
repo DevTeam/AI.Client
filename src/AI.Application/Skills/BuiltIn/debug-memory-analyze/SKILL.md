@@ -1,6 +1,6 @@
 ---
 id: debug-memory-analyze
-name: Debug memory analyze
+name: debug-memory-analyze
 icon: gauge
 aliases: memory-leak memory-growth
 kind: playbook

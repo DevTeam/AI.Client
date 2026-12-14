@@ -1,6 +1,6 @@
 ---
 id: settings-review-connections
-name: Settings review connections
+name: settings-review-connections
 icon: chart
 aliases: models
 kind: playbook

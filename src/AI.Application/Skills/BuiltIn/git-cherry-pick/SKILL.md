@@ -1,6 +1,6 @@
 ---
 id: git-cherry-pick
-name: Git cherry pick
+name: git-cherry-pick
 icon: git-commit
 aliases: cherry
 kind: playbook

@@ -1,6 +1,6 @@
 ---
 id: mermaid-edit
-name: Mermaid edit
+name: mermaid-edit
 icon: mermaid-edit
 kind: playbook
 description: Edit an existing Mermaid diagram for requested content or layout changes while preserving unrelated documentation and meaning.

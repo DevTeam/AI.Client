@@ -1,6 +1,6 @@
 ---
 id: app-guide-settings
-name: App guide settings
+name: app-guide-settings
 icon: book
 kind: playbook
 description: Explain appearance, text correction, model connections, tools and idle guide preferences within application settings.

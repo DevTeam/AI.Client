@@ -1,6 +1,6 @@
 ---
 id: skill-create
-name: Skill create
+name: skill-create
 icon: sparkles
 aliases: new-skill
 kind: playbook

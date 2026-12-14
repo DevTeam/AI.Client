@@ -1,6 +1,6 @@
 ---
 id: chat-branch-configure
-name: Chat branch configure
+name: chat-branch-configure
 icon: git-branch
 aliases: branch
 kind: playbook

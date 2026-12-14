@@ -1,6 +1,6 @@
 ---
 id: git-merge-auto
-name: Git merge auto
+name: git-merge-auto
 icon: git-merge-auto
 kind: playbook
 description: Merge a chosen branch into the current branch and resolve compatible conflicts automatically, asking once how to integrate when the target moved ahead — rebase first, a merge commit or a flat result — and keeping a recovery ref; never pushes.

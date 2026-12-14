@@ -1,6 +1,6 @@
 ---
 id: chat-summary
-name: Chat summary
+name: chat-summary
 icon: list-checks
 aliases: summary sum
 kind: playbook

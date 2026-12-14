@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-sequence
-name: Mermaid create sequence
+name: mermaid-create-sequence
 icon: mermaid-create-sequence
 kind: playbook
 description: Create a Mermaid sequence diagram of an actual interaction with ordered participants, messages, alternatives and error paths.

@@ -1,6 +1,6 @@
 ---
 id: settings-select-connection
-name: Settings select connection
+name: settings-select-connection
 icon: settings
 aliases: default-model
 kind: playbook

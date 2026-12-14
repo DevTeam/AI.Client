@@ -1,6 +1,6 @@
 ---
 id: code-bug-fix
-name: Code bug fix
+name: code-bug-fix
 icon: bug
 kind: playbook
 description: Find and fix the root cause of a bug, error or failing test: reproduce it, add a test that fails, fix, rerun the tests, remove leftovers and summarize; never commits.

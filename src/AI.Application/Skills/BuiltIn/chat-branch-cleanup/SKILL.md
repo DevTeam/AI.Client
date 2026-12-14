@@ -1,6 +1,6 @@
 ---
 id: chat-branch-cleanup
-name: Chat branch cleanup
+name: chat-branch-cleanup
 icon: git-branch
 aliases: prune
 kind: playbook

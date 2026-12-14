@@ -1,6 +1,6 @@
 ---
 id: settings-improve-theme
-name: Settings improve theme
+name: settings-improve-theme
 icon: brush
 aliases: tweak-theme fix-theme
 kind: playbook

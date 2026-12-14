@@ -1,6 +1,6 @@
 ---
 id: app-guide-team
-name: App guide team
+name: app-guide-team
 icon: book
 kind: playbook
 description: Show how a task runs as a team: teammate branches and identities, team messages and intents, the Team widget and starting a team.

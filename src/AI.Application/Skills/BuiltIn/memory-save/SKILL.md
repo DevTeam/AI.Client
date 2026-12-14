@@ -1,6 +1,6 @@
 ---
 id: memory-save
-name: Memory save
+name: memory-save
 icon: memory
 aliases: remember
 kind: playbook

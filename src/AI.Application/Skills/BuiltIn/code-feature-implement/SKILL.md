@@ -1,6 +1,6 @@
 ---
 id: code-feature-implement
-name: Code feature implement
+name: code-feature-implement
 icon: code
 kind: playbook
 description: Implement a feature or code change end to end: explore, plan, edit files, run the build and tests, remove leftovers and summarize the change; never commits.

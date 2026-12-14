@@ -1,6 +1,6 @@
 ---
 id: code-changes-review
-name: Code changes review
+name: code-changes-review
 icon: diff
 kind: playbook
 description: Review the uncommitted changes before a commit: summarize them, find stray files, debug leftovers, unrelated edits and likely bugs, and clean up only what the user approves.

@@ -1,6 +1,6 @@
 ---
 id: app-navigation
-name: App navigation
+name: app-navigation
 icon: link
 kind: playbook
 description: Open or show application settings, connections, tools, skills, memory, widgets, projects, chats and branches; provide clickable application navigation links. Открыть настройки или перейти к разделу приложения, проекту, чату, ветке.

@@ -1,6 +1,6 @@
 ---
 id: mermaid-review
-name: Mermaid review
+name: mermaid-review
 icon: mermaid-review
 kind: playbook
 description: Review a Mermaid diagram for syntax, source fidelity, readability, accessibility and target compatibility without editing project files.

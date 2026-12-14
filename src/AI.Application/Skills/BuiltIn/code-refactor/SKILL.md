@@ -1,6 +1,6 @@
 ---
 id: code-refactor
-name: Code refactor
+name: code-refactor
 icon: code-refactor
 kind: playbook
 description: Refactor selected code to improve its structure while preserving behavior and public contracts, then verify the changes; never commits.

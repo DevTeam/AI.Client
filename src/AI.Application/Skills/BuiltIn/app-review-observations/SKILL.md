@@ -1,6 +1,6 @@
 ---
 id: app-review-observations
-name: App review observations
+name: app-review-observations
 icon: activity
 kind: playbook
 description: Decide whether application observations need a suggestion or a question for the user.

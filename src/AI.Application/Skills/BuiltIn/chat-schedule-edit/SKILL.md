@@ -1,6 +1,6 @@
 ---
 id: chat-schedule-edit
-name: Chat schedule edit
+name: chat-schedule-edit
 icon: chat-schedule-edit
 aliases: reschedule
 kind: playbook

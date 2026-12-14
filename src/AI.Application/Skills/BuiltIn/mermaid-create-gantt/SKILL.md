@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-gantt
-name: Mermaid create gantt
+name: mermaid-create-gantt
 icon: mermaid-create-gantt
 kind: playbook
 description: Create a Mermaid Gantt schedule from supplied dates, durations and dependencies without inventing commitments or completion status.

@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-mindmap
-name: Mermaid create mindmap
+name: mermaid-create-mindmap
 icon: mermaid-create-mindmap
 kind: playbook
 description: Create a Mermaid mindmap from concepts or an inspected outline with a clear hierarchy, consistent indentation and supported styling.

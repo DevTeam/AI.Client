@@ -1,6 +1,6 @@
 ---
 id: chat-schedule-run
-name: Chat schedule run
+name: chat-schedule-run
 icon: chat-schedule-run
 aliases: run-now
 kind: playbook

@@ -9,12 +9,19 @@ public class BuiltInSkillCatalogTests
 {
     private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "app", "team"];
 
-    // An abbreviation keeps its official spelling in the name (docs/27-skills.md, skill-create).
-    private static readonly Dictionary<string, string> Abbreviations = new(StringComparer.Ordinal)
+    // An abbreviation keeps its official spelling in the name; the one list lives in SkillNames.
+    [Fact]
+    public void ShouldFollowTheSkillNamingSystem()
     {
-        ["api"] = "API", ["ci"] = "CI", ["csharp"] = "C#", ["devops"] = "DevOps", ["e2e"] = "E2E",
-        ["er"] = "ER", ["mcp"] = "MCP", ["qa"] = "QA", ["svg"] = "SVG", ["ui"] = "UI", ["cli"] = "CLI",
-    };
+        foreach (var skill in new BuiltInSkillCatalog().List())
+        {
+            // <domain>-<action>[-<object>], and the name is the id in words with official abbreviations.
+            Domains.ShouldContain(skill.Id.Split('-')[0], skill.Id);
+            skill.Id.Split('-').Length.ShouldBeGreaterThan(1, skill.Id);
+            skill.Name.ShouldBe(SkillNames.Title(skill.Id), skill.Id);
+            char.IsUpper(skill.Description[0]).ShouldBeTrue(skill.Id);
+        }
+    }
 
     [Fact]
     public void ShouldExposeCSharpAndShellExecutionPlaybooks()
@@ -199,18 +206,12 @@ public class BuiltInSkillCatalogTests
     }
 
     [Fact]
-    public void ShouldFollowTheSkillNamingSystem()
+    public void ShouldNameEveryBundledSkillByItsOwnId()
     {
+        // The Agent Skills format requires a name to be the skill's directory name, so a bundled
+        // SKILL.md declares the id itself and the readable title comes from SkillNames.
         foreach (var skill in new BuiltInSkillCatalog().List())
-        {
-            // <domain>-<action>[-<object>], and the name is the id in words with official abbreviations.
-            Domains.ShouldContain(skill.Id.Split('-')[0], skill.Id);
-            skill.Id.Split('-').Length.ShouldBeGreaterThan(1, skill.Id);
-            var words = skill.Id.Split('-').Select(word => Abbreviations.GetValueOrDefault(word, word)).ToArray();
-            words[0] = char.ToUpperInvariant(words[0][0]) + words[0][1..];
-            skill.Name.ShouldBe(string.Join(' ', words), skill.Id);
-            char.IsUpper(skill.Description[0]).ShouldBeTrue(skill.Id);
-        }
+            skill.Content.ReplaceLineEndings("\n").ShouldContain($"\nname: {skill.Id}\n", customMessage: skill.Id);
     }
 
     [Fact]

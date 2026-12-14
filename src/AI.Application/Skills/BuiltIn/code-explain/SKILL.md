@@ -1,6 +1,6 @@
 ---
 id: code-explain
-name: Code explain
+name: code-explain
 icon: code-explain
 kind: playbook
 description: Explain selected code, its callers, data flow, design decisions and limitations with source references; changes nothing.

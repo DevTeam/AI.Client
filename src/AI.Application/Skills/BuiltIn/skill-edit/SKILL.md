@@ -1,6 +1,6 @@
 ---
 id: skill-edit
-name: Skill edit
+name: skill-edit
 icon: wand
 kind: playbook
 description: Change a saved User or Project skill, or edit a workspace skill in its repository.

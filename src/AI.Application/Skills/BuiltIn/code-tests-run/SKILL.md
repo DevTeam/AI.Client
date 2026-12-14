@@ -1,6 +1,6 @@
 ---
 id: code-tests-run
-name: Code tests run
+name: code-tests-run
 icon: flask
 kind: playbook
 description: Run focused and final test suites with concise output and bounded timeouts, then report verified totals and failure causes; changes nothing unless the user asks for a fix.

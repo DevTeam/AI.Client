@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-class
-name: Mermaid create class
+name: mermaid-create-class
 icon: mermaid-create-class
 kind: playbook
 description: Create a Mermaid class diagram from actual type contracts with relevant members, inheritance and supported relationship notation.

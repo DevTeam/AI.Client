@@ -1,6 +1,6 @@
 ---
 id: chat-context-compact
-name: Chat context compact
+name: chat-context-compact
 icon: archive
 kind: playbook
 aliases: compact

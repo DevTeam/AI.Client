@@ -1,6 +1,6 @@
 ---
 id: git-conflicts-resolve
-name: Git conflicts resolve
+name: git-conflicts-resolve
 icon: wand
 aliases: conflicts
 kind: playbook

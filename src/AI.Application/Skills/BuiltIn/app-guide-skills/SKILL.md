@@ -1,6 +1,6 @@
 ---
 id: app-guide-skills
-name: App guide skills
+name: app-guide-skills
 icon: book
 kind: playbook
 description: Explain discovering, editing and invoking application skills through settings and the message editor.

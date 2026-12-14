@@ -1,6 +1,6 @@
 ---
 id: project-configure
-name: Project configure
+name: project-configure
 icon: project
 aliases: project-setup setup
 kind: playbook

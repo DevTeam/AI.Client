@@ -1,6 +1,6 @@
 ---
 id: code-run-shell
-name: Code run shell
+name: code-run-shell
 aliases: shell cli powershell pwsh process-run
 icon: code-run-shell
 kind: playbook

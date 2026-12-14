@@ -1,6 +1,6 @@
 ---
 id: chat-comment-suggest
-name: Chat comment suggest
+name: chat-comment-suggest
 icon: lightbulb
 kind: executor
 description: Draft the user's review comment on a fragment of a chat message or of a changed file; changes nothing.

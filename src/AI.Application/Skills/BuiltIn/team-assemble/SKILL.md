@@ -1,6 +1,6 @@
 ---
 id: team-assemble
-name: Team assemble
+name: team-assemble
 icon: users
 kind: playbook
 aliases: team

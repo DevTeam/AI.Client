@@ -1,6 +1,6 @@
 ---
 id: code-performance-optimize
-name: Code performance optimize
+name: code-performance-optimize
 icon: code-performance-optimize
 kind: playbook
 description: Measure a selected performance problem, optimize its demonstrated cause and compare equivalent before-and-after runs while preserving behavior; never commits.

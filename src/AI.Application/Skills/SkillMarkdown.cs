@@ -37,16 +37,18 @@ public static class SkillMarkdown
             .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
             .Select(line => line[(key.Length + 2)..].Trim())
             .FirstOrDefault();
-        // A document written for another client, and every document of the Agent Skills format, needs
-        // only a name and a description: the directory name is the id, the body is the whole input and
-        // an inline body that declares tools is a playbook.
-        var name = Field("name");
-        var id = Field("id") ?? (name is null ? null : Slug(name));
+        // The format requires `name` and a `description`. The name is the skill's directory name, so a
+        // document of this format names itself with its id; a document written for another client may
+        // still carry a readable title there, which is kept as the name it is shown by.
+        var declaredName = Field("name") ?? throw new ArgumentException("SKILL.md needs name.");
+        var id = Field("id") ?? Slug(declaredName);
         if (string.IsNullOrEmpty(id))
             throw new ArgumentException("SKILL.md needs an id, or a name to make one from.");
         if (!IsCommand(id))
             throw new ArgumentException("Skill id must be lowercase letters, digits and hyphens, starting with a letter.");
-        name ??= id;
+        var name = SkillNames.IsSlug(declaredName) ? SkillNames.Title(id) : declaredName;
+        if (SkillNames.IsSlug(declaredName) && declaredName != id)
+            throw new ArgumentException("A skill name spelled as its id must equal that id, which is its directory name.");
         var aliases = ListItems(Field("aliases")).ToArray();
         if (aliases.Length > 8 || aliases.Any(alias => !IsAlias(alias) || alias == id)
             || aliases.Distinct(StringComparer.Ordinal).Count() != aliases.Length)

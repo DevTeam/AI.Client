@@ -1,6 +1,6 @@
 ---
 id: app-guide-permissions
-name: App guide permissions
+name: app-guide-permissions
 icon: book
 kind: playbook
 description: Explain tool execution permissions, approval choices, chat/project/global scopes and resetting inherited rules with visible controls.

@@ -1,6 +1,6 @@
 ---
 id: debug-stacktrace-analyze
-name: Debug stacktrace analyze
+name: debug-stacktrace-analyze
 icon: debug-stacktrace-analyze
 aliases: stacktrace
 kind: playbook

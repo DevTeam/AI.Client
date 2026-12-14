@@ -1,6 +1,6 @@
 ---
 id: project-describe
-name: Project describe
+name: project-describe
 icon: file-text
 aliases: describe
 kind: playbook

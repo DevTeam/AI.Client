@@ -1,6 +1,6 @@
 ---
 id: app-guide-branches
-name: App guide branches
+name: app-guide-branches
 icon: book
 kind: playbook
 description: Explain forks, editing a message as a branch and selecting branches while preserving previous replies.

@@ -1,6 +1,6 @@
 ---
 id: svg-create
-name: SVG create
+name: svg-create
 icon: svg-create
 aliases: svg
 kind: playbook

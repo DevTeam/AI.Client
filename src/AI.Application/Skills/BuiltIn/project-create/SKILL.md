@@ -1,6 +1,6 @@
 ---
 id: project-create
-name: Project create
+name: project-create
 icon: project
 aliases: new-project
 kind: playbook

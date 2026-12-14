@@ -1,6 +1,6 @@
 ---
 id: chat-fork
-name: Chat fork
+name: chat-fork
 icon: fork
 aliases: fork
 kind: playbook

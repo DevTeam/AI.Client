@@ -1,6 +1,6 @@
 ---
 id: memory-review
-name: Memory review
+name: memory-review
 icon: eye
 aliases: tidy
 kind: playbook

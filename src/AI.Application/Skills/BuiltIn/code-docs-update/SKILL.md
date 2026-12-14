@@ -1,6 +1,6 @@
 ---
 id: code-docs-update
-name: Code docs update
+name: code-docs-update
 icon: code-docs-update
 kind: playbook
 description: Update documentation and examples to match inspected code and verified behavior, then check links and applicable examples; never commits.

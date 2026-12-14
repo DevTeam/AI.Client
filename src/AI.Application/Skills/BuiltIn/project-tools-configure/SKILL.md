@@ -1,6 +1,6 @@
 ---
 id: project-tools-configure
-name: Project tools configure
+name: project-tools-configure
 icon: shield
 kind: playbook
 description: Automatically choose and apply recommended MCP tool permissions for the project scope, including call limits and timeouts; Use for project permission setup or MCP permission setup without an explicit scope.

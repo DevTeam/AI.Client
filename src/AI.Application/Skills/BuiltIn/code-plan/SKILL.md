@@ -1,6 +1,6 @@
 ---
 id: code-plan
-name: Code plan
+name: code-plan
 icon: code-plan
 kind: playbook
 description: Plan a code change by researching the existing implementation, comparing approaches and defining files, steps and acceptance checks; changes nothing.

@@ -1,6 +1,6 @@
 ---
 id: chat-continue-cli
-name: Chat continue CLI
+name: chat-continue-cli
 icon: history
 aliases: continue-session recover-session
 kind: playbook

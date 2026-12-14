@@ -1,6 +1,6 @@
 ---
 id: chat-plan
-name: Chat plan
+name: chat-plan
 icon: list-checks
 kind: playbook
 aliases: todo progress

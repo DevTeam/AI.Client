@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-architecture
-name: Mermaid create architecture
+name: mermaid-create-architecture
 icon: mermaid-create-architecture
 kind: playbook
 description: Create a Mermaid architecture view with verified service boundaries and connections, using target-supported syntax or a clear flowchart fallback.

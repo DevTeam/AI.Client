@@ -1,6 +1,6 @@
 ---
 id: app-guide-basic
-name: App guide basic
+name: app-guide-basic
 icon: book
 kind: playbook
 description: Walk through AI Client with visible pointers and short explanations of projects, chats, branches and settings.

@@ -1,6 +1,6 @@
 ---
 id: project-security-review
-name: Project security review
+name: project-security-review
 icon: shield
 aliases: grants
 kind: playbook

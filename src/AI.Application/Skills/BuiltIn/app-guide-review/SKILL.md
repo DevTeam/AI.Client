@@ -1,6 +1,6 @@
 ---
 id: app-guide-review
-name: App guide review
+name: app-guide-review
 icon: book
 kind: playbook
 description: Explain reviewing file changes and attaching review comments as context to a chat.

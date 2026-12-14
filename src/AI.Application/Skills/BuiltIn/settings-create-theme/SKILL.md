@@ -1,6 +1,6 @@
 ---
 id: settings-create-theme
-name: Settings create theme
+name: settings-create-theme
 icon: palette
 aliases: theme new-theme
 kind: playbook

@@ -1,6 +1,6 @@
 ---
 id: chat-schedule-delete
-name: Chat schedule delete
+name: chat-schedule-delete
 icon: chat-schedule-delete
 aliases: unschedule
 kind: playbook

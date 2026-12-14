@@ -1,6 +1,6 @@
 ---
 id: git-merge
-name: Git merge
+name: git-merge
 icon: git-merge
 aliases: merge
 kind: playbook

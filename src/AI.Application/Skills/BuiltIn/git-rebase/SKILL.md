@@ -1,6 +1,6 @@
 ---
 id: git-rebase
-name: Git rebase
+name: git-rebase
 icon: git-rebase
 aliases: rebase
 kind: playbook

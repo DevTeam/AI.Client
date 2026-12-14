@@ -1,6 +1,6 @@
 ---
 id: chat-compact
-name: Chat compact
+name: chat-compact
 icon: minimize
 kind: playbook
 description: Free the model's context: summarize this chat and continue in a new chat that starts from the summary.

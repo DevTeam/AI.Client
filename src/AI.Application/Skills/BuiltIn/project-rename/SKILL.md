@@ -1,6 +1,6 @@
 ---
 id: project-rename
-name: Project rename
+name: project-rename
 icon: tag
 aliases: rename
 kind: playbook

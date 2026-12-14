@@ -1,6 +1,6 @@
 ---
 id: team-contribute
-name: Team contribute
+name: team-contribute
 icon: users
 kind: playbook
 description: Work as a teammate in a branch: do the assigned part and report to its parent lead branch.

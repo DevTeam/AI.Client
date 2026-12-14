@@ -1,6 +1,6 @@
 ---
 id: git-revert
-name: Git revert
+name: git-revert
 icon: history
 aliases: revert
 kind: playbook

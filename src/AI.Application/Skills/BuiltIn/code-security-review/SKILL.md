@@ -1,6 +1,6 @@
 ---
 id: code-security-review
-name: Code security review
+name: code-security-review
 icon: code-security-review
 kind: playbook
 description: Review selected code for authorization, trust boundaries, input validation and secret handling, reporting supported vulnerabilities and mitigations; changes nothing.

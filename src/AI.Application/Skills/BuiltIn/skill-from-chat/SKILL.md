@@ -1,6 +1,6 @@
 ---
 id: skill-from-chat
-name: Skill from chat
+name: skill-from-chat
 icon: message-circle
 kind: playbook
 description: Turn the workflow carried out in this chat into a reusable playbook skill, saved after review.

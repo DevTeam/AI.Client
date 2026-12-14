@@ -1,6 +1,6 @@
 ---
 id: chat-rename
-name: Chat rename
+name: chat-rename
 icon: edit
 aliases: title
 kind: executor

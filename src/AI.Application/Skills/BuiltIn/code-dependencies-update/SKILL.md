@@ -1,6 +1,6 @@
 ---
 id: code-dependencies-update
-name: Code dependencies update
+name: code-dependencies-update
 icon: code-dependencies-update
 kind: playbook
 description: Update chosen dependencies and lockfiles, adapt affected code to documented API changes and verify compatibility; never commits or deploys.

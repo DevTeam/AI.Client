@@ -1,6 +1,6 @@
 ---
 id: debug-trace-analyze
-name: Debug trace analyze
+name: debug-trace-analyze
 icon: debug-trace-analyze
 aliases: trace
 kind: playbook

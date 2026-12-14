@@ -1,6 +1,6 @@
 ---
 id: git-history-review
-name: Git history review
+name: git-history-review
 icon: history
 aliases: history
 kind: playbook

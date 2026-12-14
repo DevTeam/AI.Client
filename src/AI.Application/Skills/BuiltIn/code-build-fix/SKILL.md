@@ -1,6 +1,6 @@
 ---
 id: code-build-fix
-name: Code build fix
+name: code-build-fix
 icon: code-build-fix
 kind: playbook
 description: Fix build failures, compiler warnings or analyzer diagnostics by finding their causes and rerunning the affected checks; never commits.

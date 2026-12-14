@@ -1,6 +1,6 @@
 ---
 id: chat-reply-suggest
-name: Chat reply suggest
+name: chat-reply-suggest
 icon: lightbulb
 kind: executor
 description: Draft the user's likely next message to the last answer of a chat branch; changes nothing.

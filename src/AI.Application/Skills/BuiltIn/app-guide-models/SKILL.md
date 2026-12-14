@@ -1,6 +1,6 @@
 ---
 id: app-guide-models
-name: App guide models
+name: app-guide-models
 icon: book
 kind: playbook
 description: Explain model requests, context budgets, connection choices, tools and costs with an interactive application guide.

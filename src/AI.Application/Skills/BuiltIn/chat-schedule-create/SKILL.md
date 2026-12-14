@@ -1,6 +1,6 @@
 ---
 id: chat-schedule-create
-name: Chat schedule create
+name: chat-schedule-create
 icon: chat-schedule-create
 aliases: schedule
 kind: playbook

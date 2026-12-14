@@ -1,6 +1,6 @@
 ---
 id: memory-forget
-name: Memory forget
+name: memory-forget
 icon: eraser
 aliases: forget
 kind: playbook

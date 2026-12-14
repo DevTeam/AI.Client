@@ -1,6 +1,6 @@
 ---
 id: settings-tools-configure
-name: Settings tools configure
+name: settings-tools-configure
 icon: shield
 kind: playbook
 description: Automatically choose and apply recommended MCP tool permissions for the global scope, including call limits and timeouts; use when the user requests global tool permission setup.

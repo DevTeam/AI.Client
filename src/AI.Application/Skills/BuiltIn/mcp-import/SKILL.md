@@ -1,6 +1,6 @@
 ---
 id: mcp-import
-name: MCP import
+name: mcp-import
 icon: settings-import-mcp
 aliases: mcp
 kind: playbook

@@ -1,6 +1,6 @@
 ---
 id: app-guide-navigation
-name: App guide navigation
+name: app-guide-navigation
 icon: book
 kind: playbook
 description: Explain message search, left and right panels, keyboard shortcuts and notifications using visible application controls.

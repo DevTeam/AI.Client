@@ -1,6 +1,6 @@
 ---
 id: project-directory-remove
-name: Project directory remove
+name: project-directory-remove
 icon: folder-minus
 aliases: remove-dir
 kind: playbook

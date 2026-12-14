@@ -1,6 +1,6 @@
 ---
 id: doc-edit-text
-name: Doc edit text
+name: doc-edit-text
 icon: pen-tool
 aliases: edit-text
 kind: playbook

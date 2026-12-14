@@ -1,6 +1,6 @@
 ---
 id: chat-tools-configure
-name: Chat tools configure
+name: chat-tools-configure
 icon: shield
 kind: playbook
 description: Automatically choose and apply recommended MCP tool permissions for the chat scope, including call limits and timeouts; use when the user requests chat tool permission setup.

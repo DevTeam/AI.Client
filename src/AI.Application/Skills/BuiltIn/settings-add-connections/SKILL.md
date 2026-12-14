@@ -1,6 +1,6 @@
 ---
 id: settings-add-connections
-name: Settings add connections
+name: settings-add-connections
 icon: link
 aliases: connections
 kind: playbook

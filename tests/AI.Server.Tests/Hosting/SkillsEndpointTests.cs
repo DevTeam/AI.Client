@@ -66,7 +66,7 @@ public sealed class SkillsEndpointTests
 
             var builtIn = whole!.Single(skill => skill.Id == "code-tests-run");
             using var customized = await http.PostAsJsonAsync("api/skills",
-                new SkillWriteRequest("Project", project.Id, builtIn.Content.Replace("name: Code tests run",
+                new SkillWriteRequest("Project", project.Id, builtIn.Content.Replace("name: code-tests-run",
                     "name: Project test suite", StringComparison.Ordinal)), token);
             customized.EnsureSuccessStatusCode();
 

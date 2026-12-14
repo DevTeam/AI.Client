@@ -1,6 +1,6 @@
 ---
 id: instructions-edit
-name: Instructions edit
+name: instructions-edit
 icon: scroll
 aliases: instructions
 kind: playbook

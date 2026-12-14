@@ -1,6 +1,6 @@
 ---
 id: chat-archive
-name: Chat archive
+name: chat-archive
 icon: archive
 kind: playbook
 description: Archive or restore named chats, clean up a project's old unscheduled conversations by date and time, or undo a specific archive operation while preserving history and branches.

@@ -1,6 +1,6 @@
 ---
 id: app-review-pending-work
-name: App review pending work
+name: app-review-pending-work
 icon: list-checks
 kind: playbook
 description: Review open plans, unanswered questions and linked working directories as one task.

@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-flowchart
-name: Mermaid create flowchart
+name: mermaid-create-flowchart
 icon: mermaid-create-flowchart
 kind: playbook
 description: Create a Mermaid flowchart of an inspected algorithm, process or decision tree with labeled outcomes and compatible syntax.

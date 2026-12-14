@@ -1,6 +1,6 @@
 ---
 id: git-commit
-name: Git commit
+name: git-commit
 icon: git-commit
 aliases: commit
 kind: playbook

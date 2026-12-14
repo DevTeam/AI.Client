@@ -1,6 +1,6 @@
 ---
 id: chat-tool-risk-assess
-name: Chat tool risk assess
+name: chat-tool-risk-assess
 icon: shield
 kind: executor
 description: Judge whether one pending tool call is safe to run without asking the user; changes nothing.

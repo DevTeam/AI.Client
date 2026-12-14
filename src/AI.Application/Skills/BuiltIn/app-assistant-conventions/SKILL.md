@@ -1,6 +1,6 @@
 ---
 id: app-assistant-conventions
-name: App assistant conventions
+name: app-assistant-conventions
 icon: book
 kind: playbook
 description: Set shared review, attention and consent rules for the background assistant.

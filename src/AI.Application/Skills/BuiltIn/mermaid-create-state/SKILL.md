@@ -1,6 +1,6 @@
 ---
 id: mermaid-create-state
-name: Mermaid create state
+name: mermaid-create-state
 icon: mermaid-create-state
 kind: playbook
 description: Create a Mermaid state diagram of a lifecycle with verified transitions, events, initial states and terminal outcomes.

@@ -156,7 +156,10 @@ The selected skill's Copy action copies its SKILL.md.
   "Project directory add"), so the `/` list groups skills by domain. An abbreviation keeps its
   official spelling: `qa-plan` → "QA plan", `devops-ci-create` → "DevOps CI create",
   `svg-create` → "SVG create", `mcp-import` → "MCP import", `code-run-csharp` →
-  "Code run C#".
+  "Code run C#". The file declares the `name` line as the id itself, which is what the Agent Skills
+  format requires and what makes a skill file portable to another client; the readable title is
+  made from the id by `SkillNames.Title`, so both stay in step. A `name` that is already a slug must
+  equal the id, and one written for another client as a title ("PDF tools") is kept as it is.
 - `description` is one sentence that starts with a verb, leads with the task the skill is for and
   names every side effect. The model chooses from the catalog by it.
 - Playbooks confirm every change with `ask_user` unless the exact value came from the user, put

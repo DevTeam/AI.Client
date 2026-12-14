@@ -1,6 +1,6 @@
 ---
 id: app-guide-widgets
-name: App guide widgets
+name: app-guide-widgets
 icon: book
 kind: playbook
 description: Explain how to show, arrange and read chat widgets, including usage, tools, files, performance, subtasks, knowledge, timeline and branches.

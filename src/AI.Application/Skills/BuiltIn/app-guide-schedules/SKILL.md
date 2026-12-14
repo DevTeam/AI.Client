@@ -1,6 +1,6 @@
 ---
 id: app-guide-schedules
-name: App guide schedules
+name: app-guide-schedules
 icon: book
 kind: playbook
 description: Show how a chat runs on a schedule: setting one up without sending, the Schedule widget, run branches and their outcomes, and pausing, changing or removing a schedule.

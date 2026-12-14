@@ -1,6 +1,6 @@
 ---
 id: project-done-define
-name: Project done define
+name: project-done-define
 icon: clipboard-check
 kind: playbook
 aliases: dod definition-of-done

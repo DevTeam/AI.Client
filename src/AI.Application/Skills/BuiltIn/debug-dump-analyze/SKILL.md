@@ -1,6 +1,6 @@
 ---
 id: debug-dump-analyze
-name: Debug dump analyze
+name: debug-dump-analyze
 icon: debug-dump-analyze
 aliases: dump
 kind: playbook

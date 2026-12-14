@@ -1,6 +1,6 @@
 ---
 id: git-manage-worktree
-name: Git manage worktree
+name: git-manage-worktree
 icon: git-branch
 aliases: worktree
 kind: playbook

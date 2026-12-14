@@ -1,6 +1,6 @@
 ---
 id: mermaid-export
-name: Mermaid export
+name: mermaid-export
 icon: mermaid-export
 kind: playbook
 description: Export a Mermaid source to requested SVG, PNG or PDF using an available compatible renderer, preserving source and verifying the actual artifact.

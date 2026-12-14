@@ -1,6 +1,6 @@
 ---
 id: team-coordinate
-name: Team coordinate
+name: team-coordinate
 icon: workflow
 kind: playbook
 description: Lead a team from its coordinating branch: answer teammates, record decisions, unblock, track status, integrate.

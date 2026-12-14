@@ -1,6 +1,6 @@
 ---
 id: disk-review
-name: Disk review
+name: disk-review
 icon: hard-drive
 aliases: disk
 kind: playbook

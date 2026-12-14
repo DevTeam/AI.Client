@@ -1,6 +1,6 @@
 ---
 id: code-cli-configure
-name: Code CLI configure
+name: code-cli-configure
 icon: code-run-shell
 aliases: cli-setup cli-configure
 kind: playbook

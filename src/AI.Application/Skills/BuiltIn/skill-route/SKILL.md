@@ -1,6 +1,6 @@
 ---
 id: skill-route
-name: Skill route
+name: skill-route
 icon: target
 kind: executor
 description: Pick the skills and the first tools that fit the user's latest message, before the chat model's first step; changes nothing. Settings → Chat turns it off.

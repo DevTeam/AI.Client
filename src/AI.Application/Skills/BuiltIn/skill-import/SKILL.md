@@ -1,6 +1,6 @@
 ---
 id: skill-import
-name: Skill import
+name: skill-import
 icon: skill-import
 kind: playbook
 description: Find and import an external skill by URL, local path, name or task, adapt it to available tools, configure dependencies, verify the saved User or Project skill and offer a functional test that runs only with the user's agreement.

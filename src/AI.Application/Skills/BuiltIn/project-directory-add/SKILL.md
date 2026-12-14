@@ -1,6 +1,6 @@
 ---
 id: project-directory-add
-name: Project directory add
+name: project-directory-add
 icon: folder-plus
 aliases: add-dir
 kind: playbook

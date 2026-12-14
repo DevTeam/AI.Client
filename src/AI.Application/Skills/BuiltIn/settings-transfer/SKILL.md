@@ -1,6 +1,6 @@
 ---
 id: settings-transfer
-name: Settings transfer
+name: settings-transfer
 icon: link
 aliases: transfer-settings
 kind: playbook

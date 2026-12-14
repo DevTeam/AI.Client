@@ -1,6 +1,6 @@
 ---
 id: debug-logs-analyze
-name: Debug logs analyze
+name: debug-logs-analyze
 icon: debug-logs-analyze
 aliases: logs
 kind: playbook

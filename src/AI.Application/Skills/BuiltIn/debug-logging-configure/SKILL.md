@@ -1,6 +1,6 @@
 ---
 id: debug-logging-configure
-name: Debug logging configure
+name: debug-logging-configure
 icon: debug-logging-configure
 aliases: log-level
 kind: playbook

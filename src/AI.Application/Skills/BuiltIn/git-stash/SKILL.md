@@ -1,6 +1,6 @@
 ---
 id: git-stash
-name: Git stash
+name: git-stash
 icon: archive
 aliases: stash
 kind: playbook

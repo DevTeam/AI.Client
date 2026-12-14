@@ -1,6 +1,6 @@
 ---
 id: app-guide-chats
-name: App guide chats
+name: app-guide-chats
 icon: book
 kind: playbook
 description: Explain composing messages, context references, queueing and new chats using the application controls.

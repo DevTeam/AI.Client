@@ -1,6 +1,6 @@
 ---
 id: code-tests-add
-name: Code tests add
+name: code-tests-add
 icon: code-tests-add
 kind: playbook
 description: Add tests for selected behavior, uncovered edge cases or regressions using the project's existing test framework, then run them; never commits.

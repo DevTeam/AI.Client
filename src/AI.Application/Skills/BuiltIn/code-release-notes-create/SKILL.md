@@ -1,6 +1,6 @@
 ---
 id: code-release-notes-create
-name: Code release notes create
+name: code-release-notes-create
 icon: scroll
 aliases: release-notes notes
 kind: playbook

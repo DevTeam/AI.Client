@@ -1,6 +1,6 @@
 ---
 id: chat-execution-select
-name: Chat execution select
+name: chat-execution-select
 icon: workflow
 kind: playbook
 description: Choose direct work, subtasks or a team within the current task, including a teammate's assignment.

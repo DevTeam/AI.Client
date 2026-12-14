@@ -138,7 +138,6 @@ public sealed class ZipExtractTool(IPathGuard guard, IBuiltInToolReply reply, IF
         var extracted = new List<ExtractedFile>();
         var budget = new ResultBudget(ArchiveLimits.ListCharacters);
         var truncated = false;
-        long written = 0;
         foreach (var (entry, full, length) in planned)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -150,7 +149,6 @@ public sealed class ZipExtractTool(IPathGuard guard, IBuiltInToolReply reply, IF
             }
 
             entry.ExtractToFile(full, overwrite);
-            written += length;
 
             if (truncated) continue;
             if (extracted.Count == ArchiveLimits.ResultEntries || !budget.TryReserve(full.Length + EntryOverheadCharacters))

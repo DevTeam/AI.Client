@@ -179,22 +179,22 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
         {
             RunOperation.Submit => SubmitAsync(builder, projectId, chatId, branch, operationId, content, resources, mode,
                 sender, title, memberName, role, branchSettings, parentMessageId, wait, waitTimeoutMs, cancellationToken),
-            RunOperation.Stop => CommandAsync(builder, projectId, chatId, branch, "Stopped the run.",
+            RunOperation.Stop => CommandAsync(builder, projectId, chatId, "Stopped the run.",
                 () => runs().StopAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.UpdateQueued => CommandAsync(builder, projectId, chatId, branch, "Updated the queued message.",
+            RunOperation.UpdateQueued => CommandAsync(builder, projectId, chatId, "Updated the queued message.",
                 () => runs().UpdateQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)),
                     new UpdateQueuedMessageRequest(operationId, content, position), cancellationToken)),
-            RunOperation.RemoveQueued => CommandAsync(builder, projectId, chatId, branch, "Removed the queued message.",
+            RunOperation.RemoveQueued => CommandAsync(builder, projectId, chatId, "Removed the queued message.",
                 () => runs().RemoveQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)), cancellationToken, operationId)),
-            RunOperation.ClearQueue => CommandAsync(builder, projectId, chatId, branch, "Cleared the queue.",
+            RunOperation.ClearQueue => CommandAsync(builder, projectId, chatId, "Cleared the queue.",
                 () => runs().ClearAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.Resume => CommandAsync(builder, projectId, chatId, branch, "Resumed the run.",
+            RunOperation.Resume => CommandAsync(builder, projectId, chatId, "Resumed the run.",
                 () => runs().ResumeAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.SkipFailed => CommandAsync(builder, projectId, chatId, branch, "Skipped the failed message.",
+            RunOperation.SkipFailed => CommandAsync(builder, projectId, chatId, "Skipped the failed message.",
                 () => runs().SkipFailedAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.Rebase => CommandAsync(builder, projectId, chatId, branch, "Rebased the queue on the branch head.",
+            RunOperation.Rebase => CommandAsync(builder, projectId, chatId, "Rebased the queue on the branch head.",
                 () => runs().RebaseAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.MarkRead => CommandAsync(builder, projectId, chatId, branch, "Marked the chat read.",
+            RunOperation.MarkRead => CommandAsync(builder, projectId, chatId, "Marked the chat read.",
                 () => runs().MarkReadAsync(projectId, chatId, branch, cancellationToken, operationId)),
             _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
         });
@@ -288,7 +288,7 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
     }
 
     private async Task<AppWriteResult> CommandAsync(
-        AppWriteBuilder builder, Guid projectId, Guid chatId, Guid branchId, string effect, Func<Task<ChatRunSnapshot?>> command)
+        AppWriteBuilder builder, Guid projectId, Guid chatId, string effect, Func<Task<ChatRunSnapshot?>> command)
     {
         var snapshot = await command();
         if (snapshot is null) return builder.Failed("No run exists for that chat and branch.", projectId, chatId);

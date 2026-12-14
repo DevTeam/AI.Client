@@ -18,7 +18,6 @@ public partial class Home
     private Guid? _guideChatId;
     private Guid? _guideProjectId;
     private string? _guideTopic;
-    private string _guideMode = "show";
     private int _guideStepNumber;
     private int _guideStepSeconds = AppNavigation.DefaultTimeoutSeconds;
     // A guide step goes on by itself when its time runs out; an ordinary assistant request still stops.
@@ -52,7 +51,6 @@ public partial class Home
         _guideStarting = true;
         _guideNote = null;
         _guideTopic = selection.Topic;
-        _guideMode = selection.Mode;
         _guideStepNumber = 0;
         _guideUnavailableInRow = 0;
         _guideStopped = false;

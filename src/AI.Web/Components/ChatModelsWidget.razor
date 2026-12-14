@@ -122,8 +122,8 @@
 
     private static string ModelTitle(ChatModelEntry model)
     {
-        var first = model.FirstAt.LocalDateTime.ToString("g");
-        var last = model.LastAt.LocalDateTime.ToString("g");
+        var first = model.FirstAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        var last = model.LastAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         var span = model.FirstAt == model.LastAt ? $"Recorded at {first}" : $"Recorded from {first} to {last}";
         return $"{model.Model} — {model.Requests} answer {(model.Requests == 1 ? "request" : "requests")} "
             + $"({FormatPercent(model.Share)} of the answers in the selected scope). {span}. "

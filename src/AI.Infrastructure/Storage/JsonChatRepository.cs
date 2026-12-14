@@ -147,7 +147,7 @@ public sealed class JsonChatRepository(
         {
             RemoveDocument(path);
             if (stamp.Length > MaxCachedDocumentBytes) return;
-            var document = new CachedDocument(path, stamp, chat, revision, new LinkedListNode<string>(path));
+            var document = new CachedDocument(stamp, chat, revision, new LinkedListNode<string>(path));
             _documents.Add(path, document);
             _documentOrder.AddFirst(document.Node);
             _documentBytes += stamp.Length;
@@ -236,13 +236,12 @@ public sealed class JsonChatRepository(
 
     private sealed record FileStamp(long Length, DateTimeOffset LastWriteTime);
 
-    private sealed class CachedDocument(string path, FileStamp stamp, ChatThread chat, long revision,
+    private sealed class CachedDocument(FileStamp stamp, ChatThread chat, long revision,
         LinkedListNode<string> node)
     {
         private IReadOnlyDictionary<Guid, ChatMessage>? _messages;
         private IReadOnlySet<Guid>? _reviewIds;
 
-        public string Path { get; } = path;
         public FileStamp Stamp { get; } = stamp;
         /// <summary>Never changed and never handed out: readers get a clone.</summary>
         public ChatThread Chat { get; } = chat;

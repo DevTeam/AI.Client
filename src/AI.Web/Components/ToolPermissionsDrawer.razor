@@ -180,7 +180,8 @@
                 foreach (var item in branch.Settings?.ToolPolicies ?? [])
                     policies[(item.ServerId, item.Name, item.SchemaHash)] = View(item,
                         branch.Id == BranchId ? "Branch" : branch.Title, branch.Id == BranchId, BranchFallback(item));
-        return policies.Values.OrderBy(item => item.ServerName).ThenBy(item => item.Name).ToArray();
+        return policies.Values.OrderBy(item => item.ServerName, StringComparer.Ordinal)
+            .ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
     }
 
     private ViewPolicy View(ToolPolicySettings item, string source, bool canReset, string? fallback) =>

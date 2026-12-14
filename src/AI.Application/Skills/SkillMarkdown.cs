@@ -21,7 +21,9 @@ public static class SkillMarkdown
         var end = Array.IndexOf(lines, "---", 1);
         if (end < 2 || end == lines.Length - 1) throw new ArgumentException("SKILL.md has incomplete frontmatter.");
         string? Field(string key) => lines.Skip(1).Take(end - 1)
-            .FirstOrDefault(line => line.StartsWith(key + ": ", StringComparison.Ordinal))?[(key.Length + 2)..].Trim();
+            .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
+            .Select(line => line[(key.Length + 2)..].Trim())
+            .FirstOrDefault();
         var id = Field("id") ?? throw new ArgumentException("SKILL.md needs id.");
         if (!IsCommand(id))
             throw new ArgumentException("Skill id must be lowercase letters, digits and hyphens, starting with a letter.");

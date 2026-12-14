@@ -112,7 +112,7 @@ public sealed class ReviewService(IChatService chats, IReviewRepository reposito
         throw new ArgumentException("Review source message does not exist in this chat.");
     }
 
-    private static string CleanName(string name)
+    private static string CleanName(string? name)
     {
         var trimmed = name?.Trim() ?? string.Empty;
         if (trimmed.Length is < 1 or > 120) throw new ArgumentException("Review name must contain 1 to 120 characters.");

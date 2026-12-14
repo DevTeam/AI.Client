@@ -16,7 +16,7 @@
             <strong title="@_current?.Name">@(_current?.Name ?? "Review")</strong>
             @if (_current is not null)
             {
-                <span>@_current.Files.Count files · @_current.Comments.Count comments · Round @_current.SourceCreatedAt.LocalDateTime.ToString("g") · Created @_current.CreatedAt.LocalDateTime.ToString("g") · Updated @_current.UpdatedAt.LocalDateTime.ToString("g")</span>
+                <span>@_current.Files.Count files · @_current.Comments.Count comments · Round @_current.SourceCreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture) · Created @_current.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture) · Updated @_current.UpdatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</span>
             }
         </div>
         @if (_undoStatus is { } undoStatus && undoStatus.Files.Any(file => file.State == WorkspaceUndoFileState.Ready))

@@ -133,7 +133,7 @@
 
     private string RowTitle(ChatReferenceEntry entry)
     {
-        var when = entry.FirstAt.LocalDateTime.ToString("g");
+        var when = entry.FirstAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         var mentions = entry.Mentions == 1
             ? "Named once in the selected scope"
             : $"Named in {entry.Mentions} messages of the selected scope";

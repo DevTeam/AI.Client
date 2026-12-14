@@ -188,7 +188,7 @@
                                 @foreach (var run in recent)
                                 {
                                     <div class="settings-row is-stacked skill-run">
-                                        <span class="skill-run-heading"><span class="skill-run-status">@run.Status</span><span class="settings-row-hint">@run.StartedAt.ToLocalTime().ToString("g")@(run.ChatId is { } chatId ? $" · Chat {chatId}" : null)</span></span>
+                                        <span class="skill-run-heading"><span class="skill-run-status">@run.Status</span><span class="settings-row-hint">@run.StartedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(run.ChatId is { } chatId ? $" · Chat {chatId}" : null)</span></span>
                                         @if (!string.IsNullOrWhiteSpace(run.Message)) { <span>@run.Message</span> }
                                         @if (run.Output is { } output) { <pre>@output.GetRawText()</pre> }
                                     </div>
@@ -621,7 +621,8 @@
         }
 
         private string? FrontmatterValue(string key) => Content.ReplaceLineEndings("\n").Split('\n')
-            .FirstOrDefault(line => line.StartsWith(key + ": ", StringComparison.Ordinal))?[(key.Length + 2)..].Trim() is { Length: > 0 } value
-            ? value : null;
+            .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
+            .Select(line => line[(key.Length + 2)..].Trim())
+            .FirstOrDefault() is { Length: > 0 } value ? value : null;
     }
 }

@@ -111,11 +111,11 @@ public sealed class RetryingChatCompletionClient(
 
             if (wait is not { } delay)
             {
-                ExceptionDispatchInfo.Capture(failure!).Throw();
+                ExceptionDispatchInfo.Capture(failure).Throw();
                 yield break;
             }
 
-            await WaitAsync("Stream", failure!, attempt, delay, startedAt, cancellationToken);
+            await WaitAsync("Stream", failure, attempt, delay, startedAt, cancellationToken);
         }
     }
 

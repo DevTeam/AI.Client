@@ -51,13 +51,17 @@ public sealed class ReviewServiceTests
         var service = new ReviewService(chats.Object, repository, new UnifiedDiff());
         var comment = new MessageReviewComment(Guid.NewGuid(), 6, 10, "this", "Clarify this.");
 
-        var created = await service.CreateAsync(projectId, chatId,
-            new CreateReviewRequest(sourceId, "Message review", [], ChatReviewKind.Message, [comment]), token);
+        var request = new CreateReviewRequest(sourceId, "Message review", [], ChatReviewKind.Message, [comment]);
+        await Should.ThrowAsync<ArgumentException>(() => service.CreateAsync(projectId, chatId, request with { Name = null! }, token));
+
+        var created = await service.CreateAsync(projectId, chatId, request, token);
         created.Kind.ShouldBe(ChatReviewKind.Message);
         chats.Verify(item => item.GetAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         created.MessageComments!.ShouldHaveSingleItem().ShouldBe(comment);
-        var empty = await service.UpdateAsync(projectId, chatId, created.Id,
-            new UpdateReviewRequest(created.Name, [], [], created.Revision, []), token);
+        var update = new UpdateReviewRequest(created.Name, [], [], created.Revision, []);
+        await Should.ThrowAsync<ArgumentException>(() => service.UpdateAsync(projectId, chatId, created.Id, update with { Name = null! }, token));
+
+        var empty = await service.UpdateAsync(projectId, chatId, created.Id, update, token);
         empty!.MessageComments.ShouldBeEmpty();
         (await service.ListAsync(projectId, chatId, token)).ShouldHaveSingleItem()
             .MessageComments.ShouldBeEmpty();

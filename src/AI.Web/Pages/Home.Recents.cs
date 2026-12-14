@@ -126,7 +126,7 @@ public partial class Home
     // project is named here.
     private string? GetChatRowTitle(ChatSummary chat, ChatListSurface surface)
     {
-        var runTitle = GetRunTitle(chat.Id, chat.Id, GetRun(chat.Id, chat.Id));
+        var runTitle = GetRunTitle(GetRun(chat.Id, chat.Id));
         if (surface is ChatListSurface.Project or ChatListSurface.OtherProject) return runTitle;
         var projectName = _projects.FirstOrDefault(project => project.Id == chat.ProjectId)?.Name;
         return runTitle is null ? projectName : $"{projectName} · {runTitle}";

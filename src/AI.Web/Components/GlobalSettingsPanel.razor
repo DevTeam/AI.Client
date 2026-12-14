@@ -858,7 +858,6 @@
     private GlobalMcpServerEditor? _mcpPickerServer;
     private string _mcpPickerField = string.Empty;
     private DirectoryPickerMode _mcpPickerMode = DirectoryPickerMode.File;
-    private string _mcpPickerTitle = string.Empty;
     private string _mcpPickerSubtitle = string.Empty;
     private string? _mcpPickerStartPath;
     private readonly List<McpToolPolicyEditor> _toolPolicies = [];
@@ -1662,7 +1661,7 @@
     private static string PriceSummary(ConnectionEditor connection) =>
         connection is { InputPrice: null, OutputPrice: null, CachedInputPrice: null }
             ? "Not set"
-            : $"{connection.InputPrice?.ToString("0.##") ?? "–"} / {connection.OutputPrice?.ToString("0.##") ?? "–"}";
+            : $"{connection.InputPrice?.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) ?? "–"} / {connection.OutputPrice?.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) ?? "–"}";
 
     private static string McpServerStatus(GlobalMcpServerEditor server)
     {
@@ -1705,7 +1704,6 @@
         _mcpPickerServer = server;
         _mcpPickerField = nameof(GlobalMcpServerEditor.Command);
         _mcpPickerMode = DirectoryPickerMode.File;
-        _mcpPickerTitle = "Choose MCP server executable";
         _mcpPickerSubtitle = "Select the file the MCP server runs. Empty means the file lives on PATH.";
         _mcpPickerStartPath = server.Command;
         StateHasChanged();
@@ -1716,7 +1714,6 @@
         _mcpPickerServer = server;
         _mcpPickerField = nameof(GlobalMcpServerEditor.WorkingDirectory);
         _mcpPickerMode = DirectoryPickerMode.Directory;
-        _mcpPickerTitle = "Choose MCP working directory";
         _mcpPickerSubtitle = "Select the directory the MCP server runs from. Empty leaves the server's default in place.";
         _mcpPickerStartPath = server.WorkingDirectory;
         StateHasChanged();

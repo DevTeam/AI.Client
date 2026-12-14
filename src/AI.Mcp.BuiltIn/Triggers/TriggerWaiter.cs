@@ -278,7 +278,7 @@ public sealed class TriggerWaiter : ITriggerWaiter
             // recursive instead would cost a kernel watch per directory on a tree the condition only
             // reads every quarter second, and an overflowing buffer would then be the normal case.
             state.Watch = watches.Add(state.Path, recursive: false, state.Path,
-                candidate =>
+                _ =>
                 {
                     Interlocked.Increment(ref state.FileEvents);
                     Wake(signal);
@@ -441,7 +441,7 @@ public sealed class TriggerWaiter : ITriggerWaiter
             }
             if (ReadyUrl(condition.Url!) is not { Length: > 0 })
                 throw new ArgumentException($"{label} requires an http url on a loopback address, such as http://localhost:5173/health.");
-            if (condition.StatusCode is { } code and (< 100 or > 599))
+            if (condition.StatusCode is (< 100 or > 599))
                 throw new ArgumentException($"{label} requires statusCode in 100..599.");
             return;
         }
@@ -1042,7 +1042,7 @@ public sealed class TriggerWaiter : ITriggerWaiter
 
             public void Remove(string path, Subscription subscription)
             {
-                var empty = false;
+                bool empty;
                 lock (_gate)
                 {
                     if (_subscriptions.TryGetValue(path, out var list) && list.Remove(subscription))

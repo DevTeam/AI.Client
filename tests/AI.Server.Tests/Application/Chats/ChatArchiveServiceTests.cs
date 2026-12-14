@@ -144,7 +144,7 @@ public class ChatArchiveServiceTests
     [Fact]
     public async Task ShouldPermanentlyDeleteArchivedChat()
     {
-        var (projectId, chatId, chat, repository, runs, service) = CreateDeleteScenario(archived: true, revision: 3);
+        var (projectId, chatId, _, _, runs, service) = CreateDeleteScenario(archived: true, revision: 3);
         runs.Setup(dispatcher => dispatcher.DeleteChatAsync(projectId, chatId, 3, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ChatDeleteResult(true, 3));
 

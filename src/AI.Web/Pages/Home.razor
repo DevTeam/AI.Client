@@ -9,7 +9,6 @@
 @inject IClientMetadata ClientMetadata
 @inject IClientMode ClientMode
 @inject IHostConnection HostConnection
-@inject HttpClient Http
 @inject IApiBaseUrl _apiBaseUrl
 @inject IProjectApi ProjectApi
 @inject IChatHistoryApi ChatHistoryApi
@@ -312,7 +311,7 @@
                             {
                                 <button class="notification-quick-item @(item.IsSeen ? string.Empty : "new") @(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "attention" : string.Empty)" type="button" @onclick="() => OpenNotificationAsync(item)">
                                     <AppIcon Name="@(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "info" : "check")" />
-                                    <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g")@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
+                                    <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
                                 </button>
                             }
                             @if (recentNotifications.Count == 0) { <p class="notification-quick-empty">No chat notifications yet</p> }
@@ -1285,7 +1284,7 @@
                                         {
                                             if (part.IsMatch) { <mark>@part.Text</mark> } else { @part.Text }
                                         }</span>
-                                        <span class="search-result-meta">@match.Role · @match.CreatedAt.LocalDateTime.ToString("g")@(match.MatchCount > 1 ? $" · {match.MatchCount} matches" : string.Empty)</span>
+                                        <span class="search-result-meta">@match.Role · @match.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(match.MatchCount > 1 ? $" · {match.MatchCount} matches" : string.Empty)</span>
                                     </button>
                                 }
                                 @if (hidden > 0)
@@ -1422,7 +1421,7 @@ else if (_guideInvitation is { } guideInvitation)
             {
                 <button class="notification-history-item @(item.IsSeen ? string.Empty : "new") @(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "attention" : string.Empty)" type="button" disabled="@(item.ChatId is null && !item.OpenUpdates)" @onclick="() => OpenNotificationAsync(item)">
                     <AppIcon Name="@(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "info" : "check")" />
-                    <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g")@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
+                    <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
                 </button>
             }
             @if (!VisibleAssistantSuggestions.Any()
@@ -1489,7 +1488,7 @@ else if (_guideInvitation is { } guideInvitation)
         var inList = surface != ChatListSurface.Project;
         var noticeClass = GetChatNoticeClass(chat.Id);
         // Keep the chat or team mark visible while the run status sits at its corner.
-        var chatStatus = GetRunStatusClass(chat.Id, chat.Id, GetRun(chat.Id, chat.Id));
+        var chatStatus = GetRunStatusClass(GetRun(chat.Id, chat.Id));
         <div @key="chat.Id" class="chat-nav-row @(IsOpenChatRow(chat, surface) ? "selected" : string.Empty)" data-chat-id="@(inList ? null : chat.Id.ToString())" data-recent-chat-id="@(surface == ChatListSurface.Recents ? chat.Id.ToString() : null)" data-pinned="@(inList ? null : chat.IsPinned ? "true" : "false")" title="@GetChatRowTitle(chat, surface)" @oncontextmenu="() => OnChatContextMenu(chat.Id, surface)" @oncontextmenu:preventDefault="true">
             @if (_editingChatId == chat.Id && actionsHere)
             {
@@ -1642,7 +1641,7 @@ else if (_guideInvitation is { } guideInvitation)
         <div class="project-tree">
             <nav class="workspace-chat-list" aria-label="Chats in @project.Name" @onkeydown="OnChatListKeyDown"
                  @onpointerenter="args => { if (isOpen) OnChatListPointerEnter(args); }"
-                 @onpointerleave="args => isOpen ? OnChatListPointerLeave(args) : Task.CompletedTask">
+                 @onpointerleave="() => isOpen ? OnChatListPointerLeave() : Task.CompletedTask">
                 @if (isOpen && pinnedChatCount == 0 && _isChatDragActive)
                 {
                     <div @key="PinDividerKey" class="chat-pin-divider empty" aria-hidden="true"><span>Drop here to pin</span></div>
@@ -1722,7 +1721,7 @@ else if (_guideInvitation is { } guideInvitation)
                 runsHeaderShown = true;
                 __builder.AddContent(0, RunsGroupHeader(runRows));
             }
-            <div class="chat-nav-row branch-nav-row @(branch.Run is not null ? "branch-run-row" : null) @(GetSelectedBranchId() == branch.RootId ? "selected" : string.Empty)" data-branch-id="@branch.RootId" title="@(branch.RunTooltip ?? GetRunTitle(chat.Id, branch.RootId, GetBranchRun(chat.Id, branch)))" style="--branch-depth: @Math.Min(branch.Depth, MaxSidebarBranchDepth)">
+            <div class="chat-nav-row branch-nav-row @(branch.Run is not null ? "branch-run-row" : null) @(GetSelectedBranchId() == branch.RootId ? "selected" : string.Empty)" data-branch-id="@branch.RootId" title="@(branch.RunTooltip ?? GetRunTitle(GetBranchRun(chat.Id, branch)))" style="--branch-depth: @Math.Min(branch.Depth, MaxSidebarBranchDepth)">
                 @for (var level = 1; level < Math.Min(branch.Depth, MaxSidebarBranchDepth); level++)
                 {
                     <span class="branch-guide" style="--guide-depth: @level" aria-hidden="true"></span>
@@ -1734,7 +1733,7 @@ else if (_guideInvitation is { } guideInvitation)
                 }
                 else
                 {
-                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(chat.Id, branch.RootId, GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
                 }
                 <button class="icon-action chat-row-action chat-menu-button @(_branchMenuId == branch.RootId ? "menu-open" : string.Empty)" type="button" title="Branch menu" aria-label="Branch menu" @onclick="() => ToggleBranchMenuAsync(branch.RootId)"><AppIcon Name="more" /></button>
                 @if (_branchMenuId == branch.RootId)
@@ -1842,7 +1841,7 @@ else if (_guideInvitation is { } guideInvitation)
     /// a failure — the same one shown by the branch row's status dot.
     /// </summary>
     private bool IsUnseenRun(Guid chatId, BranchTreeItem item) =>
-        item.Run is not null && GetRunStatusClass(chatId, item.RootId, GetBranchRun(chatId, item)) is { Length: > 0 } status
+        item.Run is not null && GetRunStatusClass(GetBranchRun(chatId, item)) is { Length: > 0 } status
         && status != "run-status-generating";
 
     /// <summary>The unseen runs, the most urgent first.</summary>
@@ -2425,14 +2424,6 @@ else if (_guideInvitation is { } guideInvitation)
     private bool _currentTurnSummaryVisible;
     private void SetCurrentTurnSummaryVisibility(bool visible) =>
         _currentTurnSummaryVisible = visible;
-
-    private static string FormatElapsed(TimeSpan elapsed)
-    {
-        var totalSeconds = Math.Max(0, (int)elapsed.TotalSeconds);
-        var minutes = totalSeconds / 60;
-        var seconds = totalSeconds % 60;
-        return minutes > 0 ? $"{minutes}m {seconds}s" : $"{seconds}s";
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -3138,7 +3129,7 @@ else if (_guideInvitation is { } guideInvitation)
         if (args.PointerType == "mouse") _isChatListHovered = true;
     }
 
-    private async Task OnChatListPointerLeave(PointerEventArgs args)
+    private async Task OnChatListPointerLeave()
     {
         _isChatListHovered = false;
         await ApplyDeferredChatOrderAsync();
@@ -3182,25 +3173,25 @@ else if (_guideInvitation is { } guideInvitation)
         var requiresAction = false;
         Guid? messageId = null;
 
-        if (current.PendingApproval is { } approval && previous?.PendingApproval?.Id != approval.Id)
+        if (current.PendingApproval is { } approval && previous.PendingApproval?.Id != approval.Id)
         {
             if (!visibleHere) { title = "Tool approval needed"; requiresAction = true; }
         }
-        else if (current.PendingPrompt is { } prompt && previous?.PendingPrompt?.Id != prompt.Id)
+        else if (current.PendingPrompt is { } prompt && previous.PendingPrompt?.Id != prompt.Id)
         {
             if (!visibleHere) { title = "Your answer needed"; requiresAction = true; }
         }
-        else if (current.Status == ChatRunStatus.Failed && previous?.Status != ChatRunStatus.Failed)
+        else if (current.Status == ChatRunStatus.Failed && previous.Status != ChatRunStatus.Failed)
         {
             title = "Run failed";
             kind = NotificationKind.Error;
             requiresAction = true;
         }
-        else if (current.Status is ChatRunStatus.Paused or ChatRunStatus.Interrupted && previous?.Status != current.Status)
+        else if (current.Status is ChatRunStatus.Paused or ChatRunStatus.Interrupted && previous.Status != current.Status)
         {
             if (!visibleHere) { title = $"Run {current.Status.ToString().ToLowerInvariant()}"; requiresAction = true; }
         }
-        else if (current.Status == ChatRunStatus.Completed && previous?.Status == ChatRunStatus.Generating
+        else if (current.Status == ChatRunStatus.Completed && previous.Status == ChatRunStatus.Generating
             && current.HasUnreadResponse && !visibleHere)
         {
             title = "Reply ready";
@@ -3708,7 +3699,7 @@ else if (_guideInvitation is { } guideInvitation)
         var submittedDraftKey = GetComposerDraftKey();
         // Both are read before the submission moves the composer on: ApplyAcceptedRunState
         // clears the text, and a first message can change the selected project's chat underneath.
-        var submittedText = _chat.Message;
+        string submittedText;
         var submittedProjectId = _selectedProject?.Id;
         try
         {
@@ -5059,10 +5050,8 @@ else if (_guideInvitation is { } guideInvitation)
     private string GetProjectStatusClass(Guid projectId) => GetRunStatusClass(GetProjectRun(projectId));
     // The selected row keeps its run status, just like the project aggregate and other rows.
     private bool IsCurrentRun(Guid chatId, Guid branchId) => _selectedChat?.Id == chatId && GetSelectedRunBranchId() == branchId;
-    private string? GetRunTitle(Guid chatId, Guid branchId, ChatRunSnapshot? run) =>
+    private string? GetRunTitle(ChatRunSnapshot? run) =>
         run is null || !IsVisibleRun(run) ? null : StatusPresentation.GetStatusTooltip(run);
-    private string GetRunStatusClass(Guid chatId, Guid branchId, ChatRunSnapshot? run) =>
-        GetRunStatusClass(run);
     private string GetRunStatusClass(ChatRunSnapshot? run) => StatusPresentation.GetStatusClass(run);
 
     private async Task MarkSelectedConversationReadAsync()
@@ -5328,8 +5317,6 @@ else if (_guideInvitation is { } guideInvitation)
         await RunQueueCommandAsync(() => ChatRunsApi.ResumeAsync(id, task.ChatId, task.BranchId,
             Guid.CreateVersion7(), CancellationToken.None));
     }
-    private Task SkipFailedQueueAsync() => _selectedProject is null || _selectedChat is null ? Task.CompletedTask
-        : RunQueueCommandAsync(() => ChatRunsApi.SkipFailedAsync(_selectedProject.Id, _selectedChat.Id, GetSelectedRunBranchId(), Guid.CreateVersion7(), CancellationToken.None));
     private Task RebaseQueueAsync() => _selectedProject is null || _selectedChat is null ? Task.CompletedTask
         : RunQueueCommandAsync(() => ChatRunsApi.RebaseAsync(_selectedProject.Id, _selectedChat.Id, GetSelectedRunBranchId(), Guid.CreateVersion7(), CancellationToken.None));
     private async Task ClearQueueAsync()
@@ -6984,18 +6971,18 @@ else if (_guideInvitation is { } guideInvitation)
         catch (HttpRequestException error) { Notifications.ShowError($"Could not update reasoning effort: {error.Message}"); }
     }
 
-    private ToolApprovalMode GetApprovalMode() => _selectedChat is { } chat
+    private ToolApprovalMode GetApprovalMode() => _selectedChat is not null
         ? EffectiveBranchApprovalMode(GetSelectedRunBranchId()) : _newChatApprovalMode;
 
     private async Task SetApprovalModeAsync(ToolApprovalMode mode)
     {
         if (_selectedProject is null) return;
-        if (_selectedChat is not { } chat)
+        if (_selectedChat is not { } currentChat)
         {
             _newChatApprovalMode = mode;
             return;
         }
-        if (GetSelectedRunBranchId() != chat.Id)
+        if (GetSelectedRunBranchId() != currentChat.Id)
         {
             await SaveBranchSettingsAsync(GetSelectedRunBranchId(), GetBranchSettings(GetSelectedRunBranchId()) with
                 { ApprovalMode = mode });

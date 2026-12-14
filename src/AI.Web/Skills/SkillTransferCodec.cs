@@ -258,8 +258,10 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
     {
         var end = FrontmatterEnd(lines);
         if (end < 0) return null;
-        var line = lines.Skip(1).Take(end - 1).FirstOrDefault(item => item.StartsWith(key + ": ", StringComparison.Ordinal));
-        return line?[(key.Length + 2)..].Trim() is { Length: > 0 } value ? value : null;
+        return lines.Skip(1).Take(end - 1)
+            .Where(item => item.StartsWith(key + ": ", StringComparison.Ordinal))
+            .Select(item => item[(key.Length + 2)..].Trim())
+            .FirstOrDefault() is { Length: > 0 } value ? value : null;
     }
 
     private static void SetField(List<string> lines, int end, string key, string value)
@@ -388,8 +390,10 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
                 front.Add($"{key}: {Scalar(line[(key.Length + 1)..].Trim(), lines, ref index, end)}");
             }
 
-            string? Get(string key) => front.FirstOrDefault(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
-                ?[(key.Length + 2)..].Trim() is { Length: > 0 } value ? value : null;
+            string? Get(string key) => front
+                .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
+                .Select(line => line[(key.Length + 2)..].Trim())
+                .FirstOrDefault() is { Length: > 0 } value ? value : null;
 
             var name = Get("name");
             var id = Get("id");

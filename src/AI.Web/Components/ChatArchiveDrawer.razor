@@ -129,9 +129,9 @@
                                 <span class="archive-row-meta">
                                     @if (chat.ArchivedAt is { } archivedAt)
                                     {
-                                        <span title="@archivedAt.LocalDateTime.ToString("g")">Archived @Relative(archivedAt)</span><span aria-hidden="true">·</span>
+                                        <span title="@archivedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)">Archived @Relative(archivedAt)</span><span aria-hidden="true">·</span>
                                     }
-                                    <span title="@chat.LastActivityAt.LocalDateTime.ToString("g")">Active @Relative(chat.LastActivityAt)</span>
+                                    <span title="@chat.LastActivityAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)">Active @Relative(chat.LastActivityAt)</span>
                                 </span>
                             </span>
                             @if (!_cleanup && _confirmingDeleteId == chat.Id)
@@ -333,7 +333,9 @@
         {
             await Task.Delay(300, cancellation.Token);
             var iso = await _module.InvokeAsync<string>("toUtc", cancellation.Token, _before);
-            var preview = await ChatHistoryApi.PreviewArchiveAsync(ProjectId, new(DateTimeOffset.Parse(iso), _includePinned), cancellation.Token);
+            var preview = await ChatHistoryApi.PreviewArchiveAsync(ProjectId,
+                new(DateTimeOffset.Parse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind),
+                    _includePinned), cancellation.Token);
             if (cancellation.IsCancellationRequested) return;
             _preview = preview;
             foreach (var chat in preview.Chats.Take(SelectionLimit)) _selected.Add(chat.Id);
@@ -422,7 +424,7 @@
             < 60 * 24 * 14 => $"{(int)age.TotalDays} days ago",
             < 60 * 24 * 60 => $"{(int)(age.TotalDays / 7)} weeks ago",
             < 60 * 24 * 365 => $"{(int)(age.TotalDays / 30)} months ago",
-            _ => at.LocalDateTime.ToString("d")
+            _ => at.LocalDateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture)
         };
     }
 

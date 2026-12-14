@@ -268,7 +268,7 @@
         var intents = branch.Intents.Count == 0
             ? "no intent stated"
             : string.Join(", ", branch.Intents.Select(intent => $"{intent.Count} {IntentLabel(intent.Intent)}"));
-        var when = branch.LastAt.LocalDateTime.ToString("g");
+        var when = branch.LastAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         var head = $"{branch.Title} — {sent}{(asides is null ? null : $", {asides}")}. Intents: {intents}.";
         return $"{head} Last message stored {when} — click to open the branch that sent them.";
     }
@@ -337,5 +337,5 @@
         intent == "blocker" ? "chat-team-blocker" : null;
 
     private static string FormatAt(DateTimeOffset at) =>
-        at.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+        at.LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
 }

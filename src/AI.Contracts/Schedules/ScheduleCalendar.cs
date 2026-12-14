@@ -78,7 +78,7 @@ public sealed class ScheduleCalendar : IScheduleCalendar
             }
             return result;
         }
-        foreach (var (local, index) in Occurrences(recurrence, zone, after))
+        foreach (var (local, index) in Occurrences(recurrence))
         {
             if (recurrence.Count is { } total && index >= total) break;
             if (last is { } lastDate && DateOnly.FromDateTime(local) > lastDate) break;
@@ -93,7 +93,7 @@ public sealed class ScheduleCalendar : IScheduleCalendar
     /// <summary>
     /// Occurrences in local time with their position from the start, in order.
     /// </summary>
-    private static IEnumerable<(DateTime Time, int Index)> Occurrences(ScheduleRecurrence recurrence, TimeZoneInfo zone, DateTimeOffset after)
+    private static IEnumerable<(DateTime Time, int Index)> Occurrences(ScheduleRecurrence recurrence)
     {
         var start = ParseDate(recurrence.Start);
         var time = ParseTime(recurrence.Time);

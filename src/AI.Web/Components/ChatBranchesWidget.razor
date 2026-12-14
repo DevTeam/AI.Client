@@ -128,5 +128,5 @@
         $"{count} {(count == 1 ? "child" : "children")}";
 
     private static string FormatHeadAt(DateTimeOffset at) =>
-        at.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+        at.LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
 }

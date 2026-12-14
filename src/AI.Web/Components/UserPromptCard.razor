@@ -279,7 +279,7 @@
 @if (_pickerQuestion is { } picking)
 {
     <DirectoryPickerDialog Mode="_pickerMode" StartPath="@PickerStartPath(picking)"
-                           Subtitle="@Prompt.Questions[picking].Label"
+                           Subtitle="@(Prompt.Questions[picking].Label ?? string.Empty)"
                            Selected="path => PickedAsync(picking, path)" Cancelled="ClosePicker" />
 }
 @if (_gitPickerQuestion is { } gitPicking)
@@ -628,22 +628,21 @@
         };
     }
 
-    private bool PickByDigit(char digit)
+    private void PickByDigit(char digit)
     {
-        if (DigitTarget is not { } target) return false;
+        if (DigitTarget is not { } target) return;
         var question = Prompt.Questions[target];
         var number = digit - '0';
         if (question.Input?.Kind == UserPromptInputKind.Scale)
         {
-            if (Inputs.Normalize(question, number.ToString(System.Globalization.CultureInfo.InvariantCulture)) is not { } value) return false;
+            if (Inputs.Normalize(question, number.ToString(System.Globalization.CultureInfo.InvariantCulture)) is not { } value) return;
             _values[target] = [value];
-            return true;
+            return;
         }
         var option = number - 1;
-        if (option < 0 || option >= question.Options.Count) return false;
+        if (option < 0 || option >= question.Options.Count) return;
         var on = !(question.MultiSelect && _selected[target].Contains(option));
         Select(target, option, question.MultiSelect, new ChangeEventArgs { Value = on });
-        return true;
     }
 
     private bool IsSelected(int question, int option) => _selected[question].Contains(option);
@@ -744,7 +743,8 @@
     {
         if (Prompt.ReplyButtons)
             return args.Key is [>= '1' and <= '9'] && !args.AltKey && !args.CtrlKey && !args.MetaKey && !args.ShiftKey
-                && args.Key[0] - '1' < Prompt.Questions[0].Options.Count
+                && Prompt.Questions is [{ Options: var replyOptions }, ..]
+                && args.Key[0] - '1' < replyOptions.Count
                     ? ReplyAsync(args.Key[0] - '1')
                     : Task.CompletedTask;
         if (args.Key is [>= '0' and <= '9'] && !args.AltKey && !args.CtrlKey && !args.MetaKey && !args.ShiftKey
@@ -894,7 +894,7 @@
                     @if (invalid)
                     {
                         <span class="user-prompt-field-error" role="alert">
-                            @(input.Pattern is { } pattern ? "Expected the form " : "Too long.")
+                            @(input.Pattern is not null ? "Expected the form " : "Too long.")
                             @if (input.Pattern is { } shown)
                             {
                                 <code>@shown</code>

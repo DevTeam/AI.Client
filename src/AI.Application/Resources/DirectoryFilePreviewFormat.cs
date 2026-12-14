@@ -21,7 +21,7 @@ public sealed class DirectoryFilePreviewFormat(IProjectPathAccess access, IFileS
             if (entries.Count > 1000) break;
         }
         return context.Describe("directory",
-            entries.Take(1000).OrderByDescending(item => item.IsDirectory).ThenBy(item => item.Name).ToArray(),
+            entries.Take(1000).OrderByDescending(item => item.IsDirectory).ThenBy(item => item.Name, StringComparer.Ordinal).ToArray(),
             entries.Count > 1000);
     }
 }

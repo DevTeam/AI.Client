@@ -494,8 +494,10 @@
     {
         var local = at.LocalDateTime;
         var today = DateTime.Now.Date;
-        if (local.Date == today) return local.ToString("HH:mm");
-        if (local.Date == today.AddDays(-1)) return "yesterday " + local.ToString("HH:mm");
-        return local.Year == today.Year ? local.ToString("d MMM HH:mm") : local.ToString("yyyy-MM-dd");
+        if (local.Date == today) return local.ToString("HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+        if (local.Date == today.AddDays(-1)) return "yesterday " + local.ToString("HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+        return local.Year == today.Year
+            ? local.ToString("d MMM HH:mm", System.Globalization.CultureInfo.CurrentCulture)
+            : local.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.CurrentCulture);
     }
 }

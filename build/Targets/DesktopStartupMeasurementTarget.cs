@@ -255,7 +255,7 @@ internal sealed class DesktopStartupMeasurementTarget(IProcessRunner processRunn
             var markerTask = WatchMarkerAsync(process.StandardOutput, stdoutLog);
             var errorTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
 
-            var marker = await WaitForMarkerAsync(markerTask, process, cancellationToken);
+            var marker = await WaitForMarkerAsync(markerTask, cancellationToken);
             duration.Stop();
 
             var closedByPid = await StopAsync(process, pid, started);
@@ -482,7 +482,7 @@ internal sealed class DesktopStartupMeasurementTarget(IProcessRunner processRunn
         }
     }
 
-    private static async Task<string?> WaitForMarkerAsync(Task<string?> marker, Process process, CancellationToken cancellationToken)
+    private static async Task<string?> WaitForMarkerAsync(Task<string?> marker, CancellationToken cancellationToken)
     {
         var finished = await Task.WhenAny(marker, Task.Delay(MarkerTimeout, cancellationToken));
         if (finished == marker)

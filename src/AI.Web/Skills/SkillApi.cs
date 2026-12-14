@@ -85,6 +85,8 @@ public sealed class SkillApi(HttpClient http) : ISkillApi
     }
 
     private static string SkillId(string content) => content.ReplaceLineEndings("\n").Split('\n')
-        .FirstOrDefault(line => line.StartsWith("id: ", StringComparison.Ordinal))?[4..].Trim()
+        .Where(line => line.StartsWith("id: ", StringComparison.Ordinal))
+        .Select(line => line[4..].Trim())
+        .FirstOrDefault()
         ?? throw new ArgumentException("SKILL.md needs id.");
 }

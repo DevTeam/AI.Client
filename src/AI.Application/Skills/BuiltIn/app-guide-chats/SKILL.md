@@ -3,7 +3,7 @@ name: app-guide-chats
 description: Explain composing messages, context references, queueing and new chats using the application controls.
 allowed-tools: app_navigate ask_user
 metadata:
-  icon: 'book'
+  icon: 'message-circle'
   kind: 'playbook'
   parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"
 ---

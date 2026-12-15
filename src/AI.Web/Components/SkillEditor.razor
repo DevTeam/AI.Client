@@ -583,25 +583,37 @@
             set => SetFrontmatter("context", value ? "fork" : null);
         }
 
-        /// <summary>The icon line: a name or the skill's own path data; setting the default removes the line.</summary>
+        /// <summary>The icon from metadata or a legacy frontmatter field.</summary>
         public string Icon
         {
-            get => FrontmatterValue("icon") is { } icon && SkillIcons.IsValid(icon) ? icon : SkillIcons.Default;
+            get
+            {
+                if (Stored is { Icon: { } icon } skill && skill.Content == Content)
+                    return SkillIcons.IsValid(icon) ? icon : SkillIcons.Default;
+
+                var lines = Content.ReplaceLineEndings("\n").Split('\n');
+                var end = lines[0] == "---" ? Array.IndexOf(lines, "---", 1) : -1;
+                if (end < 0) return SkillIcons.Default;
+                var legacy = lines.Skip(1).Take(end - 1).FirstOrDefault(IsLegacyIcon);
+                var value = legacy is not null
+                    ? SkillFrontmatterMetadata.Unquote(legacy["icon:".Length..].Trim())
+                    : SkillFrontmatterMetadata.Read(lines, end).GetValueOrDefault("icon");
+                return value is not null && SkillIcons.IsValid(value) ? value : SkillIcons.Default;
+            }
             set
             {
                 var lines = Content.ReplaceLineEndings("\n").Split('\n').ToList();
-                var end = lines.Count > 0 && lines[0] == "---" ? lines.IndexOf("---", 1) : -1;
+                var end = lines[0] == "---" ? lines.IndexOf("---", 1) : -1;
                 if (end < 0) return;
-                var current = lines.FindIndex(1, end - 1, line => line.StartsWith("icon: ", StringComparison.Ordinal));
-                if (current >= 0) lines.RemoveAt(current);
-                if (value != SkillIcons.Default)
-                {
-                    var name = lines.FindIndex(1, lines.IndexOf("---", 1) - 1, line => line.StartsWith("name: ", StringComparison.Ordinal));
-                    lines.Insert(name >= 0 ? name + 1 : 1, $"icon: {value}");
-                }
+                for (var index = end - 1; index > 0; index--)
+                    if (IsLegacyIcon(lines[index])) lines.RemoveAt(index);
+                SkillFrontmatterMetadata.Set(lines, lines.IndexOf("---", 1), "icon",
+                    value == SkillIcons.Default ? null : $"'{value}'");
                 Content = string.Join('\n', lines);
             }
         }
+
+        private static bool IsLegacyIcon(string line) => line.StartsWith("icon:", StringComparison.Ordinal);
 
         public bool IsUntouched => string.IsNullOrWhiteSpace(Content) || Content == Template;
 

@@ -3,7 +3,7 @@ name: app-guide-widgets
 description: Explain how to show, arrange and read chat widgets, including usage, tools, files, performance, subtasks, knowledge, timeline and branches.
 allowed-tools: app_navigate ask_user
 metadata:
-  icon: 'book'
+  icon: 'blocks'
   kind: 'playbook'
   parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"
 ---

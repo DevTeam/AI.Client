@@ -36,7 +36,7 @@ public static class SkillMarkdown
         // The format allows a `metadata` map of string values, which is where this Host keeps what
         // the format has no field for. A field on its own line still wins, so a file written before
         // the move keeps working.
-        var metadata = Metadata(lines, 1, end);
+        var metadata = SkillFrontmatterMetadata.Read(lines, end);
         string? Field(string key) => lines.Skip(1).Take(end - 1)
             .Where(line => line.StartsWith(key + ": ", StringComparison.Ordinal))
             .Select(line => line[(key.Length + 2)..].Trim())
@@ -57,7 +57,7 @@ public static class SkillMarkdown
         if (icon is not null && !SkillIcons.IsValid(icon))
             throw new ArgumentException($"Skill icon must be one of: {string.Join(", ", SkillIcons.Names)}; "
                 + $"or SVG path data on a 24x24 grid, starting with M, up to {SkillIcons.MaxPathLength} characters.");
-        var description = Unquote(Field("description") ?? throw new ArgumentException("SKILL.md needs description."));
+        var description = SkillFrontmatterMetadata.Unquote(Field("description") ?? throw new ArgumentException("SKILL.md needs description."));
         // The description is what routing matches a request against, so it has room for the
         // phrasings people use, not just a one-line summary.
         if (name.Length > MaxNameLength || description.Length > MaxDescriptionLength)
@@ -123,97 +123,9 @@ public static class SkillMarkdown
         lines.RemoveAll(line => line.StartsWith("revision: ", StringComparison.Ordinal)
             || line.StartsWith("enabled: ", StringComparison.Ordinal));
         end = lines.IndexOf("---", 1);
-        SetMetadata(lines, end, "revision", revision.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        SetMetadata(lines, end, "enabled", enabled.ToString().ToLowerInvariant());
+        SkillFrontmatterMetadata.Set(lines, end, "revision", revision.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SkillFrontmatterMetadata.Set(lines, end, "enabled", enabled.ToString().ToLowerInvariant());
         return string.Join('\n', lines);
-    }
-
-    /// <summary>
-    /// The string values of the <c>metadata</c> map: either one flow mapping on its line, as
-    /// <c>metadata: { icon: eye, kind: playbook }</c>, or a block of <c>key: value</c> lines indented
-    /// below it. Values are taken as written, which is what the format allows a map to hold.
-    /// </summary>
-    private static Dictionary<string, string> Metadata(string[] lines, int start, int end)
-    {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var index = start; index < end; index++)
-        {
-            var line = lines[index];
-            if (!line.StartsWith("metadata:", StringComparison.Ordinal)) continue;
-            var inline = line["metadata:".Length..].Trim();
-            if (inline.StartsWith('{') && inline.EndsWith('}'))
-            {
-                foreach (var pair in inline[1..^1].Split(',', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var separator = pair.IndexOf(':', StringComparison.Ordinal);
-                    if (separator <= 0) continue;
-                    var key = Unquote(pair[..separator].Trim());
-                    if (key.Length > 0) values[key] = Unquote(pair[(separator + 1)..].Trim());
-                }
-            }
-            for (var nested = index + 1; nested < end && lines[nested] is { Length: > 0 } item && item[0] is ' ' or '\t'; nested++)
-            {
-                var pair = item.Trim();
-                var separator = pair.IndexOf(':', StringComparison.Ordinal);
-                if (separator <= 0) continue;
-                var key = Unquote(pair[..separator].Trim());
-                if (key.Length > 0) values[key] = Unquote(pair[(separator + 1)..].Trim());
-            }
-        }
-        return values;
-    }
-
-    /// <summary>Writes one value into the <c>metadata</c> block, adding the block or the key when absent.</summary>
-    private static void SetMetadata(List<string> lines, int end, string key, string value)
-    {
-        var header = lines.FindIndex(1, end - 1, line => line.StartsWith("metadata:", StringComparison.Ordinal));
-        if (header < 0)
-        {
-            lines.InsertRange(end, ["metadata:", $"  {key}: {value}"]);
-            return;
-        }
-        var inline = lines[header]["metadata:".Length..].Trim();
-        if (inline.StartsWith('{') && inline.EndsWith('}'))
-        {
-            var pairs = inline[1..^1].Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(pair => pair.Trim()).Where(pair => pair.Length > 0).ToList();
-            var existing = pairs.FindIndex(pair => pair.StartsWith(key + ":", StringComparison.Ordinal));
-            if (existing >= 0) pairs[existing] = $"{key}: {value}";
-            else pairs.Add($"{key}: {value}");
-            lines[header] = $"metadata: {{ {string.Join(", ", pairs)} }}";
-            return;
-        }
-        var last = header;
-        while (last + 1 < end && lines[last + 1] is { Length: > 0 } nested && nested[0] is ' ' or '\t') last++;
-        var keyLine = lines.FindIndex(header + 1, last - header, line => line.TrimStart().StartsWith(key + ":", StringComparison.Ordinal));
-        if (keyLine >= 0) lines[keyLine] = $"  {key}: {value}";
-        else if (last == header) lines.Insert(header + 1, $"  {key}: {value}");
-        else lines.Insert(last + 1, $"  {key}: {value}");
-    }
-
-    /// <summary>
-    /// A scalar without its YAML quoting. Double quotes make their escapes literal again, which is
-    /// what a JSON schema written as <c>"{\"type\":\"object\"}"</c> needs to come back whole.
-    /// </summary>
-    private static string Unquote(string value) => value.Length >= 2 && value[0] == value[^1]
-        ? value[0] switch { '"' => Unescape(value[1..^1]), '\'' => value[1..^1].Replace("''", "'"), _ => value }
-        : value;
-
-    private static string Unescape(string value)
-    {
-        if (!value.Contains('\\', StringComparison.Ordinal)) return value;
-        var builder = new System.Text.StringBuilder(value.Length);
-        for (var index = 0; index < value.Length; index++)
-        {
-            if (value[index] != '\\' || index + 1 == value.Length)
-            {
-                builder.Append(value[index]);
-                continue;
-            }
-            var escaped = value[++index];
-            builder.Append(escaped switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', _ => escaped });
-        }
-        return builder.ToString();
     }
 
     /// <summary>The instructions after the frontmatter, which is what a playbook hands to the calling model.</summary>

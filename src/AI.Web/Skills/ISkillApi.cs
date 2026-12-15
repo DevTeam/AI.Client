@@ -13,6 +13,8 @@ public interface ISkillApi
     Task<IReadOnlyList<SkillDefinition>> ListBriefAsync(Guid? projectId, CancellationToken cancellationToken) =>
         ListAsync(projectId, cancellationToken);
 
+    Task<IReadOnlyList<SkillDefinition>> ListRootBriefAsync(Guid projectId, CancellationToken cancellationToken);
+
     /// <summary>
     /// The project's workspace skills and the issues their discovery found, from one walk over the
     /// project's directories.

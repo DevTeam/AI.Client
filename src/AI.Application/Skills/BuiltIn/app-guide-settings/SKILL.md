@@ -3,7 +3,7 @@ name: app-guide-settings
 description: Explain appearance, text correction, model connections, tools and idle guide preferences within application settings.
 allowed-tools: app_navigate ask_user
 metadata:
-  icon: 'book'
+  icon: 'settings'
   kind: 'playbook'
   parameters: "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"show\",\"click\"]},\"language\":{\"type\":\"string\",\"description\":\"Explicit language for guide explanations and questions; otherwise use the user\\u0027s conversation language.\"},\"interest\":{\"type\":\"string\",\"description\":\"What the person wants to understand; skip the opening interest question when already supplied.\"}},\"additionalProperties\":false}"
 ---

@@ -26,7 +26,7 @@ public sealed class SkillNavigationRenderingTests
         Guid? projectId = projectScope ? Guid.NewGuid() : null;
         var schema = JsonSerializer.SerializeToElement(new { type = "object" });
         SkillDefinition Skill(string id, string text) => new(id, id, text, source,
-            $"---\nid: {id}\nname: {id}\n---\n{text}", true, schema, ProjectId: projectId);
+            $"---\nname: {id}\nmetadata:\n  icon: 'shield'\n---\n{text}", true, schema, ProjectId: projectId);
         var api = new Mock<ISkillApi>();
         api.Setup(item => item.ListAsync(projectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync([Skill("first", "FIRST_DOCUMENT"), Skill("linked", "LINKED_DOCUMENT")]);
@@ -52,6 +52,7 @@ public sealed class SkillNavigationRenderingTests
             var html = component.ToHtmlString();
             html.ShouldContain("LINKED_DOCUMENT</textarea>");
             html.ShouldNotContain("FIRST_DOCUMENT</textarea>");
+            html.ShouldContain("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z");
         });
         notifications.Verify(item => item.ShowError(It.IsAny<string>()), Times.Never);
         api.Verify(item => item.SaveAsync(It.IsAny<SkillWriteRequest>(), It.IsAny<CancellationToken>()), Times.Never);

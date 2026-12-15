@@ -1961,6 +1961,7 @@ else if (_guideInvitation is { } guideInvitation)
     // rows matching what is typed, and the skills picked this session, which rank first.
     private IReadOnlyList<AI.Contracts.Skills.SkillDefinition> _composerSkills = [];
     private Guid? _composerSkillsProjectId;
+    private (Guid ProjectId, CancellationTokenSource Cancellation)? _composerSkillsRequest;
     private IReadOnlyList<AI.Web.Skills.SkillCommandMatch> _skillMatches = [];
     private int _skillSuggestionIndex;
     private bool _skillSuggestionsDismissed;
@@ -3456,6 +3457,7 @@ else if (_guideInvitation is { } guideInvitation)
             RestoreComposerDraft();
         }
 
+        _ = RefreshComposerSkillsAsync(project.Id);
         await LoadReviewsAsync();
         if (MainProject is null) await WorkspaceStateService.SetLastProjectIdAsync(project.Id);
         // The project just left now counts among the others, whose chats Recents reads from the Host.
@@ -4146,18 +4148,7 @@ else if (_guideInvitation is { } guideInvitation)
         await LoadChatMemoryAsync(project.Id, reload: false);
         // The Skills widget names and draws skills from the same list the slash command offers.
         if (_composerSkillsProjectId != project.Id)
-        {
-            try
-            {
-                _composerSkills = await SkillApi.ListBriefAsync(project.Id, CancellationToken.None);
-                _composerSkillsProjectId = project.Id;
-                await InvokeAsync(StateHasChanged);
-            }
-            catch (HttpRequestException)
-            {
-                // Without the list the widget falls back to the names stored with the messages.
-            }
-        }
+            await RefreshComposerSkillsAsync(project.Id);
     }
 
     /// <summary>
@@ -7112,14 +7103,10 @@ else if (_guideInvitation is { } guideInvitation)
             return;
         }
         WorkspaceStateService.QueueComposerDraftSave(GetComposerDraftKey(), _chat.Message);
-        await UpdateSkillSuggestionsAsync(reload: !wasCommand);
+        UpdateSkillSuggestions(reload: !wasCommand);
     }
 
-    /// <summary>
-    /// Recomputes the slash list for the current text. The skills are re-read each time a command
-    /// starts, so one edited in Settings or by the assistant a moment ago is already there.
-    /// </summary>
-    private async Task UpdateSkillSuggestionsAsync(bool reload)
+    private void UpdateSkillSuggestions(bool reload)
     {
         if (SkillMatcher.GetQuery(_chat.Message) is not { } query || _selectedProject is not { } project)
         {
@@ -7127,38 +7114,65 @@ else if (_guideInvitation is { } guideInvitation)
             _skillSuggestionsDismissed = false;
             return;
         }
-        if (reload || _composerSkillsProjectId != project.Id)
+
+        // The workspace scan can take longer than typing a command. Show the last catalog for
+        // this project immediately and use the current query again when the refresh finishes.
+        if (_composerSkillsProjectId == project.Id) UpdateSkillMatches(query);
+        else _skillMatches = [];
+        if (reload || _composerSkillsProjectId != project.Id) _ = RefreshComposerSkillsAsync(project.Id);
+    }
+
+    private async Task RefreshComposerSkillsAsync(Guid projectId, bool restart = false)
+    {
+        if (_selectedProject?.Id != projectId) return;
+        if (!restart && _composerSkillsRequest is { } active && active.ProjectId == projectId) return;
+
+        _composerSkillsRequest?.Cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        _composerSkillsRequest = (projectId, cancellation);
+        try
         {
-            try
-            {
-                // Names, descriptions and ids are all the list shows, so the documents stay unread
-                // until a skill is actually opened or run.
-                _composerSkills = await SkillApi.ListBriefAsync(project.Id, CancellationToken.None);
-                _composerSkillsProjectId = project.Id;
-            }
-            catch (HttpRequestException)
-            {
-                // Without the list the slash is plain text; the message still sends as typed.
-                _composerSkills = [];
-                _composerSkillsProjectId = null;
-            }
-            // The user may have typed on, or switched project, while the list was loading.
-            if (SkillMatcher.GetQuery(_chat.Message) is not { } current || _selectedProject?.Id != project.Id)
-            {
-                _skillMatches = [];
-                return;
-            }
-            query = current;
+            if (_composerSkillsProjectId != projectId)
+                Publish(await SkillApi.ListRootBriefAsync(projectId, cancellation.Token));
+            Publish(await SkillApi.ListBriefAsync(projectId, cancellation.Token));
         }
+        catch (HttpRequestException)
+        {
+            // Keep the last catalog usable if the refresh fails.
+        }
+        catch (OperationCanceledException)
+        {
+            // Switching projects, closing the page or an HTTP timeout can end the refresh.
+        }
+        finally
+        {
+            if (_composerSkillsRequest?.Cancellation == cancellation) _composerSkillsRequest = null;
+        }
+
+        void Publish(IReadOnlyList<AI.Contracts.Skills.SkillDefinition> skills)
+        {
+            if (_selectedProject?.Id != projectId || _composerSkillsRequest?.Cancellation != cancellation
+                || cancellation.IsCancellationRequested) return;
+            var keepSelection = _composerSkillsProjectId == projectId;
+            _composerSkills = skills;
+            _composerSkillsProjectId = projectId;
+            if (SkillMatcher.GetQuery(_chat.Message) is { } query) UpdateSkillMatches(query, keepSelection);
+            StateHasChanged();
+        }
+    }
+
+    private void UpdateSkillMatches(string query, bool keepSelection = false)
+    {
         var selectedId = _skillMatches.ElementAtOrDefault(_skillSuggestionIndex)?.Skill.Id;
         _skillMatches = SkillMatcher.Match(_composerSkills, query, _recentSkillIds);
-        // A narrowing query keeps the highlighted row while it still matches; otherwise the best one.
+        // Keep the highlighted row during a refresh or while narrowing the query.
         var kept = selectedId is null ? -1 : _skillMatches.ToList().FindIndex(item => item.Skill.Id == selectedId);
-        _skillSuggestionIndex = kept >= 0 && query.Length > 0 ? kept : 0;
+        _skillSuggestionIndex = kept >= 0 && (keepSelection || query.Length > 0) ? kept : 0;
         _scrollSkillSuggestion = true;
     }
 
-    private bool IsSkillListOpen() => _skillMatches.Count > 0 && !_skillSuggestionsDismissed
+    private bool IsSkillListOpen() => _selectedProject is { } project && _composerSkillsProjectId == project.Id
+        && _skillMatches.Count > 0 && !_skillSuggestionsDismissed
         && SkillMatcher.GetQuery(_chat.Message) is not null;
 
     [JSInvokable]
@@ -8607,11 +8621,8 @@ else if (_guideInvitation is { } guideInvitation)
         _globalSection = null;
         _connectionToEdit = null;
         _globalSettingsPanel = null;
-        if (closedSkills)
-        {
-            _composerSkillsProjectId = null;
-            await UpdateSkillSuggestionsAsync(reload: true);
-        }
+        if (closedSkills && _selectedProject is { } project)
+            _ = RefreshComposerSkillsAsync(project.Id, restart: true);
         await LoadSidebarCountsAsync();
     }
 
@@ -8856,6 +8867,7 @@ else if (_guideInvitation is { } guideInvitation)
 
     public async ValueTask DisposeAsync()
     {
+        _composerSkillsRequest?.Cancellation.Cancel();
         await DisposeGuideAsync();
         Notifications.Changed -= OnNotificationsChanged;
         HostConnection.Changed -= OnHostStatusChanged;

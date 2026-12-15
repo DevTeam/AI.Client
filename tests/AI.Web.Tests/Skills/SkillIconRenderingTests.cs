@@ -11,6 +11,22 @@ using Xunit;
 
 public sealed class SkillIconRenderingTests
 {
+    [Theory]
+    [InlineData("metadata:\n  kind: 'playbook'\n  icon: 'shield'")]
+    [InlineData("metadata: { kind: 'playbook', icon: 'shield' }")]
+    public void ShouldReplaceAndRemoveAnIconInMetadata(string metadata)
+    {
+        var lines = $"---\nname: demo\n{metadata}\n---\nicon: example in the body".Split('\n').ToList();
+        SkillFrontmatterMetadata.Set(lines, lines.IndexOf("---", 1), "icon", "'M1,2 L3,4'");
+        SkillFrontmatterMetadata.Read(lines, lines.IndexOf("---", 1))["icon"].ShouldBe("M1,2 L3,4");
+
+        SkillFrontmatterMetadata.Set(lines, lines.IndexOf("---", 1), "icon", null);
+        var fields = SkillFrontmatterMetadata.Read(lines, lines.IndexOf("---", 1));
+        fields.ContainsKey("icon").ShouldBeFalse();
+        fields["kind"].ShouldBe("playbook");
+        lines[^1].ShouldBe("icon: example in the body");
+    }
+
     [Fact]
     public async Task ShouldRenderEveryNamedSkillIconInsteadOfTheUnknownIconFallback()
     {

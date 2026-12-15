@@ -35,6 +35,16 @@ public sealed class SkillsEndpointTests
             var brokenDirectory = Path.Combine(root, ".agents", "skills", "broken");
             Directory.CreateDirectory(brokenDirectory);
             await File.WriteAllTextAsync(Path.Combine(brokenDirectory, "SKILL.md"), "not a skill", token);
+            var nestedDirectory = Path.Combine(root, "src", "Api", ".agents", "skills", "verify");
+            Directory.CreateDirectory(nestedDirectory);
+            await File.WriteAllTextAsync(Path.Combine(nestedDirectory, "SKILL.md"), """
+                ---
+                name: verify
+                description: Verify the API.
+                ---
+
+                Follow the API verify procedure.
+                """, token);
 
             await using var server = await ServerHost.StartAsync(
                 new ServerOptions(Path.Combine(root, "data"), "http://127.0.0.1:0", false, StopOnProcessSignals: false), token);
@@ -50,7 +60,7 @@ public sealed class SkillsEndpointTests
             // One walk answers with the skill and with the file it could not read.
             var discovered = await http.GetFromJsonAsync<WorkspaceSkills>(
                 $"api/projects/{project.Id}/workspace-skills", token);
-            discovered!.Skills.Select(skill => skill.Id).ShouldBe(["@root:verify"]);
+            discovered!.Skills.Select(skill => skill.Id).ShouldBe(["@root:verify", "src/Api:verify"]);
             discovered.Skills[0].Content.ShouldContain("Follow the verify procedure.");
             discovered.Diagnostics.ShouldContain(diagnostic => diagnostic.Path.Contains("broken", StringComparison.Ordinal));
 
@@ -58,6 +68,11 @@ public sealed class SkillsEndpointTests
             var brief = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
                 $"api/skills?projectId={project.Id}&brief=true", token);
             brief!.ShouldContain(skill => skill.Id == "@root:verify" && skill.Content.Length == 0);
+            brief!.ShouldContain(skill => skill.Id == "src/Api:verify" && skill.Content.Length == 0);
+            var roots = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
+                $"api/skills?projectId={project.Id}&brief=true&rootsOnly=true", token);
+            roots!.ShouldContain(skill => skill.Id == "code-tests-run" && skill.Content.Length == 0);
+            roots!.Where(skill => skill.Source == "Workspace").Select(skill => skill.Id).ShouldBe(["@root:verify"]);
 
             // Without the flag the document is still there, which is what the editor reads.
             var whole = await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(

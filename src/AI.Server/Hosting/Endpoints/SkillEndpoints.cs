@@ -11,11 +11,12 @@ public sealed class SkillEndpoints : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder routes)
     {
-        // The composer's slash menu lists names and descriptions only: its skills are asked for
-        // brief, so a project of workspace skills costs a walk and no document text.
-        routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, ISkillCatalog catalog, CancellationToken token) =>
+        // The composer can show stored skills and workspace roots while deeper discovery runs.
+        routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, bool? rootsOnly, ISkillCatalog catalog, CancellationToken token) =>
         {
-            var skills = await catalog.ListAsync(projectId, token);
+            var skills = rootsOnly == true
+                ? await catalog.ListForPathsAsync(projectId, [], token)
+                : await catalog.ListAsync(projectId, token);
             return Results.Ok(brief == true
                 ? skills.GroupBy(skill => skill.Id, StringComparer.Ordinal)
                     .Select(group => group.MaxBy(skill => skill.ScopePriority())! with { Content = string.Empty }).ToArray()

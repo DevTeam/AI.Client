@@ -1,6 +1,10 @@
 namespace AI.Mcp.App;
 
 using AI.Application.Chats;
+using AI.Application.Chat;
+using AI.Application.Usage;
+using AI.Application.Schedules;
+using AI.Contracts.Schedules;
 using AI.Application.Instructions;
 using AI.Application.Memory;
 using AI.Application.Projects;
@@ -82,6 +86,14 @@ public enum AppResource
     /// (the current project and chat by default).
     /// </summary>
     CommandRules,
+    Usage,
+    HistoryCheckpoints,
+    TurnActivity,
+    Schedules,
+    Team,
+    RecentChats,
+    DiffSources,
+    HostStatus,
 }
 
 [McpServerToolType]
@@ -90,6 +102,12 @@ public sealed class AppReadTool(
     IChatService chats,
     IGlobalSettingsService settings,
     IChatSearchService search,
+    ITokenUsageService usage,
+    Func<IAppHostStatus> hostStatus,
+    IClock clock,
+    IHistoryCheckpointService checkpoints,
+    IChatTeamRosterCalculator roster,
+    IChatScheduleStore schedules,
     IResourceService resources,
     IReviewService reviews,
     IMemoryService memory,
@@ -137,7 +155,13 @@ public sealed class AppReadTool(
                               + "and targetPath for a nested workspace skill. WorkspaceSkillDiagnostics lists discovery issues. "
                               + "For these project-scoped resources, omitted projectId means the current project. "
                               + "'Runs' accepts optional projectId, chatId and branchId filters. 'Search' accepts the same optional "
-                              + "filters and requires query; use it instead of reading chats one by one. Results are paged: pass "
+                              + "filters and requires query. Search takes from/to timestamps and order Stable (paged) or Newest (one page). "
+                              + "HostStatus reports version, cached update status and local model availability. "
+                              + "Usage with chatId returns lifetime totals then turns; without chatId it reports from/to (default last 30 days), optionally by projectId. "
+                              + "Chat includes the branch context and turn usage when available. Team and HistoryCheckpoints default to the current chat. "
+                              + "TurnActivity needs the starting user message id as resourceId and shows intermediate messages on the selected branch. "
+                              + "Schedules lists all schedules by due time, RecentChats lists active unscheduled conversations by activity. "
+                              + "Filter either by projectId. DiffSources lists repositories in the project. Results are paged: pass "
                               + "the returned 'nextCursor' back to continue, and expect 'truncated' when a page ended on a limit "
                               + "rather than on 'limit' items. API keys are never returned — a connection only reports whether "
                               + "it has one. Call this before any change, because every mutating tool here needs the current "
@@ -164,9 +188,12 @@ public sealed class AppReadTool(
             DateTimeOffset? activityAfter = null,
             bool? includeSchemas = null,
             string? targetPath = null,
+            DateTimeOffset? from = null,
+            DateTimeOffset? to = null,
+            ChatSearchOrder order = ChatSearchOrder.Stable,
             CancellationToken cancellationToken = default) =>
             tool.ReadAsync(run, resource, projectId, chatId, branchId, resourceId, afterMessageId, cursor, limit, query, isRegex,
-                ignoreCase, roles, archiveScope, activityBefore, activityAfter, includeSchemas, targetPath, cancellationToken);
+                ignoreCase, roles, archiveScope, activityBefore, activityAfter, includeSchemas, targetPath, from, to, order, cancellationToken);
     }
 
     private async Task<CallToolResult> ReadAsync(
@@ -188,24 +215,46 @@ public sealed class AppReadTool(
         DateTimeOffset? activityAfter = null,
         bool? includeSchemas = null,
         string? targetPath = null,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        ChatSearchOrder order = ChatSearchOrder.Stable,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            if (resource is AppResource.Project or AppResource.Chats or AppResource.Chat or AppResource.Messages
+            if (resource == AppResource.Usage)
+            {
+                if (chatId is { } chat)
+                {
+                    if (from is not null || to is not null)
+                        throw new ArgumentException("Omit chatId for a period report.");
+                    var project = projectId ?? run.ProjectId;
+                    if (!await chats.ExistsAsync(project, chat, cancellationToken)) throw new InvalidOperationException("Chat not found.");
+                    var totals = await usage.GetChatAsync(project, chat, cancellationToken);
+                    var rows = new List<object> { new { totals.ProjectId, totals.ChatId, totals.Totals, totals.ByPurpose, totals.RateLimits } };
+                    rows.AddRange(totals.Turns.OrderByDescending(turn => turn.StartedAt));
+                    return reply.Reply(Paging.Page("Usage", rows, cursor, limit, reply.Json));
+                }
+                var end = to ?? clock.UtcNow;
+                var report = await usage.GetReportAsync(from ?? end.AddDays(-30), end, projectId, cancellationToken);
+                return reply.Reply(Paging.Page("Usage", [report], cursor, limit, reply.Json));
+            }
+            if (resource is AppResource.Team or AppResource.TurnActivity or AppResource.HistoryCheckpoints or AppResource.DiffSources
+                or AppResource.Project or AppResource.Chats or AppResource.Chat or AppResource.Messages
                 or AppResource.Resources or AppResource.Reviews or AppResource.Review or AppResource.Memory
                 or AppResource.Instructions or AppResource.Skills or AppResource.WorkspaceSkillDiagnostics or AppResource.CommandRules)
                 projectId ??= run.ProjectId == Guid.Empty ? null : run.ProjectId;
             // Chat-scoped reads of the project the run is in default to the run's own chat.
-            if (resource is AppResource.Chat or AppResource.Messages or AppResource.Reviews or AppResource.CommandRules
+            if (resource is AppResource.Team or AppResource.TurnActivity or AppResource.HistoryCheckpoints
+                or AppResource.Chat or AppResource.Messages or AppResource.Reviews or AppResource.CommandRules
                 && projectId == run.ProjectId && run.ChatId != Guid.Empty)
                 chatId ??= run.ChatId;
             // A read of the run's own chat describes the settings of the branch the run is on.
-            if (resource == AppResource.Chat && chatId == run.ChatId && run.ChatId != Guid.Empty)
+            if (resource is AppResource.Chat or AppResource.Team or AppResource.TurnActivity && chatId == run.ChatId && run.ChatId != Guid.Empty)
                 branchId ??= run.BranchId;
             if (resource == AppResource.Search)
                 return reply.Reply(await SearchAsync(projectId, chatId, branchId, cursor, limit, query, isRegex, ignoreCase,
-                    roles, archiveScope, cancellationToken));
+                    roles, archiveScope, from, to, order, cancellationToken));
             return reply.Reply(await PageAsync(resource, projectId, chatId, branchId, resourceId, afterMessageId, cursor, limit, query,
                 archiveScope, activityBefore, activityAfter, includeSchemas, run, targetPath, cancellationToken));
         }
@@ -221,12 +270,13 @@ public sealed class AppReadTool(
     /// </summary>
     private async Task<AppReadResult> SearchAsync(
         Guid? projectId, Guid? chatId, Guid? branchId, string? cursor, int limit, string? query,
-        bool isRegex, bool ignoreCase, string[]? roles, ChatArchiveScope archiveScope, CancellationToken cancellationToken)
+        bool isRegex, bool ignoreCase, string[]? roles, ChatArchiveScope archiveScope,
+        DateTimeOffset? from, DateTimeOffset? to, ChatSearchOrder order, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query))
             throw new ArgumentException("'query' is required to search.", nameof(query));
         var found = await search.SearchAsync(new ChatSearchRequest(query, projectId, chatId, branchId,
-            isRegex, ignoreCase, roles, null, null, limit, cursor, archiveScope), cancellationToken);
+            isRegex, ignoreCase, roles, from, to, limit, cursor, archiveScope, order), cancellationToken);
         if (found.Error is { } error) throw new ArgumentException(error, nameof(query));
         var items = found.Matches
             .Select(match => JsonSerializer.SerializeToElement(match, reply.Json))
@@ -286,6 +336,17 @@ public sealed class AppReadTool(
                     throw new InvalidOperationException("MCP tool discovery timed out.");
                 }
             }
+            case AppResource.HostStatus:
+                return Paging.Page("HostStatus", [hostStatus().Read()], cursor, limit, reply.Json);
+            case AppResource.DiffSources:
+                return Paging.Page("DiffSources", await resources.ListDiffSourcesAsync(Required(projectId, nameof(projectId)),
+                    cancellationToken), cursor, limit, reply.Json);
+            case AppResource.HistoryCheckpoints:
+                return Paging.Page("HistoryCheckpoints", await checkpoints.ListAsync(Required(projectId, nameof(projectId)),
+                    Required(chatId, nameof(chatId)), cancellationToken), cursor, limit, reply.Json);
+            case AppResource.RecentChats:
+            case AppResource.Schedules:
+                return await ListConversationsAsync(resource, projectId, chatId, branchId, cursor, limit, cancellationToken);
             case AppResource.Projects:
                 return Paging.Page("Projects", await projects.ListAsync(cancellationToken), cursor, limit, reply.Json);
             case AppResource.Project:
@@ -300,12 +361,37 @@ public sealed class AppReadTool(
                     .Where(chat => activityBefore is not { } before || chat.LastActivityAt < before)
                     .Where(chat => activityAfter is not { } after || chat.LastActivityAt >= after)
                     .ToArray(), cursor, limit, reply.Json);
+            case AppResource.TurnActivity:
+            {
+                var project = Required(projectId, nameof(projectId));
+                var chat = Required(chatId, nameof(chatId));
+                var turn = Required(resourceId, nameof(resourceId));
+                var header = await chats.GetHeaderAsync(project, chat, cancellationToken);
+                var leaf = header?.Branches?.SingleOrDefault(item => item.Id == (branchId ?? chat))?.HeadMessageId
+                    ?? throw new InvalidOperationException("Branch has no messages or does not exist.");
+                var activity = await chats.GetTurnActivityAsync(project, chat, turn, leaf, cancellationToken)
+                    ?? throw new InvalidOperationException("Turn not found on this branch.");
+                return Paging.Page("TurnActivity", activity.Messages, cursor, limit, reply.Json);
+            }
+            case AppResource.Team:
             case AppResource.Chat:
             {
-                var chat = await LoadChatAsync(projectId, chatId, cancellationToken);
+                var chat = resource == AppResource.Team ? await LoadChatAsync(projectId, chatId, cancellationToken)
+                    : await chats.GetHeaderAsync(Required(projectId, nameof(projectId)), Required(chatId, nameof(chatId)),
+                        cancellationToken) ?? throw new InvalidOperationException("Chat not found.");
+                var snapshots = (await runs().GetSnapshotAsync(cancellationToken))
+                    .Where(snapshot => snapshot.ProjectId == projectId && snapshot.ChatId == chat.Id).ToArray();
+                if (resource == AppResource.Team)
+                    return Paging.Page("Team", [roster.Calculate(chat, snapshots, branchId ?? chat.Id)], cursor, limit, reply.Json);
+                var selected = snapshots.FirstOrDefault(snapshot => snapshot.BranchId == (branchId ?? chat.Id));
                 // Messages are their own resource: a chat read would otherwise always drag the
                 // whole transcript along, and no caller asking for a title wants that.
-                var item = JsonSerializer.SerializeToNode(chat with { Messages = [] }, reply.Json)!.AsObject();
+                var item = JsonSerializer.SerializeToNode(chat, reply.Json)!.AsObject();
+                if (selected is not null)
+                {
+                    item["context"] = JsonSerializer.SerializeToNode(selected.Context, reply.Json);
+                    item["turnUsage"] = JsonSerializer.SerializeToNode(RunSnapshotView.Compact(selected).TurnUsage, reply.Json);
+                }
                 item["effectiveBranchSettings"] = JsonSerializer.SerializeToNode(
                     branchSettings.Effective(chat, branchId ?? chat.Id), reply.Json);
                 return Paging.Page("Chat", [item], cursor, limit, reply.Json);
@@ -452,6 +538,39 @@ public sealed class AppReadTool(
             default:
                 throw new ArgumentException("Unknown resource.", nameof(resource));
         }
+    }
+
+    private async Task<AppReadResult> ListConversationsAsync(AppResource resource, Guid? projectId,
+        Guid? chatId, Guid? branchId, string? cursor, int limit, CancellationToken token)
+    {
+        var recent = new List<ChatSummary>();
+        var scheduled = new List<(ChatSummary Chat, StoredScheduleOwner Owner)>();
+        foreach (var project in await projects.ListAsync(token))
+        {
+            if (projectId.HasValue && projectId != project.Id) continue;
+            var summaries = (await chats.ListAsync(project.Id, token))
+                .Where(chat => chat.ArchivedAt is null && (chatId is null || chatId == chat.Id)).ToDictionary(chat => chat.Id);
+            var owners = await schedules.ListAsync(project.Id, token);
+            if (resource == AppResource.RecentChats)
+            {
+                var ids = owners.Select(owner => owner.ChatId).ToHashSet();
+                recent.AddRange(summaries.Values.Where(chat => !chat.IsEmpty && !ids.Contains(chat.Id)));
+                continue;
+            }
+            foreach (var owner in owners)
+                if ((branchId is null || owner.BranchId == branchId) && summaries.TryGetValue(owner.ChatId, out var chat))
+                    scheduled.Add((chat, owner));
+        }
+        if (resource == AppResource.RecentChats)
+            return Paging.Page("RecentChats", recent.OrderByDescending(chat => chat.LastActivityAt).ThenBy(chat => chat.Id)
+                .ToArray(), cursor, limit, reply.Json);
+        var rows = scheduled.Select(pair => new
+        {
+            pair.Owner.ProjectId, pair.Owner.ChatId, pair.Owner.BranchId, pair.Chat.Title,
+            pair.Owner.Schedule.Paused, pair.Owner.Schedule.Revision,
+            DueAt = ScheduledChats.DueAt(pair.Owner.Schedule), FinishedAt = ScheduledChats.FinishedAt(pair.Owner.Schedule)
+        }).OrderBy(row => row.DueAt ?? DateTimeOffset.MaxValue).ThenBy(row => row.BranchId).ToArray();
+        return Paging.Page("Schedules", rows, cursor, limit, reply.Json);
     }
 
     private async Task<ChatDetails> LoadChatAsync(Guid? projectId, Guid? chatId, CancellationToken cancellationToken) =>

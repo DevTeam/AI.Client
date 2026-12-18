@@ -19,6 +19,8 @@ public enum ProjectOperation
 
     /// <summary>Delete a project with every chat in it. Needs 'projectId' and 'revision'. Honours 'dryRun'.</summary>
     Delete,
+    Pin,
+    Reorder,
 }
 
 [McpServerToolType]
@@ -52,7 +54,8 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
                           + "and 'revision'; read the current project with 'app_read' first. Delete requires 'projectId' and 'revision', removes every "
                           + "chat in the project, and uses 'dryRun: true' by default; pass 'dryRun: false' only to apply the deletion. Directory grants, "
                           + "MCP server bindings and tool policies belong to 'app_security'. 'operationId' must be a fresh UUID per distinct change. "
-                          + "Create and Update apply immediately and reject 'dryRun: true'."
+                          + "Pin needs projectId and isPinned. Reorder needs projectIds, the complete ordered list from app_read Projects; "
+                          + "pinned projects stay first in pin order. Only Delete supports dryRun."
         });
 
     [McpServerTool(Name = "app_projects", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false,
@@ -67,17 +70,39 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
         bool useDefaultConnection = false,
         long revision = 0,
         bool? dryRun = null,
+        bool? isPinned = null,
+        Guid[]? projectIds = null,
         CancellationToken cancellationToken = default) =>
         writes.RunAsync(operation.ToString(), operationId, builder => operation switch
         {
             _ when dryRun == true && operation != ProjectOperation.Delete =>
                 throw new ArgumentException(
                     $"'{operation}' cannot be rehearsed; only Delete honours 'dryRun'.", nameof(dryRun)),
+            ProjectOperation.Pin => PinAsync(builder, Required(projectId, nameof(projectId)),
+                isPinned ?? throw new ArgumentException("'isPinned' is required."), cancellationToken),
+            ProjectOperation.Reorder => ReorderAsync(builder, projectIds, cancellationToken),
             ProjectOperation.Create => CreateAsync(builder, name, description, cancellationToken),
             ProjectOperation.Update => UpdateAsync(builder, projectId, name, description, connectionId, useDefaultConnection, revision, cancellationToken),
             ProjectOperation.Delete => DeleteAsync(builder, projectId, revision, dryRun ?? true, cancellationToken),
             _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
         });
+
+    private async Task<AppWriteResult> PinAsync(AppWriteBuilder builder, Guid id, bool pinned, CancellationToken token)
+    {
+        var project = (await projects.ListAsync(token)).SingleOrDefault(item => item.Id == id);
+        if (project is null || (project.IsPinned != pinned && !await projects.PinAsync(id, new PinProjectRequest(pinned), token)))
+            return builder.Failed("Project not found.", id);
+        return builder.Applied(pinned ? "Pinned the project." : "Unpinned the project.", id);
+    }
+
+    private async Task<AppWriteResult> ReorderAsync(AppWriteBuilder builder, Guid[]? ids, CancellationToken token)
+    {
+        var current = await projects.ListAsync(token);
+        if (ids is null || ids.Length != current.Count || !ids.ToHashSet().SetEquals(current.Select(item => item.Id)))
+            return builder.Failed("Supply every current project id exactly once in projectIds.");
+        await projects.ReorderAsync(new ReorderProjectsRequest(ids), token);
+        return builder.Applied("Saved project order. Pinned projects stay first in pin order.");
+    }
 
     private async Task<AppWriteResult> CreateAsync(
         AppWriteBuilder builder, string? name, string? description, CancellationToken cancellationToken)

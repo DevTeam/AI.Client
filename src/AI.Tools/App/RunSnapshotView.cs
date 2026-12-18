@@ -21,7 +21,7 @@ internal static class RunSnapshotView
         MessageDelta = null,
         DraftContent = null,
         WorkspaceChanges = null,
-        TurnUsage = null
+        TurnUsage = snapshot.TurnUsage is { } usage ? usage with { AnswerModels = null } : null
     };
 
     private static string Clip(string text, int limit) =>

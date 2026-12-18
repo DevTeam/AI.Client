@@ -26,6 +26,9 @@ public enum RunOperation
 
     /// <summary>Drop every queued message on a branch.</summary>
     ClearQueue,
+    SendQueuedNow,
+    Discard,
+    ClearAll,
 
     /// <summary>Continue a run that was interrupted or paused.</summary>
     Resume,
@@ -102,7 +105,10 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             {
                 SerializerOptions = reply.Json,
                 Description = "Drive this application's chat runs: put a message into any chat — including one you just created — and manage "
-                              + "its queue. 'branchId' defaults to the chat's main branch, whose id equals the chat's. With 'wait' false the "
+                              + "its queue. SendQueuedNow interrupts the branch and starts the prepared messageId. Discard drops the current "
+                              + "command and continues the pending queue. ClearAll stops and empties the branch including the active command. "
+                              + "These three operations target another branch and preview unless dryRun is false. ClearQueue removes pending messages only. "
+                              + "'branchId' defaults to the chat's main branch, whose id equals the chat's. With 'wait' false the "
                               + "call returns as soon as the message is accepted and the answer is read later with 'app_read'; with 'wait' "
                               + "true it returns when that run stops, or reports the run's current status if 'waitTimeoutMs' runs out first. "
                               + "Waiting is also bounded by this tool's own policy timeout, so a long wait can be cut short from outside. "
@@ -118,7 +124,7 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
                               + "from the source branch. Set reasoning effort only for a compatible endpoint."
             });
 
-        [McpServerTool(Name = "app_runs", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false,
+        [McpServerTool(Name = "app_runs", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false,
             UseStructuredContent = true, OutputSchemaType = typeof(AppWriteResult))]
         private Task<CallToolResult> RunsAsync(
             RunOperation operation,
@@ -137,11 +143,12 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             Guid? messageId = null,
             ChatResource[]? resources = null,
             int? position = null,
+            bool? dryRun = null,
             bool wait = false,
             int waitTimeoutMs = 60_000,
             CancellationToken cancellationToken = default) =>
             tool.RunsAsync(run, operation, projectId, chatId, operationId, branchId, content, mode, intent, title, memberName, role, branchSettings, parentMessageId,
-                messageId, resources, position, wait, waitTimeoutMs, cancellationToken);
+                messageId, resources, position, dryRun, wait, waitTimeoutMs, cancellationToken);
     }
 
     private Task<CallToolResult> RunsAsync(
@@ -162,6 +169,7 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
         Guid? messageId,
         ChatResource[]? resources,
         int? position,
+        bool? dryRun,
         bool wait,
         int waitTimeoutMs,
         CancellationToken cancellationToken)
@@ -177,6 +185,9 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             : new ChatMessageSender(run.ChatId, run.BranchId, intent?.ToString().ToLowerInvariant(), run.ProjectId);
         return writes.RunAsync(operation.ToString(), operationId, builder => operation switch
         {
+            RunOperation.SendQueuedNow or RunOperation.Discard or RunOperation.ClearAll =>
+                InterruptAsync(builder, run, operation, projectId, chatId, branch, operationId, messageId, dryRun ?? true, cancellationToken),
+            _ when dryRun == true => throw new ArgumentException("This operation does not support dryRun."),
             RunOperation.Submit => SubmitAsync(builder, projectId, chatId, branch, operationId, content, resources, mode,
                 sender, title, memberName, role, branchSettings, parentMessageId, wait, waitTimeoutMs, cancellationToken),
             RunOperation.Stop => CommandAsync(builder, projectId, chatId, "Stopped the run.",
@@ -197,6 +208,31 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             RunOperation.MarkRead => CommandAsync(builder, projectId, chatId, "Marked the chat read.",
                 () => runs().MarkReadAsync(projectId, chatId, branch, cancellationToken, operationId)),
             _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
+        });
+    }
+
+    private async Task<AppWriteResult> InterruptAsync(AppWriteBuilder builder, ToolRunContext run, RunOperation operation,
+        Guid projectId, Guid chatId, Guid branch, Guid operationId, Guid? messageId, bool dryRun, CancellationToken token)
+    {
+        var dispatcher = runs();
+        var snapshot = (await dispatcher.GetSnapshotAsync(token)).FirstOrDefault(item =>
+            item.ProjectId == projectId && item.ChatId == chatId && item.BranchId == branch);
+        if (snapshot is null) return builder.Failed("Branch run not found.", projectId, chatId);
+        if (operation == RunOperation.SendQueuedNow &&
+            !snapshot.Queue.Any(item => item.Id == messageId && item.Stage == QueuedMessageStage.Prepared))
+            return builder.Failed("Supply a waiting messageId from the branch queue.", projectId, chatId);
+        if (dryRun)
+            return builder.Planned($"Would interrupt the branch and apply {operation}.", projectId, chatId, branch,
+                current: Element(RunSnapshotView.Compact(snapshot), reply.Json));
+        if (run.ProjectId == projectId && run.ChatId == chatId && run.BranchId == branch)
+            return builder.Failed("A run cannot interrupt itself. Use the queue controls in the chat.", projectId, chatId);
+        return await CommandAsync(builder, projectId, chatId, $"Applied {operation}.", () => operation switch
+        {
+            RunOperation.SendQueuedNow => dispatcher.SendQueuedNowAsync(projectId, chatId, branch,
+                Required(messageId, nameof(messageId)), token, operationId),
+            RunOperation.Discard => dispatcher.DiscardAsync(projectId, chatId, branch, token, operationId),
+            RunOperation.ClearAll => dispatcher.ClearAllAsync(projectId, chatId, branch, token, operationId),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
         });
     }
 

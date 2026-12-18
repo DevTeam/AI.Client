@@ -60,6 +60,7 @@ public enum SecurityOperation
 
     /// <summary>Add or update one global connection. Needs 'connection'; updates also need 'expectedConnection'.</summary>
     UpsertConnection,
+    TestImageInput,
 
     /// <summary>Remove one global connection. Needs 'serverId' and 'expectedConnection'.</summary>
     RemoveConnection,
@@ -109,6 +110,7 @@ public sealed class AppSecurityTool(
     IDirectoryBrowser browser,
     IChatService chats,
     IGlobalSettingsService settings,
+    IConnectionImageProbe imageProbe,
     ICommandRuleService commandRules,
     IAppWrites writes,
     IAppToolReply reply) : IAppTool
@@ -130,6 +132,8 @@ public sealed class AppSecurityTool(
                           + "Use a fresh operationId per change. Read current state with app_read; SetProjectSecurity and SaveGlobalSettings replace "
                           + "their whole sections, removing omitted entries. UpsertConnection/UpsertMcpServer change one item; supply the read "
                           + "expectedConnection/expectedMcpServer for existing items. RemoveConnection/RemoveMcpServer delete one item. "
+                          + "TestImageInput sends a small test image to the saved connection identified by serverId and may incur a charge. "
+                          + "Connections support imageInput (Automatic, Enabled, Disabled). MCP servers support projectOnly and modernProtocolOnly. "
                           + "Secrets are write-only; null clears them. SetBranchToolPolicy overrides inherited policy for a branch and descendants; "
                           + "RemoveBranchToolPolicy restores inheritance. SetCommandRule matches process_run program/arguments ('git diff *') or "
                           + "file-tool paths below the project ('docs/**'); Deny wins, otherwise the most specific rule. RemoveCommandRule takes ruleId."
@@ -184,6 +188,7 @@ public sealed class AppSecurityTool(
             SecurityOperation.RemoveBranchToolPolicy => ChangeBranchToolPolicyAsync(builder, projectId, chatId, branchId,
                 null, serverId, name, schemaHash, cancellationToken),
             SecurityOperation.SaveGlobalSettings => SaveGlobalSettingsAsync(builder, settings, cancellationToken),
+            SecurityOperation.TestImageInput => TestImageInputAsync(builder, Required(serverId, nameof(serverId)), cancellationToken),
             SecurityOperation.UpsertConnection => UpsertConnectionAsync(builder, connection, expectedConnection, cancellationToken),
             SecurityOperation.RemoveConnection => RemoveConnectionAsync(builder, serverId, expectedConnection, cancellationToken),
             SecurityOperation.UpsertMcpServer => UpsertMcpServerAsync(builder, mcpServer, expectedMcpServer, cancellationToken),
@@ -366,6 +371,8 @@ public sealed class AppSecurityTool(
                 // Prices are kept when the payload leaves them out: a model rewriting the whole
                 // document rarely restates them, and dropping them would silently unprice usage.
                 connection.Prices ?? stored.Connections.SingleOrDefault(item => item.Id == connection.Id)?.Prices,
+                ImageInput: connection.ImageInput ?? stored.Connections.SingleOrDefault(item => item.Id == connection.Id)?.ImageInput
+                    ?? ImageInputMode.Automatic,
                 ReasoningEffort: connection.ReasoningEffort
                     ?? stored.Connections.SingleOrDefault(item => item.Id == connection.Id)?.ReasoningEffort)).ToArray(),
             value.McpServers.Select(server => new AI.Contracts.Settings.McpServerSettings(
@@ -373,17 +380,28 @@ public sealed class AppSecurityTool(
                 server.Arguments, server.WorkingDirectory,
                 server.EnvironmentVariables.Select(variable => new McpEnvironmentVariableSettings(
                     variable.Name, variable.Value, variable.IsSecret, false)).ToArray(),
-                stored.McpServers.Any(item => item.Id == server.Id && item.HasCredential))).ToArray(),
+                stored.McpServers.Any(item => item.Id == server.Id && item.HasCredential),
+                server.ModernProtocolOnly ?? stored.McpServers.SingleOrDefault(item => item.Id == server.Id)?.ModernProtocolOnly ?? false,
+                server.ProjectOnly ?? stored.McpServers.SingleOrDefault(item => item.Id == server.Id)?.ProjectOnly ?? false)).ToArray(),
             value.ToolPolicies.Select(GlobalPolicy).ToArray()), cancellationToken);
         return builder.Applied(
             $"Replaced global settings: {saved.Connections.Count} connection(s), {saved.McpServers.Count} MCP server(s), "
             + $"{saved.ToolPolicies.Count} tool policy(ies).", current: Element(saved, reply.Json));
     }
 
+    private async Task<AppWriteResult> TestImageInputAsync(AppWriteBuilder builder, Guid id, CancellationToken token)
+    {
+        var connection = (await settings.GetAsync(token)).Connections.SingleOrDefault(item => item.Id == id)
+            ?? throw new ArgumentException("Connection not found.");
+        var result = await imageProbe.TestAsync(id, new ImageProbeRequest(connection.BaseUrl, connection.Model), token);
+        return builder.Applied("Tested image input on the saved connection.", current: Element(result, reply.Json));
+    }
+
     private async Task<AppWriteResult> UpsertConnectionAsync(AppWriteBuilder builder, ConnectionPayload? payload,
         ConnectionPayload? expected, CancellationToken cancellationToken)
     {
-        var item = Connection(Required(payload, nameof(payload)));
+        var value = Required(payload, nameof(payload));
+        var item = Connection(value with { ImageInput = value.ImageInput ?? expected?.ImageInput });
         var saved = await settings.UpsertConnectionAsync(item, expected is null ? null : Connection(expected), cancellationToken);
         return builder.Applied($"Saved connection '{item.Name}'.", current: Element(saved, reply.Json));
     }
@@ -399,7 +417,12 @@ public sealed class AppSecurityTool(
     private async Task<AppWriteResult> UpsertMcpServerAsync(AppWriteBuilder builder, McpServerPayload? payload,
         McpServerPayload? expected, CancellationToken cancellationToken)
     {
-        var item = McpServer(Required(payload, nameof(payload)));
+        var value = Required(payload, nameof(payload));
+        var item = McpServer(value with
+        {
+            ProjectOnly = value.ProjectOnly ?? expected?.ProjectOnly,
+            ModernProtocolOnly = value.ModernProtocolOnly ?? expected?.ModernProtocolOnly
+        });
         var saved = await settings.UpsertMcpServerAsync(item, expected is null ? null : McpServer(expected), cancellationToken);
         return builder.Applied($"Saved MCP server '{item.Name}'.", current: Element(saved, reply.Json));
     }
@@ -415,13 +438,14 @@ public sealed class AppSecurityTool(
     private static ConnectionSettings Connection(ConnectionPayload item) => new(
         item.Id, item.Name, item.BaseUrl, item.Model, item.Enabled, item.IsDefault, false,
         item.ForSubtasks, item.Capability, item.GoodFor, item.ContextWindowTokens, item.ReservedOutputTokens, item.Prices,
-        ReasoningEffort: item.ReasoningEffort);
+        ImageInput: item.ImageInput ?? ImageInputMode.Automatic, ReasoningEffort: item.ReasoningEffort);
 
     private static AI.Contracts.Settings.McpServerSettings McpServer(McpServerPayload item) => new(
         item.Id, item.Name, item.Transport, item.Enabled, item.Policy, item.Url, item.Command,
         item.Arguments, item.WorkingDirectory,
         item.EnvironmentVariables.Select(variable => new McpEnvironmentVariableSettings(
-            variable.Name, variable.Value, variable.IsSecret, false)).ToArray(), false);
+            variable.Name, variable.Value, variable.IsSecret, false)).ToArray(), false,
+        item.ModernProtocolOnly ?? false, item.ProjectOnly ?? false);
 
     private async Task<AppWriteResult> SetGlobalToolPolicyAsync(
         AppWriteBuilder builder, ToolPolicyPayload? toolPolicy, CancellationToken cancellationToken)

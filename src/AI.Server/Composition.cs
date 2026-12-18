@@ -92,7 +92,7 @@ internal sealed class Composition
             })
             .Singleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan })
             .Bind<ILocalModelService>().As(Lifetime.Singleton).To<LocalModelService>()
-            .Transient<LocalModelPackageLocator>()
+            .Transient<LocalModelPackageLocator, AppHostStatus>()
             .Transient(_ => new LocalModelOptions(Environment.GetEnvironmentVariable("AI_LOCAL_MODEL_DIRECTORY")
                 ?? Path.Combine(AppContext.BaseDirectory, "local-ai"),
                 Environment.GetEnvironmentVariable("AI_LOCAL_MODEL_DIRECTORY") is null

@@ -1,6 +1,16 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using AI.Application.Tools;
+using AI.Application.Workspace;
+using AI.Application.Chats;
+using AI.Application.Chat;
+using AI.Application.Resources;
+using AI.Contracts.Chats;
+using AI.Contracts.Workspace;
+using AI.Application.Runs;
+using AI.Application.Notifications;
+using AI.Contracts.Runs;
+using Moq;
 using AI.Application.Schemas;
 using AI.Application.Users;
 using AI.Domain.Users;
@@ -86,6 +96,85 @@ public sealed class McpToolSessionTests
 
         result.IsError.ShouldBeFalse();
         result.ModelContent.ShouldContain(other.ToString());
+    }
+
+    [Theory]
+    [InlineData("SendQueuedNow")]
+    [InlineData("Discard")]
+    [InlineData("ClearAll")]
+    public async Task InterruptingQueueOperationsPreviewBeforeDispatchAndReplayOnce(string operation)
+    {
+        var projectId = Guid.CreateVersion7();
+        var chatId = Guid.CreateVersion7();
+        var messageId = Guid.CreateVersion7();
+        var operationId = Guid.CreateVersion7();
+        var snapshot = new ChatRunSnapshot(projectId, chatId, chatId, ChatRunStatus.Paused, "",
+            [new QueuedChatMessage(messageId, "Waiting", DateTimeOffset.UtcNow)], false, null, 1);
+        var dispatcher = new Mock<IChatRunDispatcher>(MockBehavior.Strict);
+        dispatcher.Setup(item => item.GetSnapshotAsync(It.IsAny<CancellationToken>())).ReturnsAsync([snapshot]);
+        var applied = 0;
+        if (operation == "SendQueuedNow")
+            dispatcher.Setup(item => item.SendQueuedNowAsync(projectId, chatId, chatId, messageId, It.IsAny<CancellationToken>(), operationId))
+                .Callback(() => applied++).ReturnsAsync(snapshot);
+        else if (operation == "Discard")
+            dispatcher.Setup(item => item.DiscardAsync(projectId, chatId, chatId, It.IsAny<CancellationToken>(), operationId))
+                .Callback(() => applied++).ReturnsAsync(snapshot);
+        else
+            dispatcher.Setup(item => item.ClearAllAsync(projectId, chatId, chatId, It.IsAny<CancellationToken>(), operationId))
+                .Callback(() => applied++).ReturnsAsync(snapshot);
+        var users = new AmbientUserContext();
+        using var scope = users.Enter(UserId.Local);
+        var reply = new AppToolReply();
+        var writes = new AppWrites(new AppOperationLog(), Mock.Of<IAppDataChangeSignal>(), reply);
+        var factory = Factory(new AppRunsTool(() => dispatcher.Object, writes, reply), reply, users);
+        var token = TestContext.Current.CancellationToken;
+        await using var session = await factory.OpenAsync([], ToolRunContext.None, token);
+        var tool = session.Tools.Single();
+        var preview = await session.CallAsync(tool, JsonSerializer.Serialize(new { operation, projectId, chatId, operationId, messageId }), null, token);
+        preview.StructuredContent!.Value.GetProperty("dryRun").GetBoolean().ShouldBeTrue();
+        applied.ShouldBe(0);
+        var args = JsonSerializer.Serialize(new { operation, projectId, chatId, operationId, messageId, dryRun = false });
+        (await session.CallAsync(tool, args, null, token)).IsError.ShouldBeFalse();
+        (await session.CallAsync(tool, args, null, token)).StructuredContent!.Value.GetProperty("replayed").GetBoolean().ShouldBeTrue();
+        applied.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task UndoPreviewsTheSelectedFileAndHonoursTheActiveRunGuard()
+    {
+        var projectId = Guid.CreateVersion7();
+        var chatId = Guid.CreateVersion7();
+        var message = Guid.CreateVersion7();
+        var id = Guid.CreateVersion7();
+        var operationId = Guid.CreateVersion7();
+        var token = TestContext.Current.CancellationToken;
+        var chats = new Mock<IChatService>(MockBehavior.Strict);
+        chats.Setup(item => item.GetReviewSourceAsync(projectId, chatId, message, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChatMessageView(message, null, "Assistant", "Done", DateTimeOffset.UtcNow,
+                WorkspaceChanges: new WorkspaceChangeSet([], 1, 0, id)));
+        var guard = new Mock<IWorkspaceUndoGuard>(MockBehavior.Strict);
+        guard.SetupSequence(item => item.IsProjectWritingAsync(projectId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true).ReturnsAsync(false);
+        var undo = new Mock<IWorkspaceUndoService>(MockBehavior.Strict);
+        var status = new WorkspaceUndoStatus(id, [new("a", WorkspaceUndoFileState.Ready), new("b", WorkspaceUndoFileState.Ready)]);
+        undo.Setup(item => item.StatusAsync(projectId, chatId, id, It.IsAny<CancellationToken>())).ReturnsAsync(status);
+        undo.Setup(item => item.UndoAsync(projectId, chatId, id, "a", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(status with { AppliedCount = 1 });
+        var users = new AmbientUserContext();
+        using var scope = users.Enter(UserId.Local);
+        var reply = new AppToolReply();
+        var writes = new AppWrites(new AppOperationLog(), Mock.Of<IAppDataChangeSignal>(), reply);
+        var factory = Factory(new AppResourcesTool(Mock.Of<IResourceService>(), Mock.Of<IReviewService>(),
+            Mock.Of<IHistoryCheckpointService>(), chats.Object, () => guard.Object, undo.Object, writes, reply), reply, users);
+        await using var session = await factory.OpenAsync([], ToolRunContext.None, token);
+        var tool = session.Tools.Single();
+        var args = new { operation = "UndoWorkspace", projectId, chatId, operationId, sourceMessageId = message, path = "a", dryRun = true };
+        var preview = await session.CallAsync(tool, JsonSerializer.Serialize(args), null, token);
+        preview.StructuredContent!.Value.GetProperty("current").GetProperty("files").GetArrayLength().ShouldBe(1);
+        var apply = JsonSerializer.Serialize(args with { dryRun = false });
+        (await session.CallAsync(tool, apply, null, token)).IsError.ShouldBeTrue();
+        (await session.CallAsync(tool, apply, null, token)).IsError.ShouldBeFalse();
+        undo.Verify(item => item.UndoAsync(projectId, chatId, id, "a", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static AppToolSessionFactory Factory(IAppTool tool, AppToolReply reply, AmbientUserContext users) =>

@@ -35,12 +35,12 @@ The tools are grouped by risk level: the tool boundary matches the boundary of w
 |---|---|
 | `app_read` | read any application resource and search messages |
 | `app_chats` | `Create`, `Rename`, `Pin`, `SetEndpoint`, `RenameBranch`, `Archive`, `Restore`, `ArchiveBatch`, `UndoArchive`, `Delete`, `DeleteBranch`; archiving skips scheduled chats unless `removeSchedules=true` removes all branch schedules first |
-| `app_runs` | `Submit`, `Stop`, `UpdateQueued`, `RemoveQueued`, `ClearQueue`, `Resume`, `SkipFailed`, `Rebase`, `MarkRead` |
-| `app_projects` | `Create`, `Update`, `Delete` |
+| `app_runs` | `Submit`, `Stop`, `UpdateQueued`, `RemoveQueued`, `ClearQueue`, `ClearAll`, `Discard`, `SendQueuedNow`, `Resume`, `SkipFailed`, `Rebase`, `MarkRead` |
+| `app_projects` | `Create`, `Update`, `Delete`, `Pin`, `Reorder` |
 | `app_security` | policies and grants for the project, chat, and globally; global settings; write credentials |
 | `app_navigate` | opens a project, chat or branch in the user's window; changes no data |
 | `app_theme` | `Get`, `Preview`, `Save`, `Activate`, `Discard` for the window's colour themes — see [app_theme](#app_theme) |
-| `app_resources` | create and retire project file/directory references; create and update named chat reviews; attach them with `app_runs Submit` |
+| `app_resources` | create and retire project file/directory references; manage named chat reviews, delete history checkpoints and undo saved workspace changes |
 | `app_memory` | `Create`, `Update`, `Delete` long-term memory entries — see [25-memory-and-instructions.md](25-memory-and-instructions.md) |
 | `app_instructions` | replace the current project's instructions; kept apart so it still asks where other writes are allowed |
 | `app_schedule` | `Get`, `Set`, `Pause`, `Resume`, `Remove`, `RunNow`, `ReportRun` for a chat's schedule — see [35-scheduled-chats.md](35-scheduled-chats.md) |
@@ -50,9 +50,27 @@ The tools are grouped by risk level: the tool boundary matches the boundary of w
 | `ask_user` | ask the user a question and wait for an answer — see [19-ask-user.md](19-ask-user.md) |
 | `plan_update` | lay out and move the plan the user watches during a multi-step task, with its optional criteria of done; changes no data — see [37-chat-plans.md](37-chat-plans.md) |
 
+### Operating on existing work
+
+- Use `app_projects Pin` with `projectId` and `isPinned`. For `Reorder`, read all pages of Projects and pass every id exactly once in `projectIds`. Pinned projects remain first in pin order.
+- `app_runs ClearQueue` clears pending messages. `ClearAll` interrupts the run and removes the whole queue. `Discard` abandons the current command and continues the pending queue. `SendQueuedNow` interrupts and promotes a prepared `messageId`. These last three operations preview by default. Apply with `dryRun=false` from another branch.
+- `app_resources DeleteReview` and `DeleteHistoryCheckpoint` take `projectId`, `chatId` and `resourceId`. Preview first, then apply with `dryRun=false`. Supply the preview revision for review deletion. Removing a summary preserves the transcript.
+- `app_resources UndoWorkspace` takes `projectId`, `chatId`, the saved turn's `sourceMessageId` and an optional exact `path`. Preview returns the file states. Apply with `dryRun=false` when the project is idle. The same active-run and file conflict checks as the UI apply. Inspect the returned file states and applied count after a partial failure.
+- `app_security` accepts `imageInput` for connections and `projectOnly` and `modernProtocolOnly` for MCP servers. `TestImageInput` takes a saved connection id in `serverId` and sends a small test image to its configured endpoint. It can incur a charge. Agent automation settings remain read-only in these tools.
+
 ### app_read
 
-Resources: `Projects`, `Project`, `Chats`, `Chat`, `Messages`, `Runs`, `Settings`, `Search`, `Resources`, `Reviews`, `Review`, `Memory`, `Instructions`. The response always has one shape — a page of items — so a single document is a page of one item.
+Each read returns a page of items. A single document occupies one item.
+
+| Resource | Scope and interpretation |
+|---|---|
+| `Usage` | With `chatId` the first item holds lifetime totals, purpose breakdown and rate limits when known. Subsequent items are turns, newest first. Without `chatId` use `from` and `to` for a period report, optionally by project. The default is the last 30 days. Missing cost means unpriced usage. |
+| `Chat`, `Runs` | Context and turn usage come from live branch snapshots when available. A missing measurement does not imply zero. |
+| `TurnActivity` | Pass the starting user message id as `resourceId` for intermediate messages of that turn. Fetch a specific tool result with `Messages`. |
+| `Team`, `HistoryCheckpoints` | Team roster and latest reports, or saved history summaries for the selected chat. |
+| `RecentChats`, `Schedules` | Active unscheduled conversations by activity, or branch schedules ordered by due time including paused schedules. Omit `projectId` to list across projects. |
+| `DiffSources` | Available repository references under readable project roots. |
+| `HostStatus` | Host build, local model state and cached update metadata. Reading this never checks for or installs updates. |
 
 `Resources` lists the project's reusable file and directory references, including their revision and retired state. A reference contains a path and kind, never file contents. `app_resources Create` checks the project's read grants, canonicalizes the path and returns the reference; `Retire` uses an expected revision. To attach references to a turn, pass them in `app_runs Submit`. The queued and stored user message keep the same structured refs, and the model receives a short manifest rather than file bodies.
 
@@ -60,7 +78,7 @@ Resources: `Projects`, `Project`, `Chats`, `Chat`, `Messages`, `Runs`, `Settings
 
 `Chat` is returned without messages: they are a separate resource, otherwise reading a heading would drag the entire history in. `Messages` with `branchId` returns the chain from the branch head to the root — exactly the context the model sees. Tool results come without their body (`contentOmitted: true`), as in the transcript: a single file read, or an earlier read of the same branch, is easily larger than the rest of the page, and each read would otherwise carry the previous one inside it. `resourceId` set to a message id returns that one message whole.
 
-`Runs`, and the `current` run that `app_runs` returns, are compact: the open page's message tail, draft, diffs and turn usage are left out, and queued messages, the arguments of tools in flight and the streaming answer are clipped. A run submitting a long message would otherwise return that message again in its own result.
+`Runs`, and the `current` run that `app_runs` returns, are compact: the open page's message tail, draft, diffs and per-request answer model list are left out, and queued messages, the arguments of tools in flight and the streaming answer are clipped. A run submitting a long message would otherwise return that message again in its own result.
 
 `McpTools` lists the declared tools of one enabled server as a compact policy inventory by default:
 names, schema hashes, default decisions, annotations, descriptions cut to 240 characters and the
@@ -73,6 +91,8 @@ timeout on every retry.
 A page is bounded simultaneously by the number of items (`limit`, default 100, max 1000) and by a budget of 262144 characters — the same as for the file tools. The cursor is the decimal offset of the next item, opaque by contract: the caller returns what it received and never computes it on its own. The first item of the page is always included, otherwise a document larger than the budget would become unreachable.
 
 ### Message search
+
+Use `from` and `to` timestamps to constrain the search. The default `order=Stable` supports cursors. Use `order=Newest` for a single page of recent matches.
 
 The `Search` resource searches text across messages of all chats at once. Previously this capability did not exist in the application at all — not in tools, not in the API, not in the UI; the only way was iterating chats one by one, which hit the character budget long before the end.
 

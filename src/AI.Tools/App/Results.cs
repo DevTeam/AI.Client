@@ -76,7 +76,8 @@ public sealed record ConnectionPayload(
     long? ContextWindowTokens = null,
     long? ReservedOutputTokens = null,
     AI.Contracts.Usage.TokenPrices? Prices = null,
-    string? ReasoningEffort = null);
+    string? ReasoningEffort = null,
+    AI.Contracts.Settings.ImageInputMode? ImageInput = null);
 
 public sealed record McpEnvironmentVariablePayload(string Name, string? Value, bool IsSecret);
 
@@ -90,7 +91,9 @@ public sealed record McpServerPayload(
     string? Command,
     IReadOnlyList<string> Arguments,
     string? WorkingDirectory,
-    IReadOnlyList<McpEnvironmentVariablePayload> EnvironmentVariables);
+    IReadOnlyList<McpEnvironmentVariablePayload> EnvironmentVariables,
+    bool? ModernProtocolOnly = null,
+    bool? ProjectOnly = null);
 
 public sealed record GlobalSettingsPayload(
     IReadOnlyList<ConnectionPayload> Connections,

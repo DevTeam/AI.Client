@@ -68,7 +68,7 @@ public sealed partial class AppToolTests
         {
             id, name = "Imported", transport = "StreamableHttp", enabled = true, policy = "Ask",
             url = "https://example.test/mcp", command = (string?)null, arguments = Array.Empty<string>(),
-            workingDirectory = (string?)null, environmentVariables = Array.Empty<object>()
+            workingDirectory = (string?)null, environmentVariables = Array.Empty<object>(), projectOnly = true, modernProtocolOnly = true
         };
 
         var result = await AppFixture.CallAsync(session, "app_security", new
@@ -78,6 +78,8 @@ public sealed partial class AppToolTests
 
         result.GetProperty("applied").GetBoolean().ShouldBeTrue();
         var after = await fixture.GlobalSettings.GetAsync(CancellationToken.None);
+        after.McpServers.Single(item => item.Id == id).ProjectOnly.ShouldBeTrue();
+        after.McpServers.Single(item => item.Id == id).ModernProtocolOnly.ShouldBeTrue();
         after.McpServers.Single(item => item.Id == id).Name.ShouldBe("Imported");
         after.Connections.Select(item => item.Id).ShouldBe(before.Connections.Select(item => item.Id));
         after.McpServers.Where(item => item.Id != id).Select(item => item.Id)
@@ -100,7 +102,7 @@ public sealed partial class AppToolTests
         var connection = new
         {
             id, name = "Imported model", baseUrl = "https://provider.test/v1", model = "model",
-            enabled = true, isDefault = false
+            enabled = true, isDefault = false, imageInput = "Disabled"
         };
 
         var result = await AppFixture.CallAsync(session, "app_security", new
@@ -110,6 +112,7 @@ public sealed partial class AppToolTests
 
         result.GetProperty("applied").GetBoolean().ShouldBeTrue();
         var after = await fixture.GlobalSettings.GetAsync(CancellationToken.None);
+        after.Connections.Single(item => item.Id == id).ImageInput.ShouldBe(ImageInputMode.Disabled);
         after.Connections.Single(item => item.Id == id).IsDefault.ShouldBeFalse();
         after.Connections.Single(item => item.IsDefault).Id.ShouldBe(before.Connections.Single(item => item.IsDefault).Id);
         after.McpServers.Select(item => item.Id).ShouldBe(before.McpServers.Select(item => item.Id));
@@ -654,6 +657,123 @@ public sealed partial class AppToolTests
         // The caller is handed what it needs to decide for itself, rather than a bare failure.
         result.GetProperty("revision").GetInt64().ShouldBeGreaterThan(0);
         result.GetProperty("current").GetProperty("title").GetString().ShouldBe("Chat");
+    }
+
+    [Fact]
+    public async Task ImageTestUsesOnlyTheStoredEndpointAndModel()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var saved = (await fixture.GlobalSettings.GetAsync(CancellationToken.None)).Connections.Single();
+        var request = new ImageProbeRequest(saved.BaseUrl, saved.Model);
+        fixture.ImageProbe.Setup(item => item.TestAsync(saved.Id, request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ImageProbeResult(true, "Supported"));
+        var args = new { operation = "TestImageInput", operationId = Guid.CreateVersion7(), serverId = saved.Id };
+        var result = await AppFixture.CallAsync(session, "app_security", args);
+        result.GetProperty("current").GetProperty("supported").GetBoolean().ShouldBeTrue();
+        await AppFixture.CallAsync(session, "app_security", args);
+        fixture.ImageProbe.Verify(item => item.TestAsync(saved.Id, request, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UsageAndWorkspaceQueriesAreAvailableThroughAppRead()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var from = DateTimeOffset.UtcNow.AddDays(-7);
+        var to = DateTimeOffset.UtcNow;
+        var report = await AppFixture.CallAsync(session, "app_read", new { resource = "Usage", from, to });
+        report.GetProperty("items")[0].GetProperty("totals").GetProperty("requests").GetInt32().ShouldBe(0);
+        var chat = await AppFixture.CallAsync(session, "app_read", new { resource = "Usage", chatId = fixture.ChatId });
+        chat.GetProperty("items")[0].GetProperty("chatId").GetGuid().ShouldBe(fixture.ChatId);
+        await AppFixture.CallAsync(session, "app_read", new { resource = "Usage", from = to, to = from }, expectError: true);
+        await AppFixture.CallAsync(session, "app_read", new { resource = "Search", query = "demo", from, to, order = "Newest" });
+        foreach (var resource in new[] { "Team", "Schedules", "RecentChats", "HistoryCheckpoints", "DiffSources", "HostStatus" })
+        {
+            var page = await AppFixture.CallAsync(session, "app_read", new { resource });
+            page.GetProperty("resource").GetString().ShouldBe(resource);
+        }
+    }
+
+    [Fact]
+    public async Task ProjectsCanBeReorderedAndPinnedWithoutLosingThePreviousOrder()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var other = await fixture.Projects.CreateAsync(new CreateProjectRequest("Other", ""), CancellationToken.None);
+        var ids = new[] { other.Id, fixture.ProjectId };
+        var reorder = new { operation = "Reorder", projectIds = ids, operationId = Guid.NewGuid() };
+        await AppFixture.CallAsync(session, "app_projects", reorder);
+        await AppFixture.CallAsync(session, "app_projects",
+            reorder with { operationId = Guid.NewGuid(), projectIds = new[] { other.Id, other.Id } }, expectError: true);
+        var pin = new { operation = "Pin", projectId = fixture.ProjectId, isPinned = true, operationId = Guid.NewGuid() };
+        await AppFixture.CallAsync(session, "app_projects", pin);
+        (await fixture.Projects.ListAsync(CancellationToken.None))[0].Id.ShouldBe(fixture.ProjectId);
+        await AppFixture.CallAsync(session, "app_projects", pin with { operationId = Guid.NewGuid(), isPinned = false });
+        (await fixture.Projects.ListAsync(CancellationToken.None)).Select(item => item.Id).ShouldBe(ids);
+    }
+
+    [Fact]
+    public async Task SavedReviewAndHistorySummaryCanBePreviewedAndDeletedWithoutDeletingMessages()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var projectId = fixture.ProjectId;
+        var chatId = fixture.ChatId;
+        var message = Guid.CreateVersion7();
+        await AppFixture.CallAsync(session, "app_runs", new
+        {
+            operation = "Submit", projectId, chatId, operationId = message, content = "Test message", mode = "Aside"
+        });
+        var activity = await AppFixture.CallAsync(session, "app_read", new { resource = "TurnActivity", resourceId = message });
+        activity.GetProperty("total").GetInt32().ShouldBe(0);
+        var recent = await AppFixture.CallAsync(session, "app_read", new { resource = "RecentChats" });
+        recent.GetProperty("items")[0].GetProperty("id").GetGuid().ShouldBe(chatId);
+        var created = await AppFixture.CallAsync(session, "app_resources", new
+        {
+            operation = "CreateReview", projectId, chatId, operationId = Guid.CreateVersion7(), reviewKind = "Message",
+            name = "Review", sourceMessageId = message,
+            messageComments = new[] { new { id = Guid.CreateVersion7(), start = 0, end = 4, quote = "Test", body = "Explain." } }
+        });
+        var review = created.GetProperty("current").GetProperty("id").GetGuid();
+        var checkpoint = await fixture.Checkpoints.AddAsync(projectId, chatId,
+            new HistoryCheckpoint(Guid.CreateVersion7(), message, "Summary", 1, 12, "model", DateTimeOffset.UtcNow,
+                HistoryCheckpointOrigin.Manual), TestContext.Current.CancellationToken);
+        foreach (var (operation, resourceId, resource) in new[]
+                 {
+                     ("DeleteReview", review, "Reviews"), ("DeleteHistoryCheckpoint", checkpoint.Id, "HistoryCheckpoints")
+                 })
+        {
+            var request = new { operation, projectId, chatId, operationId = Guid.CreateVersion7(), resourceId };
+            var preview = await AppFixture.CallAsync(session, "app_resources", request);
+            preview.GetProperty("dryRun").GetBoolean().ShouldBeTrue();
+            var before = await AppFixture.CallAsync(session, "app_read", new { resource });
+            before.GetProperty("total").GetInt32().ShouldBe(1);
+            await AppFixture.CallAsync(session, "app_resources", new
+            {
+                operation, projectId, chatId, operationId = request.operationId, resourceId,
+                dryRun = false, revision = preview.GetProperty("revision").GetInt64()
+            });
+            var after = await AppFixture.CallAsync(session, "app_read", new { resource });
+            after.GetProperty("total").GetInt32().ShouldBe(0);
+        }
+        (await fixture.Chats.GetAsync(projectId, chatId, CancellationToken.None))!.Messages.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task MissingTargetsNeverApplyDestructiveOperations()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        foreach (var operation in new[] { "SendQueuedNow", "ClearAll", "Discard", "DeleteReview", "DeleteHistoryCheckpoint", "UndoWorkspace" })
+        {
+            var tool = operation is "SendQueuedNow" or "ClearAll" or "Discard" ? "app_runs" : "app_resources";
+            var result = await AppFixture.CallAsync(session, tool, new
+            {
+                projectId = fixture.ProjectId, chatId = fixture.ChatId, operation, operationId = Guid.NewGuid(), dryRun = false
+            }, expectError: true);
+            result.GetProperty("applied").GetBoolean().ShouldBeFalse();
+        }
     }
 
     [Fact]
@@ -2004,9 +2124,11 @@ public sealed partial class AppToolTests
 
         /// <summary>Stands in for the run waiting on the question, so the tool can be exercised alone.</summary>
         public TestPromptBroker Broker { get; } = new();
+        public Mock<IConnectionImageProbe> ImageProbe { get; } = new(MockBehavior.Strict);
         public Mock<IConnectionModelsResolver> Models { get; } = new(MockBehavior.Strict);
         public Mock<IGlobalSecretStore> Secrets => Mock.Get(_composition.Secrets);
 
+        public IHistoryCheckpointService Checkpoints => _composition.Checkpoints;
         public IProjectService Projects => _composition.Projects;
         public IChatService Chats => _composition.Chats;
         public IChatKindPolicyRegistry Kinds => _composition.Kinds;
@@ -2024,7 +2146,8 @@ public sealed partial class AppToolTests
                 fileSystem: new MemoryFileSystem(),
                 completion: Mock.Of<IChatCompletionClient>(),
                 broker: Broker,
-                modelsResolver: Models.Object);
+                modelsResolver: Models.Object,
+                imageProbe: ImageProbe.Object);
         }
 
         public static async Task<AppFixture> CreateAsync()

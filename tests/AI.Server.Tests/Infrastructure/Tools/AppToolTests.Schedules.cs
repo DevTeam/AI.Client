@@ -143,6 +143,10 @@ public sealed partial class AppToolTests
         stale.GetProperty("status").GetString().ShouldBe("Conflict");
         var paused = await AppFixture.CallAsync(session, "app_schedule", new { operation = "Pause", operationId = Guid.NewGuid(), revision });
         paused.GetProperty("current").GetProperty("schedule").GetProperty("paused").GetBoolean().ShouldBeTrue();
+        var schedules = await AppFixture.CallAsync(session, "app_read", new { resource = "Schedules" });
+        var row = schedules.GetProperty("items").EnumerateArray().Single();
+        row.GetProperty("paused").GetBoolean().ShouldBeTrue();
+        row.GetProperty("chatId").GetGuid().ShouldBe(fixture.ChatId);
 
         // Only a run branch reports a run.
         var report = await AppFixture.CallAsync(session, "app_schedule",

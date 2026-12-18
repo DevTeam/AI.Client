@@ -30,6 +30,7 @@ internal sealed partial class AppToolsComposition
             .Hint(Hint.Resolve, "Off")
             .Root<IGlobalSettingsRepository>(nameof(Settings))
             .Root<IGlobalSecretStore>(nameof(Secrets))
+            .Root<AI.Application.Chat.IHistoryCheckpointService>(nameof(Checkpoints))
             .Root<IProjectService>(nameof(Projects))
             .Root<IChatService>(nameof(Chats))
             .Root<IChatKindPolicyRegistry>(nameof(Kinds))
@@ -41,6 +42,7 @@ internal sealed partial class AppToolsComposition
             .Root<AI.Application.Plans.IChatPlans>(nameof(Plans))
 #pragma warning disable DIW000 // These arguments intentionally replace production edge bindings.
             .Arg<IUserPromptBroker>("broker")
-            .Arg<IConnectionModelsResolver>("modelsResolver");
+            .Arg<IConnectionModelsResolver>("modelsResolver")
+            .Arg<IConnectionImageProbe>("imageProbe");
 #pragma warning restore DIW000
 }

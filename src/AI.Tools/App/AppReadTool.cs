@@ -114,6 +114,7 @@ public sealed class AppReadTool(
                 Description = "Read this application's own data: projects, chats, messages, runs, resources and global settings. "
                               + "Chats and Search accept archiveScope (Active by default, Archived or All). Chats accept "
                               + "activityBefore (exclusive) and activityAfter (inclusive), with explicit time zone offsets, filtering LastActivityAt before paging. "
+                              + "Projects and Project report primaryDirectory when selected. Read Project for directoryGrants and revision. "
                               + "'Projects' and 'Settings' need no ids. 'Project', 'Chats', 'Resources', 'Chat', 'Messages', "
                               + "'Reviews' and 'Review' use projectId; the last four also use chatId, and 'Review' needs resourceId. "
                               + "'Messages' omits the body of tool results (contentOmitted); pass a message id as resourceId to read that one message whole. "

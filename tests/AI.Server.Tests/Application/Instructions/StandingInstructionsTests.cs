@@ -35,7 +35,7 @@ public sealed class StandingInstructionsTests : IDisposable
     {
         var project = new ProjectDetails(_projectId, "Shop", "An online shop.", DateTimeOffset.UnixEpoch,
             DateTimeOffset.UnixEpoch, 1, [new DirectoryGrantSettings(Guid.CreateVersion7(), "Workspace", _workspace, true, ["read"])],
-            [], []);
+            [], [], PrimaryDirectory: _workspace);
         var projects = new Mock<IProjectService>();
         projects.Setup(item => item.GetAsync(_projectId, It.IsAny<CancellationToken>())).ReturnsAsync(project);
         var location = new Mock<IUserStorageLocation>();
@@ -134,6 +134,9 @@ public sealed class StandingInstructionsTests : IDisposable
         // The shortened form keeps the rules and names the file instead of carrying its text.
         var project = preview.Layers.Single(layer => layer.Key == "project.instructions");
         project.CompactContent.ShouldNotBeNull();
+        var primary = "\"primaryDirectory\":" + System.Text.Json.JsonSerializer.Serialize(_workspace);
+        project.Content.ShouldContain(primary);
+        project.CompactContent.ShouldContain(primary);
         project.CompactContent.ShouldContain(path);
         project.CompactContent.ShouldNotContain("Use tabs.");
         project.CompactContent.ShouldContain("An online shop.");

@@ -18,6 +18,36 @@ public class JsonProjectRepositoryTests
     private readonly ProjectId _projectId = new(Guid.Parse("019f0000-0000-7000-8000-000000000001"));
 
     [Fact]
+    public void PrimaryDirectorySurvivesRoundTripAndLegacyProjectsDoNotGuessBetweenRoots()
+    {
+        var project = CreateProjectWithSecuritySettings();
+        Project Legacy()
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(_serializer.Serialize(project, 1))!.AsObject();
+            document.Remove("PrimaryDirectory");
+            return _serializer.Deserialize(document.ToJsonString()).Project;
+        }
+
+        Legacy().PrimaryDirectory.ShouldBe(@"C:\Project\src");
+        var docs = new DirectoryGrant(new DirectoryGrantId(Guid.CreateVersion7()), "Docs", @"C:\docs", true, ["read"]);
+        project.AddDirectoryGrants([docs], project.UpdatedAt);
+        project.PrimaryDirectory.ShouldBe(@"C:\Project\src");
+        var legacy = Legacy();
+        legacy.PrimaryDirectory.ShouldBeNull();
+        legacy.RemoveDirectoryGrant(docs.Id, legacy.UpdatedAt);
+        legacy.PrimaryDirectory.ShouldBe(@"C:\Project\src");
+        project.ReplaceSecuritySettings(project.DirectoryGrants, project.McpServers, project.ToolPolicies,
+            project.UpdatedAt, docs.CanonicalRoot);
+        var restored = _serializer.Deserialize(_serializer.Serialize(project, 2)).Project;
+        restored.PrimaryDirectory.ShouldBe(docs.CanonicalRoot);
+        Should.Throw<AI.Domain.Common.DomainException>(() => restored.ReplaceSecuritySettings(
+            restored.DirectoryGrants, restored.McpServers, restored.ToolPolicies, restored.UpdatedAt, @"C:\other"));
+        restored.PrimaryDirectory.ShouldBe(docs.CanonicalRoot);
+        restored.RemoveDirectoryGrant(docs.Id, restored.UpdatedAt);
+        restored.PrimaryDirectory.ShouldBe(@"C:\Project\src");
+    }
+
+    [Fact]
     public async Task ShouldSaveAndRestoreProjectWithSecuritySettings()
     {
         // Given

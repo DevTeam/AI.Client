@@ -686,6 +686,58 @@ public sealed partial class AppToolTests
     }
 
     [Fact]
+    public async Task PrimaryDirectoryCanBeReadAndChangedWithoutReplacingAccess()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var id = fixture.ProjectId;
+        var original = (await fixture.Projects.GetAsync(id, CancellationToken.None))!;
+        var grants = new[]
+        {
+            new DirectoryGrantSettings(Guid.NewGuid(), "Support", "/support", true, ["read"]),
+            new DirectoryGrantSettings(Guid.NewGuid(), "Source", "/source", true, ["read", "write"])
+        };
+        var seeded = await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "SetProjectSecurity", projectId = id, operationId = Guid.NewGuid(), revision = original.Revision,
+            security = JsonSerializer.SerializeToElement(new
+            {
+                directoryGrants = grants, primaryDirectory = "/source",
+                mcpServers = new[] { new AI.Contracts.Projects.McpServerSettings(DefaultMcpServer.Id, "Built-in tools", "Stdio", true) },
+                toolPolicies = new[] { new ToolPolicySettings(DefaultMcpServer.Id, "read_text_file", "schema", "Allow", 10, 60) }
+            }, JsonSerializerOptions.Web)
+        });
+        var revision = seeded.GetProperty("revision").GetInt64();
+        foreach (var resource in new[] { "Projects", "Project" })
+        {
+            var page = await AppFixture.CallAsync(session, "app_read", new { resource });
+            page.GetProperty("items")[0].GetProperty("primaryDirectory").GetString().ShouldBe("/source");
+        }
+
+        var change = new
+        {
+            operation = "SetPrimaryDirectory", projectId = id, operationId = Guid.NewGuid(), revision,
+            primaryDirectory = "/support"
+        };
+        var result = await AppFixture.CallAsync(session, "app_security", change);
+        result.GetProperty("current").GetProperty("primaryDirectory").GetString().ShouldBe("/support");
+        var latest = result.GetProperty("revision").GetInt64();
+        var conflict = await AppFixture.CallAsync(session, "app_security",
+            change with { operationId = Guid.NewGuid(), primaryDirectory = "/source" }, expectError: true);
+        conflict.GetProperty("status").GetString().ShouldBe("Conflict");
+        var invalid = await AppFixture.CallAsync(session, "app_security",
+            change with { operationId = Guid.NewGuid(), revision = latest, primaryDirectory = "/outside" }, expectError: true);
+        invalid.GetProperty("applied").GetBoolean().ShouldBeFalse();
+
+        var saved = (await fixture.Projects.GetAsync(id, CancellationToken.None))!;
+        saved.Revision.ShouldBe(latest);
+        saved.PrimaryDirectory.ShouldBe("/support");
+        saved.DirectoryGrants.Select(grant => grant.Id).ShouldBe(grants.Select(grant => grant.Id));
+        saved.McpServers.ShouldHaveSingleItem().Id.ShouldBe(DefaultMcpServer.Id);
+        saved.ToolPolicies.ShouldHaveSingleItem().Name.ShouldBe("read_text_file");
+    }
+
+    [Fact]
     public async Task AddingDirectoryGrantPreservesServerBindingsAndPolicies()
     {
         await using var fixture = await AppFixture.CreateAsync();

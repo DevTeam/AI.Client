@@ -116,7 +116,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         var servers = global.McpServers.Select(server => server.Id).Where(Enabled)
             .Where(kindPolicy.AllowsServer).ToHashSet();
         var grants = project.DirectoryGrants.Where(_ => behavior.AllowDirectoryGrants)
-            .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames)).ToArray();
+            .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames,
+                grant.CanonicalRoot == project.PrimaryDirectory)).ToArray();
         var subtask = parentBranchId is not null;
         var run = new ToolRunContext(projectId, chatId, branchId, interactive, kindPolicy.Kind, request.KindState,
             request.KindStateVersion, overlayPromptsAllowed, subtask, subtaskDepth,
@@ -330,11 +331,16 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             {
                 var latestProject = await projects.GetAsync(projectId, token)
                                     ?? throw new InvalidOperationException("Project not found.");
-                var latestGrants = latestProject.DirectoryGrants
-                    .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames)).ToArray();
+                var latestGrants = latestProject.DirectoryGrants.Where(_ => behavior.AllowDirectoryGrants)
+                    .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames,
+                        grant.CanonicalRoot == latestProject.PrimaryDirectory)).ToArray();
                 if (await session.RefreshAsync(latestGrants, token))
                 {
                     await workspace.UpdateGrantsAsync(runKey, latestGrants, token);
+                    instructions.Remove(run, StandingInstructions.ProjectKey);
+                    if (behavior.IncludeStandingInstructions)
+                        await UpsertStandingAsync(run, servers.Contains(AppMcpServer.Id) && !subtask,
+                            await SkillsRunnableAsync(run, session.Tools, kindPolicy, token), configuredConnection, token);
                     ReportUnavailableServers();
                 }
             }

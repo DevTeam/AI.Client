@@ -33,8 +33,8 @@ public sealed class SearchFilesTool(IPathGuard guard, IBuiltInToolReply reply, I
     [McpServerTool(Name = "search_files", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true, OutputSchemaType = typeof(SearchFilesResult))]
     private async Task<CallToolResult> SearchAsync(
-        [Description("Absolute path of the directory to search.")] [MaxLength(4096)] string path,
         [Description("Glob pattern to match, for example '*.cs' or 'src/**/*.razor'.")] [MaxLength(512)] string pattern,
+        [Description("Directory to search. Omit only when the project has a primary directory.")] [MaxLength(4096)] string path = "",
         [Description("Glob patterns to skip; a matching directory is not descended into.")] [MaxLength(64)] string[]? excludePatterns = null,
         [Description("Skip version control and build/dependency directories (.git, bin, obj, artifacts, node_modules, .vs, .idea, .vscode) and Git-ignored entries by default.")]
         bool excludeDefaults = true,

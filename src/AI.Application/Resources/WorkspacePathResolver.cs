@@ -19,6 +19,7 @@ public sealed partial class WorkspacePathResolver(IProjectService projects, IDir
             ?? throw new InvalidOperationException("Project not found.");
         var roots = project.DirectoryGrants
             .Where(grant => grant.ToolNames.Contains("read", StringComparer.OrdinalIgnoreCase))
+            .OrderByDescending(grant => grant.CanonicalRoot == project.PrimaryDirectory)
             .Select(grant => grant.CanonicalRoot)
             .ToArray();
         var result = new List<ResolvedPath>();
@@ -33,7 +34,7 @@ public sealed partial class WorkspacePathResolver(IProjectService projects, IDir
 
     /// <summary>
     /// An absolute path is checked where it is; a relative one is tried under each readable root in
-    /// grant order, and the first that exists and stays inside a grant wins. Only an absolute path
+    /// primary-first order, and the first that exists and stays inside a grant wins. Only an absolute path
     /// may come back unreadable: a relative one that climbs out of every root names nothing here.
     /// </summary>
     private async Task<ResolvedPath?> FindAsync(Contracts.Projects.ProjectDetails project, IReadOnlyList<string> roots,

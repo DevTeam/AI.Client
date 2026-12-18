@@ -40,6 +40,7 @@ internal sealed class RefreshableToolSession(
     private static bool SameGrants(IReadOnlyList<ToolDirectoryGrant> left, IReadOnlyList<ToolDirectoryGrant> right) =>
         left.Count == right.Count && left.Zip(right).All(pair =>
             string.Equals(pair.First.Root, pair.Second.Root, StringComparison.OrdinalIgnoreCase)
+            && pair.First.IsPrimary == pair.Second.IsPrimary
             && pair.First.Recursive == pair.Second.Recursive
             && pair.First.Capabilities.SequenceEqual(pair.Second.Capabilities, StringComparer.Ordinal));
 }

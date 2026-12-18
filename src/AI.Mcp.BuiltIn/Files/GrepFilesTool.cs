@@ -62,8 +62,8 @@ public sealed class GrepFilesTool(IPathGuard guard, IBuiltInToolReply reply, ISe
     [McpServerTool(Name = "grep_files", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true, OutputSchemaType = typeof(GrepFilesResult))]
     private async Task<CallToolResult> GrepAsync(
-        [Description("Absolute path of the file or directory to search.")] [MaxLength(4096)] string path,
         [Description("Text to look for, as a literal substring unless 'isRegex' is set.")] [MaxLength(1024)] string query,
+        [Description("File or directory to search. Omit only when the project has a primary directory.")] [MaxLength(4096)] string path = "",
         [Description("Treat 'query' as a regular expression. Backreferences and lookaround are supported only by the slower path.")]
         bool isRegex = false,
         [Description("Match regardless of letter case.")] bool ignoreCase = false,

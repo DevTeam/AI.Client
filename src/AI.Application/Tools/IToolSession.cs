@@ -41,7 +41,7 @@ public sealed record ToolActivity(
     string? Message = null);
 
 /// <summary>A project directory grant handed to the tool server, which rejects file system paths outside of these roots.</summary>
-public sealed record ToolDirectoryGrant(string Root, bool Recursive, IReadOnlyList<string> Capabilities);
+public sealed record ToolDirectoryGrant(string Root, bool Recursive, IReadOnlyList<string> Capabilities, bool IsPrimary = false);
 
 /// <summary>
 /// Which run a tool session was opened for. A session is opened per run, so this is handed down at

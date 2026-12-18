@@ -4,6 +4,7 @@ using System.Text.Json;
 using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.Tools;
+using AI.Contracts.Settings;
 using AI.Infrastructure.Tools;
 using Moq;
 using Shouldly;
@@ -11,6 +12,31 @@ using Xunit;
 
 public sealed class DefaultToolSessionFactoryTests
 {
+    [Theory]
+    [InlineData("process_run", "workingDirectory")]
+    [InlineData("process_run_sandboxed", "workingDirectory")]
+    [InlineData("cs_run", "workingDirectory")]
+    [InlineData("search_files", "path")]
+    public async Task DefaultsAreAppliedBeforeValidationAndExplicitPathsWin(string name, string key)
+    {
+        var root = Path.GetFullPath("project");
+        var descriptor = new ModelContextProtocol.Protocol.Tool
+        {
+            Name = name,
+            InputSchema = JsonSerializer.SerializeToElement(new { type = "object", required = new[] { key } })
+        };
+        await using var session = new McpToolSession((_, _) => throw new InvalidOperationException(),
+            () => ValueTask.CompletedTask, [descriptor], DefaultMcpServer.Id, ToolRef.BuiltInPrefix,
+            true, Mock.Of<IToolResultModelProjector>(), new JsonSchemaCache()) { PrimaryDirectory = root };
+        string? Resolve(string json) => JsonElement.Parse(session.ValidateArguments(session.Tools.Single(), json))
+            .GetProperty(key).GetString();
+
+        Resolve("{}").ShouldBe(root);
+        Resolve(JsonSerializer.Serialize(new Dictionary<string, string> { [key] = "src" })).ShouldBe(Path.Combine(root, "src"));
+        var other = Path.GetFullPath("other");
+        Resolve(JsonSerializer.Serialize(new Dictionary<string, string> { [key] = other })).ShouldBe(other);
+    }
+
     /// <summary>
     /// Commands and scripts always run in the sandbox, which opens exactly these grants, so the grants
     /// are all the server is told: there is no switch to pass any more.

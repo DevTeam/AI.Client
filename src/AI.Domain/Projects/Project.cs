@@ -41,6 +41,27 @@ public sealed class Project
 
     public void BindIdeWorkspace(string root) => IdeWorkspaceRoot ??= root;
 
+    public string? PrimaryDirectory { get; private set; }
+
+    public void SetPrimaryDirectory(string root, DateTimeOffset updatedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        EnsureTimestampDoesNotMoveBackwards(updatedAt);
+        PrimaryDirectory = ValidatePrimary(root, _directoryGrants.Values);
+        UpdatedAt = updatedAt;
+    }
+
+    public void RestorePrimaryDirectory(string? root)
+    {
+        PrimaryDirectory = root is null && _directoryGrants.Count == 1
+            ? _directoryGrants.Values.Single().CanonicalRoot
+            : ValidatePrimary(root, _directoryGrants.Values);
+    }
+
+    private static string? ValidatePrimary(string? root, IEnumerable<DirectoryGrant> grants) =>
+        root is null || grants.Any(grant => grant.CanonicalRoot == root)
+            ? root : throw new DomainException("The primary directory must be a project directory.");
+
     public IReadOnlyCollection<DirectoryGrant> DirectoryGrants => _directoryGrants.Values;
 
     public IReadOnlyCollection<McpServerBinding> McpServers => _mcpServers.Values;
@@ -87,6 +108,7 @@ public sealed class Project
 
         EnsureRootIsFree(_directoryGrants.Values, grant);
         _directoryGrants.Add(grant.Id, grant);
+        if (_directoryGrants.Count == 1) PrimaryDirectory = grant.CanonicalRoot;
         UpdatedAt = updatedAt;
     }
 
@@ -94,11 +116,12 @@ public sealed class Project
     {
         EnsureTimestampDoesNotMoveBackwards(updatedAt);
 
-        if (!_directoryGrants.Remove(id))
+        if (!_directoryGrants.Remove(id, out var removed))
         {
             throw new DomainException($"Directory grant '{id}' does not exist.");
         }
 
+        if (PrimaryDirectory is null || removed.CanonicalRoot == PrimaryDirectory) RestorePrimaryDirectory(null);
         UpdatedAt = updatedAt;
     }
 
@@ -129,6 +152,7 @@ public sealed class Project
             pending.Add(grant.Id, grant);
         }
 
+        if (_directoryGrants.Count == 0) PrimaryDirectory = pending.Values.FirstOrDefault()?.CanonicalRoot;
         foreach (var grant in pending.Values)
             _directoryGrants.TryAdd(grant.Id, grant);
         UpdatedAt = updatedAt;
@@ -215,7 +239,8 @@ public sealed class Project
         IEnumerable<DirectoryGrant> directoryGrants,
         IEnumerable<McpServerBinding> mcpServers,
         IEnumerable<ToolPolicy> toolPolicies,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        string? primaryDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(directoryGrants);
         ArgumentNullException.ThrowIfNull(mcpServers);
@@ -241,6 +266,9 @@ public sealed class Project
             }
         }
 
+        PrimaryDirectory = ValidatePrimary(primaryDirectory, checkedGrants)
+            ?? checkedGrants.FirstOrDefault(grant => grant.CanonicalRoot == PrimaryDirectory)?.CanonicalRoot
+            ?? (_directoryGrants.Count == 0 || checkedGrants.Count == 1 ? checkedGrants.FirstOrDefault()?.CanonicalRoot : null);
         _directoryGrants.Clear();
         _mcpServers.Clear();
         _toolPolicies.Clear();

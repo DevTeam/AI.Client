@@ -33,6 +33,9 @@ public interface IProjectService
     Task<ProjectUpdateResult> AddDirectoryGrantsAsync(
         Guid id, long expectedRevision, IReadOnlyList<DirectoryGrantSettings> grants, CancellationToken cancellationToken);
 
+    Task<ProjectUpdateResult> SetPrimaryDirectoryAsync(
+        Guid id, long expectedRevision, string primaryDirectory, CancellationToken cancellationToken);
+
     Task<ProjectUpdateResult> RemoveDirectoryGrantAsync(
         Guid id, long expectedRevision, Guid grantId, CancellationToken cancellationToken);
 

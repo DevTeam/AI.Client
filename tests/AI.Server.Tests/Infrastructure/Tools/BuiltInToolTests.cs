@@ -503,16 +503,16 @@ public sealed class BuiltInToolTests
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await using var session = await CreateFactory().OpenAsync(
-                [new ToolDirectoryGrant(root, true, ["read"])], ToolRunContext.None, timeout.Token);
+                [new ToolDirectoryGrant(root, true, ["read"], IsPrimary: true)], ToolRunContext.None, timeout.Token);
             var token = timeout.Token;
 
             // "/out/" is anchored to the root, so src/out stays; a nested .gitignore applies below it.
             string[] expected = ["keep.log", Path.Combine("src", "code.cs"), Path.Combine("src", "out", "built.cs")];
-            (await Structured(session, "search_files", new { path = root, pattern = "*.*" }, token))
+            (await Structured(session, "search_files", new { pattern = "*.*" }, token))
                 .GetProperty("matches").EnumerateArray().Select(item => item.GetString())
                 .Where(match => match != ".gitignore" && match != Path.Combine("src", ".gitignore"))
                 .ShouldBe(expected, ignoreOrder: true);
-            (await Structured(session, "grep_files", new { path = root, query = "needle" }, token))
+            (await Structured(session, "grep_files", new { query = "needle" }, token))
                 .GetProperty("files").EnumerateArray().Select(item => item.GetProperty("path").GetString())
                 .ShouldBe(expected, ignoreOrder: true);
             (await Structured(session, "directory_tree", new { path = root }, token))

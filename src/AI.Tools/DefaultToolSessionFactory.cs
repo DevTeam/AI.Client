@@ -46,7 +46,10 @@ public sealed class DefaultToolSessionFactory(
         {
             var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
             return new McpToolSession(client, tools.Select(tool => tool.ProtocolTool).ToArray(),
-                DefaultMcpServer.Id, ToolRef.BuiltInPrefix, canonicalizePaths: true, modelProjector, schemas);
+                DefaultMcpServer.Id, ToolRef.BuiltInPrefix, canonicalizePaths: true, modelProjector, schemas)
+            {
+                PrimaryDirectory = directoryGrants.SingleOrDefault(grant => grant.IsPrimary)?.Root
+            };
         }
         catch { await client.DisposeAsync(); throw; }
     }

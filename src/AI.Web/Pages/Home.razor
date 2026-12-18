@@ -756,6 +756,10 @@
                                         <span class="nav-item-label">Add a directory the assistant may use</span>
                                     </button>
                                 }
+                                else if (_security.PrimaryDirectory is null)
+                                {
+                                    <p class="directory-menu-note">Choose Make primary from a directory menu to set the default working directory.</p>
+                                }
                                 @* Directories the assistant may change come first under their own heading, with a
                                    warning bar and lock, so the exception stands out from the read-only rest. *@
                                 @foreach (var (groupTitle, writable) in DirectoryAccessGroups)
@@ -765,10 +769,12 @@
                                     <div class="directory-group-label">@groupTitle</div>
                                     @foreach (var directory in groupGrants)
                                     {
+                                    var isPrimary = directory.CanonicalRoot == _security.PrimaryDirectory;
+                                    var directoryName = GetDirectoryDisplayNameSuggestion(directory.CanonicalRoot);
                                     <div class="directory-nav-row directory-nav-row-child @(writable ? "is-writable" : null)" draggable="true" data-drag-path="@directory.CanonicalRoot" data-drag-kind="Directory">
-                                        <button class="directory-row-main directory-row-open" type="button" title="@directory.CanonicalRoot" @onclick="() => OpenDirectoryPreviewAsync(directory.CanonicalRoot)">
-                                            <AppIcon Name="folder" />
-                                            <span class="nav-item-label directory-name">@GetDirectoryDisplayNameSuggestion(directory.CanonicalRoot)</span>
+                                        <button class="directory-row-main directory-row-open" type="button" title="@(isPrimary ? $"Primary directory · {directory.CanonicalRoot}" : directory.CanonicalRoot)" aria-label="@(isPrimary ? $"{directoryName}, primary directory" : null)" @onclick="() => OpenDirectoryPreviewAsync(directory.CanonicalRoot)">
+                                            <AppIcon Name="@(isPrimary ? "folder-primary" : "folder")" />
+                                            <span class="nav-item-label directory-name">@directoryName</span>
                                         </button>
                                         @* The lock always shows the access mode: open for read and write, closed for read only. *@
                                         <button class="directory-lock-indicator @(writable ? "directory-lock-rw" : "directory-lock-ro")" type="button" title="@(writable ? "Read/write — click to make read only" : "Read only — click to allow write")" aria-label="Toggle directory access mode" @onclick="() => ToggleDirectoryModeAsync(directory)"><AppIcon Name="@(writable ? "unlock" : "lock")" /></button>
@@ -782,6 +788,10 @@
                                                 }
                                                 else
                                                 {
+                                                    @if (!isPrimary)
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => MakePrimaryAsync(directory)"><AppIcon Name="folder-primary" />Make primary</button>
+                                                    }
                                                     <button type="button" role="menuitem" @onclick="() => OpenDirectoryPreviewAsync(directory.CanonicalRoot)"><AppIcon Name="eye" />Show in preview</button>
                                                     <button type="button" role="menuitem" @onclick="() => OpenDirectoryInFileManagerAsync(directory.CanonicalRoot)"><AppIcon Name="folder" />Open in file manager</button>
                                                     <button type="button" role="menuitem" @onclick="() => CopyDirectoryPathAsync(directory.CanonicalRoot)"><AppIcon Name="copy" />Copy path</button>
@@ -3610,7 +3620,7 @@ else if (_guideInvitation is { } guideInvitation)
     private async Task SyncFileLinkAccessAsync()
     {
         var projectId = _selectedProject?.Id;
-        var grants = string.Join('\n', _security.DirectoryGrants
+        var grants = _security.PrimaryDirectory + "\n" + string.Join('\n', _security.DirectoryGrants
             .Select(grant => $"{grant.CanonicalRoot}|{grant.Recursive}|{grant.ToolNames}")
             .Order(StringComparer.Ordinal));
         if (projectId == _fileLinkProjectId && grants == _fileLinkGrants) return;
@@ -4431,6 +4441,13 @@ else if (_guideInvitation is { } guideInvitation)
     {
         _directoryMenuId = null;
         _isConfirmingDirectoryDelete = false;
+    }
+
+    private async Task MakePrimaryAsync(DirectoryGrantEditor directory)
+    {
+        CloseDirectoryMenu();
+        _security.PrimaryDirectory = directory.CanonicalRoot;
+        await PersistDirectoryGrantsAsync("Primary directory saved.");
     }
 
     private async Task ToggleDirectoryModeAsync(DirectoryGrantEditor directory)
@@ -8726,6 +8743,8 @@ else if (_guideInvitation is { } guideInvitation)
     {
         private long Revision { get; init; }
 
+        public string? PrimaryDirectory { get; set; }
+
         public List<DirectoryGrantEditor> DirectoryGrants { get; } = [];
 
         public List<McpServerEditor> McpServers { get; } = [];
@@ -8734,7 +8753,7 @@ else if (_guideInvitation is { } guideInvitation)
 
         public static ProjectSecurityEditor From(ProjectDetails project)
         {
-            var editor = new ProjectSecurityEditor { Revision = project.Revision };
+            var editor = new ProjectSecurityEditor { Revision = project.Revision, PrimaryDirectory = project.PrimaryDirectory };
             editor.DirectoryGrants.AddRange(project.DirectoryGrants.Select(item => new DirectoryGrantEditor
             {
                 Id = item.Id,
@@ -8781,7 +8800,8 @@ else if (_guideInvitation is { } guideInvitation)
                 item.Decision,
                 item.MaxCallsPerRun,
                 // ReSharper disable once UseCollectionExpression
-                item.TimeoutSeconds)).ToArray());
+                item.TimeoutSeconds)).ToArray(),
+            DirectoryGrants.Exists(item => item.CanonicalRoot == PrimaryDirectory) ? PrimaryDirectory : null);
     }
 
     [SuppressMessage("ReSharper", "PropertyCanBeMadeInitOnly.Local")]

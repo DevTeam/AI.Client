@@ -70,6 +70,7 @@ public sealed class ProjectEndpoints : IEndpointModule
                 // become three grants over one directory, and revoking the one you can see leaves two.
                 request = request with
                 {
+                    PrimaryDirectory = request.PrimaryDirectory is { } root ? browser.Canonicalize(root) : null,
                     DirectoryGrants = request.DirectoryGrants
                         .Select(item => item with { CanonicalRoot = browser.Canonicalize(item.CanonicalRoot) })
                         .ToArray()

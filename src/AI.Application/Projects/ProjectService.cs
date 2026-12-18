@@ -224,7 +224,7 @@ public sealed class ProjectService(
                 ParseDecision(item.Decision),
                 item.MaxCallsPerRun,
                 item.TimeoutSeconds is { } timeout ? TimeSpan.FromSeconds(timeout) : null)),
-            clock.UtcNow);
+            clock.UtcNow, request.PrimaryDirectory);
         var result = await repository.SaveAsync(project, request.Revision, cancellationToken);
         return result.IsSaved
             ? ProjectUpdateResult.Updated(ToDetails(project, result.Revision))
@@ -265,6 +265,20 @@ public sealed class ProjectService(
         if (stored.Revision != expectedRevision) return ProjectUpdateResult.Conflict(stored.Revision);
 
         stored.Project.AddDirectoryGrants(additions, clock.UtcNow);
+        var result = await repository.SaveAsync(stored.Project, expectedRevision, cancellationToken);
+        return result.IsSaved
+            ? ProjectUpdateResult.Updated(ToDetails(stored.Project, result.Revision))
+            : ProjectUpdateResult.Conflict(result.Revision);
+    }
+
+    public async Task<ProjectUpdateResult> SetPrimaryDirectoryAsync(
+        Guid id, long expectedRevision, string primaryDirectory, CancellationToken cancellationToken)
+    {
+        var stored = await repository.GetAsync(new ProjectId(id), cancellationToken);
+        if (stored is null) return ProjectUpdateResult.NotFound();
+        if (stored.Revision != expectedRevision) return ProjectUpdateResult.Conflict(stored.Revision);
+
+        stored.Project.SetPrimaryDirectory(primaryDirectory, clock.UtcNow);
         var result = await repository.SaveAsync(stored.Project, expectedRevision, cancellationToken);
         return result.IsSaved
             ? ProjectUpdateResult.Updated(ToDetails(stored.Project, result.Revision))
@@ -315,7 +329,7 @@ public sealed class ProjectService(
 
     private static ProjectSummary ToSummary(Project project, long revision, bool isPinned = false) =>
         new(project.Id.Value, project.Name, project.Description, project.UpdatedAt, revision, project.ConnectionId?.Value,
-            isPinned, project.IdeWorkspaceRoot is not null);
+            isPinned, project.IdeWorkspaceRoot is not null, project.PrimaryDirectory);
 
     private static ProjectDetails ToDetails(Project project, long revision) =>
         new(
@@ -344,7 +358,8 @@ public sealed class ProjectService(
                 item.MaxCallsPerRun,
                 item.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
             project.ConnectionId?.Value,
-            project.IdeWorkspaceRoot);
+            project.IdeWorkspaceRoot,
+            project.PrimaryDirectory);
 
     private static McpTransportKind ParseTransport(string value) =>
         Enum.TryParse<McpTransportKind>(value, true, out var transport)

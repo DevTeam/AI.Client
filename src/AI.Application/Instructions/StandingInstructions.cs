@@ -1,6 +1,7 @@
 namespace AI.Application.Instructions;
 
 using System.Text;
+using System.Text.Json;
 using AI.Contracts.Instructions;
 using AI.Contracts.Memory;
 using AI.Contracts.Skills;
@@ -206,7 +207,18 @@ public sealed class StandingInstructions(
             CompactContent = steppedPrompt
         };
         var layers = new List<ModelContextLayer> { baseLayer };
-        if (await ProjectLayerAsync(project.Id, project.Name, project.Description,
+        var workspace = project.DirectoryGrants.Count == 0 ? "" :
+            "\n\nProject workspace: " + JsonSerializer.Serialize(new
+            {
+                primaryDirectory = project.PrimaryDirectory,
+                directories = project.DirectoryGrants.Select(grant => new
+                {
+                    path = grant.CanonicalRoot, access = grant.ToolNames, recursive = grant.Recursive
+                })
+            }) + (project.PrimaryDirectory is null
+                ? "\nNo primary directory is selected. Clarify the target if the task is ambiguous."
+                : "\nStart exploration, resolve relative paths and run commands in the primary directory unless the task specifies another location. Other directories are supporting resources.");
+        if (await ProjectLayerAsync(project.Id, project.Name, project.Description, workspace,
                 project.DirectoryGrants.Select(grant => grant.CanonicalRoot).ToArray(), skillTargetPaths ?? [],
                 cancellationToken) is { } projectLayer)
             layers.Add(projectLayer);
@@ -218,7 +230,7 @@ public sealed class StandingInstructions(
         return policy.PrepareStanding(new ModelContextPreview(layers, layers.Sum(layer => layer.Tokens)), connection, appToolsAvailable);
     }
 
-    private async Task<ModelContextLayer?> ProjectLayerAsync(Guid projectId, string name, string description,
+    private async Task<ModelContextLayer?> ProjectLayerAsync(Guid projectId, string name, string description, string workspace,
         IReadOnlyList<string> roots, IReadOnlyList<string> targetPaths, CancellationToken cancellationToken)
     {
         var stored = await instructions.GetAsync(projectId, cancellationToken);
@@ -226,7 +238,7 @@ public sealed class StandingInstructions(
             : targetPaths.Count == 0 ? await files.ReadAsync(roots, cancellationToken)
             : await files.ReadAsync(roots, targetPaths, cancellationToken);
         var chain = found.Chain ?? [];
-        if (description.Length == 0 && stored.Text.Length == 0 && found.Root.Count == 0 && chain.Count == 0
+        if (workspace.Length == 0 && description.Length == 0 && stored.Text.Length == 0 && found.Root.Count == 0 && chain.Count == 0
             && found.Nested.Count == 0) return null;
 
         var text = new StringBuilder()
@@ -240,6 +252,7 @@ public sealed class StandingInstructions(
             sources.Add(new ModelContextSource(label, cost, true));
         }
 
+        if (workspace.Length > 0) Append("Project workspace", workspace);
         if (description.Length > 0) Append("Project description", "\n\nProject description: " + description);
         if (stored.Text.Length > 0) Append("Project instructions", "\n\n" + stored.Text);
         foreach (var file in found.Root)
@@ -282,6 +295,7 @@ public sealed class StandingInstructions(
         {
             var compact = new StringBuilder()
                 .Append("Project instructions for \"").Append(name).Append("\". The user wrote these for this project; follow them.");
+            compact.Append(workspace);
             if (description.Length > 0) compact.Append("\n\nProject description: ").Append(description);
             if (stored.Text.Length > 0) compact.Append("\n\n").Append(stored.Text);
             compact.Append("\n\nInstruction files of this project were too large to include here. Read the one that concerns "

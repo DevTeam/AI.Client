@@ -31,6 +31,8 @@ public sealed class WorkspacePathResolverTests : IDisposable
         var second = Path.Combine(_root, "second");
         var outside = Path.Combine(_root, "outside");
         Directory.CreateDirectory(Path.Combine(first, "docs"));
+        Directory.CreateDirectory(Path.Combine(first, "src"));
+        await File.WriteAllTextAsync(Path.Combine(first, "src", "Program.cs"), "other project", token);
         Directory.CreateDirectory(Path.Combine(second, "src"));
         Directory.CreateDirectory(outside);
         var program = Path.Combine(second, "src", "Program.cs");
@@ -42,7 +44,7 @@ public sealed class WorkspacePathResolverTests : IDisposable
         [
             new DirectoryGrantSettings(Guid.CreateVersion7(), "First", first, true, ["read"]),
             new DirectoryGrantSettings(Guid.CreateVersion7(), "Second", second, true, ["read", "write", "edit", "delete"])
-        ], [], []);
+        ], [], [], PrimaryDirectory: second);
         var projects = new Mock<IProjectService>();
         projects.Setup(item => item.GetAsync(projectId, It.IsAny<CancellationToken>())).ReturnsAsync(project);
         var files = new SystemFileSystem();
@@ -62,7 +64,7 @@ public sealed class WorkspacePathResolverTests : IDisposable
             PathAccess.ReadWrite, PathAccess.ReadWrite, PathAccess.ReadWrite]);
         result[0].Input.ShouldBe("src/Program.cs:12");
         result[0].Path.ShouldBe(program, StringCompareShould.IgnoreCase);
-        // A relative path is tried under every root in grant order; "docs" only exists under the first.
+        // The primary root wins for duplicate files, then resolution falls back to other readable roots; "docs" only exists under the first.
         result[3].Path.ShouldBe(Path.Combine(first, "docs"), StringCompareShould.IgnoreCase);
         // An absolute path outside every grant is reported as there but unreadable, so access can be
         // granted; a relative one that climbs out of the roots names nothing.

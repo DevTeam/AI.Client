@@ -18,4 +18,6 @@ metadata:
 3. Say in the question text when the last grant would go: the project could no longer use files.
 4. For each chosen grant, `app_security` RemoveDirectoryGrant with the project id, the current
    revision and its `grantId`. Use each result's revision for the next.
-5. Answer with one line listing the revoked directories.
+5. If the primary was removed, check the returned primaryDirectory. A single remaining grant
+   becomes primary automatically. If several remain, report that a new primary can be chosen.
+   List the revoked directories.

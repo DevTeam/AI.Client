@@ -9,7 +9,11 @@ metadata:
   parameters: '{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"},"description":"Absolute directories the user already named"},"access":{"type":"string","enum":["read","readwrite"],"description":"Only when the user already said which access they want"}},"additionalProperties":false}'
 ---
 
-1. Read the current project with `app_read` resource=Project and keep its `revision` and grants.
+1. Read the current project with `app_read` resource=Project and keep its `revision`, `primaryDirectory` and grants.
+   Adding grants preserves the primary directory. When starting with no grants, put the intended
+   project root first. If the user only wants to select an existing root, skip the access questions
+   and use `app_security` SetPrimaryDirectory with projectId, revision, a fresh operationId and
+   primaryDirectory copied from the matching grant's canonicalRoot. Do not replace access settings.
 2. Ask what is still unknown in one `ask_user` call:
    - no `paths`: "Directories" with `pathKind` "directories": "Which directories should this
      project get access to?";

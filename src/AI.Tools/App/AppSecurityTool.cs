@@ -22,6 +22,9 @@ public enum SecurityOperation
     /// <summary>Remove one directory grant by 'grantId' without changing other project security settings.</summary>
     RemoveDirectoryGrant,
 
+    /// <summary>Choose an existing directory grant as the default working directory.</summary>
+    SetPrimaryDirectory,
+
     /// <summary>Replace a project's whole access state at once. Needs 'projectId', 'revision' and 'security'.</summary>
     SetProjectSecurity,
 
@@ -115,6 +118,9 @@ public sealed class AppSecurityTool(
                           + "AddDirectoryGrants needs projectId, revision and directoryGrants; it adds the list atomically, skips equivalent "
                           + "canonical-path/recursive/capability grants and rejects conflicting ids, preserving all other settings. "
                           + "AddDirectoryGrant takes directoryGrant for one folder; RemoveDirectoryGrant takes grantId. "
+                          + "SetPrimaryDirectory needs projectId, revision and primaryDirectory copied from an existing grant's canonicalRoot. "
+                          + "It changes only the default working directory. SetProjectSecurity accepts security.primaryDirectory from the supplied grants; "
+                          + "omitting it preserves the current primary if still granted. "
                           + "Folders remain visible in project settings. File and process tools refresh next step; already-submitted calls keep old grants. "
                           + "Use a fresh operationId per change. Read current state with app_read; SetProjectSecurity and SaveGlobalSettings replace "
                           + "their whole sections, removing omitted entries. UpsertConnection/UpsertMcpServer change one item; supply the read "
@@ -136,6 +142,7 @@ public sealed class AppSecurityTool(
         DirectoryGrantPayload? directoryGrant = null,
         IReadOnlyList<DirectoryGrantPayload>? directoryGrants = null,
         Guid? grantId = null,
+        string? primaryDirectory = null,
         ProjectSecurityPayload? security = null,
         ToolPolicyPayload? toolPolicy = null,
         GlobalSettingsPayload? settings = null,
@@ -155,6 +162,7 @@ public sealed class AppSecurityTool(
             SecurityOperation.AddDirectoryGrant => AddDirectoryGrantAsync(builder, projectId, revision, directoryGrant, cancellationToken),
             SecurityOperation.AddDirectoryGrants => AddDirectoryGrantsAsync(builder, projectId, revision, directoryGrants, cancellationToken),
             SecurityOperation.RemoveDirectoryGrant => RemoveDirectoryGrantAsync(builder, projectId, revision, grantId, cancellationToken),
+            SecurityOperation.SetPrimaryDirectory => SetPrimaryDirectoryAsync(builder, projectId, revision, primaryDirectory, cancellationToken),
             SecurityOperation.SetProjectSecurity => SetProjectSecurityAsync(builder, projectId, revision, security, cancellationToken),
             SecurityOperation.SetProjectToolPolicy => SetProjectToolPolicyAsync(builder, projectId, toolPolicy, cancellationToken),
             SecurityOperation.RemoveProjectToolPolicy => RemoveProjectToolPolicyAsync(builder, projectId, serverId, name, schemaHash, cancellationToken),
@@ -226,6 +234,17 @@ public sealed class AppSecurityTool(
             project => $"Revoked access to '{root}' in '{project.Name}'.", current, reply.Json);
     }
 
+    private async Task<AppWriteResult> SetPrimaryDirectoryAsync(
+        AppWriteBuilder builder, Guid? projectId, long revision, string? primaryDirectory, CancellationToken cancellationToken)
+    {
+        var id = Required(projectId, nameof(projectId));
+        var root = Text(primaryDirectory, nameof(primaryDirectory));
+        var result = await projects.SetPrimaryDirectoryAsync(id, revision, root, cancellationToken);
+        var current = result.Status == ProjectUpdateStatus.Conflict ? await projects.GetAsync(id, cancellationToken) : null;
+        return AppProjectsTool.Describe(builder, result, id,
+            project => $"Set the primary directory of '{project.Name}' to '{project.PrimaryDirectory}'.", current, reply.Json);
+    }
+
     private async Task<AppWriteResult> SetProjectSecurityAsync(
         AppWriteBuilder builder, Guid? projectId, long revision, ProjectSecurityPayload? security, CancellationToken cancellationToken)
     {
@@ -238,7 +257,7 @@ public sealed class AppSecurityTool(
                 grant.Id, grant.DisplayName, grant.CanonicalRoot, grant.Recursive, grant.ToolNames)).ToArray(),
             payload.McpServers.Select(server => new AI.Contracts.Projects.McpServerSettings(
                 server.Id, server.DisplayName, server.Transport, server.Enabled)).ToArray(),
-            payload.ToolPolicies.Select(Policy).ToArray()), cancellationToken);
+            payload.ToolPolicies.Select(Policy).ToArray(), payload.PrimaryDirectory), cancellationToken);
         return AppProjectsTool.Describe(builder, result, id,
             project => $"Replaced the access settings of '{project.Name}': {project.DirectoryGrants.Count} grant(s), "
                        + $"{project.McpServers.Count} server binding(s), {project.ToolPolicies.Count} tool policy(ies).", current, reply.Json);

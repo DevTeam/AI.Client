@@ -1,7 +1,7 @@
 ---
 name: project-configure
 description: "Set up the current project from a brief or a short interview: learn its domain and goals, remember durable facts, adjust needed directories and tool permissions, find relevant MCP servers and skills, and create selected recurring chats."
-allowed-tools: app_read ask_user skill_search tool_search run_skill
+allowed-tools: app_read app_security ask_user skill_search tool_search run_skill
 metadata:
   icon: 'project'
   aliases: 'project-setup setup'
@@ -73,6 +73,10 @@ still apply. Do not ask again for a decision the user already made.
    selected paths and minimum useful access, usually read-only for source material and read/write
    only where the project must edit files. Do not add a drive root, home directory, system folder
    or unrelated directory on the basis of a broad project category. Verify the saved grants.
+   Check primaryDirectory. If the user wants a different working directory, read the latest Project
+   and call `app_security` SetPrimaryDirectory with projectId, revision, a fresh operationId and
+   primaryDirectory copied from the chosen grant's canonicalRoot. Clarify ambiguous choices.
+   On conflict reread Project and verify the target is still granted before retrying.
 6. For tools and security, read the effective project and global state again. Run
    `project-security-review` to identify overly broad grants and unsafe existing policies. If a
    selected workflow actually needs a policy change, call `project-tools-configure` with only its

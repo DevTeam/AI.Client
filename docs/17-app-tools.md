@@ -205,6 +205,19 @@ The real check lives elsewhere and works independently: `PathGuard` inside the b
 
 **The grant takes effect before the next model step in the same run.** The Host re-reads project grants between model steps. When they change, it reopens the tool session so the built-in server receives the new grants at startup. Tool calls already submitted in the same batch finish with the previous session. A tool omitted from the model request because of the schema budget is a separate tool-discovery condition, not a directory-access failure.
 
+Both `app_read` resources `Projects` and `Project` report `primaryDirectory` when selected.
+Use `Project` to read the grants and revision. To change only the default working directory,
+call `app_security` with operation `SetPrimaryDirectory`, a fresh `operationId`, `projectId`,
+the current `revision` and `primaryDirectory` copied exactly from a grant's `canonicalRoot`.
+A stale revision or an ungranted root leaves the project unchanged. For a full replacement,
+`SetProjectSecurity` accepts `security.primaryDirectory` from the submitted grants and preserves
+the existing primary when omitted if it remains granted.
+
+The first grant in a new project becomes primary. Removing it selects the sole remaining
+directory if there is one. With multiple directories and no selection, including older projects,
+choose the target explicitly. Built-in commands, scripts and file searches default to this
+directory on the next step. Explicit paths take precedence and access rights stay unchanged.
+
 For one directory, use `AddDirectoryGrant` with the project revision and a single grant. It leaves MCP server bindings and tool policies intact. `RemoveDirectoryGrant` revokes one grant by `grantId` the same way. `SetProjectSecurity` still replaces the full security document and should be reserved for intentional full replacements.
 
 For several directories, use `AddDirectoryGrants` with `projectId`, one `revision` and a

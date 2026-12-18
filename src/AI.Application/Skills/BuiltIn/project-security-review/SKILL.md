@@ -12,7 +12,7 @@ metadata:
 1. Read the current project with `app_read` resource=Project and the global settings with
    resource=Settings. Never ask for or show credentials.
 2. Report briefly, grouped by risk:
-   - directory grants: root, recursive or not, read or write; flag home directories, drive roots,
+   - directory grants: mark the primaryDirectory if selected, then report each root, recursive or not, read or write; flag home directories, drive roots,
      system folders and write access that nothing in the project seems to need;
    - MCP servers bound to the project and whether they are enabled;
    - project tool policies that always allow destructive tools, and missing call limits or

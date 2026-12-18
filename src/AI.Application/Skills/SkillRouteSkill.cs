@@ -126,6 +126,7 @@ public sealed class SkillRouteSkill(
                     message,
                     previous = Text(parameters, "previous"),
                     active_skill = Text(parameters, "active_skill"),
+                    primaryDirectory = project?.PrimaryDirectory,
                     directories = project?.DirectoryGrants.Select(GrantText) ?? [],
                     skills = offer.Lines,
                     tools

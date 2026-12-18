@@ -59,7 +59,8 @@ public sealed record ToolPolicyPayload(
 public sealed record ProjectSecurityPayload(
     IReadOnlyList<DirectoryGrantPayload> DirectoryGrants,
     IReadOnlyList<McpServerBindingPayload> McpServers,
-    IReadOnlyList<ToolPolicyPayload> ToolPolicies);
+    IReadOnlyList<ToolPolicyPayload> ToolPolicies,
+    string? PrimaryDirectory = null);
 
 /// <param name="ReasoningEffort">Optional effort for a compatible Chat Completions endpoint; null leaves the provider default.</param>
 public sealed record ConnectionPayload(

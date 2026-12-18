@@ -41,7 +41,7 @@ public sealed class ScriptRunTool(IScriptRunner runner, IBuiltInToolReply reply,
         [MaxLength(64)] string[]? imports = null,
         [Description("Assembly references the script needs: an absolute path to an assembly file, or an assembly name (simple or full) that is already loaded in this process, for example `System.Xml.Linq`. A reference that cannot be resolved is skipped with a warning in `diagnostics`.")]
         [MaxLength(64)] string[]? references = null,
-        [Description("Working directory for the script, applied as the current directory of the run. It is not a boundary by itself; the tool description says what the script may reach. Absolute path; empty means the server's directory.")]
+        [Description("Working directory for the script, applied as the current directory of the run. It is not a boundary by itself; the tool description says what the script may reach. Absolute path; defaults to the primary project directory when configured, otherwise the server's directory.")]
         [MaxLength(4096)] string? workingDirectory = null,
         [Description("Environment variables to set for the run. Empty or null means no additional variables.")]
         [MaxLength(64)] Dictionary<string, string>? environment = null,

@@ -11,4 +11,5 @@ public sealed record ProjectDetails(
     IReadOnlyList<McpServerSettings> McpServers,
     IReadOnlyList<ToolPolicySettings> ToolPolicies,
     Guid? ConnectionId = null,
-    string? IdeWorkspaceRoot = null);
+    string? IdeWorkspaceRoot = null,
+    string? PrimaryDirectory = null);

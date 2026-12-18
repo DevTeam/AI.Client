@@ -27,6 +27,8 @@ public sealed class McpToolSession : IToolSession
     /// </summary>
     private static readonly string[] PathProperties = ["workingDirectory", "path", "paths", "source", "destination"];
 
+    public string? PrimaryDirectory { get; init; }
+
     private readonly Func<IProgress<ToolProgress>?, CancellationToken, ValueTask<McpClient>> _connect;
     private readonly Dictionary<string, ModelContextProtocol.Protocol.Tool> _descriptors;
     private readonly bool _canonicalizePaths;
@@ -133,6 +135,18 @@ public sealed class McpToolSession : IToolSession
                 + "Split the content across several calls.", nameof(arguments));
         var schema = _descriptors[tool.OriginalName].InputSchema;
         var canonical = JsonNode.Parse(arguments) is JsonObject parsed ? Repair(parsed, schema) : null;
+        if (_canonicalizePaths && PrimaryDirectory is not null && canonical is not null)
+        {
+            var key = tool.OriginalName switch
+            {
+                "process_run" or "process_run_sandboxed" or "cs_run" => "workingDirectory",
+                "search_files" or "grep_files" => "path",
+                _ => null
+            };
+            if (key is not null && (canonical[key] is null ||
+                canonical[key] is JsonValue value && value.TryGetValue<string>(out var path) && string.IsNullOrWhiteSpace(path)))
+                canonical[key] = PrimaryDirectory;
+        }
         var input = canonical is null
             ? JsonSerializer.Deserialize<JsonElement>(arguments)
             : JsonSerializer.SerializeToElement(canonical);
@@ -280,8 +294,10 @@ public sealed class McpToolSession : IToolSession
         return evaluation.IsValid ? null : Explain(evaluation, "the result");
     }
 
-    private static string Absolute(string? path)
+    private string Absolute(string? path)
     {
+        if (PrimaryDirectory is not null && !string.IsNullOrWhiteSpace(path) && !Path.IsPathRooted(path))
+            return Path.GetFullPath(path, PrimaryDirectory);
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
             throw new ArgumentException($"Path must be absolute: {path}", nameof(path));
         return Path.GetFullPath(path);

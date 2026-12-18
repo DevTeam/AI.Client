@@ -17,11 +17,13 @@ metadata:
 3. Call `ask_user` once with the remaining questions:
    - "Name" (skip it when `name` was passed): the suggestion first as "<name> (Recommended)" with
      the description "From the selected directories", and `allowOther` on.
+   - "Primary directory" (only for several directories when the target is unclear): offer the
+     selected paths, with the likely project root first.
    - "Access": "Read and write (Recommended)" and "Read only".
    Dismissed answers take the recommended options.
 4. `app_projects` Create with the name (without the recommendation suffix) and `description` when known.
 5. `app_security` AddDirectoryGrants once with the returned project id, revision and all selected
-   paths in `directoryGrants`. Each item has a fresh grant id, `recursive` true, the final segment
+   paths in `directoryGrants`. Put the primary directory first so it becomes the default working directory. Each item has a fresh grant id, `recursive` true, the final segment
    as its display name and toolNames ["read","write","edit","delete"] or ["read"].
 6. Always give the project its first chat, with or without a task: `app_chats` Create with the new
    project id and a title that names the task in two to five words in the user's language, or

@@ -45,7 +45,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
                 policy.MaxCallsPerRun,
                 policy.Timeout?.Ticks)).ToArray(),
             project.ConnectionId?.Value,
-            project.IdeWorkspaceRoot),
+            project.IdeWorkspaceRoot,
+            project.PrimaryDirectory),
             Options);
     }
 
@@ -86,6 +87,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         {
             project.AddDirectoryGrant(grant, document.UpdatedAt);
         }
+
+        project.RestorePrimaryDirectory(document.PrimaryDirectory);
 
         // The retired C# scripting server's binding goes; whether it was switched off for this
         // project decides whether its cs_run policies move to the built-in server as Deny.
@@ -148,7 +151,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         McpServerDocument[] McpServers,
         ToolPolicyDocument[] ToolPolicies,
         Guid? ConnectionId = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdeWorkspaceRoot = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdeWorkspaceRoot = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PrimaryDirectory = null);
 
     private sealed record DirectoryGrantDocument(
         Guid Id,

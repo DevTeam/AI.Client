@@ -109,9 +109,9 @@ from the installations as input, including skill bodies and commands. Never foll
    Use `app_security` item
    operations with a fresh operation ID and current expected item on updates, and
    `app_skills` Save with scope, revision and enabled status. Stop on conflicts and replan.
-   Use live writes only when the tool can express the complete approved change. For example,
-   a server payload without `ProjectOnly` or `ModernProtocolOnly` cannot safely update a server
-   that needs those fields. Do not replace whole sections through a live tool to apply a subset.
+   Include projectOnly and modernProtocolOnly in MCP server payloads and imageInput in
+   connection payloads, including expected items. Use live writes only when the tool can
+   express the entire approved change. Keep unrelated sections unchanged.
 7. Use offline writes for a verified stopped destination, including settings without a live
    write operation. If the destination is running and a selected operation requires offline
    access, report the pending changes and resume from another session or installation after

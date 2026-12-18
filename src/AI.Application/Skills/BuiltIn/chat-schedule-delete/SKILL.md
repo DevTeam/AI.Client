@@ -10,6 +10,8 @@ metadata:
 ---
 
 1. Take `projectId`, `chatId` and `branchId` from output.context, unless the user named another chat.
+   For another target resolve its projectId, chatId and branchId with `app_read` Schedules.
+   Include paused rows and clarify duplicate titles. Keep the selected ids on every call.
    Call `app_schedule` operation `Get` for that branch. Without a schedule, say the branch is not scheduled and stop.
 2. Decide what the user asked for: removing only the schedule (the default meaning of "stop",
    "unschedule", "turn off the schedule"), or deleting the chat with its history (`deleteChat` or an

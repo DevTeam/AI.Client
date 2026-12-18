@@ -32,6 +32,18 @@ public sealed class SkillCandidateSelectorTests
     }
 
     [Theory]
+    [InlineData("token usage costs", "chat-usage")]
+    [InlineData("stalled queue", "chat-queue")]
+    [InlineData("recent conversations", "chat-search")]
+    [InlineData("paused schedules", "chat-schedule-list")]
+    [InlineData("undo assistant file changes", "chat-undo-files")]
+    [InlineData("delete named chat reviews", "chat-review-manage")]
+    [InlineData("reorder sidebar projects", "project-organize")]
+    [InlineData("primary directory", "project-primary-directory")]
+    [InlineData("image input", "settings-image-input")]
+    [InlineData("local model status", "app-status")]
+    [InlineData("team roster", "team-status")]
+    [InlineData("history checkpoints", "chat-history-checkpoints")]
     [InlineData("run tests", "code-tests-run")]
     [InlineData("sequence diagram", "mermaid-create-sequence")]
     [InlineData("gantt", "mermaid-create-gantt")]

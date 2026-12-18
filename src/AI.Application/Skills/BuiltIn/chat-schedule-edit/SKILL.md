@@ -13,7 +13,9 @@ Nobody is watching a run: a tool call whose effective policy is `Ask`, or a path
 project's directory grants, leaves the run `Blocked`, waiting for a person who may not be there.
 Changing what a run does therefore also means checking that the run can still do it alone.
 
-1. Take `projectId` and `chatId` from output.context, unless the user named another chat. Call
+1. Default to projectId, chatId and branchId from output.context. For a named schedule
+   resolve all three through `app_read` Schedules. Include paused rows. Carry the selected
+   ids into every schedule call. Call
    `app_schedule` operation `Get`. Keep the schedule `revision` and the whole `settings`. Without a
    schedule, offer `chat-schedule-create` with `run_skill` instead. Resolve relative dates against the
    returned `localNow`.

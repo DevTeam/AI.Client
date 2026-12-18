@@ -10,8 +10,8 @@ metadata:
 
 Running this skill is the user's request to move on with a smaller context, so do not ask
 whether to do it. The old chat stays as it is; the model context shrinks because the new chat
-starts from the summary alone. Use `chat-context-compact` instead when only the finished work of the
-current turn is too large.
+starts from the summary alone. Use `chat-context-compact` to summarize a turn or earlier history in place.
+Use `chat-history-checkpoints` to inspect or remove a specific saved summary.
 
 1. Take `projectId` and `chatId` from output.context. Read the chat with `app_read` resource=Chat
    for its title. Use the conversation you already see, and read older messages with

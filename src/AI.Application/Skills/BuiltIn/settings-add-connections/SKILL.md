@@ -34,8 +34,8 @@ metadata:
    confirmation only if the user already approved these exact values. Dismissed, declined,
    expired or interrupted leaves the proposal unapplied.
 5. Read Settings again immediately before saving. Match by normalized URL plus exact model id:
-   keep the existing id, name, credentials, enabled/default/subtask flags, ratings and context
-   overrides unless the user explicitly approved changing them. If several existing entries
+   keep the existing id, name, credentials, enabled/default/subtask flags, ratings, imageInput, prices,
+   reasoning effort and context overrides unless the user explicitly approved changing them. If several existing entries
    match, report the duplicates; do not delete or guess which to replace. New entries get fresh
    ids, enabled true, ForSubtasks false, unknown ratings and context limits unset. Preserve the
    existing global default; if there is no enabled default, explain and confirm which selected

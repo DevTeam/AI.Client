@@ -10,7 +10,8 @@ metadata:
 ---
 
 1. Read the current project with `app_read` resource=Project and keep its `revision`.
-2. Look at the roots of its granted directories with `list_directory`, and read at most three
+2. Start at primaryDirectory when selected. Use supporting folders only where relevant.
+   Inspect the intended root with `list_directory` and read at most three
    short files that say what the project is: README, AGENTS.md, CLAUDE.md or a package manifest.
    Stop reading once you know its purpose; never read secrets or `.env` files.
 3. Write one to three sentences, at most 300 characters, in the language of the project's name:

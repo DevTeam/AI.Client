@@ -28,10 +28,11 @@ After an executor call, reactivate team-coordinate with `run_skill` and continue
 without replaying completed coordination or reloading helper instructions already in context.
 
 1. Take `projectId` and `chatId` from output.context. This branch is your context: the charter and
-   every message a teammate sent you are already in it, so never read this branch with
-   `app_read`. Each turn starts with the application's "Team status": every teammate's state, its
+   every message a teammate sent you are already in it, so avoid rereading this branch's transcript. Each turn starts with the application's "Team status": every teammate's state, its
    latest report and any question or blocker still waiting for you — that is the team's state, and
-   nothing has to be looked up to know it. A message from a teammate starts with a header naming
+   nothing has to be looked up to know it. For an explicitly requested live roster or a missing
+   status brief, use `app_read` Team with projectId, chatId and branchId. Use Runs only for
+   operational details such as queue state or a pending approval. A message from a teammate starts with a header naming
    its identity ("Ada · Backend"), its branchId and its intent; asides are information that asked
    for no reply. Name every teammate by that identity — in answers, decisions, phase plans and the
    status table — never by a paraphrase of its role.

@@ -9,6 +9,10 @@ metadata:
   parameters: "{\"type\":\"object\",\"properties\":{\"connections\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Connection names or ids selected by the user\"},\"goal\":{\"type\":\"string\",\"description\":\"The user\\u0027s priority: quality, speed, cost or a particular kind of work\"}},\"additionalProperties\":false}"
 ---
 
+For historical spending alone use `app_read` Usage with the requested time range. End
+after reporting. By-model totals may combine connections. For an image-only request
+follow settings-image-input without starting benchmark tasks.
+
 1. Read all Settings pages with `app_read`. Match connections by exact name or id; ask about
    ambiguous names. Without a selection, offer enabled Connections in `ask_user`, multiSelect
    true, at most eight choices per question. Ask for the priority if unknown: "Quality
@@ -22,6 +26,9 @@ metadata:
    Disabled entries can be inspected, but cannot be used by spawn_subtask; do not enable them
    silently. Leave them untested and tell the user they can enable them in Connections and
    request a comparison again.
+   For a requested image capability test use `app_security` TestImageInput with serverId set
+   to the saved connection id and a fresh operationId. Include the possible charge in the test
+   plan. Report current.supported and current.detail separately from configured imageInput.
 3. Prepare the same small, self-contained synthetic task suite for every enabled candidate:
    one exact arithmetic/data transformation with a known answer, one short code reasoning
    problem with checkable edge cases, and one concise planning/instruction-following problem

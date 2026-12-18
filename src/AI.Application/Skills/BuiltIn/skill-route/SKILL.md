@@ -12,6 +12,7 @@ code. The input is JSON:
 - `message`: the user's latest message, in any language;
 - `previous`: the end of the assistant's previous answer, when there was one;
 - `active_skill`: the id of the skill the conversation is following, when there is one;
+- `primaryDirectory`: the default working directory when selected. Other grants support the task.
 - `directories`: the directories the current project can already reach, as "root: tools", where
   "recursive" covers everything below the root;
 - `skills`: the available skills, usually all of them, as "id: what it is for", "id: the start of
@@ -30,6 +31,17 @@ Choose:
   A path named in the message is the place to work, not a request for access. Choose
   project-directory-add only when the message asks to add, grant or open access to a directory,
   or names a directory that no entry in `directories` covers with the access the task needs.
+  Use project-primary-directory for choosing or clearing the working root among grants,
+  and project-organize for pinning or ordering projects. A navigation request uses app-navigation.
+  For AI.Client use chat-usage for actual costs or context occupancy, chat-search for past
+  conversations, chat-queue for interrupted commands or pending messages and chat-schedule-list
+  for schedule overviews. Use chat-history-checkpoints for saved summaries,
+  chat-context-compact for in-place compaction or reset,
+  chat-compact for a new continuation chat, and chat-summary for a written recap.
+  Use team-status for a roster or progress report without starting or coordinating a team.
+  chat-undo-files restores saved assistant edits. chat-review-manage concerns named chat reviews.
+  Keep Git reverts and code review separate. Use app-status for Host and local model status,
+  settings-image-input for a connection's image support. A UI walkthrough uses app-guide skills.
   Use project-configure for initial configuration of an existing project across its purpose, memory,
   directories, tool permissions, MCP servers, skills and recurring chats. If the user asks to
   create a new project and set it up, run project-create first so setup continues in that

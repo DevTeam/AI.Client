@@ -97,8 +97,10 @@ search snippets.
    prefer a candidate that passes an argument array with the shell disabled over one that merely
    lists the same tools.
 3. Adapt supported configuration to local server fields: id, name, transport, enabled, policy,
-   url, command, arguments, workingDirectory and environmentVariables. Use StreamableHttp for a
-   documented streamable HTTP endpoint or Stdio for a documented executable plus argument array.
+   url, command, arguments, workingDirectory and environmentVariables. Preserve projectOnly
+   and modernProtocolOnly on updates, including expectedMcpServer. A projectOnly server
+   requires an enabled binding in the target project. Never broaden its scope for discovery.
+   Use StreamableHttp for a documented streamable HTTP endpoint or Stdio for a documented executable plus argument array.
    Do not invent an /mcp suffix or convert SSE-only configurations by renaming the transport.
    Reject/report unsupported transports, auth schemes or header requirements. Resolve concrete
    platform-appropriate values for placeholders and keep arguments as separate strings. A supplied

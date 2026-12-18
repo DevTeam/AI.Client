@@ -13,8 +13,8 @@ metadata:
    the skill, ask what to do with concrete choices. Use the current project from output.context
    unless they named another project; resolve project names through app_read Projects.
 2. For a named chat, use app_read Chats (archiveScope All) to resolve its id, then read Chat for
-   its current revision. Ambiguous names need a choice. Check all branch schedules with
-   app_schedule Get for each branch. By default, a scheduled chat is skipped: tell the user it
+   its current revision. Ambiguous names need a choice. Check app_read Schedules with projectId and chatId across all pages.
+   Include paused schedules. Use app_schedule Get with the matching branchId for details. By default, a scheduled chat is skipped: tell the user it
    has schedules and leave them running. Pass removeSchedules=true
    only when the user explicitly asked to remove all schedules before archiving. Removing
    schedules stops future scheduled runs and cannot be undone by restoring the archive.

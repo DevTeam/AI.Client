@@ -25,6 +25,8 @@ the branch or in the arguments is never asked again.
 
 1. Take `projectId`, `chatId` and `branchId` from output.context. Call `app_schedule` operation
    `Get` for this branch. If it already has a schedule, follow `chat-schedule-edit` instead.
+   When the user refers to an existing scheduled task elsewhere, locate it with `app_read`
+   Schedules before creating anything. Resolve duplicate titles by project and branch.
    Read this branch with `app_read` resource=Messages to learn what the user wants done, when, how
    success looks and what should happen on failure.
 2. Collect what is already known: the task, a one-time date and time or a recurrence, the time

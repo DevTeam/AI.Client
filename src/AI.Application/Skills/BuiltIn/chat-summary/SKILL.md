@@ -11,6 +11,10 @@ metadata:
 
 1. For `current` or no `chat_id`, summarize the conversation you can see. For another chat, read
    it with `app_read` resource=Messages; follow the cursor only while the messages add something.
+   When the user identifies an earlier conversation by topic, use Search with query and
+   order=Newest to find it. Use RecentChats for recent activity. Resolve ambiguous matches.
+   For a specific turn's work use TurnActivity with resourceId set to the starting user message
+   and the intended branchId. Read Messages for its final answer.
 2. Answer in the conversation's language. `short` (the default): at most five bullets covering the
    goal, the outcome and what is still open. `full`: the sections Goal, Decisions, Done, Open and
    Files and commands, each only when it has content.

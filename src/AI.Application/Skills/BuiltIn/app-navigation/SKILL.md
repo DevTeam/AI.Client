@@ -15,7 +15,11 @@ directions, a guide, interest questions or a claim that the user must click it t
    settings.connections; tools: settings.tools; skills: settings.skills; memory: settings.memory.
    Omit comment, waitForContinue and waitForUser for a direct request. These show actions open
    the containing panel. For other destinations discover targets with action=targets.
-2. For a named project/chat/branch read application data to resolve its real IDs. Open it with
+2. Use app_read RecentChats for recent activity, Schedules for scheduled branches and Search
+   with order=Newest for a remembered message. Search results identify chats and messages.
+   Verify the branch through Chat before linking to it. When looking for a project by folder,
+   compare primaryDirectory on Projects.
+   For a named project/chat/branch read application data to resolve its real IDs. Open it with
    app_navigate using projectId, chatId and branchId as appropriate. Never invent IDs or create
    objects to satisfy a navigation request. Ask only if the destination is genuinely ambiguous.
 3. Check the tool outcome. Confirm briefly in the user's language only when outcome=applied.

@@ -15,11 +15,12 @@ metadata:
    contextWindowTokens and cap at 100%. The last two layers are reserves. The live widget
    can also include an unsent draft. Missing measurements mean unknown. Do not compact anything.
 2. For a chat use resource=Usage with chatId and its projectId from output.context or the
-   selected chat. The first item gives lifetime totals, byPurpose and available rateLimits.
+   selected chat. For a chat outside the current project always supply its projectId.
+   The first item gives lifetime totals, byPurpose and available rateLimits.
    Subsequent items are turns, newest first. Page with nextCursor as needed. Never add the
    turns to the totals. A turn can include routing, subtasks and compaction.
 3. For a period omit chatId, supply from and to with explicit offsets, and include projectId
-   only for project reports. Without a range the report covers 30 days. Day buckets use UTC.
+   only for project reports. Omitting projectId includes all projects. Without a range the report covers 30 days. Day buckets use UTC.
    A period report cannot isolate one chat. If grouping turns locally, label the result as a
    partial estimate by turn start, excluding requests outside turns.
 4. State scope and dates. Distinguish estimated usage, priced requests and unknown costs.

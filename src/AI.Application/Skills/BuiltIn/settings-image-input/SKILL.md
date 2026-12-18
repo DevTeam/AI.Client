@@ -16,7 +16,8 @@ metadata:
    the saved connection id and a fresh operationId. It sends a small synthetic image to the
    configured provider and may cost tokens. Ask before testing if the request only concerns
    configuration. Never supply an API key or override the URL. Read current.supported and
-   current.detail. A transport or authentication failure leaves capability unknown.
+   current.detail. Completed with applied=false means the probe ran without changing settings.
+   Reuse the id only for retries. A fresh test needs a new id. A transport or authentication failure leaves capability unknown.
 3. Only change the mode when requested. Reread Settings and call UpsertConnection with the
    current expectedConnection and a copy of its writable fields changing only imageInput.
    Use a new operationId. Preserve prices, reasoning effort, limits and defaults. Stop on a

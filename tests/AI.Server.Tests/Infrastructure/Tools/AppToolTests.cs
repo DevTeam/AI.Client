@@ -660,6 +660,63 @@ public sealed partial class AppToolTests
     }
 
     [Fact]
+    public async Task RenamingSettingsPreservesOmittedFlagsButRejectsExplicitStaleValues()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var id = Guid.CreateVersion7();
+        var connection = new
+        {
+            id, name = "Original", baseUrl = "https://provider.test/v1", model = "model", enabled = true, isDefault = false
+        };
+        var server = new
+        {
+            id = Guid.CreateVersion7(), name = "Original", transport = "StreamableHttp", enabled = true, policy = "Ask",
+            url = "https://example.test/mcp", command = (string?)null, arguments = Array.Empty<string>(),
+            workingDirectory = (string?)null, environmentVariables = Array.Empty<object>()
+        };
+        var initial = JsonSerializer.SerializeToNode(connection)!.AsObject();
+        initial["imageInput"] = "Disabled";
+        var mcp = JsonSerializer.SerializeToNode(server)!.AsObject();
+        mcp["modernProtocolOnly"] = true;
+        mcp["projectOnly"] = true;
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertConnection", operationId = Guid.NewGuid(), connection = initial
+        });
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertMcpServer", operationId = Guid.NewGuid(), mcpServer = mcp
+        });
+
+        initial["imageInput"] = "Automatic";
+        mcp["projectOnly"] = false;
+        var renamed = connection with { name = "Renamed" };
+        var renamedServer = server with { name = "Renamed" };
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertConnection", operationId = Guid.NewGuid(), connection = renamed, expectedConnection = initial
+        }, expectError: true);
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertMcpServer", operationId = Guid.NewGuid(), mcpServer = renamedServer, expectedMcpServer = mcp
+        }, expectError: true);
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertConnection", operationId = Guid.NewGuid(), connection = renamed, expectedConnection = connection
+        });
+        await AppFixture.CallAsync(session, "app_security", new
+        {
+            operation = "UpsertMcpServer", operationId = Guid.NewGuid(), mcpServer = renamedServer, expectedMcpServer = server
+        });
+        var settings = await fixture.GlobalSettings.GetAsync(CancellationToken.None);
+        settings.Connections.Single(item => item.Id == id && item.Name == renamed.name).ImageInput.ShouldBe(ImageInputMode.Disabled);
+        var saved = settings.McpServers.Single(item => item.Id == server.id && item.Name == renamedServer.name);
+        saved.ModernProtocolOnly.ShouldBeTrue();
+        saved.ProjectOnly.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task ImageTestUsesOnlyTheStoredEndpointAndModel()
     {
         await using var fixture = await AppFixture.CreateAsync();
@@ -671,7 +728,10 @@ public sealed partial class AppToolTests
         var args = new { operation = "TestImageInput", operationId = Guid.CreateVersion7(), serverId = saved.Id };
         var result = await AppFixture.CallAsync(session, "app_security", args);
         result.GetProperty("current").GetProperty("supported").GetBoolean().ShouldBeTrue();
-        await AppFixture.CallAsync(session, "app_security", args);
+        result.GetProperty("applied").GetBoolean().ShouldBeFalse();
+        result.GetProperty("status").GetString().ShouldBe("Completed");
+        var replay = await AppFixture.CallAsync(session, "app_security", args);
+        replay.GetProperty("replayed").GetBoolean().ShouldBeTrue();
         fixture.ImageProbe.Verify(item => item.TestAsync(saved.Id, request, It.IsAny<CancellationToken>()), Times.Once);
     }
 

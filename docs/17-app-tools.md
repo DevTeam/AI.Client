@@ -56,7 +56,7 @@ The tools are grouped by risk level: the tool boundary matches the boundary of w
 - `app_runs ClearQueue` clears pending messages. `ClearAll` interrupts the run and removes the whole queue. `Discard` abandons the current command and continues the pending queue. `SendQueuedNow` interrupts and promotes a prepared `messageId`. These last three operations preview by default. Apply with `dryRun=false` from another branch.
 - `app_resources DeleteReview` and `DeleteHistoryCheckpoint` take `projectId`, `chatId` and `resourceId`. Preview first, then apply with `dryRun=false`. Supply the preview revision for review deletion. Removing a summary preserves the transcript.
 - `app_resources UndoWorkspace` takes `projectId`, `chatId`, the saved turn's `sourceMessageId` and an optional exact `path`. Preview returns the file states. Apply with `dryRun=false` when the project is idle. The same active-run and file conflict checks as the UI apply. Inspect the returned file states and applied count after a partial failure.
-- `app_security` accepts `imageInput` for connections and `projectOnly` and `modernProtocolOnly` for MCP servers. `TestImageInput` takes a saved connection id in `serverId` and sends a small test image to its configured endpoint. It can incur a charge. Agent automation settings remain read-only in these tools.
+- `app_security` accepts `imageInput` for connections and `projectOnly` and `modernProtocolOnly` for MCP servers. Upserts fill omitted flags from the stored item in both the new and expected payloads. An explicitly stale expected value still causes a conflict. `TestImageInput` takes a saved connection id in `serverId` and sends a small test image to its configured endpoint. It can incur a charge. A completed probe returns `status=Completed` and `applied=false` without notifying data subscribers. Reusing the operation id replays that result. Use a fresh id to test again. Agent automation settings remain read-only in these tools.
 
 ### app_read
 
@@ -64,12 +64,12 @@ Each read returns a page of items. A single document occupies one item.
 
 | Resource | Scope and interpretation |
 |---|---|
-| `Usage` | With `chatId` the first item holds lifetime totals, purpose breakdown and rate limits when known. Subsequent items are turns, newest first. Without `chatId` use `from` and `to` for a period report, optionally by project. The default is the last 30 days. Missing cost means unpriced usage. |
+| `Usage` | With `chatId`, `projectId` defaults to the current project. Supply it for a chat in another project. The first item holds lifetime totals, purpose breakdown and rate limits when known. Subsequent items are turns, newest first. Without `chatId` use `from` and `to` for a period report across all projects unless you specify `projectId`. The default is the last 30 days. Missing cost means unpriced usage. |
 | `Chat`, `Runs` | Context and turn usage come from live branch snapshots when available. A missing measurement does not imply zero. |
 | `TurnActivity` | Pass the starting user message id as `resourceId` for intermediate messages of that turn. Fetch a specific tool result with `Messages`. |
 | `Team`, `HistoryCheckpoints` | Team roster and latest reports, or saved history summaries for the selected chat. |
 | `RecentChats`, `Schedules` | Active unscheduled conversations by activity, or branch schedules ordered by due time including paused schedules. Omit `projectId` to list across projects. |
-| `DiffSources` | Available repository references under readable project roots. |
+| `DiffSources` | Only repositories with uncommitted changes under readable project roots. A clean repository is absent even if it differs from another branch. |
 | `HostStatus` | Host build, local model state and cached update metadata. Reading this never checks for or installs updates. |
 
 `Resources` lists the project's reusable file and directory references, including their revision and retired state. A reference contains a path and kind, never file contents. `app_resources Create` checks the project's read grants, canonicalizes the path and returns the reference; `Retire` uses an expected revision. To attach references to a turn, pass them in `app_runs Submit`. The queued and stored user message keep the same structured refs, and the model receives a short manifest rather than file bodies.

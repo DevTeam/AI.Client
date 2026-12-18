@@ -102,6 +102,23 @@ public sealed class AppToolPresentationTests
         result.Facts.ShouldContain(fact => fact.Label == "Status" && fact.Value == "Conflict");
     }
 
+    [Theory]
+    [InlineData("app_runs", "SendQueuedNow")]
+    [InlineData("app_runs", "Discard")]
+    [InlineData("app_runs", "ClearAll")]
+    [InlineData("app_resources", "DeleteReview")]
+    [InlineData("app_resources", "DeleteHistoryCheckpoint")]
+    [InlineData("app_resources", "UndoWorkspace")]
+    public void ShouldMarkInterruptionsAndResourceRemovalAsDestructive(string name, string operation)
+    {
+        var tool = "mcp_app__" + name;
+        var args = JsonSerializer.Serialize(new { operation });
+        _tools.Presentations.DescribeCall(tool, args).Safety.ShouldBe(ToolSafety.Destructive);
+        var result = _tools.Presentations.DescribeResult(tool, args,
+            Structured("""{"applied":true,"effect":"Operation finished."}"""));
+        result.Summary.ShouldBe("Operation finished.");
+    }
+
     [Fact]
     public void ShouldMarkARunAsMutatingRatherThanDestructive()
     {

@@ -21,8 +21,7 @@ public sealed class AppWrites(IAppOperationLog log, IAppDataChangeSignal signal,
             return reply.Reply(AppWriteBuilder.For(operation).Failed("'operationId' must be a fresh UUID."), true);
 
         // A repeat of an operation that already landed answers with what it did the first time.
-        // Only applied mutations are remembered: a dry run and a rejected call changed nothing,
-        // so there is nothing to protect against repeating.
+        // A completed probe may cost tokens. Replay it without signalling a settings change.
         if (log.TryGet(operationId, out var previous) && previous is not null)
             return reply.Reply(previous with { Replayed = true }, previous.Error is not null);
 
@@ -36,11 +35,8 @@ public sealed class AppWrites(IAppOperationLog log, IAppDataChangeSignal signal,
             result = AppWriteBuilder.For(operation).Failed(error.Message);
         }
 
-        if (result.Applied)
-        {
-            log.Record(operationId, result);
-            signal.Notify();
-        }
+        if (result.Applied || result.Status == AppWriteBuilder.CompletedStatus) log.Record(operationId, result);
+        if (result.Applied) signal.Notify();
 
         return reply.Reply(result, result.Error is not null);
     }
@@ -49,6 +45,11 @@ public sealed class AppWrites(IAppOperationLog log, IAppDataChangeSignal signal,
 /// <summary>Builds the one result shape every mutation answers with.</summary>
 public sealed record AppWriteBuilder(string Operation)
 {
+    internal const string CompletedStatus = "Completed";
+
+    public AppWriteResult Completed(string effect, JsonElement current) =>
+        new(Operation, false, false, effect, null, null, null, null, 0, CompletedStatus, current, false, null);
+
     public static AppWriteBuilder For(string operation) => new(operation);
 
     public AppWriteResult Applied(string effect, Guid? projectId = null, Guid? chatId = null, Guid? branchId = null,

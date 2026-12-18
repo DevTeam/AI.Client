@@ -134,6 +134,7 @@ public sealed class AppSecurityTool(
                           + "expectedConnection/expectedMcpServer for existing items. RemoveConnection/RemoveMcpServer delete one item. "
                           + "TestImageInput sends a small test image to the saved connection identified by serverId and may incur a charge. "
                           + "Connections support imageInput (Automatic, Enabled, Disabled). MCP servers support projectOnly and modernProtocolOnly. "
+                          + "Upserts use stored values for these flags when omitted in either the new or expected item. "
                           + "Secrets are write-only; null clears them. SetBranchToolPolicy overrides inherited policy for a branch and descendants; "
                           + "RemoveBranchToolPolicy restores inheritance. SetCommandRule matches process_run program/arguments ('git diff *') or "
                           + "file-tool paths below the project ('docs/**'); Deny wins, otherwise the most specific rule. RemoveCommandRule takes ruleId."
@@ -394,16 +395,18 @@ public sealed class AppSecurityTool(
         var connection = (await settings.GetAsync(token)).Connections.SingleOrDefault(item => item.Id == id)
             ?? throw new ArgumentException("Connection not found.");
         var result = await imageProbe.TestAsync(id, new ImageProbeRequest(connection.BaseUrl, connection.Model), token);
-        return builder.Applied("Tested image input on the saved connection.", current: Element(result, reply.Json));
+        return builder.Completed("Tested image input on the saved connection.", current: Element(result, reply.Json));
     }
 
     private async Task<AppWriteResult> UpsertConnectionAsync(AppWriteBuilder builder, ConnectionPayload? payload,
         ConnectionPayload? expected, CancellationToken cancellationToken)
     {
         var value = Required(payload, nameof(payload));
-        var item = Connection(value with { ImageInput = value.ImageInput ?? expected?.ImageInput });
-        var saved = await settings.UpsertConnectionAsync(item, expected is null ? null : Connection(expected), cancellationToken);
-        return builder.Applied($"Saved connection '{item.Name}'.", current: Element(saved, reply.Json));
+        var stored = expected is null ? null : (await settings.GetAsync(cancellationToken)).Connections
+            .SingleOrDefault(item => item.Id == value.Id);
+        var saved = await settings.UpsertConnectionAsync(Connection(value, stored),
+            expected is null ? null : Connection(expected, stored), cancellationToken);
+        return builder.Applied($"Saved connection '{value.Name}'.", current: Element(saved, reply.Json));
     }
 
     private async Task<AppWriteResult> RemoveConnectionAsync(AppWriteBuilder builder, Guid? id,
@@ -418,13 +421,11 @@ public sealed class AppSecurityTool(
         McpServerPayload? expected, CancellationToken cancellationToken)
     {
         var value = Required(payload, nameof(payload));
-        var item = McpServer(value with
-        {
-            ProjectOnly = value.ProjectOnly ?? expected?.ProjectOnly,
-            ModernProtocolOnly = value.ModernProtocolOnly ?? expected?.ModernProtocolOnly
-        });
-        var saved = await settings.UpsertMcpServerAsync(item, expected is null ? null : McpServer(expected), cancellationToken);
-        return builder.Applied($"Saved MCP server '{item.Name}'.", current: Element(saved, reply.Json));
+        var stored = expected is null ? null : (await settings.GetAsync(cancellationToken)).McpServers
+            .SingleOrDefault(item => item.Id == value.Id);
+        var saved = await settings.UpsertMcpServerAsync(McpServer(value, stored),
+            expected is null ? null : McpServer(expected, stored), cancellationToken);
+        return builder.Applied($"Saved MCP server '{value.Name}'.", current: Element(saved, reply.Json));
     }
 
     private async Task<AppWriteResult> RemoveMcpServerAsync(AppWriteBuilder builder, Guid? id,
@@ -435,17 +436,18 @@ public sealed class AppSecurityTool(
         return builder.Applied("Removed one MCP server and its global tool policies.", current: Element(saved, reply.Json));
     }
 
-    private static ConnectionSettings Connection(ConnectionPayload item) => new(
+    private static ConnectionSettings Connection(ConnectionPayload item, ConnectionSettings? stored = null) => new(
         item.Id, item.Name, item.BaseUrl, item.Model, item.Enabled, item.IsDefault, false,
         item.ForSubtasks, item.Capability, item.GoodFor, item.ContextWindowTokens, item.ReservedOutputTokens, item.Prices,
-        ImageInput: item.ImageInput ?? ImageInputMode.Automatic, ReasoningEffort: item.ReasoningEffort);
+        ImageInput: item.ImageInput ?? stored?.ImageInput ?? ImageInputMode.Automatic, ReasoningEffort: item.ReasoningEffort);
 
-    private static AI.Contracts.Settings.McpServerSettings McpServer(McpServerPayload item) => new(
+    private static AI.Contracts.Settings.McpServerSettings McpServer(McpServerPayload item,
+        AI.Contracts.Settings.McpServerSettings? stored = null) => new(
         item.Id, item.Name, item.Transport, item.Enabled, item.Policy, item.Url, item.Command,
         item.Arguments, item.WorkingDirectory,
         item.EnvironmentVariables.Select(variable => new McpEnvironmentVariableSettings(
             variable.Name, variable.Value, variable.IsSecret, false)).ToArray(), false,
-        item.ModernProtocolOnly ?? false, item.ProjectOnly ?? false);
+        item.ModernProtocolOnly ?? stored?.ModernProtocolOnly ?? false, item.ProjectOnly ?? stored?.ProjectOnly ?? false);
 
     private async Task<AppWriteResult> SetGlobalToolPolicyAsync(
         AppWriteBuilder builder, ToolPolicyPayload? toolPolicy, CancellationToken cancellationToken)

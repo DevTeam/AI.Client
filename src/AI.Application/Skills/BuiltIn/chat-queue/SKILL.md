@@ -16,8 +16,9 @@ metadata:
    discard work from a request to diagnose a stalled run.
 3. SendQueuedNow interrupts the current command and promotes a Prepared messageId. Discard
    abandons the current command and continues the queue. ClearAll stops and empties the branch.
-   Preview these three with dryRun=true. Check the queue and intended loss with the user if
-   unclear. They cannot interrupt the calling branch. For that branch explain the chat controls.
+   On the calling branch these three operations reject both preview and execution. Explain
+   the chat controls instead. For another branch preview with dryRun=true and clarify any
+   uncertainty about the affected work before applying.
 4. Reread Runs before applying. Stop if the target or affected work changed. Pass dryRun=false
    for the previewed action. Use a fresh operationId per change, reusing it only for a retry.
    Verify the returned status and queue. Acceptance alone does not mean a message finished.

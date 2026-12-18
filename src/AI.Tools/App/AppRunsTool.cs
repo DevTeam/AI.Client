@@ -214,6 +214,8 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
     private async Task<AppWriteResult> InterruptAsync(AppWriteBuilder builder, ToolRunContext run, RunOperation operation,
         Guid projectId, Guid chatId, Guid branch, Guid operationId, Guid? messageId, bool dryRun, CancellationToken token)
     {
+        if (run.ProjectId == projectId && run.ChatId == chatId && run.BranchId == branch)
+            return builder.Failed("A run cannot interrupt itself. Use the queue controls in the chat.", projectId, chatId);
         var dispatcher = runs();
         var snapshot = (await dispatcher.GetSnapshotAsync(token)).FirstOrDefault(item =>
             item.ProjectId == projectId && item.ChatId == chatId && item.BranchId == branch);
@@ -224,8 +226,6 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
         if (dryRun)
             return builder.Planned($"Would interrupt the branch and apply {operation}.", projectId, chatId, branch,
                 current: Element(RunSnapshotView.Compact(snapshot), reply.Json));
-        if (run.ProjectId == projectId && run.ChatId == chatId && run.BranchId == branch)
-            return builder.Failed("A run cannot interrupt itself. Use the queue controls in the chat.", projectId, chatId);
         return await CommandAsync(builder, projectId, chatId, $"Applied {operation}.", () => operation switch
         {
             RunOperation.SendQueuedNow => dispatcher.SendQueuedNowAsync(projectId, chatId, branch,

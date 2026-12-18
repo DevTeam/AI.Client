@@ -130,6 +130,14 @@ public sealed class McpToolSessionTests
         var token = TestContext.Current.CancellationToken;
         await using var session = await factory.OpenAsync([], ToolRunContext.None, token);
         var tool = session.Tools.Single();
+        await using var own = await factory.OpenAsync([], new ToolRunContext(projectId, chatId, chatId, true), token);
+        foreach (var dryRun in new[] { true, false })
+        {
+            var command = JsonSerializer.Serialize(new { operation, projectId, chatId, operationId, messageId, dryRun });
+            var rejected = await own.CallAsync(own.Tools.Single(), command, null, token);
+            rejected.IsError.ShouldBeTrue();
+            rejected.StructuredContent!.Value.GetProperty("error").GetString()!.ShouldContain("cannot interrupt itself");
+        }
         var preview = await session.CallAsync(tool, JsonSerializer.Serialize(new { operation, projectId, chatId, operationId, messageId }), null, token);
         preview.StructuredContent!.Value.GetProperty("dryRun").GetBoolean().ShouldBeTrue();
         applied.ShouldBe(0);
@@ -175,6 +183,16 @@ public sealed class McpToolSessionTests
         (await session.CallAsync(tool, apply, null, token)).IsError.ShouldBeTrue();
         (await session.CallAsync(tool, apply, null, token)).IsError.ShouldBeFalse();
         undo.Verify(item => item.UndoAsync(projectId, chatId, id, "a", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CompletedProbeDoesNotNotifyDataChangeSubscribers()
+    {
+        var changes = new Mock<IAppDataChangeSignal>();
+        var writes = new AppWrites(new AppOperationLog(), changes.Object, new AppToolReply());
+        await writes.RunAsync("TestImageInput", Guid.NewGuid(),
+            builder => Task.FromResult(builder.Completed("Tested.", JsonSerializer.SerializeToElement(new { supported = true }))));
+        changes.Verify(signal => signal.Notify(), Times.Never);
     }
 
     private static AppToolSessionFactory Factory(IAppTool tool, AppToolReply reply, AmbientUserContext users) =>

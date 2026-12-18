@@ -8,10 +8,11 @@ metadata:
   parameters: '{"type":"object","properties":{"base":{"type":"string","description":"Branch or commit to compare with instead of the last commit, if the user named one"}},"additionalProperties":false}'
 ---
 
-1. Respect the named repository. Otherwise use `app_read` Project and DiffSources to match
-   primaryDirectory to a repository path. If several targets remain plausible, clarify before
-   reviewing. For missing sources check the granted root with git rev-parse --show-toplevel.
-   A worktree can have a .git file. Stop if no repository can be resolved.
+1. Start in the named directory or the project's primaryDirectory from `app_read` Project.
+   Resolve the repository with `git rev-parse --show-toplevel`. This works for clean trees
+   and linked worktrees. DiffSources lists only repositories with uncommitted changes.
+   Use it to locate pending edits when the target is unclear. An empty page cannot rule
+   out a comparison against a named base. Clarify if several targets remain plausible.
 2. With `process_run` and `git` in the root, run `["status","--porcelain=v1","-uall"]`, then
    `["diff","--stat"]` and `["diff","--stat","--cached"]` (with `base`: `["diff","--stat",base]`).
    Read the diff of each changed file with `["diff","--",path]` or `["diff","--cached","--",path]`,

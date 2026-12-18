@@ -692,17 +692,19 @@ public sealed partial class AppToolTests
         await using var session = await fixture.OpenAsync();
         var id = fixture.ProjectId;
         var original = (await fixture.Projects.GetAsync(id, CancellationToken.None))!;
+        var support = Path.GetFullPath("Support");
+        var source = Path.GetFullPath("Source");
         var grants = new[]
         {
-            new DirectoryGrantSettings(Guid.NewGuid(), "Support", "/support", true, ["read"]),
-            new DirectoryGrantSettings(Guid.NewGuid(), "Source", "/source", true, ["read", "write"])
+            new DirectoryGrantSettings(Guid.NewGuid(), "Support", support + "/./", true, ["read"]),
+            new DirectoryGrantSettings(Guid.NewGuid(), "Source", source + "/./", true, ["read", "write"])
         };
         var seeded = await AppFixture.CallAsync(session, "app_security", new
         {
             operation = "SetProjectSecurity", projectId = id, operationId = Guid.NewGuid(), revision = original.Revision,
             security = JsonSerializer.SerializeToElement(new
             {
-                directoryGrants = grants, primaryDirectory = "/source",
+                directoryGrants = grants, primaryDirectory = source + "/nested/../",
                 mcpServers = new[] { new AI.Contracts.Projects.McpServerSettings(DefaultMcpServer.Id, "Built-in tools", "Stdio", true) },
                 toolPolicies = new[] { new ToolPolicySettings(DefaultMcpServer.Id, "read_text_file", "schema", "Allow", 10, 60) }
             }, JsonSerializerOptions.Web)
@@ -711,16 +713,16 @@ public sealed partial class AppToolTests
         foreach (var resource in new[] { "Projects", "Project" })
         {
             var page = await AppFixture.CallAsync(session, "app_read", new { resource });
-            page.GetProperty("items")[0].GetProperty("primaryDirectory").GetString().ShouldBe("/source");
+            page.GetProperty("items")[0].GetProperty("primaryDirectory").GetString().ShouldBe(source);
         }
 
         var change = new
         {
             operation = "SetPrimaryDirectory", projectId = id, operationId = Guid.NewGuid(), revision,
-            primaryDirectory = "/support"
+            primaryDirectory = (OperatingSystem.IsWindows() ? support.ToUpperInvariant().Replace('\\', '/') : support) + "/./"
         };
         var result = await AppFixture.CallAsync(session, "app_security", change);
-        result.GetProperty("current").GetProperty("primaryDirectory").GetString().ShouldBe("/support");
+        result.GetProperty("current").GetProperty("primaryDirectory").GetString().ShouldBe(support);
         var latest = result.GetProperty("revision").GetInt64();
         var conflict = await AppFixture.CallAsync(session, "app_security",
             change with { operationId = Guid.NewGuid(), primaryDirectory = "/source" }, expectError: true);
@@ -731,10 +733,19 @@ public sealed partial class AppToolTests
 
         var saved = (await fixture.Projects.GetAsync(id, CancellationToken.None))!;
         saved.Revision.ShouldBe(latest);
-        saved.PrimaryDirectory.ShouldBe("/support");
+        saved.PrimaryDirectory.ShouldBe(support);
+        invalid.GetProperty("error").GetString().ShouldNotBeNull().ShouldContain(support);
+        invalid.GetProperty("error").GetString().ShouldNotBeNull().ShouldContain(source);
         saved.DirectoryGrants.Select(grant => grant.Id).ShouldBe(grants.Select(grant => grant.Id));
         saved.McpServers.ShouldHaveSingleItem().Id.ShouldBe(DefaultMcpServer.Id);
         saved.ToolPolicies.ShouldHaveSingleItem().Name.ShouldBe("read_text_file");
+
+        var clear = new { operation = "ClearPrimaryDirectory", projectId = id, operationId = Guid.NewGuid(), revision = latest };
+        var cleared = await AppFixture.CallAsync(session, "app_security", clear);
+        cleared.GetProperty("applied").GetBoolean().ShouldBeTrue();
+        var restored = (await fixture.Projects.GetAsync(id, CancellationToken.None))!;
+        restored.PrimaryDirectory.ShouldBeNull();
+        restored.DirectoryGrants.Select(grant => grant.CanonicalRoot).ShouldBe([support, source]);
     }
 
     [Fact]

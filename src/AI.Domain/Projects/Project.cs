@@ -43,24 +43,28 @@ public sealed class Project
 
     public string? PrimaryDirectory { get; private set; }
 
-    public void SetPrimaryDirectory(string root, DateTimeOffset updatedAt)
+    public void SetPrimaryDirectory(string? root, DateTimeOffset updatedAt)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        if (root is not null) ArgumentException.ThrowIfNullOrWhiteSpace(root);
         EnsureTimestampDoesNotMoveBackwards(updatedAt);
         PrimaryDirectory = ValidatePrimary(root, _directoryGrants.Values);
         UpdatedAt = updatedAt;
     }
 
-    public void RestorePrimaryDirectory(string? root)
+    public void RestorePrimaryDirectory(string? root, bool cleared = false)
     {
-        PrimaryDirectory = root is null && _directoryGrants.Count == 1
+        PrimaryDirectory = !cleared && root is null && _directoryGrants.Count == 1
             ? _directoryGrants.Values.Single().CanonicalRoot
             : ValidatePrimary(root, _directoryGrants.Values);
     }
 
-    private static string? ValidatePrimary(string? root, IEnumerable<DirectoryGrant> grants) =>
-        root is null || grants.Any(grant => grant.CanonicalRoot == root)
-            ? root : throw new DomainException("The primary directory must be a project directory.");
+    private static string? ValidatePrimary(string? root, IReadOnlyCollection<DirectoryGrant> grants)
+    {
+        if (root is null) return null;
+        if (grants.FirstOrDefault(grant => grant.MatchesRoot(root)) is { } match) return match.CanonicalRoot;
+        var choices = grants.Count == 0 ? "none" : string.Join(", ", grants.Select(grant => $"'{grant.CanonicalRoot}'"));
+        throw new DomainException($"The primary directory must be a project directory. Allowed canonicalRoot values: {choices}.");
+    }
 
     public IReadOnlyCollection<DirectoryGrant> DirectoryGrants => _directoryGrants.Values;
 
@@ -240,7 +244,8 @@ public sealed class Project
         IEnumerable<McpServerBinding> mcpServers,
         IEnumerable<ToolPolicy> toolPolicies,
         DateTimeOffset updatedAt,
-        string? primaryDirectory = null)
+        string? primaryDirectory = null,
+        bool clearPrimaryDirectory = false)
     {
         ArgumentNullException.ThrowIfNull(directoryGrants);
         ArgumentNullException.ThrowIfNull(mcpServers);
@@ -266,9 +271,15 @@ public sealed class Project
             }
         }
 
-        PrimaryDirectory = ValidatePrimary(primaryDirectory, checkedGrants)
-            ?? checkedGrants.FirstOrDefault(grant => grant.CanonicalRoot == PrimaryDirectory)?.CanonicalRoot
-            ?? (_directoryGrants.Count == 0 || checkedGrants.Count == 1 ? checkedGrants.FirstOrDefault()?.CanonicalRoot : null);
+        if (clearPrimaryDirectory && primaryDirectory is not null)
+            throw new DomainException("Cannot set and clear the primary directory together.");
+        // An access edit on the same sole grant must preserve an explicitly cleared primary.
+        var keepUnselected = PrimaryDirectory is null && _directoryGrants.Count == 1
+            && checkedGrants.Count == 1 && _directoryGrants.Values.Single().HasSameRoot(checkedGrants[0]);
+        var selectDefault = _directoryGrants.Count == 0 || (checkedGrants.Count == 1 && !keepUnselected);
+        PrimaryDirectory = clearPrimaryDirectory ? null : ValidatePrimary(primaryDirectory, checkedGrants)
+            ?? checkedGrants.FirstOrDefault(grant => PrimaryDirectory is not null && grant.MatchesRoot(PrimaryDirectory))?.CanonicalRoot
+            ?? (selectDefault ? checkedGrants.FirstOrDefault()?.CanonicalRoot : null);
         _directoryGrants.Clear();
         _mcpServers.Clear();
         _toolPolicies.Clear();

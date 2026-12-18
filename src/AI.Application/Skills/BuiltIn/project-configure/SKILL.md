@@ -76,7 +76,8 @@ still apply. Do not ask again for a decision the user already made.
    Check primaryDirectory. If the user wants a different working directory, read the latest Project
    and call `app_security` SetPrimaryDirectory with projectId, revision, a fresh operationId and
    primaryDirectory copied from the chosen grant's canonicalRoot. Clarify ambiguous choices.
-   On conflict reread Project and verify the target is still granted before retrying.
+   To unset the default, use ClearPrimaryDirectory with projectId, revision and a fresh operationId.
+   Keep all grants. On conflict reread Project and verify the requested change before retrying.
 6. For tools and security, read the effective project and global state again. Run
    `project-security-review` to identify overly broad grants and unsafe existing policies. If a
    selected workflow actually needs a policy change, call `project-tools-configure` with only its

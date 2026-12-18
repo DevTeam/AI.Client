@@ -209,7 +209,14 @@ Both `app_read` resources `Projects` and `Project` report `primaryDirectory` whe
 Use `Project` to read the grants and revision. To change only the default working directory,
 call `app_security` with operation `SetPrimaryDirectory`, a fresh `operationId`, `projectId`,
 the current `revision` and `primaryDirectory` copied exactly from a grant's `canonicalRoot`.
-A stale revision or an ungranted root leaves the project unchanged. For a full replacement,
+The tool canonicalizes grant paths and the selection using the same directory browser as HTTP.
+The stored selection uses the grant's spelling. A stale revision or an ungranted root leaves
+the project unchanged. An invalid selection reports the allowed roots.
+
+Use `ClearPrimaryDirectory` with a fresh `operationId`, `projectId` and the current `revision`
+to unset the default while keeping all grants. The equivalent directory menu action is
+`Clear primary`. The selection stays unset across reloads even for a single grant.
+For a full replacement,
 `SetProjectSecurity` accepts `security.primaryDirectory` from the submitted grants and preserves
 the existing primary when omitted if it remains granted.
 

@@ -46,7 +46,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
                 policy.Timeout?.Ticks)).ToArray(),
             project.ConnectionId?.Value,
             project.IdeWorkspaceRoot,
-            project.PrimaryDirectory),
+            project.PrimaryDirectory,
+            project.PrimaryDirectory is null && project.DirectoryGrants.Count == 1),
             Options);
     }
 
@@ -88,7 +89,7 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
             project.AddDirectoryGrant(grant, document.UpdatedAt);
         }
 
-        project.RestorePrimaryDirectory(document.PrimaryDirectory);
+        project.RestorePrimaryDirectory(document.PrimaryDirectory, document.PrimaryDirectoryCleared);
 
         // The retired C# scripting server's binding goes; whether it was switched off for this
         // project decides whether its cs_run policies move to the built-in server as Deny.
@@ -152,7 +153,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         ToolPolicyDocument[] ToolPolicies,
         Guid? ConnectionId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdeWorkspaceRoot = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PrimaryDirectory = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PrimaryDirectory = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PrimaryDirectoryCleared = false);
 
     private sealed record DirectoryGrantDocument(
         Guid Id,

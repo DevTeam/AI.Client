@@ -57,10 +57,15 @@ public sealed class DirectoryGrant
     public bool HasSameRoot(DirectoryGrant other)
     {
         ArgumentNullException.ThrowIfNull(other);
+        return MatchesRoot(other.CanonicalRoot);
+    }
+
+    public bool MatchesRoot(string root)
+    {
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
-        return string.Equals(TrimSeparators(CanonicalRoot), TrimSeparators(other.CanonicalRoot), comparison);
+        return string.Equals(TrimSeparators(CanonicalRoot), TrimSeparators(root), comparison);
     }
 
     /// <summary>One grant over this root with the wider access of both: every tool and subdirectories if either had them.</summary>
@@ -74,6 +79,7 @@ public sealed class DirectoryGrant
     // A bare root such as "C:\" or "/" keeps its last character so it never compares as empty.
     private static string TrimSeparators(string path)
     {
+        if (OperatingSystem.IsWindows()) path = path.Replace('/', '\\');
         var trimmed = path.TrimEnd('\\', '/');
         return trimmed.Length == 0 || trimmed.EndsWith(':') ? path : trimmed;
     }

@@ -5,4 +5,5 @@ public sealed record UpdateProjectSecurityRequest(
     IReadOnlyList<DirectoryGrantSettings> DirectoryGrants,
     IReadOnlyList<McpServerSettings> McpServers,
     IReadOnlyList<ToolPolicySettings> ToolPolicies,
-    string? PrimaryDirectory = null);
+    string? PrimaryDirectory = null,
+    bool ClearPrimaryDirectory = false);

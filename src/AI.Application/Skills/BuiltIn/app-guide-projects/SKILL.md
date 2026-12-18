@@ -149,7 +149,8 @@ Organization: project → projects.create → project.settings → project.name 
 Rules and reusable facts: project.instructions → settings.memory.
 Access: project.menu → settings.tools → project.permissions → chat.permissions.
 In Directories and chat files, use a directory's menu → Make primary to choose the default
-working directory for commands, scripts, searches and relative paths. This keeps access rights
+working directory for commands, scripts, searches and relative paths. Clear primary removes
+the default without revoking access. Both actions keep access rights
 unchanged. The first directory becomes primary automatically. When multiple existing directories
 have no primary, ask which one contains the project before assuming a target.
 Offer an example appropriate to the person’s work, using the discovered help to explain the controls.

@@ -224,7 +224,7 @@ public sealed class ProjectService(
                 ParseDecision(item.Decision),
                 item.MaxCallsPerRun,
                 item.TimeoutSeconds is { } timeout ? TimeSpan.FromSeconds(timeout) : null)),
-            clock.UtcNow, request.PrimaryDirectory);
+            clock.UtcNow, request.PrimaryDirectory, request.ClearPrimaryDirectory);
         var result = await repository.SaveAsync(project, request.Revision, cancellationToken);
         return result.IsSaved
             ? ProjectUpdateResult.Updated(ToDetails(project, result.Revision))
@@ -272,7 +272,7 @@ public sealed class ProjectService(
     }
 
     public async Task<ProjectUpdateResult> SetPrimaryDirectoryAsync(
-        Guid id, long expectedRevision, string primaryDirectory, CancellationToken cancellationToken)
+        Guid id, long expectedRevision, string? primaryDirectory, CancellationToken cancellationToken)
     {
         var stored = await repository.GetAsync(new ProjectId(id), cancellationToken);
         if (stored is null) return ProjectUpdateResult.NotFound();

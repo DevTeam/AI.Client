@@ -788,9 +788,13 @@
                                                 }
                                                 else
                                                 {
-                                                    @if (!isPrimary)
+                                                    @if (isPrimary)
                                                     {
-                                                        <button type="button" role="menuitem" @onclick="() => MakePrimaryAsync(directory)"><AppIcon Name="folder-primary" />Make primary</button>
+                                                        <button type="button" role="menuitem" @onclick="() => SetPrimaryAsync(null)"><AppIcon Name="folder" />Clear primary</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => SetPrimaryAsync(directory.CanonicalRoot)"><AppIcon Name="folder-primary" />Make primary</button>
                                                     }
                                                     <button type="button" role="menuitem" @onclick="() => OpenDirectoryPreviewAsync(directory.CanonicalRoot)"><AppIcon Name="eye" />Show in preview</button>
                                                     <button type="button" role="menuitem" @onclick="() => OpenDirectoryInFileManagerAsync(directory.CanonicalRoot)"><AppIcon Name="folder" />Open in file manager</button>
@@ -4443,11 +4447,12 @@ else if (_guideInvitation is { } guideInvitation)
         _isConfirmingDirectoryDelete = false;
     }
 
-    private async Task MakePrimaryAsync(DirectoryGrantEditor directory)
+    private async Task SetPrimaryAsync(string? root)
     {
         CloseDirectoryMenu();
-        _security.PrimaryDirectory = directory.CanonicalRoot;
-        await PersistDirectoryGrantsAsync("Primary directory saved.");
+        _security.PrimaryDirectory = root;
+        _security.ClearPrimaryDirectory = root is null;
+        await PersistDirectoryGrantsAsync(root is null ? "Primary directory cleared." : "Primary directory saved.");
     }
 
     private async Task ToggleDirectoryModeAsync(DirectoryGrantEditor directory)
@@ -8744,6 +8749,7 @@ else if (_guideInvitation is { } guideInvitation)
         private long Revision { get; init; }
 
         public string? PrimaryDirectory { get; set; }
+        public bool ClearPrimaryDirectory { get; set; }
 
         public List<DirectoryGrantEditor> DirectoryGrants { get; } = [];
 
@@ -8801,7 +8807,8 @@ else if (_guideInvitation is { } guideInvitation)
                 item.MaxCallsPerRun,
                 // ReSharper disable once UseCollectionExpression
                 item.TimeoutSeconds)).ToArray(),
-            DirectoryGrants.Exists(item => item.CanonicalRoot == PrimaryDirectory) ? PrimaryDirectory : null);
+            DirectoryGrants.Exists(item => item.CanonicalRoot == PrimaryDirectory) ? PrimaryDirectory : null,
+            ClearPrimaryDirectory);
     }
 
     [SuppressMessage("ReSharper", "PropertyCanBeMadeInitOnly.Local")]

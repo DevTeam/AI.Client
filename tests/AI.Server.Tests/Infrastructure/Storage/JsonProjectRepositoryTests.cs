@@ -18,6 +18,19 @@ public class JsonProjectRepositoryTests
     private readonly ProjectId _projectId = new(Guid.Parse("019f0000-0000-7000-8000-000000000001"));
 
     [Fact]
+    public void ClearingTheOnlyPrimarySurvivesReloadAndAccessChanges()
+    {
+        var project = CreateProjectWithSecuritySettings();
+        project.ReplaceSecuritySettings(project.DirectoryGrants, project.McpServers, project.ToolPolicies,
+            project.UpdatedAt, clearPrimaryDirectory: true);
+        var restored = _serializer.Deserialize(_serializer.Serialize(project, 1)).Project;
+        restored.PrimaryDirectory.ShouldBeNull();
+        restored.ReplaceSecuritySettings(restored.DirectoryGrants, restored.McpServers, restored.ToolPolicies, restored.UpdatedAt);
+        restored.PrimaryDirectory.ShouldBeNull();
+        restored.DirectoryGrants.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void PrimaryDirectorySurvivesRoundTripAndLegacyProjectsDoNotGuessBetweenRoots()
     {
         var project = CreateProjectWithSecuritySettings();

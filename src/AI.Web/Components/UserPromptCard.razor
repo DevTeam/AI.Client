@@ -8,9 +8,11 @@
 @using AI.Web.FileSystem
 @using AI.Web.Markdown
 @inject IJSRuntime JsRuntime
-@implements IDisposable
+@implements IAsyncDisposable
 
-<section class="@CssClass" role="region" aria-label="Question from the assistant" @onkeydown="HandleKeyDownAsync" @onfocusin="PauseDefaults">
+<section @ref="_card" class="@CssClass" role="region" aria-label="Question from the assistant" tabindex="-1"
+         data-prompt-keys="@(Prompt.ReplyButtons ? "true" : null)"
+         @onkeydown="HandleKeyDownAsync" @onfocusin="PauseDefaults">
     <div class="user-prompt-heading chat-card-header">
         <span class="chat-card-mark" aria-hidden="true"><AppIcon Name="info" /></span>
         <strong class="user-prompt-title chat-card-title">@(Prompt.Questions.Count > 1 ? $"Questions ({Prompt.Questions.Count})" : "Question")</strong>
@@ -318,6 +320,9 @@
 
     private int _totalSeconds;
     private ElementReference _submitButton;
+    private ElementReference _card;
+    private IJSObjectReference? _keys;
+    private DotNetObjectReference<UserPromptCard>? _self;
     private bool _pressed;
     private static readonly TimeSpan PressLead = TimeSpan.FromMilliseconds(1200);
 
@@ -388,10 +393,61 @@
         catch (OperationCanceledException) { }
     }
 
-    public void Dispose()
+    /// <summary>
+    /// A question that waits beside the chat is the next thing to answer, so the card takes the
+    /// focus and the keyboard and a screen reader find it without a click. A card inside the
+    /// transcript leaves the focus alone: the composer answers that one, and taking it away would
+    /// stop the person mid-sentence. A question that is about to send its own defaults keeps it too,
+    /// because the focus is what pauses that countdown.
+    /// </summary>
+    private bool ClaimsFocus => Prompt.Presentation == "overlay" && !Prompt.SubmitDefaults;
+
+    /// <summary>
+    /// The card answers its keys wherever the focus is, not only once something inside it has it: a
+    /// question shown beside the chat — an overlay, a guide step — never takes the focus from what
+    /// the person was doing, so the digits and arrows it advertises would otherwise go nowhere.
+    /// Only a reply-button card takes them at the document; a form is answered where it has the focus.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/userPromptKeys.js");
+            if (Prompt.ReplyButtons)
+            {
+                _self = DotNetObjectReference.Create(this);
+                _keys = await module.InvokeAsync<IJSObjectReference>("attach", _card, _self);
+            }
+            if (ClaimsFocus) await module.InvokeVoidAsync("claimFocus", _card);
+        }
+        catch (Exception error) when (error is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // No browser to take the keys from; the card's own handler still answers a focused card.
+        }
+    }
+
+    /// <summary>A key the card took at the document while the focus was somewhere else.</summary>
+    [JSInvokable]
+    public Task OnPromptShortcut(string key) => HandleKeyDownAsync(new KeyboardEventArgs { Key = key });
+
+    public async ValueTask DisposeAsync()
     {
         _timer?.Cancel();
         _timer?.Dispose();
+        if (_keys is not null)
+        {
+            try
+            {
+                await _keys.InvokeVoidAsync("dispose");
+                await _keys.DisposeAsync();
+            }
+            catch (Exception error) when (error is JSException or JSDisconnectedException)
+            {
+                // The page is going away with the card; its listener goes with it.
+            }
+        }
+        _self?.Dispose();
     }
 
     /// <summary>Which picker a question wants, or null for a question that is not about a path.</summary>

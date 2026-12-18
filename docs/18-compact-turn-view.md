@@ -84,7 +84,7 @@ Source, newest first: the draft of the model step in flight (`ChatRunSnapshot.Dr
 
 #### Notes window
 
-The texts the turn has moved past stay under the row, newest at the bottom: **Settings → Chat → Notes while working** sets how many, 1 to 5, 3 by default (`ClientSettings.LiveNoteCount`, one value for every chat on this client). With 1 the window is a two-line teleprompter for the current text.
+The texts the turn has moved past stay under the row, newest at the bottom: **Settings → Chat → Notes while working** sets how many, 1 to 10, 3 by default (`ClientSettings.LiveNoteCount`, one value for every chat on this client). With 1 the window is a two-line teleprompter for the current text.
 
 The notes used to be a stack whose height changed with every note: the oldest folded away, the one before the newest settled to two lines and the new one dropped in from above, three height changes in different directions at once, so the stack and the activity line under it jerked on every step. They are now a window (`.live-notes`, sized by `js/liveNotes.js`):
 

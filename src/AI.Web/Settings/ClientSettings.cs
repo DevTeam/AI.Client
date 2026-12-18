@@ -43,7 +43,7 @@ public sealed record ClientSettings
     public bool ShowTurnTokens { get; init; }
 
     public const int MinLiveNoteCount = 1;
-    public const int MaxLiveNoteCount = 5;
+    public const int MaxLiveNoteCount = 10;
     public const int DefaultLiveNoteCount = 3;
 
     /// <summary>How many of a running turn's latest notes stand under its row, newest at the bottom.</summary>

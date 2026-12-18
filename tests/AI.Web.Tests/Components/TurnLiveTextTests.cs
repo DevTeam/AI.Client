@@ -163,13 +163,15 @@ public sealed class TurnLiveTextTests
     [Fact]
     public void StackKeepsOnlyTheLatestNotes()
     {
-        var texts = Enumerable.Range(1, 20).Select(index => $"Note {index}").ToArray();
+        var texts = Enumerable.Range(1, 2 * AI.Web.Settings.ClientSettings.MaxLiveNoteCount + 4)
+            .Select(index => $"Note {index}")
+            .ToArray();
 
         var frame = _live.Present(_turn, texts, false, Start);
 
         // Enough one-line notes to fill the tallest window (two lines per kept note), plus one.
         frame.Notes.Count.ShouldBe(2 * AI.Web.Settings.ClientSettings.MaxLiveNoteCount + 2);
-        frame.Text.ShouldBe("Note 20");
+        frame.Text.ShouldBe($"Note {texts.Length}");
     }
 
     [Fact]

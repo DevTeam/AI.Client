@@ -7,7 +7,10 @@
 // attribute alone until the title itself changes — and then sets it again, and the next hover
 // moves the new text. An element that would lose its only accessible name keeps it as aria-label.
 (() => {
-    const SHOW_DELAY_MS = 450;
+    // Short enough to read as the answer to the pointer rather than as a delay: the title of a
+    // sidebar button is looked at while the pointer is already there, and 450ms read as "nothing
+    // happened". Still a delay, because a pointer crossing a row would otherwise flash a tooltip.
+    const SHOW_DELAY_MS = 200;
     let element = null;
     let owner = null;
     let timer = 0;

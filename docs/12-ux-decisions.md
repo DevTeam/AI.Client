@@ -188,6 +188,8 @@ Duplicate active branch has not been implemented: it makes sense to add it toget
 
 - The persistent right inspector panel has been removed: it took space from the chat workspace and mixed navigation with editing.
 - The selected project has an icon-only `…` menu with the tooltip `Project menu` in the sidebar.
+- The project menu opens on the press itself, and its two badges (memory and skills) fill in afterwards. Both are Host reads and the skill one walks the workspace, so waiting for them before rendering the menu left the press unanswered for as long as the reads took.
+- The one tooltip of the app (`js/tooltips.js`) appears 200ms after the pointer rests on a control. It was 450ms, which on a sidebar button read as "nothing happened"; the pause stays, so a pointer crossing rows does not flash a tooltip for each of them.
 - The menu contains `Project settings`, which opens a modal tabbed window, and `Delete project` with an inline confirmation in the same menu.
 - In editable tabs `Save` saves and closes the window, `Cancel` rolls back the draft and closes. The separate `X` button has been removed as a duplicate action; a click on the dimmed background is equivalent to Cancel.
 - The Project settings modal size is fixed for all tabs; when the viewport height is insufficient, only the contents of the active tab scroll.

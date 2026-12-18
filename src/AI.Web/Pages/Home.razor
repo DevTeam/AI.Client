@@ -5667,15 +5667,16 @@ else if (_guideInvitation is { } guideInvitation)
     private async Task ToggleProjectMenuAsync(ProjectSummary project)
     {
         _projectMenuAnchor = null;
+        // Another project's row is answered by opening it; the menu of that project follows.
         if (_selectedProject?.Id != project.Id)
         {
             await SelectProjectAsync(project, restoreLastChat: false);
         }
 
         if (_selectedProject?.Id != project.Id) return;
-        if (!_isProjectMenuOpen) await LoadProjectCountsAsync();
-        if (_selectedProject?.Id != project.Id) return;
         ToggleProjectMenu();
+        // The counts fill the menu in after it is on screen rather than hold it back.
+        if (_isProjectMenuOpen) _ = RefreshProjectCountsAsync();
     }
 
     /// <summary>A tip typed "@" or "/" for the person: it lands at the caret as if typed, so its list opens.</summary>
@@ -5699,8 +5700,8 @@ else if (_guideInvitation is { } guideInvitation)
     {
         if (_selectedProject is null) return;
         var wasOpen = _isProjectMenuOpen;
-        if (!wasOpen) await LoadProjectCountsAsync();
         ToggleProjectMenu();
+        if (_isProjectMenuOpen) _ = RefreshProjectCountsAsync();
         // A keyboard press has no pointer position: the menu then opens in its usual place.
         _projectMenuAnchor = wasOpen || (args.ClientX == 0 && args.ClientY == 0) ? null : (args.ClientX, args.ClientY);
     }
@@ -6025,8 +6026,6 @@ else if (_guideInvitation is { } guideInvitation)
             await SelectProjectAsync(project);
         }
         if (_selectedProject?.Id != project.Id) return;
-        await LoadProjectCountsAsync();
-        if (_selectedProject?.Id != project.Id) return;
         _isProjectMenuOpen = true;
         _isConfirmingProjectDelete = false;
         _chatMenuId = null;
@@ -6035,6 +6034,7 @@ else if (_guideInvitation is { } guideInvitation)
         _confirmingBranchDeleteId = null;
         _directoryMenuId = null;
         _isConfirmingDirectoryDelete = false;
+        _ = RefreshProjectCountsAsync();
     }
 
     private void OnChatContextMenu(Guid chatId, ChatListSurface surface = ChatListSurface.Project)
@@ -8648,28 +8648,41 @@ else if (_guideInvitation is { } guideInvitation)
         await LoadSidebarCountsAsync();
     }
 
-    /// <summary>Enabled project memory entries and skills of the selected project, read when its popup menu opens.</summary>
+    /// <summary>Enabled project memory entries and skills of the selected project, read after its popup menu opens.</summary>
     private async Task LoadProjectCountsAsync()
     {
         if (_selectedProject is not { } project) return;
         try
         {
-            _projectMemoryCount = (await MemoryApi.ListAsync(project.Id, CancellationToken.None))
-                .Count(entry => entry is { Scope: AI.Contracts.Memory.MemoryScope.Project, Enabled: true });
+            var memory = await MemoryApi.ListAsync(project.Id, CancellationToken.None);
+            if (_selectedProject?.Id != project.Id) return;
+            _projectMemoryCount = memory.Count(entry => entry is { Scope: AI.Contracts.Memory.MemoryScope.Project, Enabled: true });
         }
         catch (HttpRequestException)
         {
-            _projectMemoryCount = 0;
+            if (_selectedProject?.Id == project.Id) _projectMemoryCount = 0;
         }
         try
         {
-            _projectSkillCount = (await SkillApi.ListBriefAsync(project.Id, CancellationToken.None))
-                .Count(skill => skill is { Source: "Project" or "Workspace", Enabled: true });
+            var skills = await SkillApi.ListBriefAsync(project.Id, CancellationToken.None);
+            if (_selectedProject?.Id != project.Id) return;
+            _projectSkillCount = skills.Count(skill => skill is { Source: "Project" or "Workspace", Enabled: true });
         }
         catch (HttpRequestException)
         {
-            _projectSkillCount = 0;
+            if (_selectedProject?.Id == project.Id) _projectSkillCount = 0;
         }
+    }
+
+    /// <summary>
+    /// The counts a project menu shows, asked for after the menu is already on screen: both are Host
+    /// reads and the skill one walks the workspace, so waiting for them before showing the menu left
+    /// the press unanswered for as long as the reads took.
+    /// </summary>
+    private async Task RefreshProjectCountsAsync()
+    {
+        await LoadProjectCountsAsync();
+        await InvokeAsync(StateHasChanged);
     }
 
     /// <summary>

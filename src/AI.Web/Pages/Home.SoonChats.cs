@@ -16,27 +16,50 @@ using Microsoft.AspNetCore.Components.Web;
 /// </summary>
 public partial class Home
 {
-    // How many show at first is a setting; "Show more" opens at least ten, as Recents does.
+    // How many rows one step adds is a setting; "Show more" adds one step at a time, "Show less"
+    // takes one back, as Recents does.
     private int _soonChatCount = Settings.ClientSettings.DefaultSoonChatCount;
     private int SoonChatsShown => Math.Clamp(_soonChatCount,
         Settings.ClientSettings.MinSoonChatCount, Settings.ClientSettings.MaxSoonChatCount);
-    private int SoonChatsMore => Math.Max(10, SoonChatsShown * 2);
+    // The steps taken past the setting, which is what the browser remembers.
+    private int _soonChatPages;
+    /// <summary>
+    /// How many rows Upcoming lists right now: the setting, and one more step per "Show more" taken.
+    /// Nothing caps it, so the chats that finished long ago stay reachable.
+    /// </summary>
+    private int SoonChatsVisible => SoonChatsShown * (1 + _soonChatPages);
+    /// <summary>
+    /// How many the Host is asked for: what is listed and one step beyond it, so the pager knows how
+    /// many the next "Show more" would add.
+    /// </summary>
+    private int SoonChatsFetch => SoonChatsShown == 0 ? 0 : SoonChatsVisible + SoonChatsShown;
 
     private readonly List<ScheduledChatSummary> _soonChats = [];
     private int _soonChatsRequest;
     private bool _soonFolded;
-    private bool _soonShowMore;
 
     /// <summary>The scheduled chats read from the Host, soonest first and finished last.</summary>
     private List<ScheduledChatSummary> GetSoonChats() => _soonChats;
 
     /// <summary>
-    /// The chats the section shows at this moment: the first few, or the longer list once opened,
-    /// and none while the section is folded.
+    /// The chats the section shows at this moment: the number set in Settings and one more step per
+    /// "Show more" taken, and none while the section is folded.
     /// </summary>
     private List<ScheduledChatSummary> GetVisibleSoonChats() => _soonFolded
         ? []
-        : GetSoonChats().Take(_soonShowMore ? GetSoonChats().Count : SoonChatsShown).ToList();
+        : GetSoonChats().Take(SoonChatsVisible).ToList();
+
+    /// <summary>Whether another step of "Show more" would put a chat on screen.</summary>
+    private bool CanShowMoreSoonChats() => GetSoonChats().Count > SoonChatsVisible;
+
+    /// <summary>
+    /// How many the next "Show more" adds: one step, or what is left of the list when that is less.
+    /// The Host is asked for one step beyond the list on screen, so the count here is exact.
+    /// </summary>
+    private int GetNextSoonChatStep() => Math.Min(SoonChatsShown, GetSoonChats().Count - SoonChatsVisible);
+
+    /// <summary>Whether "Show less" would take a step back, without going under the setting.</summary>
+    private bool CanShowFewerSoonChats => _soonChatPages > 0;
 
     /// <summary>
     /// "now", "~33s", "~5m", "~3h": how long is left before the chat's run starts, and nothing for
@@ -58,7 +81,7 @@ public partial class Home
     {
         var request = ++_soonChatsRequest;
         IReadOnlyList<ScheduledChatSummary> soon;
-        try { soon = await ScheduleApi.ListSoonAsync(SoonChatsMore, CancellationToken.None); }
+        try { soon = await ScheduleApi.ListSoonAsync(SoonChatsFetch, CancellationToken.None); }
         // Unreachable Host: the event stream reports the outage itself, and the list it had stays.
         catch (HttpRequestException) { return; }
         // A slower, older answer must not replace a newer one.
@@ -91,10 +114,10 @@ public partial class Home
 
     private void SetSoonChatCount(int count)
     {
-        var fetched = SoonChatsMore;
         _soonChatCount = count;
-        // A longer list than the Host was last asked for has to be read again.
-        if (SoonChatsMore > fetched) RefreshSoonChatsInBackground();
+        // A new step starts from the setting again: the pages taken were counted in the old one.
+        _soonChatPages = 0;
+        RefreshSoonChatsInBackground();
     }
 
     private Task ToggleSoonFoldedAsync()
@@ -103,9 +126,19 @@ public partial class Home
         return SaveRecentsStateAsync();
     }
 
-    private Task ToggleSoonShowMoreAsync()
+    /// <summary>
+    /// One step more of the list, as Recents pages: the Host is asked again for the step it adds.
+    /// </summary>
+    private Task ShowMoreSoonChatsAsync()
     {
-        _soonShowMore = !_soonShowMore;
+        _soonChatPages++;
+        RefreshSoonChatsInBackground();
+        return SaveRecentsStateAsync();
+    }
+
+    private Task ShowFewerSoonChatsAsync()
+    {
+        _soonChatPages = PagesBack(_soonChatPages);
         return SaveRecentsStateAsync();
     }
 

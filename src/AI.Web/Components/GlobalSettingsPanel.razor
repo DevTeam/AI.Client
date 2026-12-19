@@ -105,7 +105,7 @@
                             <h3 id="settings-sidebar">Sidebar</h3>
                             <div class="settings-card">
                                 <label class="settings-row">
-                                    <span class="settings-row-text"><span class="settings-row-label">Recents</span><span class="settings-row-hint">Chats before Show more; 0 hides the section</span></span>
+                                    <span class="settings-row-text"><span class="settings-row-label">Recents</span><span class="settings-row-hint">Chats before Show more, and the step it adds; 0 hides the section</span></span>
                                     <select @attributes="@(ControlHints.Attributes("settings.sidebar.recents"))" value="@_recentChatCount" @onchange="SetRecentChatCountAsync">
                                         @for (var count = AI.Web.Settings.ClientSettings.MinRecentChatCount; count <= AI.Web.Settings.ClientSettings.MaxRecentChatCount; count++)
                                         {
@@ -114,7 +114,7 @@
                                     </select>
                                 </label>
                                 <label class="settings-row">
-                                    <span class="settings-row-text"><span class="settings-row-label">Upcoming</span><span class="settings-row-hint">Scheduled chats due within a day; 0 hides the section</span></span>
+                                    <span class="settings-row-text"><span class="settings-row-label">Upcoming</span><span class="settings-row-hint">Scheduled chats due within a day, and the step Show more adds; 0 hides the section</span></span>
                                     <select @attributes="@(ControlHints.Attributes("settings.sidebar.scheduled"))" value="@_scheduledChatCount" @onchange="SetScheduledChatCountAsync">
                                         @for (var count = AI.Web.Settings.ClientSettings.MinSoonChatCount; count <= AI.Web.Settings.ClientSettings.MaxSoonChatCount; count++)
                                         {

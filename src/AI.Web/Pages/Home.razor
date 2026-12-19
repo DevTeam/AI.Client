@@ -91,7 +91,7 @@
         }
         @* The workspace project stays above Recents in IDE mode. Recents and Upcoming include
            chats across every project in both sidebar modes. *@
-        @if (RecentChatsShown > 0 && GetRecentChats(RecentChatsMore) is { Count: > 0 } recentChats)
+        @if (RecentChatsShown > 0 && GetRecentChats(RecentChatsFetch) is { Count: > 0 } recentChats)
         {
             @* The latest chats of every project, as shortcuts: a chat stays here whether or not its
                project is unfolded, with its project named after its title, and the open chat is
@@ -135,12 +135,21 @@
                                 RenderChatBranchRows(__builder, chat);
                             }
                         }
-                        @if (recentChats.Count > RecentChatsShown)
+                        @if (CanShowMoreRecentChats(recentChats) || CanShowFewerRecentChats)
                         {
+                            @* One step at a time, so a long history is walked through rather than
+                               opened all at once: each button appears only while it has work to do. *@
                             <div class="chat-list-pager">
-                                <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="recent-chat-list" aria-expanded="@(_recentsShowMore ? "true" : "false")" @onclick="ToggleRecentsShowMoreAsync">
-                                    <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">@(_recentsShowMore ? "Show less" : "Show more")</span>
-                                </button>
+                                @if (CanShowMoreRecentChats(recentChats))
+                                {
+                                    <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="recent-chat-list" @onclick="ShowMoreRecentChatsAsync">
+                                        <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">Show @GetNextRecentChatStep(recentChats) more</span>
+                                    </button>
+                                }
+                                @if (CanShowFewerRecentChats)
+                                {
+                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="recent-chat-list" aria-label="Show fewer recent chats" @onclick="ShowFewerRecentChatsAsync"><span class="nav-item-label">Show less</span></button>
+                                }
                             </div>
                         }
                     </nav>
@@ -213,7 +222,7 @@
         </div>
         }
         </div>
-        @if (SoonChatsShown > 0 && GetSoonChats() is { Count: > 0 } allSoonChats)
+        @if (SoonChatsShown > 0 && GetSoonChats() is { Count: > 0 })
         {
             @* The scheduled chats that come due within the next day, across projects, and under them
                the chats whose schedule has finished its work: how long is left before a run starts,
@@ -246,12 +255,19 @@
                                 RenderChatBranchRows(__builder, chat);
                             }
                         }
-                        @if (allSoonChats.Count > SoonChatsShown)
+                        @if (CanShowMoreSoonChats() || CanShowFewerSoonChats)
                         {
                             <div class="chat-list-pager">
-                                <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="soon-chat-list" aria-expanded="@(_soonShowMore ? "true" : "false")" @onclick="ToggleSoonShowMoreAsync">
-                                    <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">@(_soonShowMore ? "Show less" : "Show more")</span>
-                                </button>
+                                @if (CanShowMoreSoonChats())
+                                {
+                                    <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="soon-chat-list" @onclick="ShowMoreSoonChatsAsync">
+                                        <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">Show @GetNextSoonChatStep() more</span>
+                                    </button>
+                                }
+                                @if (CanShowFewerSoonChats)
+                                {
+                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="soon-chat-list" aria-label="Show fewer upcoming chats" @onclick="ShowFewerSoonChatsAsync"><span class="nav-item-label">Show less</span></button>
+                                }
                             </div>
                         }
                     </nav>

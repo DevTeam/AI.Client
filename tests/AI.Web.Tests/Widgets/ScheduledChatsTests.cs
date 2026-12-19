@@ -64,14 +64,16 @@ public sealed class ScheduledChatsTests
     }
 
     [Fact]
-    public void TheLimitIsClampedToWhatTheHostAnswersWith()
+    public void TheLimitHasAFloorAndNoCeiling()
     {
-        var chats = Enumerable.Range(0, ScheduledChats.MaxCount + 5)
+        // The sidebar pages one step at a time and has no top, so the Host must not cap the count:
+        // a ceiling here would stop its "Show more" without saying so.
+        var chats = Enumerable.Range(0, 120)
             .Select(index => Summary(Now.AddMinutes(index + 1))).ToArray();
 
         ScheduledChats.Soon(chats, Now, TimeSpan.FromHours(24), 0).Count.ShouldBe(ScheduledChats.MinCount);
         ScheduledChats.Soon(chats, Now, TimeSpan.FromHours(24), 3).Count.ShouldBe(3);
-        ScheduledChats.Soon(chats, Now, TimeSpan.FromHours(24), 500).Count.ShouldBe(ScheduledChats.MaxCount);
+        ScheduledChats.Soon(chats, Now, TimeSpan.FromHours(24), 500).Count.ShouldBe(chats.Length);
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public sealed class ScheduledChatsTests
     public void AFinishedChatNeverPushesARunThatIsAboutToStartOutOfTheWindow()
     {
         var soon = Summary(Now.AddMinutes(2));
-        var finished = Enumerable.Range(0, ScheduledChats.MaxCount)
+        var finished = Enumerable.Range(0, 60)
             .Select(index => Finished(Now.AddMinutes(-index - 1))).ToList();
 
         var listed = ScheduledChats.Soon([.. finished, soon], Now, TimeSpan.FromHours(24), 3);

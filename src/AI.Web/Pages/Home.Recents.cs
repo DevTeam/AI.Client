@@ -14,19 +14,32 @@ using Microsoft.JSInterop;
 /// </summary>
 public partial class Home
 {
-    // How many show at first is a setting; "Show more" opens twice that, and at least ten.
+    // How many rows one step adds is a setting; "Show more" adds one step at a time, "Show less"
+    // takes one back, and neither has a ceiling.
     private int _recentChatCount = Settings.ClientSettings.DefaultRecentChatCount;
     private int RecentChatsShown => Math.Clamp(_recentChatCount,
         Settings.ClientSettings.MinRecentChatCount, Settings.ClientSettings.MaxRecentChatCount);
-    private int RecentChatsMore => Math.Max(10, RecentChatsShown * 2);
+    // The steps taken past the setting, which is what the browser remembers.
+    private int _recentChatPages;
+    /// <summary>
+    /// How many rows Recents lists right now: the setting, and one more step per "Show more" taken.
+    /// Nothing caps it, so the last chat of a long list is reachable by clicking on.
+    /// </summary>
+    private int RecentChatsVisible => RecentChatsShown * (1 + _recentChatPages);
+    /// <summary>
+    /// How many the Host is asked for: what is listed and one step beyond it, so the pager knows how
+    /// many the next "Show more" would add without pulling the whole history over.
+    /// </summary>
+    private int RecentChatsFetch => RecentChatsShown == 0 ? 0 : RecentChatsVisible + RecentChatsShown;
     private const string RecentsStateKey = "ai-client.sidebar-recents.v1";
     private string SidebarStateKey => MainProject is { } main ? $"{RecentsStateKey}.{main.Id:D}" : RecentsStateKey;
 
     // Scheduled's fold and page and the unfolded projects are kept with Recents': entries written
     // before them read as unfolded and as no project remembered. Fields an older entry still carries
-    // (the removed Notifications section's) are ignored when it is read.
-    private sealed record RecentsState(bool Folded, bool ShowMore, bool SoonFolded = false, bool SoonShowMore = false,
-        Guid[]? ExpandedProjects = null, bool ProjectsFolded = false);
+    // (the removed Notifications section's) are ignored when it is read. ShowMore and SoonShowMore
+    // are the booleans paging used before it stepped: an entry carrying one reads as a single step.
+    private sealed record RecentsState(bool Folded, bool ShowMore = false, bool SoonFolded = false, bool SoonShowMore = false,
+        Guid[]? ExpandedProjects = null, bool ProjectsFolded = false, int MorePages = 0, int SoonMorePages = 0);
 
     /// <summary>
     /// Where in the sidebar a chat row stands: the open project's list, the list of another unfolded
@@ -40,7 +53,6 @@ public partial class Home
     private int _recentChatsRequest;
     private bool _recentChatsStale;
     private bool _recentsFolded;
-    private bool _recentsShowMore;
     private bool _recentsStateLoaded;
     // The Projects list folds like Recents; the pinned projects above its heading stay listed, since
     // a pin is a shortcut to a project rather than a place in the list.
@@ -63,7 +75,7 @@ public partial class Home
         if (_branchHost is not { } host || host.ChatId != _selectedChat?.Id) return ChatListSurface.Project;
         return host.Surface switch
         {
-            ChatListSurface.Recents when GetVisibleRecentChats(GetRecentChats(RecentChatsMore)).Any(chat => chat.Id == host.ChatId)
+            ChatListSurface.Recents when GetVisibleRecentChats(GetRecentChats(RecentChatsFetch)).Any(chat => chat.Id == host.ChatId)
                 => ChatListSurface.Recents,
             ChatListSurface.Soon when SoonChatsShown > 0 && GetVisibleSoonChats().Any(soon => IsBranchHost(soon))
                 => ChatListSurface.Soon,
@@ -148,7 +160,7 @@ public partial class Home
         await LoadRecentsStateAsync();
         var request = ++_recentChatsRequest;
         IReadOnlyList<ChatSummary> recent;
-        try { recent = await ChatHistoryApi.ListRecentAsync(RecentChatsMore, CancellationToken.None); }
+        try { recent = await ChatHistoryApi.ListRecentAsync(RecentChatsFetch, CancellationToken.None); }
         // Unreachable Host: the event stream reports the outage itself, and the list it had stays.
         catch (HttpRequestException) { return; }
         // A slower, older answer must not replace a newer one.
@@ -230,12 +242,26 @@ public partial class Home
     private (int Done, int Total)? _recentsResumeProgress;
 
     /// <summary>
-    /// The chats Recents shows at this moment: the first few, or the longer list once opened, and
-    /// none while the section is folded.
+    /// The chats Recents shows at this moment: the number set in Settings and one more step per
+    /// "Show more" taken, and none while the section is folded.
     /// </summary>
     private List<ChatSummary> GetVisibleRecentChats(List<ChatSummary> recentChats) => _recentsFolded
         ? []
-        : recentChats.Take(_recentsShowMore ? recentChats.Count : RecentChatsShown).ToList();
+        : recentChats.Take(RecentChatsVisible).ToList();
+
+    /// <summary>Whether another step of "Show more" would put a chat on screen.</summary>
+    private bool CanShowMoreRecentChats(List<ChatSummary> recentChats) => recentChats.Count > RecentChatsVisible;
+
+    /// <summary>
+    /// How many the next "Show more" adds: one step, or what is left of the list when that is less,
+    /// so the button never promises rows it would not show. The Host is asked for one step beyond the
+    /// list on screen, so the count here is exact.
+    /// </summary>
+    private int GetNextRecentChatStep(List<ChatSummary> recentChats) =>
+        Math.Min(RecentChatsShown, recentChats.Count - RecentChatsVisible);
+
+    /// <summary>Whether "Show less" would take a step back, without going under the setting.</summary>
+    private bool CanShowFewerRecentChats => _recentChatPages > 0;
 
     /// <summary>
     /// The stopped work of the chats Recents shows, by the unfinished-work widget's own rule: paused,
@@ -279,10 +305,10 @@ public partial class Home
 
     private void SetRecentChatCount(int count)
     {
-        var fetched = RecentChatsMore;
         _recentChatCount = count;
-        // A longer list than the Host was last asked for has to be read again.
-        if (RecentChatsMore > fetched) RefreshRecentChatsInBackground();
+        // A new step starts from the setting again: the pages taken were counted in the old one.
+        _recentChatPages = 0;
+        RefreshRecentChatsInBackground();
     }
 
     private Task ToggleRecentsFoldedAsync()
@@ -291,9 +317,20 @@ public partial class Home
         return SaveRecentsStateAsync();
     }
 
-    private Task ToggleRecentsShowMoreAsync()
+    /// <summary>
+    /// One step more of the list. The Host is asked again, because the step it adds is one it has not
+    /// been asked for yet — it always keeps a step in hand.
+    /// </summary>
+    private Task ShowMoreRecentChatsAsync()
     {
-        _recentsShowMore = !_recentsShowMore;
+        _recentChatPages++;
+        RefreshRecentChatsInBackground();
+        return SaveRecentsStateAsync();
+    }
+
+    private Task ShowFewerRecentChatsAsync()
+    {
+        _recentChatPages = PagesBack(_recentChatPages);
         return SaveRecentsStateAsync();
     }
 
@@ -312,9 +349,10 @@ public partial class Home
             var json = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", SidebarStateKey);
             if (string.IsNullOrEmpty(json) || JsonSerializer.Deserialize<RecentsState>(json) is not { } state) return;
             _recentsFolded = state.Folded;
-            _recentsShowMore = state.ShowMore;
+            // An entry written before paging stepped carries the old "opened" flag instead.
+            _recentChatPages = PagesFrom(state.MorePages, state.ShowMore);
             _soonFolded = state.SoonFolded;
-            _soonShowMore = state.SoonShowMore;
+            _soonChatPages = PagesFrom(state.SoonMorePages, state.SoonShowMore);
             _projectsFolded = state.ProjectsFolded;
             // Joined, not replaced: the project opened before the entry was read stays unfolded.
             if (state.ExpandedProjects is { } expanded) _expandedProjectIds.UnionWith(expanded);
@@ -325,8 +363,19 @@ public partial class Home
         }
     }
 
+    /// <summary>
+    /// The steps a remembered entry stands for: the number it counted, or one for the "opened" flag
+    /// paging used before it stepped. An old entry never means "everything": it opened the list to
+    /// twice the setting, which is one step.
+    /// </summary>
+    private static int PagesFrom(int pages, bool opened) => pages > 0 ? pages : opened ? 1 : 0;
+
+    /// <summary>One step back, and never under the setting: the section does not collapse at once.</summary>
+    private static int PagesBack(int pages) => Math.Max(pages - 1, 0);
+
     private Task SaveRecentsStateAsync() =>
         JsRuntime.InvokeVoidAsync("localStorage.setItem", SidebarStateKey,
-            JsonSerializer.Serialize(new RecentsState(_recentsFolded, _recentsShowMore, _soonFolded, _soonShowMore,
-                [.. _expandedProjectIds], _projectsFolded))).AsTask();
+            JsonSerializer.Serialize(new RecentsState(Folded: _recentsFolded, SoonFolded: _soonFolded,
+                ExpandedProjects: [.. _expandedProjectIds], ProjectsFolded: _projectsFolded,
+                MorePages: _recentChatPages, SoonMorePages: _soonChatPages))).AsTask();
 }

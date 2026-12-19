@@ -30,7 +30,6 @@ public static class ScheduledChats
     public const int MaxHorizonMinutes = 7 * 24 * 60;
     public const int DefaultCount = 10;
     public const int MinCount = 1;
-    public const int MaxCount = 50;
 
     /// <summary>
     /// When the dispatcher next acts on the schedule, or null when nothing is pending. A paused
@@ -76,7 +75,8 @@ public static class ScheduledChats
     /// chat is pushed down by the newer ones until the window forgets it — the same way the
     /// Notifications section treats a notification that has been read. A chat whose next run is
     /// further away than the window counts as finished too: a weekly schedule must not lose its row
-    /// after every run simply because nothing comes due again today.
+    /// after every run simply because nothing comes due again today. The count has a floor and no
+    /// ceiling: the sidebar pages one step at a time, and a ceiling would stop it silently.
     /// </summary>
     public static IReadOnlyList<ScheduledChatSummary> Soon(IEnumerable<ScheduledChatSummary> chats,
         DateTimeOffset now, TimeSpan horizon, int limit)
@@ -91,7 +91,7 @@ public static class ScheduledChats
             .Where(chat => chat.FinishedAt is not null)
             .OrderByDescending(chat => chat.FinishedAt);
         return pending.Concat(finished)
-            .Take(Math.Clamp(limit, MinCount, MaxCount))
+            .Take(Math.Max(limit, MinCount))
             .ToArray();
     }
 }

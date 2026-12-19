@@ -161,6 +161,8 @@ public sealed class ChatEndpoints : IEndpointModule
         // chat list of each project shows them (no archived chat, no chat without a message yet).
         // A scheduled chat is left out: the sidebar's Scheduled section lists it instead, and if it
         // stayed here it would also spend one of the few places on a chat nothing has happened in.
+        // The limit is a floor only: the sidebar pages one step at a time, and a ceiling here would
+        // stop its "Show more" without saying so.
         routes.MapGet("/api/chats/recent", async (int? limit, IProjectService projects, IChatService service,
             IChatScheduleService schedules,
             CancellationToken cancellationToken) =>
@@ -170,7 +172,7 @@ public sealed class ChatEndpoints : IEndpointModule
                 recent.AddRange((await ListWithSchedulesAsync(project.Id, service, schedules, cancellationToken))
                     .Where(chat => chat.ArchivedAt is null && !chat.IsEmpty && !chat.HasSchedule));
             return recent.OrderByDescending(chat => chat.LastActivityAt)
-                .Take(Math.Clamp(limit ?? 10, 1, 50)).ToArray();
+                .Take(Math.Max(limit ?? 10, 1)).ToArray();
         });
 
         routes.MapGet(

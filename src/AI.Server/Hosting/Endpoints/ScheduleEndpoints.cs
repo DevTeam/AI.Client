@@ -62,7 +62,7 @@ public sealed class ScheduleEndpoints : IEndpointModule
             Results.Ok(await query.SoonAsync(
                 TimeSpan.FromMinutes(Math.Clamp(horizonMinutes ?? ScheduledChats.DefaultHorizonMinutes,
                     ScheduledChats.MinHorizonMinutes, ScheduledChats.MaxHorizonMinutes)),
-                Math.Clamp(limit ?? ScheduledChats.DefaultCount, ScheduledChats.MinCount, ScheduledChats.MaxCount),
+                Math.Max(limit ?? ScheduledChats.DefaultCount, ScheduledChats.MinCount),
                 token)));
 
     /// <summary>A stale revision answers 409 with the schedule as it is now, so the widget can show it.</summary>

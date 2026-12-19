@@ -12,4 +12,5 @@ public sealed record ProjectDetails(
     IReadOnlyList<ToolPolicySettings> ToolPolicies,
     Guid? ConnectionId = null,
     string? IdeWorkspaceRoot = null,
-    string? PrimaryDirectory = null);
+    string? PrimaryDirectory = null,
+    string? Color = null);

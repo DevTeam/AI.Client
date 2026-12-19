@@ -116,6 +116,33 @@ public class ChatDocumentSerializerTests
     }
 
     [Fact]
+    public void ShouldRoundTripTheColoursOfAChatItsBranchesAndTheSummary()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var chat = new ChatThread(new ChatId(Guid.CreateVersion7()), new ProjectId(Guid.CreateVersion7()), "Chat", now);
+        var root = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Root", now);
+        var branchId = Guid.CreateVersion7();
+        chat.AddMessage(root, now);
+        chat.AddMessage(new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), root.Id, ChatMessageRole.User,
+            "Forked", now), now, branchId, chat.Id.Value);
+        chat.SetColor("indigo", now.AddMinutes(1));
+        chat.SetBranchColor(branchId, "pink", now.AddMinutes(2));
+
+        var restored = _serializer.Deserialize(_serializer.Serialize(chat, 2)).Chat;
+        var summary = _serializer.DeserializeSummary(_serializer.SerializeSummary(chat, 2));
+
+        // The sidebar draws the chat from its summary and its branches from the transcript, so both
+        // carry the colour and a chat without one writes no field at all.
+        restored.Color.ShouldBe("indigo");
+        restored.Branches.Single(branch => branch.Id == branchId).Color.ShouldBe("pink");
+        restored.Branches.Single(branch => branch.Id == chat.Id.Value).Color.ShouldBeNull();
+        summary.Color.ShouldBe("indigo");
+        _serializer.SerializeSummary(
+                new ChatThread(new ChatId(Guid.CreateVersion7()), new ProjectId(Guid.CreateVersion7()), "Plain", now), 1)
+            .ShouldNotContain("\"Color\"");
+    }
+
+    [Fact]
     public void RemovingAReviewLinkShouldKeepTheMessageAndOtherReferencesAfterReload()
     {
         var now = DateTimeOffset.UnixEpoch;

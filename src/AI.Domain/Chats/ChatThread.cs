@@ -54,6 +54,7 @@ public sealed class ChatThread
         ArchivedAt = source.ArchivedAt;
         ArchiveOperationId = source.ArchiveOperationId;
         IsPinned = source.IsPinned;
+        Color = source.Color;
         PinnedAt = source.PinnedAt;
         PinOrder = source.PinOrder;
         ConnectionId = source.ConnectionId;
@@ -86,6 +87,7 @@ public sealed class ChatThread
     public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid? ArchiveOperationId { get; private set; }
     public bool IsPinned { get; private set; }
+    public string? Color { get; private set; }
     public DateTimeOffset? PinnedAt { get; private set; }
     /// <summary>The chat's place among the pinned chats of its project, as a key made by <c>IPinOrderKeys</c>;
     /// null when unpinned, and for chats pinned before manual ordering existed.</summary>
@@ -206,6 +208,33 @@ public sealed class ChatThread
         EnsureTimestampDoesNotMoveBackwards(updatedAt);
         Title = title.Trim();
         AutoTitlePending = false;
+        UpdatedAt = updatedAt;
+    }
+
+    /// <summary>
+    /// The accent swatch the chat is painted in, or null for the ordinary icon. A branch keeps its
+    /// own colour: a chat's colour is not inherited down the tree, so the two are set apart.
+    /// </summary>
+    public void SetColor(string? color, DateTimeOffset updatedAt)
+    {
+        EnsureTimestampDoesNotMoveBackwards(updatedAt);
+        Color = AccentSwatch.Normalize(color);
+        UpdatedAt = updatedAt;
+    }
+
+    /// <summary>Restores a colour from the chat's document without touching its timestamp.</summary>
+    public void RestoreColor(string? color) => Color = AccentSwatch.Normalize(color);
+
+    /// <summary>Paints a branch, which keeps its own colour beside the chat's.</summary>
+    public void SetBranchColor(Guid branchId, string? color, DateTimeOffset updatedAt)
+    {
+        if (!_branches.TryGetValue(branchId, out var branch))
+            throw new DomainException("Branch does not exist in this chat.");
+        EnsureTimestampDoesNotMoveBackwards(updatedAt);
+        _branches[branchId] = branch with
+        {
+            Color = AccentSwatch.Normalize(color), Revision = checked(branch.Revision + 1)
+        };
         UpdatedAt = updatedAt;
     }
 

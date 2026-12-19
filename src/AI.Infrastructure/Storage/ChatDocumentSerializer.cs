@@ -39,7 +39,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             branch.Member is { } member ? new MemberDocument(member.Name, member.Role, member.Color) : null,
             branch.Settings is { } settings ? new BranchSettingsDocument(settings.ConnectionId?.Value,
                 settings.ApprovalMode, settings.ToolPolicies?.Select(ToDocument).ToArray(),
-                settings.ReasoningEffort) : null, branch.AutoTitlePending)).ToArray(),
+                settings.ReasoningEffort) : null, branch.AutoTitlePending, branch.Color)).ToArray(),
         chat.ToolPolicies.Select(policy => new ToolPolicyDocument(policy.Tool.ServerId.Value, policy.Tool.Name,
             policy.Tool.SchemaHash, policy.Decision, policy.MaxCallsPerRun, policy.Timeout)).ToArray(),
         chat.IsPinned,
@@ -48,7 +48,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         chat.PinOrder,
         chat.AutoTitlePending, chat.ArchivedAt, chat.ArchiveOperationId, chat.ApprovalMode,
         Kind: chat.Kind.Value, KindState: chat.KindState, KindStateVersion: chat.KindStateVersion,
-        ReasoningEffort: chat.ReasoningEffort), Options);
+        ReasoningEffort: chat.ReasoningEffort, Color: chat.Color), Options);
 
     public string SerializeSummary(ChatThread chat, long revision) => JsonSerializer.Serialize(new ChatSummaryDocument(
         SchemaVersion,
@@ -62,7 +62,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         chat.LastActivityAt,
         chat.BranchCount,
         chat.PinOrder,
-        chat.Messages.Count == 0, chat.ArchivedAt, chat.ArchiveOperationId, Kind: chat.Kind.Value), Options);
+        chat.Messages.Count == 0, chat.ArchivedAt, chat.ArchiveOperationId, Kind: chat.Kind.Value,
+        Color: chat.Color), Options);
 
     public StoredChat Deserialize(string json)
     {
@@ -95,12 +96,13 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
                 settings.ConnectionId is { } connection ? new ConnectionId(connection) : null,
                 settings.ApprovalMode, settings.ToolPolicies is { } branchPolicies
                     ? MigrateLegacyCSharp(branchPolicies).Select(ToDomain).ToArray() : null,
-                settings.ReasoningEffort) : null, branch.AutoTitlePending)));
+                settings.ReasoningEffort) : null, branch.AutoTitlePending, branch.Color)));
         foreach (var policy in MigrateLegacyCSharp(document.ToolPolicies ?? []))
             chat.SetToolPolicy(new ToolPolicy(new ToolIdentity(new McpServerId(policy.ServerId), policy.Name,
                 policy.SchemaHash), policy.Decision, policy.MaxCallsPerRun, policy.Timeout), document.UpdatedAt);
         chat.Rename(document.Title, document.UpdatedAt);
         chat.RestoreAutoTitlePending(document.AutoTitlePending);
+        chat.RestoreColor(document.Color);
         chat.RestorePinState(document.IsPinned, document.PinnedAt, document.PinOrder);
         chat.RestoreActivity(document.LastActivityAt);
         chat.RestoreArchiveState(document.ArchivedAt, document.ArchiveOperationId);
@@ -161,7 +163,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             document.BranchCount is not null && document.SchemaVersion == SchemaVersion,
             document.IsPinned ? document.PinOrder : null,
             document.IsEmpty, document.ArchivedAt, document.ArchiveOperationId,
-            document.Kind is { } kind ? new ChatKind(kind) : document.IsGuide ? ChatKind.Guide : ChatKind.Conversation);
+            document.Kind is { } kind ? new ChatKind(kind) : document.IsGuide ? ChatKind.Guide : ChatKind.Conversation,
+            document.Color);
     }
 
     private static ChatKind LegacyKind(string? kind, bool isGuide, string? guideMode) =>
@@ -193,7 +196,9 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsGuide = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GuideMode = null,
         string? Kind = null, JsonElement? KindState = null, int KindStateVersion = 1,
-        string? ReasoningEffort = null);
+        string? ReasoningEffort = null,
+        // The accent swatch the chat is drawn in; absent while it has none of its own.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null);
 
     // Deliberately contains only sidebar fields. System.Text.Json skips MessageIds without
     // materialising message nodes, so listing chats stays proportional to the small manifests
@@ -219,7 +224,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         DateTimeOffset? ArchivedAt = null,
         Guid? ArchiveOperationId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsGuide = false,
-        string? Kind = null);
+        string? Kind = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null);
 
     private sealed record ToolPolicyDocument(Guid ServerId, string Name, string SchemaHash,
         ToolPolicyDecision Decision, int? MaxCallsPerRun, TimeSpan? Timeout);
@@ -247,7 +253,9 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         // Only a teammate's branch has one; absent everywhere else and in documents written before teams.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemberDocument? Member = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BranchSettingsDocument? Settings = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AutoTitlePending = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AutoTitlePending = false,
+        // The accent swatch this branch is drawn in; absent while it has none of its own.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null);
 
     private sealed record MemberDocument(string Name, string Role, string Color);
 

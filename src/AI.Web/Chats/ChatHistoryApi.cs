@@ -171,6 +171,20 @@ public sealed class ChatHistoryApi(HttpClient httpClient) : IChatHistoryApi
         return await response.Content.ReadFromJsonAsync<ChatDetails>(cancellationToken);
     }
 
+    public async Task<ChatDetails?> UpdateColorAsync(
+        Guid projectId,
+        Guid chatId,
+        UpdateChatColorRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync(
+            $"api/projects/{projectId}/chats/{chatId}/color",
+            request,
+            cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<ChatDetails>(cancellationToken);
+    }
+
     public async Task<ChatSummary?> PinAsync(
         Guid projectId,
         Guid chatId,
@@ -207,6 +221,15 @@ public sealed class ChatHistoryApi(HttpClient httpClient) : IChatHistoryApi
     public async Task<ChatDetails?> RenameBranchAsync(Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, CancellationToken cancellationToken)
     {
         using var response = await httpClient.PutAsJsonAsync($"api/projects/{projectId}/chats/{chatId}/branches/{branchId}/title", request, cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<ChatDetails>(cancellationToken);
+    }
+
+    public async Task<ChatDetails?> UpdateBranchColorAsync(Guid projectId, Guid chatId, Guid branchId,
+        UpdateChatBranchColorRequest request, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync(
+            $"api/projects/{projectId}/chats/{chatId}/branches/{branchId}/color", request, cancellationToken);
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content.ReadFromJsonAsync<ChatDetails>(cancellationToken);
     }

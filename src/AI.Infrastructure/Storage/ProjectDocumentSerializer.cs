@@ -47,7 +47,8 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
             project.ConnectionId?.Value,
             project.IdeWorkspaceRoot,
             project.PrimaryDirectory,
-            project.PrimaryDirectory is null && project.DirectoryGrants.Count == 1),
+            project.PrimaryDirectory is null && project.DirectoryGrants.Count == 1,
+            project.Color),
             Options);
     }
 
@@ -90,6 +91,7 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         }
 
         project.RestorePrimaryDirectory(document.PrimaryDirectory, document.PrimaryDirectoryCleared);
+        project.RestoreColor(document.Color);
 
         // The retired C# scripting server's binding goes; whether it was switched off for this
         // project decides whether its cs_run policies move to the built-in server as Deny.
@@ -154,7 +156,9 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
         Guid? ConnectionId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdeWorkspaceRoot = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PrimaryDirectory = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PrimaryDirectoryCleared = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PrimaryDirectoryCleared = false,
+        // The accent swatch the project is painted in; absent while it has no colour of its own.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null);
 
     private sealed record DirectoryGrantDocument(
         Guid Id,

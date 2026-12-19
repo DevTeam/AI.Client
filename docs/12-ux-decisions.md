@@ -618,4 +618,13 @@ This replaces the parts of the 2026-10-13 Chat files, 2026-10-14 sidebar and 202
 - **`Clear all` asks once, in place.** The button becomes `Clear every notification?` with `Clear all` and a cancel cross beside it, matching the queued-messages confirmation rather than a modal: the row it replaces is the row the answer belongs to. Escape or the cross keeps everything, and the question disappears whenever the drawer opens again.
 - **The footer is absent while the drawer is empty**, so an empty panel is only its header, its tabs and `No notifications`.
 
+## Projects, chats and branches can be painted in an accent swatch (2026-12-19)
+
+- **A colour is one of the eight accent swatches, never a free colour.** The row of swatches in the project, chat and branch menus is the same set Settings → Appearance offers as the accent colour, so a marked row always matches a palette the themes already carry and both theme families are checked for it. The stored value is the swatch's name (`teal`, `amber`, …); anything else is refused where it is set.
+- **The mark is tinted, not the row.** A coloured project wears the swatch on its lettered tile, and a coloured chat or branch on its icon; the row's background still belongs to the open item and to the pointer, so a long list of coloured items stays readable and the "you are here" highlight is never overpainted. A run's status dot keeps its own status colour in the same corner, above the mark, so a colour a person chose and a state the application reports never fight for one place.
+- **The open project's tile stays its accent.** A selected project is drawn in the current accent whether or not it has a colour, so the open project is recognised the same way in every project list.
+- **A branch keeps a colour of its own.** It does not take its chat's: a chat's colour says which conversation this is, a branch's says which fork of it, and clearing a branch's colour leaves an ordinary branch icon rather than a second copy of the chat's mark.
+- **The colour is set from the row's own menu, with no dialog.** The three menus carry one `Colour` row of swatches and an entry that takes the colour off; picking one saves immediately and the row redraws in place, without reloading the sidebar or the chat. A colour changes no revision the person sees: it is stored on the project, the chat or the branch, and the open chat's colour never disturbs its transcript.
+- **Variant of the row mark, not a new level of the tree.** The colour is a person's own reminder (a scratch project, the chat to come back to, the branch that works); nothing in the application is decided by it — no run, no order, no search, no skill.
+
 

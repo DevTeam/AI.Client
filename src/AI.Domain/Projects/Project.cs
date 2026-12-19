@@ -43,6 +43,22 @@ public sealed class Project
 
     public string? PrimaryDirectory { get; private set; }
 
+    /// <summary>
+    /// The accent swatch the project is painted in, or null for no colour of its own. It only
+    /// changes how the project is drawn: nothing is decided by it, so it takes no part in any rule.
+    /// </summary>
+    public string? Color { get; private set; }
+
+    public void SetColor(string? color, DateTimeOffset updatedAt)
+    {
+        EnsureTimestampDoesNotMoveBackwards(updatedAt);
+        Color = AccentSwatch.Normalize(color);
+        UpdatedAt = updatedAt;
+    }
+
+    /// <summary>Restores a colour written by an older build without touching the project's timestamp.</summary>
+    public void RestoreColor(string? color) => Color = AccentSwatch.Normalize(color);
+
     public void SetPrimaryDirectory(string? root, DateTimeOffset updatedAt)
     {
         if (root is not null) ArgumentException.ThrowIfNullOrWhiteSpace(root);

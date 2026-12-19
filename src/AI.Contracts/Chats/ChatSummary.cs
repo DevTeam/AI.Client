@@ -20,4 +20,6 @@ public sealed record ChatSummary(
     string Kind = "conversation",
     // A schedule may belong to any branch and is stored outside the chat document, so Kind alone
     // cannot tell the sidebar which chats are scheduled.
-    bool HasSchedule = false);
+    bool HasSchedule = false,
+    // The accent swatch the chat is drawn in; a branch keeps its own, so nothing is inherited.
+    string? Color = null);

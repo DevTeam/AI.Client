@@ -46,6 +46,18 @@ public enum ChatOperation
 
     /// <summary>Delete one branch and the messages only it reaches. Needs 'chatId', 'branchId' and 'revision'. Honours 'dryRun'.</summary>
     DeleteBranch,
+
+    /// <summary>
+    /// Paint the chat in an accent swatch, or take the colour off when 'color' is null.
+    /// Needs 'chatId'; a stale 'revision' does not block it.
+    /// </summary>
+    Color,
+
+    /// <summary>
+    /// Paint one branch in an accent swatch of its own, or take that colour off. Needs 'chatId',
+    /// 'branchId' and 'color'. A branch never takes its chat's colour.
+    /// </summary>
+    ColorBranch,
 }
 
 /// <remarks>
@@ -89,7 +101,11 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
                               + "the connection, and 'approvalMode' needs a value. Read the effective "
                               + "values and where they come from with app_read. Change approvals or a branch's model only when the user "
                               + "asked for it. Branch tool policies belong to app_security SetBranchToolPolicy. Schedules are per branch "
-                              + "and never inherited (app_schedule)."
+                              + "and never inherited (app_schedule). "
+                              + "Color and ColorBranch paint the chat or one branch in an accent swatch of the appearance settings — "
+                              + "blue, teal, green, amber, orange, pink, purple or indigo, in any letter case — or take the colour off "
+                              + "when 'color' is null. A branch keeps a colour of its own and never takes its chat's. The colour only "
+                              + "changes how the row is drawn; change it when the user asks."
             });
 
         [McpServerTool(Name = "app_chats", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false,
@@ -102,10 +118,11 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
             ChatArchiveTarget[]? targets = null, Guid? archiveOperationId = null,
             string? confirmationText = null, string? confirmLabel = null, string? cancelLabel = null,
             BranchSettingsPayload? branchSettings = null,
+            string? color = null,
             CancellationToken cancellationToken = default) =>
             tool.ChatsAsync(run, operation, projectId, operationId, chatId, branchId, title, isPinned, connectionId,
                 revision, dryRun, activityBefore, includePinned, removeSchedules, targets, archiveOperationId, confirmationText, confirmLabel, cancelLabel,
-                branchSettings, cancellationToken);
+                branchSettings, color, cancellationToken);
     }
 
     private Task<CallToolResult> ChatsAsync(
@@ -124,6 +141,7 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
         ChatArchiveTarget[]? targets = null, Guid? archiveOperationId = null,
         string? confirmationText = null, string? confirmLabel = null, string? cancelLabel = null,
         BranchSettingsPayload? branchSettings = null,
+        string? color = null,
         CancellationToken cancellationToken = default) =>
         writes.RunAsync(operation.ToString(), operationId, builder => operation switch
         {
@@ -147,6 +165,8 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
                 branchId ?? (chatId is null || chatId == run.ChatId ? run.BranchId : chatId.Value), branchSettings, cancellationToken),
             ChatOperation.Delete => DeleteAsync(builder, projectId, chatId, revision, dryRun ?? true, cancellationToken),
             ChatOperation.DeleteBranch => DeleteBranchAsync(builder, projectId, chatId, branchId, revision, dryRun ?? true, cancellationToken),
+            ChatOperation.Color => ColorAsync(builder, projectId, chatId, color, cancellationToken),
+            ChatOperation.ColorBranch => ColorBranchAsync(builder, projectId, chatId, branchId, color, cancellationToken),
             _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
         });
 
@@ -302,6 +322,22 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
         : new BranchSetting<T>(parse(text.Trim()), false);
 
     private sealed record BranchSetting<T>(T? Value, bool Inherit) where T : struct;
+
+    private Task<AppWriteResult> ColorAsync(
+        AppWriteBuilder builder, Guid projectId, Guid? chatId, string? color, CancellationToken cancellationToken) =>
+        ChangeAsync(builder, projectId, chatId,
+            id => chats.UpdateColorAsync(projectId, id, new UpdateChatColorRequest(color, 0), cancellationToken),
+            chat => AppProjectsTool.ColorEffect("chat", chat.Title, chat.Color), cancellationToken);
+
+    private Task<AppWriteResult> ColorBranchAsync(
+        AppWriteBuilder builder, Guid projectId, Guid? chatId, Guid? branchId, string? color,
+        CancellationToken cancellationToken) =>
+        ChangeAsync(builder, projectId, chatId,
+            id => chats.UpdateBranchColorAsync(projectId, id, Required(branchId, nameof(branchId)),
+                new UpdateChatBranchColorRequest(color, 0), cancellationToken),
+            chat => AppProjectsTool.ColorEffect("branch",
+                chat.Branches?.SingleOrDefault(branch => branch.Id == branchId)?.Title ?? "branch",
+                chat.Branches?.SingleOrDefault(branch => branch.Id == branchId)?.Color), cancellationToken);
 
     private async Task<AppWriteResult> DeleteAsync(
         AppWriteBuilder builder, Guid projectId, Guid? chatId, long revision, bool dryRun, CancellationToken cancellationToken)

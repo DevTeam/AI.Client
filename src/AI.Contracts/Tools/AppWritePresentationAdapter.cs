@@ -32,7 +32,8 @@ public sealed class AppWritePresentationAdapter : BuiltInToolPresentationAdapter
                 ("app_runs", "ClearAll" or "Discard" or "SendQueuedNow" or "ClearQueue" or "RemoveQueued") =>
                     ToolSafety.Destructive,
                 ("app_resources", "Create" or "CreateReview" or "UpdateReview") => ToolSafety.Mutating,
-                ("app_projects", "Pin" or "Reorder") => ToolSafety.Mutating,
+                ("app_chats", "Color" or "ColorBranch") => ToolSafety.Mutating,
+                ("app_projects", "Pin" or "Reorder" or "Color") => ToolSafety.Mutating,
                 ("app_runs" or "app_schedule", _) or ("app_memory", not "Delete") => ToolSafety.Mutating,
                 _ => ToolSafety.Destructive
             });

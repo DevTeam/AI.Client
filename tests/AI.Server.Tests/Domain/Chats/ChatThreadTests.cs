@@ -308,6 +308,46 @@ public class ChatThreadTests
         chat.PinnedAt.ShouldBeNull();
     }
 
+    [Fact]
+    public void ShouldPaintAChatAndItsBranchesInSwatchesOfTheirOwn()
+    {
+        var chat = CreateChat();
+        var root = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Root", _now);
+        var branchId = Guid.CreateVersion7();
+        var forked = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), root.Id, ChatMessageRole.User, "Forked", _now);
+        chat.AddMessage(root, _now);
+        chat.AddMessage(forked, _now, branchId, chat.Id.Value);
+        var branchRevision = chat.Branches.Single(branch => branch.Id == branchId).Revision;
+
+        chat.SetColor("Teal", _now.AddMinutes(1));
+        chat.SetBranchColor(branchId, "amber", _now.AddMinutes(2));
+
+        // The palette's spelling is what is stored, so every place that draws it hands the same
+        // var(--accent-swatch-…) to the stylesheet.
+        chat.Color.ShouldBe("teal");
+        chat.Branches.Single(branch => branch.Id == branchId).Color.ShouldBe("amber");
+        chat.Branches.Single(branch => branch.Id == branchId).Revision.ShouldBe(branchRevision + 1);
+        // A branch never takes the chat's colour: clearing it leaves an ordinary branch icon.
+        chat.Branches.Single(branch => branch.Id == chat.Id.Value).Color.ShouldBeNull();
+
+        chat.SetBranchColor(branchId, null, _now.AddMinutes(3));
+
+        chat.Branches.Single(branch => branch.Id == branchId).Color.ShouldBeNull();
+        chat.Color.ShouldBe("teal");
+    }
+
+    [Fact]
+    public void ShouldRefuseAColourThatIsNotAnAccentSwatch()
+    {
+        var chat = CreateChat();
+
+        // Only the eight swatches the palette has can reach a style, so another colour is refused
+        // rather than stored and dropped later.
+        Should.Throw<AI.Domain.Common.DomainException>(() => chat.SetColor("#ff0000", _now));
+        Should.Throw<AI.Domain.Common.DomainException>(() => chat.SetBranchColor(chat.Id.Value, "scarlet", _now));
+        chat.Color.ShouldBeNull();
+    }
+
     private ChatThread CreateChat() => new(
         new ChatId(Guid.CreateVersion7()),
         new ProjectId(Guid.CreateVersion7()),

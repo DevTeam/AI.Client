@@ -34,9 +34,9 @@ The tools are grouped by risk level: the tool boundary matches the boundary of w
 | Tool | Operations |
 |---|---|
 | `app_read` | read any application resource and search messages |
-| `app_chats` | `Create`, `Rename`, `Pin`, `SetEndpoint`, `RenameBranch`, `Archive`, `Restore`, `ArchiveBatch`, `UndoArchive`, `Delete`, `DeleteBranch`; archiving skips scheduled chats unless `removeSchedules=true` removes all branch schedules first |
+| `app_chats` | `Create`, `Rename`, `Pin`, `SetEndpoint`, `RenameBranch`, `Color`, `ColorBranch`, `Archive`, `Restore`, `ArchiveBatch`, `UndoArchive`, `Delete`, `DeleteBranch`; archiving skips scheduled chats unless `removeSchedules=true` removes all branch schedules first |
 | `app_runs` | `Submit`, `Stop`, `UpdateQueued`, `RemoveQueued`, `ClearQueue`, `ClearAll`, `Discard`, `SendQueuedNow`, `Resume`, `SkipFailed`, `Rebase`, `MarkRead` |
-| `app_projects` | `Create`, `Update`, `Delete`, `Pin`, `Reorder` |
+| `app_projects` | `Create`, `Update`, `Delete`, `Pin`, `Reorder`, `Color` |
 | `app_security` | policies and grants for the project, chat, and globally; global settings; write credentials |
 | `app_navigate` | opens a project, chat or branch in the user's window; changes no data |
 | `app_theme` | `Get`, `Preview`, `Save`, `Activate`, `Discard` for the window's colour themes — see [app_theme](#app_theme) |
@@ -53,6 +53,7 @@ The tools are grouped by risk level: the tool boundary matches the boundary of w
 ### Operating on existing work
 
 - Use `app_projects Pin` with `projectId` and `isPinned`. For `Reorder`, read all pages of Projects and pass every id exactly once in `projectIds`. Pinned projects remain first in pin order.
+- `app_projects Color`, `app_chats Color` and `app_chats ColorBranch` take an accent swatch — `blue`, `teal`, `green`, `amber`, `orange`, `pink`, `purple` or `indigo`, in any letter case — in `color`, and take the colour off when `color` is null. Colour only changes how the project, chat or branch is drawn in the sidebar; a branch keeps a colour of its own and never takes its chat's. The project operation needs `projectId` and `revision`; the chat and branch ones take `chatId` (and `branchId`) and save against the stored revision, as a rename does, because a sidebar row's revision is stale after the chat's next message. `app_read` returns the colour on `ProjectSummary`, `ProjectDetails`, `ChatSummary`, `ChatDetails` and every `ChatBranchView`.
 - `app_runs ClearQueue` clears pending messages. `ClearAll` interrupts the run and removes the whole queue. `Discard` abandons the current command and continues the pending queue. `SendQueuedNow` interrupts and promotes a prepared `messageId`. These last three operations preview by default. Apply with `dryRun=false` from another branch.
 - `app_resources DeleteReview` and `DeleteHistoryCheckpoint` take `projectId`, `chatId` and `resourceId`. Preview first, then apply with `dryRun=false`. Supply the preview revision for review deletion. Removing a summary preserves the transcript.
 - `app_resources UndoWorkspace` takes `projectId`, `chatId`, the saved turn's `sourceMessageId` and an optional exact `path`. Preview returns the file states. Apply with `dryRun=false` when the project is idle. The same active-run and file conflict checks as the UI apply. Inspect the returned file states and applied count after a partial failure.

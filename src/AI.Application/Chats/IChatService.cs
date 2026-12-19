@@ -27,10 +27,17 @@ public interface IChatService
     Task<ChatDetails?> UpdateApprovalModeAsync(Guid projectId, Guid chatId, UpdateChatApprovalModeRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> UpdateReasoningEffortAsync(Guid projectId, Guid chatId, UpdateChatReasoningEffortRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> RenameAsync(Guid projectId, Guid chatId, RenameChatRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Paints the chat in an accent swatch, or takes the colour off when it is null.</summary>
+    Task<ChatDetails?> UpdateColorAsync(Guid projectId, Guid chatId, UpdateChatColorRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> ApplyAutomaticTitleAsync(Guid projectId, Guid chatId, string title, CancellationToken cancellationToken);
     Task<bool> ApplyAutomaticBranchTitleAsync(Guid projectId, Guid chatId, Guid branchId, string title, CancellationToken cancellationToken);
     Task<ChatSummary?> PinAsync(Guid projectId, Guid chatId, PinChatRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> RenameBranchAsync(Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Paints one branch in an accent swatch of its own, or takes that colour off.</summary>
+    Task<ChatDetails?> UpdateBranchColorAsync(Guid projectId, Guid chatId, Guid branchId,
+        UpdateChatBranchColorRequest request, CancellationToken cancellationToken);
     Task<ChatDetails?> UpdateBranchSettingsAsync(Guid projectId, Guid chatId, Guid branchId,
         UpdateBranchSettingsRequest request, CancellationToken cancellationToken);
     /// <summary>

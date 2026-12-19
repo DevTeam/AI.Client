@@ -18,7 +18,9 @@ public sealed record ChatDetails(
     Guid? ArchiveOperationId = null,
     ToolApprovalMode ApprovalMode = ToolApprovalMode.Ask, string Kind = "conversation",
     JsonElement? KindState = null, string InteractionSurface = "chat", bool AllowChatNavigation = true,
-    bool ShowInMainRuns = true, int KindStateVersion = 1, string? ReasoningEffort = null)
+    bool ShowInMainRuns = true, int KindStateVersion = 1, string? ReasoningEffort = null,
+    // The accent swatch the chat is drawn in, or null; a branch keeps its own in Branches.
+    string? Color = null)
 {
     /// <summary>The teammate a branch of this chat belongs to, when it is a team member's branch.</summary>
     public TeamMember? MemberOf(Guid branchId) => Branches?.SingleOrDefault(branch => branch.Id == branchId)?.Member;

@@ -327,9 +327,24 @@ public sealed class ProjectService(
         return result.IsSaved ? ToDetails(stored.Project, result.Revision) : null;
     }
 
+    public async Task<ProjectUpdateResult> UpdateColorAsync(
+        Guid id, UpdateProjectColorRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var stored = await repository.GetAsync(new ProjectId(id), cancellationToken);
+        if (stored is null) return ProjectUpdateResult.NotFound();
+        if (stored.Revision != request.Revision) return ProjectUpdateResult.Conflict(stored.Revision);
+
+        stored.Project.SetColor(request.Color, clock.UtcNow);
+        var result = await repository.SaveAsync(stored.Project, request.Revision, cancellationToken);
+        return result.IsSaved
+            ? ProjectUpdateResult.Updated(ToDetails(stored.Project, result.Revision))
+            : ProjectUpdateResult.Conflict(result.Revision);
+    }
+
     private static ProjectSummary ToSummary(Project project, long revision, bool isPinned = false) =>
         new(project.Id.Value, project.Name, project.Description, project.UpdatedAt, revision, project.ConnectionId?.Value,
-            isPinned, project.IdeWorkspaceRoot is not null, project.PrimaryDirectory);
+            isPinned, project.IdeWorkspaceRoot is not null, project.PrimaryDirectory, project.Color);
 
     private static ProjectDetails ToDetails(Project project, long revision) =>
         new(
@@ -359,7 +374,8 @@ public sealed class ProjectService(
                 item.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
             project.ConnectionId?.Value,
             project.IdeWorkspaceRoot,
-            project.PrimaryDirectory);
+            project.PrimaryDirectory,
+            project.Color);
 
     private static McpTransportKind ParseTransport(string value) =>
         Enum.TryParse<McpTransportKind>(value, true, out var transport)

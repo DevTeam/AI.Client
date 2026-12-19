@@ -21,6 +21,12 @@ public enum ProjectOperation
     Delete,
     Pin,
     Reorder,
+
+    /// <summary>
+    /// Paint the project in an accent swatch, or take the colour off when 'color' is null.
+    /// Needs 'projectId' and 'revision'.
+    /// </summary>
+    Color,
 }
 
 [McpServerToolType]
@@ -55,7 +61,10 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
                           + "chat in the project, and uses 'dryRun: true' by default; pass 'dryRun: false' only to apply the deletion. Directory grants, "
                           + "MCP server bindings and tool policies belong to 'app_security'. 'operationId' must be a fresh UUID per distinct change. "
                           + "Pin needs projectId and isPinned. Reorder needs projectIds, the complete ordered list from app_read Projects; "
-                          + "pinned projects stay first in pin order. Only Delete supports dryRun."
+                          + "pinned projects stay first in pin order. Only Delete supports dryRun. "
+                          + "Color paints the project in one of the accent swatches the appearance settings offer — blue, teal, green, "
+                          + "amber, orange, pink, purple or indigo, in any letter case — or takes the colour off when 'color' is null; "
+                          + "it needs 'projectId' and 'revision' and changes only how the project is drawn."
         });
 
     [McpServerTool(Name = "app_projects", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false,
@@ -72,6 +81,7 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
         bool? dryRun = null,
         bool? isPinned = null,
         Guid[]? projectIds = null,
+        string? color = null,
         CancellationToken cancellationToken = default) =>
         writes.RunAsync(operation.ToString(), operationId, builder => operation switch
         {
@@ -81,6 +91,7 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
             ProjectOperation.Pin => PinAsync(builder, Required(projectId, nameof(projectId)),
                 isPinned ?? throw new ArgumentException("'isPinned' is required."), cancellationToken),
             ProjectOperation.Reorder => ReorderAsync(builder, projectIds, cancellationToken),
+            ProjectOperation.Color => ColorAsync(builder, Required(projectId, nameof(projectId)), color, revision, cancellationToken),
             ProjectOperation.Create => CreateAsync(builder, name, description, cancellationToken),
             ProjectOperation.Update => UpdateAsync(builder, projectId, name, description, connectionId, useDefaultConnection, revision, cancellationToken),
             ProjectOperation.Delete => DeleteAsync(builder, projectId, revision, dryRun ?? true, cancellationToken),
@@ -103,6 +114,20 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
         await projects.ReorderAsync(new ReorderProjectsRequest(ids), token);
         return builder.Applied("Saved project order. Pinned projects stay first in pin order.");
     }
+
+    private async Task<AppWriteResult> ColorAsync(
+        AppWriteBuilder builder, Guid id, string? color, long revision, CancellationToken cancellationToken)
+    {
+        var result = await projects.UpdateColorAsync(id, new UpdateProjectColorRequest(color, revision), cancellationToken);
+        // A conflict leaves nothing changed: the caller gets the stored revision back and decides
+        // whether to repeat the colour on it.
+        return Describe(builder, result, id, project => ColorEffect("project", project.Name, project.Color), null,
+            reply.Json);
+    }
+
+    internal static string ColorEffect(string kind, string name, string? color) => color is null
+        ? $"Took the colour off the {kind} {name}."
+        : $"Painted the {kind} {name} {color}.";
 
     private async Task<AppWriteResult> CreateAsync(
         AppWriteBuilder builder, string? name, string? description, CancellationToken cancellationToken)

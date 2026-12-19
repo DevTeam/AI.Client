@@ -774,6 +774,75 @@ public sealed partial class AppToolTests
     }
 
     [Fact]
+    public async Task ProjectsChatsAndBranchesCanBePaintedInAnAccentSwatch()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+
+        var paint = await AppFixture.CallAsync(session, "app_projects", new
+        {
+            operation = "Color", projectId = fixture.ProjectId, color = "Teal", revision = 1, operationId = Guid.NewGuid()
+        });
+        paint.GetProperty("effect").GetString().ShouldBe("Painted the project Test teal.");
+        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe("teal");
+
+        await AppFixture.CallAsync(session, "app_chats", new
+        {
+            operation = "Color", projectId = fixture.ProjectId, chatId = fixture.ChatId, color = "amber",
+            operationId = Guid.NewGuid()
+        });
+        (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Color.ShouldBe("amber");
+
+        // A colour outside the palette is refused rather than stored and dropped when drawn, and the
+        // refusal says nothing was changed.
+        var refused = await AppFixture.CallAsync(session, "app_projects", new
+        {
+            operation = "Color", projectId = fixture.ProjectId, color = "scarlet", revision = 2, operationId = Guid.NewGuid()
+        }, expectError: true);
+        refused.GetProperty("error").GetString()!.ShouldContain("accent swatch");
+        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe("teal");
+
+        // Null takes the colour off, and a colour is only how a row is drawn.
+        await AppFixture.CallAsync(session, "app_projects", new
+        {
+            operation = "Color", projectId = fixture.ProjectId, color = (string?)null, revision = 2, operationId = Guid.NewGuid()
+        });
+        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ABranchKeepsAnAccentSwatchOfItsOwn()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        var root = await fixture.Chats.AppendMessageAsync(fixture.ProjectId, fixture.ChatId,
+            new(null, null, "User", "Root", chat!.Revision), CancellationToken.None);
+        var branchId = Guid.CreateVersion7();
+        await fixture.Chats.AppendMessageAsync(fixture.ProjectId, fixture.ChatId,
+            new(null, root!.Messages[^1].Id, "User", "Forked", root.Revision, BranchId: branchId,
+                ParentBranchId: fixture.ChatId), CancellationToken.None);
+        await using var session = await fixture.OpenAsync();
+
+        await AppFixture.CallAsync(session, "app_chats", new
+        {
+            operation = "Color", projectId = fixture.ProjectId, chatId = fixture.ChatId, color = "indigo",
+            operationId = Guid.NewGuid()
+        });
+        var painted = await AppFixture.CallAsync(session, "app_chats", new
+        {
+            operation = "ColorBranch", projectId = fixture.ProjectId, chatId = fixture.ChatId, branchId,
+            color = "pink", operationId = Guid.NewGuid()
+        });
+
+        painted.GetProperty("effect").GetString()!.ShouldContain("pink");
+        var stored = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        stored!.Color.ShouldBe("indigo");
+        stored.Branches!.Single(branch => branch.Id == branchId).Color.ShouldBe("pink");
+        // A branch never takes its chat's colour: the main branch stays an ordinary branch icon.
+        stored.Branches!.Single(branch => branch.Id == fixture.ChatId).Color.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task SavedReviewAndHistorySummaryCanBePreviewedAndDeletedWithoutDeletingMessages()
     {
         await using var fixture = await AppFixture.CreateAsync();

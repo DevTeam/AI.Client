@@ -62,6 +62,19 @@ public sealed class ProjectEndpoints : IEndpointModule
             });
 
         routes.MapPut(
+            "/api/projects/{id:guid}/color",
+            async (Guid id, UpdateProjectColorRequest request, IProjectService service, CancellationToken cancellationToken) =>
+            {
+                var result = await service.UpdateColorAsync(id, request, cancellationToken);
+                return result.Status switch
+                {
+                    ProjectUpdateStatus.Updated => Results.Ok(result.Project),
+                    ProjectUpdateStatus.Conflict => Results.Conflict(result),
+                    _ => Results.NotFound()
+                };
+            });
+
+        routes.MapPut(
             "/api/projects/{id:guid}/security",
             async (Guid id, UpdateProjectSecurityRequest request, IProjectService service, IDirectoryBrowser browser, CancellationToken cancellationToken) =>
             {

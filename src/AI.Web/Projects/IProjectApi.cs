@@ -18,6 +18,9 @@ public interface IProjectApi
 
     Task<ProjectUpdateResult> UpdateAsync(Guid id, UpdateProjectRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Paints the project in an accent swatch, or takes the colour off.</summary>
+    Task<ProjectUpdateResult> UpdateColorAsync(Guid id, UpdateProjectColorRequest request, CancellationToken cancellationToken);
+
     Task<ProjectUpdateResult> UpdateSecurityAsync(
         Guid id,
         UpdateProjectSecurityRequest request,

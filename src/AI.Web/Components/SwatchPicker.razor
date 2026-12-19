@@ -1,0 +1,39 @@
+@* The colours a project, a chat or a branch can be painted in: the accent swatches Settings offers,
+   plus one entry that takes the colour off. The picker writes nothing by itself — it reports the
+   swatch the person pressed — so the caller decides where the colour is stored and how the row is
+   redrawn. Only a known swatch reaches the style, through a component custom property, as the
+   teammate marks already do. *@
+<div class="swatch-picker" role="group" aria-label="@Label">
+    @foreach (var swatch in Swatches)
+    {
+        var isCurrent = string.Equals(swatch, Color, StringComparison.OrdinalIgnoreCase);
+        <button class="swatch-option @(isCurrent ? "selected" : string.Empty)" type="button"
+                style="--swatch: var(--accent-swatch-@swatch)"
+                title="@SwatchName(swatch)" aria-label="@SwatchName(swatch)" aria-pressed="@(isCurrent ? "true" : "false")"
+                @onclick="() => OnPick.InvokeAsync(swatch)"></button>
+    }
+    <button class="swatch-option is-none @(Color is null ? "selected" : string.Empty)" type="button"
+            title="No colour" aria-label="No colour" aria-pressed="@(Color is null ? "true" : "false")"
+            @onclick="() => OnPick.InvokeAsync(null)"><AppIcon Name="x" /></button>
+</div>
+
+@code {
+    /// <summary>The swatches in the order they are offered: the order Settings lists them in.</summary>
+    public static readonly IReadOnlyList<string> Swatches =
+        ["blue", "teal", "green", "amber", "orange", "pink", "purple", "indigo"];
+
+    /// <summary>The colour the row wears now, or null when it has none.</summary>
+    [Parameter]
+    public string? Color { get; set; }
+
+    /// <summary>What the group of swatches is for, read out by a screen reader.</summary>
+    [Parameter]
+    public string Label { get; set; } = "Colour";
+
+    /// <summary>The swatch pressed, or null when the person asked for no colour.</summary>
+    [Parameter]
+    public EventCallback<string?> OnPick { get; set; }
+
+    private static string SwatchName(string swatch) =>
+        char.ToUpperInvariant(swatch[0]) + swatch[1..];
+}

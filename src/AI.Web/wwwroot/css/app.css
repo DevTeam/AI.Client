@@ -131,7 +131,11 @@
 .host-status-note { margin: 0; color: var(--color-text-subtle); font-size: var(--font-size-md); line-height: 1.5; }
 .host-status-note a { color: var(--color-accent-text); }
 @keyframes host-pulse { to { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .host-gate-waiting > span, .host-gate-pulse, .host-status-dot.is-offline, .host-status-dot.is-starting { animation: none; } }
+
+/* The pulse ends at .4, so a zero duration would leave the dot faint instead of steady. */
+:root[data-animations="false"] :is(.host-gate-waiting > span, .host-gate-pulse, .host-status-dot.is-offline, .host-status-dot.is-starting) {
+    animation: none;
+}
 
 /* Selected text carries the accent too; a tint rather than a fill, so it reads in either theme. */
 ::selection { background: color-mix(in srgb, var(--color-accent-strong) 35%, transparent); }
@@ -564,7 +568,13 @@
 /* Settings → Appearance → Animations off (data-animations on the root, set by js/theme.js): nothing
    moves. Durations go to zero rather than `none`, so every element still lands in its end state and
    the animationend/transitionend events scripts wait for still fire. Loops stop after one instant
-   pass. Scripts that move things themselves check the same attribute. */
+   pass. Scripts that move things themselves check the same attribute.
+   Motion that is itself the sign that work goes on is the exception: the in-progress sheen, the
+   activity line's decode and the pulses and spinners of a running state answer this attribute alone,
+   never the system's reduced-motion preference — Windows reports that for everyone who turns off
+   "Show animations in Windows", so a person who leaves it off would otherwise never see them. Those
+   indicators name `animation: none` themselves where a zero duration would freeze them on a frame
+   that reads wrong (a pulse ending faint, a bar ending outside its track). */
 :root[data-animations="false"] *,
 :root[data-animations="false"] *::before,
 :root[data-animations="false"] *::after {
@@ -586,10 +596,10 @@
 
 @keyframes app-loading-progress { 0% { transform: translateX(-110%); } 55% { transform: translateX(95%); } 100% { transform: translateX(245%); } }
 
-@media (prefers-reduced-motion: reduce) {
-    .app-loading-track span { animation: none; }
-    .app-loading-track span { width: 65%; }
-}
+/* With motion off the travelling bar becomes a plain fill: static, and wide enough to read as progress.
+   `animation: none` is what keeps it there: a zero duration would leave it on the animation's last
+   frame, which pushes it out of the track. */
+:root[data-animations="false"] .app-loading-track span { animation: none; width: 65%; }
 
 body {
     margin: 0;
@@ -766,6 +776,32 @@ body {
 .project-nav-row.selected .project-monogram {
     background: var(--color-accent-fill);
     color: var(--color-on-accent);
+}
+
+/* A coloured project wears its accent swatch on the tile, and a chat or a branch wears it on its
+   icon. The swatches are drawn for a white background, so the raw value would read as a grey mark
+   on the dark themes and as a pale one on the light grey one: the colour is lifted towards
+   --color-text-strong instead, the same way --color-accent lifts the swatch it is built from. That
+   keeps every hue above 4.5:1 on the sidebar in both theme families, and it is what makes a
+   painted row visible at rest rather than only when it is beside its neighbours.
+   The letter stays readable because the tile mixes the swatch into its own background rather than
+   painting over it; the open project's row is already the accent's, so its tile goes further and
+   the letter is lifted towards --color-text-strong in turn. --row-color is the row's stored
+   swatch, set inline by Home.razor; a row without one gets no rule, since a mix with nothing would
+   paint nothing. */
+.project-monogram[style*="--row-color"] {
+    background: color-mix(in srgb, var(--row-color) 45%, var(--color-fill-strong));
+    color: var(--color-text-strong);
+}
+
+.project-nav-row.selected .project-monogram[style*="--row-color"] {
+    background: color-mix(in srgb, var(--row-color) 80%, var(--color-fill-strong));
+    color: var(--color-text-strong);
+}
+
+/* The icon takes the swatch, the run status dot keeps its own status colour above the corner. */
+.run-status-icon[style*="--row-color"] > .app-icon {
+    color: color-mix(in srgb, var(--row-color) 70%, var(--color-text-strong));
 }
 
 .project-monogram > .status-dot {
@@ -1257,12 +1293,11 @@ body {
     100% { background-position: -120% 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .sidebar-skeleton-mark,
-    .sidebar-skeleton-label {
-        background: var(--color-fill-hover);
-        animation: none;
-    }
+/* With motion off the placeholder is one flat fill instead of a shimmer; `animation: none` also drops
+   the last frame's background position, which would otherwise leave the gradient at its edge. */
+:root[data-animations="false"] :is(.sidebar-skeleton-mark, .sidebar-skeleton-label) {
+    background: var(--color-fill-hover);
+    animation: none;
 }
 
 /* "Show N more" takes the row; "Less" only claims the width of its own label, so collapsing
@@ -1861,6 +1896,57 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 .accent-option.selected::after { content: ""; width: 0.5rem; height: 0.5rem; border-radius: var(--radius-2xs); background: var(--color-on-accent); }
 .accent-option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .accent-option:has(> input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* The colour row of a sidebar context menu: the label over one even row of swatches that fills the
+   menu's width. The swatches are a grid of equal tracks rather than flex items, so nine of them fit
+   one line of a 14rem menu and nothing wraps into a second, ragged line under the label. The swatch is
+   a component custom property, as on the accent picker; the chosen one carries a ring rather than a
+   checkmark, which a square this small has no room for. */
+.menu-color-row {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.35rem 0.6rem 0.45rem;
+}
+
+.menu-color-label { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+.swatch-picker {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.swatch-option {
+    display: grid;
+    place-items: center;
+    /* One border width everywhere, so the bordered "no colour" slot is the same size as a swatch. */
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    max-width: 1.15rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: var(--swatch);
+    cursor: pointer;
+}
+
+.swatch-option:hover { box-shadow: 0 0 0 2px var(--color-border-stronger); }
+
+.swatch-option.selected { box-shadow: 0 0 0 2px var(--color-text-strong); }
+
+.swatch-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* "No colour": the menu's own surface under a border, so it reads as an empty slot beside the
+   swatches instead of as a ninth colour. */
+.swatch-option.is-none {
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+}
+
+.swatch-option.is-none > .app-icon { width: 0.65rem; height: 0.65rem; }
 
 .global-editor-layout {
     display: grid;
@@ -2722,9 +2808,6 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .messages-jump-dot { animation: none; }
-}
 
 /* Sits in the left gutter of the centred message column, so it never shifts the text.
    Wide enough for a fully bent dash (--history-marker-dash x the peak scale in historyMarkers.js),
@@ -3245,7 +3328,6 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 @keyframes setup-marker-done { from { opacity: 0; transform: scale(0.5); } }
 
 @media (prefers-reduced-motion: reduce) {
-    .setup-step.is-current .setup-step-marker,
     .setup-step.is-done .setup-step-marker .app-icon { animation: none; }
 }
 
@@ -4101,7 +4183,6 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .branch-run-dot.is-blocked, .branch-picker-chips .is-blocked > i { background: var(--color-warning); }
 .branch-run-dot.is-running, .branch-picker-chips .is-running > i { background: var(--color-accent); }
 .branch-run-dot.is-running { animation: chat-schedule-pulse 1.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .branch-run-dot.is-running { animation: none; } }
 
 .branch-picker-row .branch-option-label { display: flex; align-items: center; min-width: 0; font-variant-numeric: tabular-nums; }
 .branch-picker-row .branch-option-text { overflow: hidden; text-overflow: ellipsis; }
@@ -5443,7 +5524,6 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
     .context-ring-segment { transition: none; }
-    .composer-send-wrapper.context-critical .composer-send-ring { animation: none; }
 }
 
 /* One row per action: icon, words, keys. Rows share the panel's columns, so labels and key caps
@@ -7800,10 +7880,6 @@ textarea {
     color: var(--color-text-subtle);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .model-loading .tool-row-spinner { animation: none; }
-}
-
 /* The Model picker is a free-text input with an inline chevron trigger. Clicking the chevron (or
    focusing the input) opens a list of catalog models — independent of what the user has typed —
    so a saved but non-catalog id never hides the catalog behind a filter the browser applied
@@ -9624,7 +9700,6 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .app-guide-tooltip { z-index: var(--z-guide-tooltip); pointer-events: none; padding: .4rem .6rem; max-width: 17rem; box-shadow: var(--shadow-sm); }
 @media (prefers-reduced-motion: reduce) {
     .app-guide-cursor, .app-guide-cursor svg { transition: none !important; }
-    .app-guide-run-dot { animation: none; }
 }
 
 .navigation-arrived {
@@ -10293,7 +10368,6 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .chat-timeline-time-swatch { display: inline-block; width: .55rem; height: .55rem; border-radius: 2px; }
 .chat-timeline-time-legend b { font-variant-numeric: tabular-nums; }
 @keyframes chat-timeline-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .chat-timeline-row.is-running .chat-timeline-dot { animation: none; } }
 /* Branches widget: one row per stored branch of the chat. Reuses the sidebar's branch tree line
    to keep depth indentation consistent with the rest of the app; the active branch gets the same
    accent the sidebar uses for a selected chat nav row. */
@@ -10447,7 +10521,6 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .chat-unfinished-more:hover, .chat-unfinished-more:focus-visible { background: var(--color-fill-hover); color: var(--color-text); outline: none; }
 .chat-unfinished-more .app-icon { width: .8rem; height: .8rem; }
 .chat-unfinished-spin { animation: tool-row-spin .9s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .chat-unfinished-spin { animation: none; } }
 /* What the latest restart stopped: a group of its own above the list, on a faint warning tint, and
    the widget's frame takes the same hue while the group is there. The countdown bar follows the
    seconds left of an automatic resume. */
@@ -10581,7 +10654,6 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .chat-schedule-state.is-blocked > i { background: var(--color-warning); }
 .chat-schedule-state.is-paused, .chat-schedule-state.is-finished { color: var(--color-text-muted); }
 @keyframes chat-schedule-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .chat-schedule-state.is-running > i { animation: none; } }
 .chat-schedule-when { display: flex; align-items: flex-start; gap: .4rem; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .chat-schedule-when > .app-icon { flex: none; width: .85rem; height: .85rem; margin-top: .15rem; color: var(--color-text-muted); }
 .chat-schedule-when b { color: var(--color-text); font-weight: 500; font-variant-numeric: tabular-nums; }

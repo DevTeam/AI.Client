@@ -271,6 +271,14 @@ public sealed class ChatEndpoints : IEndpointModule
             });
 
         routes.MapPut(
+            "/api/projects/{projectId:guid}/chats/{chatId:guid}/color",
+            async (Guid projectId, Guid chatId, UpdateChatColorRequest request, IChatService service, CancellationToken cancellationToken) =>
+            {
+                var chat = await service.UpdateColorAsync(projectId, chatId, request, cancellationToken);
+                return chat is null ? Results.Conflict() : Results.Ok(chat);
+            });
+
+        routes.MapPut(
             "/api/projects/{projectId:guid}/chats/{chatId:guid}/pin",
             async (Guid projectId, Guid chatId, PinChatRequest request, IChatService service, CancellationToken cancellationToken) =>
             {
@@ -283,6 +291,14 @@ public sealed class ChatEndpoints : IEndpointModule
             async (Guid projectId, Guid chatId, Guid branchId, RenameChatBranchRequest request, IChatService service, CancellationToken cancellationToken) =>
             {
                 var chat = await service.RenameBranchAsync(projectId, chatId, branchId, request, cancellationToken);
+                return chat is null ? Results.Conflict() : Results.Ok(chat);
+            });
+
+        routes.MapPut(
+            "/api/projects/{projectId:guid}/chats/{chatId:guid}/branches/{branchId:guid}/color",
+            async (Guid projectId, Guid chatId, Guid branchId, UpdateChatBranchColorRequest request, IChatService service, CancellationToken cancellationToken) =>
+            {
+                var chat = await service.UpdateBranchColorAsync(projectId, chatId, branchId, request, cancellationToken);
                 return chat is null ? Results.Conflict() : Results.Ok(chat);
             });
 

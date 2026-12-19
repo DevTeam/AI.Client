@@ -111,6 +111,28 @@ public sealed class ProjectApi(HttpClient httpClient) : IProjectApi
         }
     }
 
+    public async Task<ProjectUpdateResult> UpdateColorAsync(
+        Guid id,
+        UpdateProjectColorRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/projects/{id}/color", request, cancellationToken);
+        // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.NotFound:
+                return ProjectUpdateResult.NotFound();
+            case HttpStatusCode.Conflict:
+                return await response.Content.ReadFromJsonAsync<ProjectUpdateResult>(cancellationToken)
+                       ?? throw new InvalidOperationException("Project conflict response is empty.");
+        }
+
+        response.EnsureSuccessStatusCode();
+        var project = await response.Content.ReadFromJsonAsync<ProjectDetails>(cancellationToken)
+            ?? throw new InvalidOperationException("Project color update response is empty.");
+        return ProjectUpdateResult.Updated(project);
+    }
+
     public async Task<ProjectDetails?> SetToolPolicyAsync(Guid id, ToolPolicySettings policy, CancellationToken cancellationToken)
     {
         using var response = await httpClient.PutAsJsonAsync($"api/projects/{id}/tool-policies", policy, cancellationToken);

@@ -1127,6 +1127,10 @@
                 <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
             }
             <button type="button" role="menuitem" @onclick="() => BeginProjectRenameAsync(_selectedProject!)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+            <div class="menu-color-row">
+                <span class="menu-color-label">Colour</span>
+                <SwatchPicker Color="_selectedProject!.Color" Label="Project colour" OnPick="color => SetProjectColorAsync(_selectedProject!, color)" />
+            </div>
             <button type="button" role="menuitem" @onclick="OpenProjectSettings"><AppIcon Name="sliders" />Project settings</button>
             <button type="button" role="menuitem" @onclick='() => OpenGlobalSection("ProjectMemory")'>
                 <AppIcon Name="memory" />
@@ -1550,7 +1554,7 @@ else if (_guideInvitation is { } guideInvitation)
             }
             else
             {
-                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon">@if (_selectedChat is { } openChat && openChat.Id == chat.Id && openChat.IsTeamLead(chat.Id)) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<span class="status-dot @chatStatus" aria-hidden="true"></span></span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="chat-branch-count @GetChatBranchStatusClass(chat.Id)" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon" style="@SwatchStyle(chat.Color)">@if (_selectedChat is { } openChat && openChat.Id == chat.Id && openChat.IsTeamLead(chat.Id)) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<span class="status-dot @chatStatus" aria-hidden="true"></span></span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="chat-branch-count @GetChatBranchStatusClass(chat.Id)" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
             }
             <button class="icon-action chat-row-action chat-menu-button @(_chatMenuId == chat.Id && actionsHere ? "menu-open" : string.Empty)" type="button" title="Chat menu" aria-label="Chat menu" @onclick="() => ToggleChatMenuAsync(chat, surface)"><AppIcon Name="more" /></button>
             @if (_chatMenuId == chat.Id && actionsHere)
@@ -1563,6 +1567,10 @@ else if (_guideInvitation is { } guideInvitation)
                         <AppIcon Name="@(chat.IsPinned ? "unpin" : "pin")" />
                         <span>@(chat.IsPinned ? "Unpin chat" : "Pin chat")</span>
                     </button>
+                    <div class="menu-color-row">
+                        <span class="menu-color-label">Colour</span>
+                        <SwatchPicker Color="chat.Color" Label="Chat colour" OnPick="color => SetChatColorAsync(chat, color)" />
+                    </div>
                     @if (_menuReviews.TryGetValue(chat.Id, out var chatReviews) && chatReviews.Any(item => item.Kind == ChatReviewKind.Diff))
                     {
                         <button id="chat-reviews-trigger-@chat.Id" class="review-submenu-trigger" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="@(_reviewSubmenuChatId == chat.Id)" @onclick="() => ToggleReviewSubmenu(chat.Id, false)"><AppIcon Name="diff" /><span>Reviews</span><AppIcon Name="chevron-right" /></button>
@@ -1658,7 +1666,7 @@ else if (_guideInvitation is { } guideInvitation)
                         title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
                         @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
                 }
-                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(showTree ? isExpanded ? "true" : "false" : null)" aria-keyshortcuts="@(showTree ? "ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+ArrowUp Alt+ArrowDown Alt+P F2")" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project, showTree)" @onclick="() => HandleProjectItemClickAsync(project, showTree)"><span class="project-monogram" aria-hidden="true">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
+                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(showTree ? isExpanded ? "true" : "false" : null)" aria-keyshortcuts="@(showTree ? "ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+ArrowUp Alt+ArrowDown Alt+P F2")" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project, showTree)" @onclick="() => HandleProjectItemClickAsync(project, showTree)"><span class="project-monogram" aria-hidden="true" style="@SwatchStyle(project.Color)">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
             }
             @if (showTree)
             {
@@ -1787,13 +1795,17 @@ else if (_guideInvitation is { } guideInvitation)
                 }
                 else
                 {
-                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon" style="@SwatchStyle(GetBranchColor(branch.RootId))">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
                 }
                 <button class="icon-action chat-row-action chat-menu-button @(_branchMenuId == branch.RootId ? "menu-open" : string.Empty)" type="button" title="Branch menu" aria-label="Branch menu" @onclick="() => ToggleBranchMenuAsync(branch.RootId)"><AppIcon Name="more" /></button>
                 @if (_branchMenuId == branch.RootId)
                 {
                     <div class="chat-menu" role="menu" @onclick:stopPropagation="true">
                         <button type="button" role="menuitem" @onclick="() => BeginBranchRename(branch)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+                        <div class="menu-color-row">
+                            <span class="menu-color-label">Colour</span>
+                            <SwatchPicker Color="GetBranchColor(branch.RootId)" Label="Branch colour" OnPick="color => SetBranchColorAsync(branch, color)" />
+                        </div>
                         @if (branch.Run is null && _selectedChat?.Branches?.Any(item => item.Id == branch.RootId && item.AutoTitlePending) == true)
                         {
                             <button type="button" role="menuitem" disabled="@_branchTitleRequests.Contains(branch.RootId)" @onclick="() => SuggestBranchTitleAsync(chat, branch.RootId)"><AppIcon Name="edit" /><span>Suggest title</span></button>

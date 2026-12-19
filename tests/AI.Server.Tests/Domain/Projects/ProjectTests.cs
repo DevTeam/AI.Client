@@ -224,6 +224,32 @@ public sealed class ProjectTests
         project.ConnectionId.ShouldBe(connectionId);
     }
 
+    [Fact]
+    public void ShouldPaintTheProjectInAnAccentSwatchOfItsOwn()
+    {
+        var project = CreateProject();
+
+        project.SetColor(" Purple ", _createdAt.AddMinutes(1));
+
+        project.Color.ShouldBe("purple");
+        project.UpdatedAt.ShouldBe(_createdAt.AddMinutes(1));
+
+        project.SetColor(null, _createdAt.AddMinutes(2));
+
+        project.Color.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ShouldRefuseAProjectColourThatIsNotAnAccentSwatch()
+    {
+        var project = CreateProject();
+
+        // A stored value reaches var(--accent-swatch-…), so a colour outside the palette is refused
+        // where it is set rather than dropped when it is drawn.
+        Should.Throw<DomainException>(() => project.SetColor("red", _createdAt));
+        project.Color.ShouldBeNull();
+    }
+
     private Project CreateProject() =>
         new(_projectId, "Project", string.Empty, _createdAt);
 }

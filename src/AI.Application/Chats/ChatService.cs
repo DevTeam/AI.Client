@@ -53,7 +53,8 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
         item.PinnedAt,
         item.BranchCount,
         item.IsEmpty, item.ArchivedAt, item.ArchiveOperationId,
-        item.Kind == default ? ChatKind.Conversation.Value : item.Kind.Value);
+        item.Kind == default ? ChatKind.Conversation.Value : item.Kind.Value,
+        Color: item.Color);
 
     public async Task<ChatDetails?> GetAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken)
     {
@@ -419,7 +420,8 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             stored.Chat.IsPinned,
             stored.Chat.PinnedAt,
             stored.Chat.BranchCount,
-            stored.Chat.Messages.Count == 0, stored.Chat.ArchivedAt, stored.Chat.ArchiveOperationId, stored.Chat.Kind.Value);
+            stored.Chat.Messages.Count == 0, stored.Chat.ArchivedAt, stored.Chat.ArchiveOperationId, stored.Chat.Kind.Value,
+            Color: stored.Chat.Color);
     }
 
     /// <summary>Returns the key that puts <paramref name="chatId"/> in front of <paramref name="beforeChatId"/>
@@ -489,6 +491,33 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
         // As with a branch title: a chat title conflicts with nothing written meanwhile, and the
         // revision a sidebar row carries is stale after the chat's next message, so renaming
         // against it failed whenever the chat had moved on. The chat lock makes this save safe.
+        var result = await repository.SaveAsync(stored.Chat, stored.Revision, cancellationToken);
+        return result.IsSaved ? ToTranscript(stored.Chat, result.Revision) : null;
+    }
+
+    public async Task<ChatDetails?> UpdateColorAsync(Guid projectId, Guid chatId, UpdateChatColorRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var lease = await synchronization.EnterAsync(chatId, cancellationToken);
+        var stored = await repository.GetAsync(new ProjectId(projectId), new ChatId(chatId), cancellationToken);
+        if (stored is null) return null;
+        stored.Chat.SetColor(request.Color, clock.UtcNow);
+        // A colour conflicts with nothing written meanwhile, and the revision a sidebar row carries is
+        // stale after the chat's next message, so the save goes against the stored revision while the
+        // chat lock is held — as a rename does.
+        var result = await repository.SaveAsync(stored.Chat, stored.Revision, cancellationToken);
+        return result.IsSaved ? ToTranscript(stored.Chat, result.Revision) : null;
+    }
+
+    public async Task<ChatDetails?> UpdateBranchColorAsync(Guid projectId, Guid chatId, Guid branchId,
+        UpdateChatBranchColorRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var lease = await synchronization.EnterAsync(chatId, cancellationToken);
+        var stored = await repository.GetAsync(new ProjectId(projectId), new ChatId(chatId), cancellationToken);
+        if (stored is null) return null;
+        stored.Chat.SetBranchColor(branchId, request.Color, clock.UtcNow);
         var result = await repository.SaveAsync(stored.Chat, stored.Revision, cancellationToken);
         return result.IsSaved ? ToTranscript(stored.Chat, result.Revision) : null;
     }
@@ -613,7 +642,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             messages,
             chat.Branches.Select(branch => new ChatBranchView(branch.Id, branch.HeadMessageId?.Value, branch.Title,
                 branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision, ToContract(branch.Member),
-                ToContract(branch.Settings), branch.AutoTitlePending)).ToArray(),
+                ToContract(branch.Settings), branch.AutoTitlePending, branch.Color)).ToArray(),
             chat.ToolPolicies.Select(policy => new ToolPolicySettings(policy.Tool.ServerId.Value, policy.Tool.Name,
                 policy.Tool.SchemaHash, policy.Decision.ToString(), policy.MaxCallsPerRun,
                 policy.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
@@ -621,7 +650,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             chat.Kind.Value, chat.KindState, KindPolicies.TryResolve(chat.Kind)?.Behavior.InteractionSurface ?? "unsupported",
             KindPolicies.TryResolve(chat.Kind)?.Behavior.AllowChatNavigation ?? false,
             KindPolicies.TryResolve(chat.Kind)?.Behavior.ShowInMainRuns ?? false, chat.KindStateVersion,
-            chat.ReasoningEffort);
+            chat.ReasoningEffort, Color: chat.Color);
     }
 
     // Also the answer to a change of the chat's settings (connection, approval mode, titles, tool
@@ -664,7 +693,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             projected,
             chat.Branches.Select(branch => new ChatBranchView(branch.Id, branch.HeadMessageId?.Value, branch.Title,
                 branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision, ToContract(branch.Member),
-                ToContract(branch.Settings), branch.AutoTitlePending)).ToArray(),
+                ToContract(branch.Settings), branch.AutoTitlePending, branch.Color)).ToArray(),
             chat.ToolPolicies.Select(policy => new ToolPolicySettings(policy.Tool.ServerId.Value, policy.Tool.Name,
                 policy.Tool.SchemaHash, policy.Decision.ToString(), policy.MaxCallsPerRun,
                 policy.Timeout is { } timeout ? checked((long)timeout.TotalSeconds) : null)).ToArray(),
@@ -672,7 +701,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             chat.Kind.Value, chat.KindState, KindPolicies.TryResolve(chat.Kind)?.Behavior.InteractionSurface ?? "unsupported",
             KindPolicies.TryResolve(chat.Kind)?.Behavior.AllowChatNavigation ?? false,
             KindPolicies.TryResolve(chat.Kind)?.Behavior.ShowInMainRuns ?? false, chat.KindStateVersion,
-            chat.ReasoningEffort);
+            chat.ReasoningEffort, Color: chat.Color);
     }
 
     // The model's notes in a branch's last turn while it has no answer yet. A running turn shows

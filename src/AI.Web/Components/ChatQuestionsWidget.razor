@@ -1,0 +1,203 @@
+@using AI.Contracts.Chats
+@inject IChatQuestionStatisticsCalculator Calculator
+@* What the chat asked the person and what came back. A question is a decision the run could not
+   take alone, so the list is a record of what the work depended on — including the two things a
+   transcript hides: an answer the assistant's default stood in for, and a question that was never
+   resolved. *@
+<ChatWidget Widget="@Widget" Summary="@GetSummary()" Class="chat-questions-widget">
+    @if (_hasAny) { <ChatWidgetScopeSwitch Value="_scope" ValueChanged="SetScope" /> }
+
+    @if (!_stats.HasEntries)
+    {
+        <p class="chat-usage-empty">@(_scope == ChatWidgetScope.LastTurn && _hasAny
+            ? "The last turn asked nothing."
+            : "Questions the chat puts to you appear here, with what came back.")</p>
+    }
+    else
+    {
+        <div class="chat-usage-section">
+            <div class="chat-widget-headline">
+                <span class="chat-widget-count" title="Questions asked in the selected scope; one card can ask several at once">@_stats.Entries.Count</span>
+                <span class="chat-usage-muted">@(_stats.Entries.Count == 1 ? "question" : "questions")</span>
+                @if (_stats.Assumed > 0)
+                {
+                    <span class="chat-widget-headline-aside chat-questions-assumed" title="Questions you left open, so the assistant's own default stood in for the answer. The run treats it as answered, which is why it is marked rather than counted as your answer">
+                        @_stats.Assumed assumed
+                    </span>
+                }
+                else if (_stats.Unresolved > 0)
+                {
+                    <span class="chat-widget-headline-aside chat-questions-unresolved" title="Questions that decided nothing: refused, allowed to expire, still waiting, or stored without a readable reply">
+                        @_stats.Unresolved unresolved
+                    </span>
+                }
+            </div>
+            <div class="chat-usage-legend">
+                @foreach (var (outcome, label) in Kinds)
+                {
+                    if (_stats.Count(outcome) is > 0 and var count)
+                    {
+                        <span @key="outcome" title="@KindTitle(outcome)">@count @label</span>
+                    }
+                }
+                @if (_stats.Remembered > 0)
+                {
+                    <span title="Questions whose answer you asked the assistant to remember"><AppIcon Name="pin" />@_stats.Remembered remembered</span>
+                }
+            </div>
+        </div>
+
+        <div class="chat-usage-section">
+            <ul class="chat-widget-rows">
+                @foreach (var entry in _showAll ? _stats.Entries : _stats.Entries.Take(VisibleQuestions))
+                {
+                    <ChatWidgetRow @key="(entry.MessageId, entry.Question)" Widget="@Widget" OnOpen="() => Widget.Act.ShowMessage(entry.MessageId)"
+                                   LeavesChat="false" OpenTitle="@RowTitle(entry)" Uses="@([entry.MessageId])" UseNoun="question"
+                                   Class="@OutcomeClass(entry.Outcome)">
+                        <Tile><AppIcon Name="@Icon(entry.Outcome)" /></Tile>
+                        <Name>
+                            <span class="@(entry.Answer.Length > 0 ? "chat-questions-answer" : null)" title="@entry.Question">@(entry.Label ?? entry.Question)</span>
+                        </Name>
+                        <Details>
+                            <span title="@KindTitle(entry.Outcome)">@KindLabel(entry.Outcome)</span>
+                            @if (entry.Answer.Length > 0)
+                            {
+                                <span class="@(entry.IsPath ? "chat-questions-path" : null)" title="@($"{entry.Question} — the reply as it came back")">@entry.Answer</span>
+                            }
+                            @if (entry.Remember) { <span title="You asked the assistant to remember this answer">remember</span> }
+                            <span title="The turn the question was asked in">turn @entry.Turn</span>
+                        </Details>
+                    </ChatWidgetRow>
+                }
+            </ul>
+            @if (_stats.Entries.Count > VisibleQuestions)
+            {
+                <button class="chat-usage-link chat-widget-more" type="button" @onclick="() => _showAll = !_showAll">
+                    @(_showAll ? "Show fewer" : $"Show {_stats.Entries.Count - VisibleQuestions} more")
+                </button>
+            }
+        </div>
+
+        <div class="chat-usage-section chat-usage-footnote">
+            <span title="Questions asked, out of the turns in the selected scope. A turn without a question took no decision from you">
+                @_stats.Calls @(_stats.Calls == 1 ? "card" : "cards") asked in @_stats.TurnsWithQuestions of @_stats.Turns @(_stats.Turns == 1 ? "turn" : "turns")
+            </span>
+        </div>
+    }
+</ChatWidget>
+
+@code {
+    private const int VisibleQuestions = 6;
+
+    private static readonly (ChatQuestionOutcome Outcome, string Label)[] Kinds =
+        [(ChatQuestionOutcome.Answered, "answered"), (ChatQuestionOutcome.Assumed, "assumed"),
+            (ChatQuestionOutcome.Dismissed, "dismissed"), (ChatQuestionOutcome.Declined, "declined"),
+            (ChatQuestionOutcome.Expired, "expired"), (ChatQuestionOutcome.Pending, "waiting"),
+            (ChatQuestionOutcome.Unrecorded, "unreadable")];
+
+    [Parameter, EditorRequired]
+    public ChatWidgetContext Widget { get; set; } = null!;
+
+    /// <summary>The visible branch, root to leaf.</summary>
+    [Parameter]
+    public IReadOnlyList<ChatMessageView> Messages { get; set; } = [];
+
+    /// <summary>True while the last turn is still going, so an unanswered card is waiting rather than lost.</summary>
+    [Parameter]
+    public bool IsGenerating { get; set; }
+
+    private ChatWidgetScope _scope = ChatWidgetScope.Chat;
+    private ChatQuestionStatistics _stats = ChatQuestionStatistics.Empty;
+    private bool _hasAny;
+    private bool _showAll;
+
+    private bool _statisticsInitialized;
+    private IReadOnlyList<ChatMessageView> _statisticsMessages = [];
+    private bool _statisticsIsGenerating;
+
+    protected override void OnParametersSet()
+    {
+        // Parent renders also follow typing and modifier keys; only changed data needs statistics.
+        if (_statisticsInitialized
+            && ReferenceEquals(_statisticsMessages, Messages)
+            && _statisticsIsGenerating == IsGenerating) return;
+
+        Refresh();
+        _statisticsInitialized = true;
+        _statisticsMessages = Messages;
+        _statisticsIsGenerating = IsGenerating;
+    }
+
+    private void SetScope(ChatWidgetScope scope)
+    {
+        _scope = scope;
+        _showAll = false;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _stats = Calculator.Calculate(Messages, _scope, IsGenerating);
+        _hasAny = _scope == ChatWidgetScope.Chat
+            ? _stats.HasEntries
+            : Calculator.Calculate(Messages, ChatWidgetScope.Chat, IsGenerating).HasEntries;
+        if (_stats.Entries.Count <= VisibleQuestions) _showAll = false;
+    }
+
+    private string? GetSummary()
+    {
+        if (!_stats.HasEntries) return null;
+        var parts = new List<string> { $"{_stats.Entries.Count} {(_stats.Entries.Count == 1 ? "question" : "questions")}" };
+        if (_stats.Assumed > 0) parts.Add($"{_stats.Assumed} assumed");
+        else if (_stats.Unresolved > 0) parts.Add($"{_stats.Unresolved} unresolved");
+        return string.Join(" · ", parts);
+    }
+
+    private string RowTitle(ChatQuestionEntry entry)
+    {
+        var asked = entry.Label is { Length: > 0 } ? $"{entry.Label}: {entry.Question}" : entry.Question;
+        var reply = entry.Answer.Length > 0 ? $"You answered \"{entry.Answer}\"" : KindTitle(entry.Outcome);
+        var remember = entry.Remember ? " You asked for it to be remembered." : string.Empty;
+        return $"{asked} — {reply}.{remember}\nAsked in turn {entry.Turn} at {entry.At.LocalDateTime:g}. Pressing the row shows it in the chat; the button steps through every question from this message.";
+    }
+
+    private static string Icon(ChatQuestionOutcome outcome) => outcome switch
+    {
+        ChatQuestionOutcome.Answered => "check",
+        ChatQuestionOutcome.Assumed => "hand",
+        ChatQuestionOutcome.Dismissed => "x",
+        ChatQuestionOutcome.Declined => "stop",
+        ChatQuestionOutcome.Expired => "clock",
+        ChatQuestionOutcome.Pending => "spinner",
+        _ => "info"
+    };
+
+    private static string KindLabel(ChatQuestionOutcome outcome) => outcome switch
+    {
+        ChatQuestionOutcome.Answered => "answered",
+        ChatQuestionOutcome.Assumed => "assumed",
+        ChatQuestionOutcome.Dismissed => "dismissed",
+        ChatQuestionOutcome.Declined => "declined",
+        ChatQuestionOutcome.Expired => "expired",
+        ChatQuestionOutcome.Pending => "waiting now",
+        _ => "unreadable"
+    };
+
+    private static string KindTitle(ChatQuestionOutcome outcome) => outcome switch
+    {
+        ChatQuestionOutcome.Answered => "You answered the question yourself",
+        ChatQuestionOutcome.Assumed => "You left the question open, so the assistant's default stood in for an answer",
+        ChatQuestionOutcome.Dismissed => "You closed the question without answering; the run went on without it",
+        ChatQuestionOutcome.Declined => "You refused to answer, so the action that depended on it did not run",
+        ChatQuestionOutcome.Expired => "Nobody answered in time; the question's default applied if it had one",
+        ChatQuestionOutcome.Pending => "The card is open and waits for you right now",
+        _ => "A reply is stored but cannot be read, as for history too old to parse"
+    };
+
+    private static string? OutcomeClass(ChatQuestionOutcome outcome) => outcome switch
+    {
+        ChatQuestionOutcome.Assumed or ChatQuestionOutcome.Pending => "chat-questions-is-open",
+        ChatQuestionOutcome.Declined or ChatQuestionOutcome.Expired => "chat-questions-is-unresolved",
+        _ => null
+    };
+}

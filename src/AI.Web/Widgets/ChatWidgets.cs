@@ -29,6 +29,10 @@ public sealed class ChatWidgetCatalog(IAppNavigationTargets targets) : IChatWidg
 {
     public const string ChatContext = "chat-context";
     public const string ChatUsage = "chat-usage";
+    public const string ChatHistory = "chat-history";
+    public const string ChatInstructions = "chat-instructions";
+    public const string ChatQuestions = "chat-questions";
+    public const string ChatReviews = "chat-reviews";
     public const string ChatFiles = "chat-files";
     public const string ChatTools = "chat-tools";
     public const string ChatSkills = "chat-skills";
@@ -52,6 +56,10 @@ public sealed class ChatWidgetCatalog(IAppNavigationTargets targets) : IChatWidg
         new(ChatPlan, "Plan", "list-checks", targets.Find("widgets." + ChatPlan)!.Hint!),
         new(ChatContext, "Context", "chart-pie", targets.Find("widgets." + ChatContext)!.Hint!),
         new(ChatUsage, "Usage", "gauge", targets.Find("widgets." + ChatUsage)!.Hint!),
+        new(ChatHistory, "History", "scroll", targets.Find("widgets." + ChatHistory)!.Hint!),
+        new(ChatInstructions, "Instructions", "file-text", targets.Find("widgets." + ChatInstructions)!.Hint!),
+        new(ChatQuestions, "Questions", "message-circle", targets.Find("widgets." + ChatQuestions)!.Hint!),
+        new(ChatReviews, "Reviews", "clipboard", targets.Find("widgets." + ChatReviews)!.Hint!),
         new(ChatFiles, "Files", "diff", targets.Find("widgets." + ChatFiles)!.Hint!),
         new(ChatTools, "Tools", "tool", targets.Find("widgets." + ChatTools)!.Hint!),
         new(ChatSkills, "Skills", "skill", targets.Find("widgets." + ChatSkills)!.Hint!),

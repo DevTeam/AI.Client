@@ -962,6 +962,7 @@
         var widgetRun = GetSelectedRun();
         var widgetUsage = widgetChat is null ? null : ChatUsage.Find(widgetChat.Id);
         var widgetMessages = widgetChat is null ? [] : GetWidgetMessages(widgetChat);
+        var widgetCheckpoints = widgetChat is null ? [] : ChatUsage.CheckpointsOf(widgetChat.Id);
         <ChatWidgetRail Widgets="@_chatWidgets" GuideExpandedWidgetId="@_guideExpandedWidgetId" GuideExpansionDismissed="() => _guideExpandedWidgetId = null" WidgetsChanged="SaveChatWidgetsAsync" OnClose="() => SetChatWidgetsOpen(false)" Actions="@WidgetActions">
             <WidgetTemplate Context="widget">
                 @switch (widget.Definition.Id)
@@ -996,6 +997,28 @@
                                          CompactionNote="@(widgetChat is not null && _compactionNoteChatId == widgetChat.Id ? _compactionNote : null)"
                                          OnCompact="CompactHistoryAsync"
                                          OnUndoCheckpoint="UndoCheckpointAsync" />
+                        break;
+                    case ChatWidgetCatalog.ChatHistory:
+                        <ChatHistoryWidget Widget="@widget"
+                                           Messages="@widgetMessages"
+                                           Checkpoints="@widgetCheckpoints" />
+                        break;
+                    case ChatWidgetCatalog.ChatInstructions:
+                        <ChatInstructionsWidget Widget="@widget"
+                                                Preview="@_modelContextPreview"
+                                                Loading="@_modelContextLoading"
+                                                Error="@_modelContextError" />
+                        break;
+                    case ChatWidgetCatalog.ChatQuestions:
+                        <ChatQuestionsWidget Widget="@widget"
+                                            Messages="@widgetMessages"
+                                            IsGenerating="@(widgetRun?.Status == ChatRunStatus.Generating)" />
+                        break;
+                    case ChatWidgetCatalog.ChatReviews:
+                        <ChatReviewsWidget Widget="@widget"
+                                           Messages="@widgetMessages"
+                                           Reviews="@_reviews"
+                                           ReviewsRevision="@_reviewVersion" />
                         break;
                     case ChatWidgetCatalog.ChatFiles:
                         <ChatFilesWidget Widget="@widget"
@@ -4225,6 +4248,7 @@ else if (_guideInvitation is { } guideInvitation)
         _usageChatId = chat.Id;
         if (await ChatUsage.RefreshAsync(project.Id, chat.Id, CancellationToken.None)) await InvokeAsync(StateHasChanged);
         await LoadChatMemoryAsync(project.Id, reload: false);
+        await LoadModelContextAsync(project.Id, reload: false);
         // The Skills widget names and draws skills from the same list the slash command offers.
         if (_composerSkillsProjectId != project.Id)
             await RefreshComposerSkillsAsync(project.Id);
@@ -4252,6 +4276,43 @@ else if (_guideInvitation is { } guideInvitation)
 
     private IReadOnlyList<AI.Contracts.Memory.MemoryEntry> _chatMemoryEntries = [];
     private Guid? _chatMemoryProjectId;
+    // What the next request of this project starts with. Built by the Host for the project rather
+    // than for the branch, so the Instructions widget names the same rules every chat here gets.
+    private AI.Contracts.Instructions.ModelContextPreview? _modelContextPreview;
+    private bool _modelContextLoading;
+    private string? _modelContextError;
+    private Guid? _modelContextProjectId;
+
+    /// <summary>
+    /// The standing part of the next request: the Host's own preview of the base prompt, the
+    /// person's rules with the instruction files it found, the memory index and the skill catalog.
+    /// Read once per project; the Instructions widget offers no edit of its own, because the rules
+    /// are edited in settings and the preview then follows on the next open.
+    /// </summary>
+    private async Task LoadModelContextAsync(Guid projectId, bool reload)
+    {
+        if (!reload && _modelContextProjectId == projectId) return;
+        _modelContextLoading = true;
+        _modelContextError = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _modelContextPreview = await MemoryApi.GetModelContextAsync(projectId, CancellationToken.None);
+            _modelContextProjectId = projectId;
+        }
+        catch (Exception error) when (error is HttpRequestException or InvalidOperationException)
+        {
+            // The widget says why rather than showing figures from another project's rules.
+            _modelContextPreview = null;
+            _modelContextProjectId = null;
+            _modelContextError = "The standing rules could not be read from the Host. Chats still use them.";
+        }
+        finally
+        {
+            _modelContextLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private bool _compactingHistory;
     private string? _compactionNote;

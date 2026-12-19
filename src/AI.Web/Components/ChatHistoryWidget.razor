@@ -1,0 +1,148 @@
+@using AI.Contracts.Chats
+@inject IChatHistoryStatisticsCalculator Calculator
+@* The summaries that stand in for earlier messages on the visible branch. A summary is not a turn:
+   it covers every message up to one, so a fork taken before that message keeps the full history.
+   The list is therefore the summaries whose covered message lies on the path being read, and the
+   deepest of them is the one the model's view starts from. *@
+<ChatWidget Widget="@Widget" Summary="@GetSummary()" Class="chat-history-widget">
+    @if (!_stats.HasEntries)
+    {
+        <p class="chat-usage-empty">Summaries of earlier turns appear here once the history is compacted, by you or for space.</p>
+    }
+    else
+    {
+        <div class="chat-usage-section">
+            <div class="chat-widget-headline">
+                <span class="chat-widget-count" title="Summaries that stand in for earlier messages of the visible branch. A summary taken on another branch is not part of what the model reads here">@_stats.Entries.Count</span>
+                <span class="chat-usage-muted">@(_stats.Entries.Count == 1 ? "summary" : "summaries")</span>
+                @if (_stats.Compression is { } compression)
+                {
+                    <span class="chat-widget-headline-aside chat-usage-muted" title="@($"{Usage.FormatExact(_stats.SourceCharacters)} characters of history replaced by {Usage.FormatExact(_stats.SummaryCharacters)} characters of summary, in the selected scope")">
+                        <span class="chat-widget-secondary">@FormatCompression(compression)</span> smaller
+                    </span>
+                }
+            </div>
+            @if (_stats.Active is { } active)
+            {
+                <div class="chat-usage-row chat-usage-checkpoint">
+                    <span title="@($"{active.Checkpoint.CoveredMessages} earlier messages are replaced by the summary made at {active.Checkpoint.CreatedAt.LocalDateTime:g} with {active.Checkpoint.Model}, {OriginLabel(active.Origin).ToLowerInvariant()}")">
+                        Model reads from turn @active.Turn
+                    </span>
+                    <span class="chat-usage-muted" title="Messages the summary replaces; an earlier summary counts as one message">@active.Checkpoint.CoveredMessages @(active.Checkpoint.CoveredMessages == 1 ? "message" : "messages")</span>
+                </div>
+            }
+            else
+            {
+                <div class="chat-usage-row chat-usage-muted">
+                    <span title="Every summary stored for the chat lies on another branch, so this one is sent whole">Whole history sent</span>
+                </div>
+            }
+        </div>
+
+        <div class="chat-usage-section">
+            <div class="chat-usage-row chat-usage-heading"><span>Summaries</span><span class="chat-usage-muted">oldest first</span></div>
+            <ul class="chat-widget-rows">
+                @foreach (var entry in _stats.Entries)
+                {
+                    <ChatWidgetRow @key="entry.Checkpoint.Id" Widget="@Widget" OnOpen="() => Widget.Act.ShowMessage(entry.Checkpoint.UpToMessageId)"
+                                   LeavesChat="false" OpenTitle="@RowTitle(entry)" Uses="@([entry.Checkpoint.UpToMessageId])" UseNoun="summary"
+                                   Current="@entry.IsActive">
+                        <Tile><AppIcon Name="scroll" /></Tile>
+                        <Name>@OriginLabel(entry.Origin)</Name>
+                        <Details>
+                            <span title="The turn the covered message falls in on the visible branch">turn @entry.Turn</span>
+                            <span title="Messages the summary replaces">@entry.Checkpoint.CoveredMessages replaced</span>
+                            @if (entry.Compression is { } factor) { <span title="Source characters divided by summary characters">@FormatCompression(factor) smaller</span> }
+                            @if (!entry.Checkpoint.Model.Contains('/')) { <span title="The model that wrote the summary">@entry.Checkpoint.Model</span> }
+                            <span title="@($"{entry.Checkpoint.CreatedAt.LocalDateTime:g}")">@FormatWhen(entry.Checkpoint.CreatedAt)</span>
+                        </Details>
+                        <Figure><span title="@($"Covered through message {entry.Checkpoint.UpToMessageId.ToString()[..8]}")">@FormatWhen(entry.Checkpoint.CreatedAt)</span></Figure>
+                    </ChatWidgetRow>
+                }
+            </ul>
+        </div>
+
+        <div class="chat-usage-section chat-usage-footnote">
+            <span title="Summaries are chosen by who made them: you pressed Compact, the model called context_compact, or the history no longer fit the window">
+                @Parts()
+            </span>
+        </div>
+    }
+</ChatWidget>
+
+@code {
+    [Parameter, EditorRequired]
+    public ChatWidgetContext Widget { get; set; } = null!;
+
+    /// <summary>The visible branch, root to leaf.</summary>
+    [Parameter]
+    public IReadOnlyList<ChatMessageView> Messages { get; set; } = [];
+
+    /// <summary>Every summary stored for the chat, as the usage store holds them.</summary>
+    [Parameter]
+    public IReadOnlyList<HistoryCheckpoint> Checkpoints { get; set; } = [];
+
+    [Inject]
+    private AI.Web.Usage.IUsagePresentation Usage { get; set; } = null!;
+
+    private ChatHistoryStatistics _stats = ChatHistoryStatistics.Empty;
+
+    private bool _statisticsInitialized;
+    private IReadOnlyList<ChatMessageView> _statisticsMessages = [];
+    private IReadOnlyList<HistoryCheckpoint> _statisticsCheckpoints = [];
+
+    protected override void OnParametersSet()
+    {
+        // Parent renders also follow typing and modifier keys; only changed data needs statistics.
+        if (_statisticsInitialized
+            && ReferenceEquals(_statisticsMessages, Messages)
+            && ReferenceEquals(_statisticsCheckpoints, Checkpoints)) return;
+
+        Refresh();
+        _statisticsInitialized = true;
+        _statisticsMessages = Messages;
+        _statisticsCheckpoints = Checkpoints;
+    }
+
+    // A summary covers history, not a turn of its own, so the widget has no last-turn scope.
+    private void Refresh() => _stats = Calculator.Calculate(Messages, Checkpoints, ChatWidgetScope.Chat);
+
+    private string? GetSummary() => _stats.HasEntries ? $"{_stats.Entries.Count} · turn {_stats.Active?.Turn}" : null;
+
+    private string Parts()
+    {
+        var parts = new List<string>();
+        if (_stats.Manual > 0) parts.Add($"{_stats.Manual} by you");
+        if (_stats.ByModel > 0) parts.Add($"{_stats.ByModel} by the model");
+        if (_stats.Automatic > 0) parts.Add($"{_stats.Automatic} for space");
+        return parts.Count == 0 ? "None in scope" : string.Join(" · ", parts);
+    }
+
+    private string RowTitle(ChatHistoryEntry entry)
+    {
+        var origin = OriginTitle(entry.Origin);
+        var covered = entry.Checkpoint.CoveredMessages == 1 ? "1 message" : $"{entry.Checkpoint.CoveredMessages} messages";
+        var active = entry.IsActive ? " It is the summary the model's view of this branch starts from." : string.Empty;
+        return $"{origin} · {covered} of turn {entry.Turn} replaced by {Usage.FormatExact(entry.Checkpoint.Summary.Length)} characters of summary. Standing here reads from the summary instead of the covered messages.{active} Pressing the row shows the message it covers in the transcript.";
+    }
+
+    private static string OriginLabel(HistoryCheckpointOrigin origin) => origin switch
+    {
+        HistoryCheckpointOrigin.Manual => "By you",
+        HistoryCheckpointOrigin.Model => "By the model",
+        _ => "For space"
+    };
+
+    private static string OriginTitle(HistoryCheckpointOrigin origin) => origin switch
+    {
+        HistoryCheckpointOrigin.Manual => "You pressed Compact, so the earlier turns were summarized",
+        HistoryCheckpointOrigin.Model => "The model called context_compact to summarize the earlier turns",
+        _ => "The history no longer fit the window, so it was summarized to make room"
+    };
+
+    private static string FormatCompression(double factor) =>
+        factor < 10 ? $"{factor:0.#}×" : $"{factor:0}×";
+
+    private static string FormatWhen(DateTimeOffset at) =>
+        at.LocalDateTime.ToString("d MMM HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+}

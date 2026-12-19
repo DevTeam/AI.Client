@@ -10822,3 +10822,31 @@ button.is-auto-pressed { filter: brightness(1.15); }
    settings. "Saved here" is the only mark of its own: it says the assistant wrote the entry in
    the chat on screen, which the kind and scope words beside it cannot. */
 .chat-memory-widget .chat-memory-here { color: var(--color-accent-text); }
+
+/* History widget: the summaries that stand in for earlier messages. A row is one summary, the
+   current one marked by the shared row state; the figures already say what it replaced, so the
+   widget adds no colour of its own. */
+.chat-history-widget .chat-widget-row-figure .chat-usage-muted, .chat-history-widget .chat-usage-checkpoint > span:first-child { font-variant-numeric: tabular-nums; }
+
+/* Instructions widget: what the next request starts with. The bar shows the rules against their
+   recommended share; going over it is a warning about the space left for the conversation, not
+   an error, because no rule is cut to make room. */
+.chat-instructions-widget .chat-usage-bar { height: .4rem; }
+.chat-instructions-fill { flex-grow: 0; background: var(--color-accent); }
+.chat-instructions-over { flex-grow: 0; background: var(--color-warning); }
+.chat-instructions-over-mark { margin-inline-start: .15rem; color: var(--color-warning-text); font-weight: 600; }
+.chat-instructions-widget .chat-usage-grid dd { font-variant-numeric: tabular-nums; }
+
+/* Questions widget: what the chat asked and what came back. An assumed answer and a card still
+   waiting are the ones the person did not settle, so they carry the one colour the widget adds;
+   a question that decided nothing says so in words instead of a second colour. */
+.chat-questions-assumed, .chat-questions-unresolved { font-variant-numeric: tabular-nums; }
+.chat-questions-assumed { color: var(--color-warning-text); }
+.chat-questions-answer { color: var(--color-text); }
+.chat-questions-path { font-family: var(--font-mono); font-size: var(--font-size-xs); }
+.chat-questions-widget .chat-widget-row.chat-questions-is-open .chat-widget-row-label { color: var(--color-text-secondary); }
+.chat-questions-widget .chat-widget-row.chat-questions-is-unresolved .chat-widget-row-meta > span:first-child { color: var(--color-warning-text); }
+
+/* Reviews widget: the reviews saved from this chat. "Uncommented" says a file nobody has looked
+   at yet, which is the one thing the counts beside it cannot express. */
+.chat-reviews-unread { color: var(--color-warning-text); }

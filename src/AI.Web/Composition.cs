@@ -133,6 +133,10 @@ internal sealed partial class Composition : ServiceProviderFactory<Composition>
             .Root<AI.Contracts.Schedules.IScheduleDescriptions>()
             .Root<AI.Contracts.Runs.IUserPromptInputs>()
             .Root<IChatUsageStore>()
+            .Root<IChatHistoryStatisticsCalculator>()
+            .Root<IChatInstructionStatisticsCalculator>()
+            .Root<IChatQuestionStatisticsCalculator>()
+            .Root<IChatReviewStatisticsCalculator>()
             .Root<IHistoryCheckpointApi>()
             .Root<IDelayedBusyIndicatorFactory>()
             .Arg<string>("apiBaseUrl")
@@ -166,7 +170,8 @@ internal sealed partial class Composition : ServiceProviderFactory<Composition>
             .Transient<NotificationService>("base")
             .Transient<SkillTransferCodec, SkillImportPlanner>()
             .Transient<DesktopUnreadCountPublisher, ChatSkillStatisticsCalculator, ChatPlanStatisticsCalculator,
-                ChatMemoryStatisticsCalculator>()
+                ChatMemoryStatisticsCalculator, ChatHistoryStatisticsCalculator, ChatInstructionStatisticsCalculator,
+                ChatQuestionStatisticsCalculator, ChatReviewStatisticsCalculator>()
             .Bind<TimeProvider>().To(_ => TimeProvider.System)
             .Transient((IApiBaseUrl arg, IClientMode mode, IJSRuntime jsRuntime) =>
                 new HttpClient(new BridgeAuthorizationHandler(mode, jsRuntime)

@@ -1,0 +1,188 @@
+@using AI.Contracts.Instructions
+@inject IChatInstructionStatisticsCalculator Calculator
+@* What the next request of this project's chats starts with, before any conversation: the base
+   prompt, the person's rules with the instruction files found in the granted directories, the
+   memory index and the skill catalog. The preview is the Host's own, built for the project, so it
+   describes the next run rather than the one that produced the transcript. *@
+<ChatWidget Widget="@Widget" Summary="@GetSummary()" Class="chat-instructions-widget">
+    @if (Error is { Length: > 0 })
+    {
+        <p class="chat-usage-empty">@Error</p>
+    }
+    else if (!_stats.HasData)
+    {
+        <p class="chat-usage-empty">@(Loading
+            ? "Reading what the next request starts with…"
+            : "The standing rules of the next request appear here once the project has a connection.")</p>
+    }
+    else
+    {
+        var rules = _stats.Rules;
+        <div class="chat-usage-section">
+            <div class="chat-widget-headline">
+                <span class="chat-widget-count" title="Token estimates of the base prompt, the rules, the memory index and the skill catalog the next request carries before the conversation. The application's own count, not provider billing">@Usage.FormatTokens(_stats.TotalTokens)</span>
+                <span class="chat-usage-muted">standing tokens</span>
+                @if (_stats.WindowShare is { } share)
+                {
+                    <span class="chat-widget-headline-aside chat-usage-muted" title="@($"Share of the {Usage.FormatExact(_stats.ContextWindowTokens)}-token context window the standing prompt takes, before any conversation")">
+                        <span class="chat-widget-secondary">@FormatPercent(share)</span> of window
+                    </span>
+                }
+            </div>
+            @if (rules is not null)
+            {
+                <div class="chat-usage-bar" role="img"
+                     aria-label="@($"Your rules take {Usage.FormatTokens(rules.Tokens)} of the {Usage.FormatTokens(rules.BudgetTokens)} tokens recommended for them")">
+                    <span class="@(rules.OverBudget ? "chat-instructions-over" : "chat-instructions-fill")"
+                          style="flex-grow: @Grow(rules.Tokens, rules.BudgetTokens)"></span>
+                    <span class="chat-usage-bar-free" style="flex-grow: @Grow(Math.Max(0, rules.BudgetTokens - rules.Tokens), rules.BudgetTokens)"></span>
+                </div>
+                <div class="chat-usage-row">
+                    <span title="The layer the project instructions and the instruction files are sent in. Rules are kept in full: going over the recommended budget costs the conversation space, it does not cut a rule">Your rules</span>
+                    <span title="@($"{Usage.FormatExact(rules.Tokens)} tokens of the {Usage.FormatExact(rules.BudgetTokens)} recommended. {rules.Excluded} pieces were found but left out")">
+                        @Usage.FormatTokens(rules.Tokens) / @Usage.FormatTokens(rules.BudgetTokens)@(rules.OverBudget ? " over" : null)
+                    </span>
+                </div>
+            }
+        </div>
+
+        <div class="chat-usage-section">
+            <div class="chat-usage-row chat-usage-heading"><span>Layers</span><span class="chat-usage-muted">what the model reads first</span></div>
+            <dl class="chat-usage-grid">
+                @foreach (var layer in _stats.Layers)
+                {
+                    <dt title="@LayerHint(layer)">@layer.Title</dt>
+                    <dd title="@($"{Usage.FormatExact(layer.Tokens)} estimated tokens of the {Usage.FormatExact(layer.BudgetTokens)} recommended{(layer.Truncated ? "; a part was reduced to fit" : string.Empty)}")">
+                        @Usage.FormatTokens(layer.Tokens)@if (layer.OverBudget) { <span class="chat-instructions-over-mark" title="Costs more than its share of the window">+</span> }
+                    </dd>
+                }
+            </dl>
+        </div>
+
+        <div class="chat-usage-section">
+            <div class="chat-usage-row chat-usage-heading">
+                <span>Instruction files</span>
+                @if (_stats.Files.Count > 0)
+                {
+                    <span class="chat-usage-muted" title="Files found in the project's granted directories that apply to the next run">@_stats.IncludedFiles of @_stats.Files.Count sent</span>
+                }
+            </div>
+            @if (_stats.Files.Count == 0)
+            {
+                <p class="chat-usage-empty">No AGENTS.md or CLAUDE.md applies yet. A file at the root of a granted directory applies to every run; a deeper one is listed for the model to read when its work takes it there.</p>
+            }
+            else
+            {
+                <ul class="chat-widget-rows">
+                    @foreach (var file in _stats.Files)
+                    {
+                        <ChatWidgetRow @key="file.Name" Widget="@Widget" Link="@ProjectInstructionsLink" OpenTitle="@FileTitle(file)">
+                            <Tile><AppIcon Name="file-text" /></Tile>
+                            <Name>@FileName(file.Name)</Name>
+                            <Details>
+                                <span title="The granted directory the file was found under">@Directory(file.Name)</span>
+                                <span title="Where the file's text is sent">@(file.Included ? "sent in full" : "left out")</span>
+                            </Details>
+                            <Figure><span title="@($"{Usage.FormatExact(file.Tokens)} estimated tokens")">@Usage.FormatTokens(file.Tokens)</span></Figure>
+                        </ChatWidgetRow>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="chat-usage-section chat-usage-footnote">
+            <span title="Instruction files and project instructions reach the model on every run, so an edit applies to the next request. Nested files are listed by path and read only when a task goes there">
+                @(rules is { Truncated: true }
+                    ? "A piece was reduced to fit its share. Rules keep their text; only the listed files can be shortened."
+                    : "Built for this project, not for one branch: every chat here starts from the same rules.")
+                @if (_stats.Profile is { } profile) { <span>@profile context profile</span> }
+            </span>
+        </div>
+    }
+</ChatWidget>
+
+@code {
+    private const string ProjectInstructionsLink = "aiclient://navigate/project.instructions";
+
+    [Parameter, EditorRequired]
+    public ChatWidgetContext Widget { get; set; } = null!;
+
+    /// <summary>The Host's preview of the standing prompt for this project; null when it is not loaded.</summary>
+    [Parameter]
+    public ModelContextPreview? Preview { get; set; }
+
+    /// <summary>True while the preview is being read.</summary>
+    [Parameter]
+    public bool Loading { get; set; }
+
+    /// <summary>The reason a preview could not be read, as the widget should say it.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Inject]
+    private AI.Web.Usage.IUsagePresentation Usage { get; set; } = null!;
+
+    private ChatInstructionStatistics _stats = ChatInstructionStatistics.Empty;
+
+    private bool _statisticsInitialized;
+    private ModelContextPreview? _statisticsPreview;
+
+    protected override void OnParametersSet()
+    {
+        // Parent renders also follow typing and modifier keys; only changed data needs statistics.
+        if (_statisticsInitialized && ReferenceEquals(_statisticsPreview, Preview)) return;
+        _stats = Calculator.Calculate(Preview);
+        _statisticsInitialized = true;
+        _statisticsPreview = Preview;
+    }
+
+    private string? GetSummary()
+    {
+        if (!_stats.HasData) return null;
+        var parts = new List<string> { Usage.FormatTokens(_stats.TotalTokens) };
+        if (_stats.Files.Count > 0) parts.Add($"{_stats.IncludedFiles} {(_stats.IncludedFiles == 1 ? "file" : "files")}");
+        return string.Join(" · ", parts);
+    }
+
+    private string LayerHint(ChatInstructionLayer layer)
+    {
+        if (layer.IsRules)
+        {
+            return $"The project instructions and every instruction file sent with them: {Usage.FormatExact(layer.Tokens)} estimated tokens"
+                   + (layer.Excluded > 0 ? $"; {layer.Excluded} pieces were found but left out" : string.Empty);
+        }
+        return layer.Key switch
+        {
+            "app.base" => "The application's own prompt: the run-control rules, the rendering rules and the tool guidance",
+            "memory.index" => "The memory the model can reach, as an index; an entry reaches it in full when it is read or pinned",
+            "skills.catalog" => "The skills available in this project, by name and purpose; a skill's steps are read when it runs",
+            _ => "A layer of the standing prompt"
+        };
+    }
+
+    private string FileTitle(ChatInstructionSource file)
+    {
+        var sent = file.Included ? "Its text is sent with every run" : "It was found but left out, because the layer exceeded its share";
+        return $"{file.Name}\n{sent}. Open the project's instructions to read the file, change the rules or switch instruction files off.";
+    }
+
+    // A file is named by the path the Host reported, so a long directory chain keeps only its tail.
+    private static string FileName(string path)
+    {
+        var separator = path.LastIndexOfAny(['\\', '/']);
+        return separator < 0 ? path : path[(separator + 1)..];
+    }
+
+    private static string Directory(string path)
+    {
+        var separator = path.LastIndexOfAny(['\\', '/']);
+        return separator <= 0 ? string.Empty : path[..separator];
+    }
+
+    private static string FormatPercent(double share) =>
+        $"{(int)Math.Round(Math.Clamp(share, 0d, 1d) * 100)}%";
+
+    // A share beyond its budget still has to draw as a full bar rather than overflow it.
+    private static string Grow(long value, long budget) =>
+        (budget <= 0 ? 0 : Math.Clamp(value, 0, budget)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

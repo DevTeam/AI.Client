@@ -15,6 +15,10 @@ Current widgets:
 | `chat-plan` | Plan | `list-checks` | `ChatPlanWidget` | The plan the assistant keeps for a task of several steps on the visible branch: weighted progress, steps completed, and every step with its status, share of the work, note and time; the elapsed time and, during a run, the time left — see [Chat plans](37-chat-plans.md) |
 | `chat-context` | Context | `chart-pie` | `ChatContextWidget` | How the context window of the next request is filled: the ring, its layers and what is left |
 | `chat-usage` | Usage | `gauge` | `ChatUsageWidget` | Tokens, cost and where they went, with the compacting actions for a filling window |
+| `chat-history` | History | `scroll` | `ChatHistoryWidget` | The summaries that stand in for earlier messages of the visible branch: who made each one, how many messages it replaced, how much shorter it is, and which turn the model's view starts from |
+| `chat-instructions` | Instructions | `file-text` | `ChatInstructionsWidget` | What the next request of this project starts with — the application prompt, your rules with the `AGENTS.md` and `CLAUDE.md` files found, the memory index and the skill catalog — each with its estimated tokens against its share |
+| `chat-questions` | Questions | `message-circle` | `ChatQuestionsWidget` | Every question the chat put to the person on the visible branch, with the answer that came back: answered, left open so a default stood in, dismissed, declined, expired or still waiting |
+| `chat-reviews` | Reviews | `clipboard` | `ChatReviewsWidget` | The named reviews saved from this chat, with the files and comments each holds and the files nobody has commented on yet |
 | `chat-files` | Files | `diff` | `ChatFilesWidget` | Files changed, lines added and removed, links to review |
 | `chat-tools` | Tools | `tool` | `ChatToolsWidget` | Tool calls, outcomes and most used tools |
 | `chat-skills` | Skills | `skill` | `ChatSkillsWidget` | Skills started from the slash list and run by the assistant, split by who started them, with run outcomes, skill searches; a row opens the skill's settings and locates its uses |
@@ -1103,3 +1107,137 @@ starting the application, when runs left over from the last session are waiting.
   person to act wears a status word colour — `--color-warning-text` for what blocks the run now and
   for what a restart stopped, `--color-danger-text` for what the person stopped — and the reason word stays in the text beside the mark, so
   colour never carries the meaning alone.
+
+## History widget
+
+The summaries that stand in for earlier messages of the visible branch (`ChatHistoryWidget`,
+`IChatHistoryStatisticsCalculator`). It answers what the Usage widget can only hint at: which turns
+the model no longer reads in full, who decided that, and what it cost.
+
+- **Scope.** The whole chat. A summary covers history rather than a turn of its own, so a
+  whole-chat/last-turn switch would describe something that does not exist.
+- **Source of truth.** The `HistoryCheckpoint` records from `IChatUsageStore.CheckpointsOf`, the same
+  list the Usage widget's Undo action reads, plus the visible branch for ids and turns.
+- **What is shown.** A count of the summaries the branch passes through, the ratio of history
+  characters to summary characters, the turn the model's view starts from and the messages that
+  summary replaces, then one row per summary: who made it, its turn, how many messages it replaced,
+  its compression, the model that wrote it and when. A row shows the message it covers.
+- **Honesty rules.**
+  - **A summary belongs to a path, not to a chat.** It covers every message up to one, so a branch
+    forked before that message keeps the full history. The widget lists only the summaries whose
+    covered message is on the visible branch, and says "Whole history sent" when none is.
+  - **The active summary is the deepest one on the path**, the rule `GetActiveCheckpoint` uses for
+    Undo, so the two cannot disagree. It wears the shared row's current state.
+  - **Compression is characters, not tokens.** Both figures are stored ones; dividing them needs no
+    tokenizer, and a summary of an empty document reports no ratio instead of zero.
+  - **No last-turn figure is invented.** A summary made during the last turn still describes earlier
+    messages, so it is not counted as last-turn history.
+- **Empty state.** "Summaries of earlier turns appear here once the history is compacted, by you or
+  for space."
+- **Folded summary.** `N · turn T` while a summary applies; null when none does.
+- **Data.** The visible branch and the stored summaries of the open chat. No request of its own.
+- **Architecture.** `IChatHistoryStatisticsCalculator` in `src/AI.Web/Widgets` returns
+  `ChatHistoryStatistics` with one `ChatHistoryEntry` per summary; a pure function over the branch
+  and the summaries. Bound in `Composition.cs`, tested in `tests/AI.Web.Tests/Widgets`. The widget is
+  a `ChatWidget` with `Summary`, the shared count headline and `chat-usage-*` building blocks; it
+  adds only the tabular digits of its checkpoint row.
+
+## Instructions widget
+
+What the next request of a chat in this project starts with, before any conversation
+(`ChatInstructionsWidget`, `IChatInstructionStatisticsCalculator`). The Context widget shows the
+instructions as one number of tokens; this one opens that number.
+
+- **Scope.** The project, not the branch: the standing prompt is built for the project's directory
+  grants and settings, so every chat here starts from the same rules. The widget has no
+  whole-chat/last-turn switch.
+- **Source of truth.** `GET api/projects/{id}/model-context` — the Host's own `ModelContextPreview`,
+  the same one the project instructions editor shows. The page reads it once per project and passes
+  it in; the widget asks the Host nothing itself.
+- **What is shown.** The standing token total and its share of the context window, the bar of the
+  rules layer against its recommended share, one grid row per layer, then every instruction file the
+  preview found: its name, its directory, whether its text is sent and its estimated tokens. A row
+  opens the project's instructions.
+- **Honesty rules.**
+  - **Estimates, not billing.** The figures are the application's own token estimates, and the
+    preview is built for the project rather than for the branch that produced the transcript.
+  - **Rules are never cut for budget.** A layer over its share is marked `+` and drawn as a full bar
+    in the warning colour, because the text stays in the request. A reduced layer (`Truncated`) is a
+    different fact and is not counted as over budget.
+  - **An instruction file is recognised by its path.** The preview names a found file by its full
+    path and the sections the application writes by words, so only a `.md` name carrying a directory
+    separator is listed as a file.
+  - **A file found but left out is shown** as "left out", so a person who expected `AGENTS.md` to
+    apply sees that it did not.
+- **Empty states.** "Reading what the next request starts with…" while the preview is on its way; a
+  failure is reported in the widget's words instead of stale figures from another project; and
+  `No AGENTS.md or CLAUDE.md applies yet. …` when no file exists.
+- **Folded summary.** `Nk · M files`; null without a preview.
+- **Architecture.** `IChatInstructionStatisticsCalculator` in `src/AI.Web/Widgets` turns
+  `ModelContextPreview` into `ChatInstructionStatistics` with one `ChatInstructionLayer` per layer
+  and a `ChatInstructionSource` per piece; a pure function with no dependencies. Bound in
+  `Composition.cs`, tested in `tests/AI.Web.Tests/Widgets`. The widget uses the shared count
+  headline, bar, grid and rows; it adds `chat-instructions-*` for the rules bar only.
+
+## Questions widget
+
+Every question the chat put to the person on the visible branch, and what came back
+(`ChatQuestionsWidget`, `IChatQuestionStatisticsCalculator`). It records the decisions the work
+rested on, including the two a transcript hides: an answer nobody gave and a question nobody
+settled.
+
+- **Scope.** Whole chat or last turn, like the other message-based widgets.
+- **Source of truth.** The `ask_user` calls in `ChatMessageView.ToolCalls`, with each question read
+  from the call's own arguments, paired by call id with the `ChatMessageView.UserAnswer` the Host
+  stored on the result. Nothing is inferred from the transcript's prose.
+- **What is shown.** A count of questions, the assumed or unresolved ones beside it, a legend of
+  outcomes, then one row per question: its chip or text, the outcome word, the reply itself, a
+  "remember" mark and its turn. A row shows the question; the locate button steps through every
+  question asked from the same message.
+- **Honesty rules.**
+  - **An assumed answer is not an answer.** The run treats the assistant's default as settled, so
+    the widget marks it `assumed` and keeps it out of the answered count.
+  - **"Unresolved" means nothing was decided**: dismissed, declined, expired, still waiting, or a
+    reply that cannot be read. Each keeps its own word in its row.
+  - **A card without a result is waiting only while its turn runs.** In a finished turn the same
+    shape is a run that stopped, and the row says `unreadable` rather than pretending the person is
+    being asked now.
+  - **Only the question tool counts.** A call to any other tool is not a question, whatever its text.
+- **Empty state.** "Questions the chat puts to you appear here, with what came back."
+- **Folded summary.** `N · M assumed` or `N · M unresolved`; null without questions.
+- **Architecture.** `IChatQuestionStatisticsCalculator` in `src/AI.Web/Widgets` returns
+  `ChatQuestionStatistics` with one `ChatQuestionEntry` per question; a pure function over the branch
+  and a flag for a running turn. Bound in `Composition.cs`, tested in `tests/AI.Web.Tests/Widgets`.
+  The widget adds `chat-questions-*` for the assumed mark and the monospace path answer; an outcome
+  word always accompanies the colour.
+
+## Reviews widget
+
+The named reviews saved from this chat (`ChatReviewsWidget`, `IChatReviewStatisticsCalculator`). A
+review is what the person kept to come back to: changed files with comments, or a stretch of an
+answer with comments on it.
+
+- **Scope.** Whole chat or last turn. A review is a chat resource rather than a message, so the last
+  turn keeps the reviews saved from that turn's messages.
+- **Source of truth.** The chat's `ChatReview` records the page already loads for the review drawer
+  and the transcript, plus the visible branch for the last-turn scope.
+- **What is shown.** A count of reviews and of their comments, a legend of kinds and covered files,
+  then one row per review: its name, kind, files, comments, files nobody has commented on yet and
+  when it last changed. A row opens the review; the locate button shows the message it was saved
+  from.
+- **Honesty rules.**
+  - **A review records no resolved state**, so every comment is reported as open; the widget says so
+    in its tooltip instead of inventing a progress figure.
+  - **A review of another branch still belongs to the chat** and stays in the whole-chat list; only
+    the last-turn scope narrows the list, by the message the review was saved from.
+  - **Files without comments count per review**, so the same file appears once in each review that
+    covers it.
+- **Empty state.** "Reviews appear here once you save changed files or a part of the answer to
+  comment on."
+- **Folded summary.** `N reviews · M comments`; null without reviews.
+- **Architecture.** `IChatReviewStatisticsCalculator` in `src/AI.Web/Widgets` returns
+  `ChatReviewStatistics` with one `ChatReviewEntry` per review; a pure function over the branch and
+  the stored reviews. Bound in `Composition.cs`, tested in `tests/AI.Web.Tests/Widgets`. The widget
+  uses the shared count headline, legend and rows; it adds `chat-reviews-unread` for the one mark it
+  needs.
+

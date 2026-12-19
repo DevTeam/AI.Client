@@ -1,0 +1,162 @@
+@using AI.Contracts.Resources
+@inject IChatReviewStatisticsCalculator Calculator
+@* The named reviews of this chat: what the person saved to come back to, either a set of changed
+   files or a stretch of the answer with comments on it. A review is a chat resource, not a
+   message, so the widget counts what is in it rather than pretending the review belongs to a turn.
+   A row opens the review; the locate button shows the message it was saved from. *@
+<ChatWidget Widget="@Widget" Summary="@GetSummary()" Class="chat-reviews-widget">
+    @if (_hasAny) { <ChatWidgetScopeSwitch Value="_scope" ValueChanged="SetScope" /> }
+
+    @if (!_stats.HasEntries)
+    {
+        <p class="chat-usage-empty">@(_scope == ChatWidgetScope.LastTurn && _hasAny
+            ? "The last turn holds no review."
+            : "Reviews appear here once you save changed files or a part of the answer to comment on.")</p>
+    }
+    else
+    {
+        <div class="chat-usage-section">
+            <div class="chat-widget-headline">
+                <span class="chat-widget-count" title="Named reviews in the selected scope. A review covers changed files or a stretch of the answer, and holds the comments written on it">@_stats.Entries.Count</span>
+                <span class="chat-usage-muted">@(_stats.Entries.Count == 1 ? "review" : "reviews")</span>
+                @if (_stats.Comments > 0)
+                {
+                    <span class="chat-widget-headline-aside chat-usage-muted" title="Comments any review in the selected scope holds; a review records no resolved state, so each one is reported as still open">
+                        @_stats.Comments @(_stats.Comments == 1 ? "comment" : "comments")
+                    </span>
+                }
+            </div>
+            <div class="chat-usage-legend">
+                @if (_stats.DiffReviews > 0)
+                {
+                    <span title="Reviews of changed files"><AppIcon Name="diff" />@_stats.DiffReviews @(_stats.DiffReviews == 1 ? "diff" : "diffs")</span>
+                }
+                @if (_stats.MessageReviews > 0)
+                {
+                    <span title="Reviews of a stretch of a message"><AppIcon Name="message-circle" />@_stats.MessageReviews @(_stats.MessageReviews == 1 ? "answer" : "answers")</span>
+                }
+                @if (_stats.Files > 0)
+                {
+                    <span title="Distinct files the reviews in scope cover"><AppIcon Name="file" />@_stats.Files @(_stats.Files == 1 ? "file" : "files")</span>
+                }
+            </div>
+        </div>
+
+        <div class="chat-usage-section">
+            <ul class="chat-widget-rows">
+                @foreach (var entry in _stats.Entries)
+                {
+                    <ChatWidgetRow @key="entry.Review.Id" Widget="@Widget" OnOpen="() => OpenAsync(entry)" OpenTitle="@RowTitle(entry)"
+                                   Uses="@([entry.Review.SourceMessageId])" UseNoun="review">
+                        <Tile><AppIcon Name="@Icon(entry.Kind)" /></Tile>
+                        <Name>@entry.Review.Name</Name>
+                        <Details>
+                            <span title="What the review covers">@KindLabel(entry.Kind)</span>
+                            @if (entry.Review.Files.Count > 0)
+                            {
+                                <span title="Files the review covers">@entry.Review.Files.Count @(entry.Review.Files.Count == 1 ? "file" : "files")</span>
+                            }
+                            @if (entry.Comments > 0)
+                            {
+                                <span title="Comments written on this review">@entry.Comments @(entry.Comments == 1 ? "comment" : "comments")</span>
+                            }
+                            @if (entry.FilesWithoutComments > 0)
+                            {
+                                <span class="chat-reviews-unread" title="Files the review covers that nobody has commented on yet">@entry.FilesWithoutComments uncommented</span>
+                            }
+                            <span title="@($"Last changed {entry.Review.UpdatedAt.LocalDateTime:g}")">@FormatWhen(entry.Review.UpdatedAt)</span>
+                        </Details>
+                        <Figure><span title="@($"Comments on this review: {entry.Comments}")">@entry.Comments</span></Figure>
+                    </ChatWidgetRow>
+                }
+            </ul>
+        </div>
+
+        <div class="chat-usage-section chat-usage-footnote">
+            <span title="Turns whose messages a review in scope was saved from, out of all turns in the selected scope">Saved from @_stats.TurnsWithReviews of @_stats.Turns @(_stats.Turns == 1 ? "turn" : "turns")</span>
+        </div>
+    }
+</ChatWidget>
+
+@code {
+    [Parameter, EditorRequired]
+    public ChatWidgetContext Widget { get; set; } = null!;
+
+    /// <summary>The visible branch, root to leaf; it decides which reviews the last-turn scope keeps.</summary>
+    [Parameter]
+    public IReadOnlyList<ChatMessageView> Messages { get; set; } = [];
+
+    /// <summary>The chat's stored reviews, as the page loaded them.</summary>
+    [Parameter]
+    public IReadOnlyList<ChatReview> Reviews { get; set; } = [];
+
+    /// <summary>Revision of the review list the page holds, so an edit in the review drawer refreshes the widget.</summary>
+    [Parameter]
+    public int ReviewsRevision { get; set; }
+
+    private ChatWidgetScope _scope = ChatWidgetScope.Chat;
+    private ChatReviewStatistics _stats = ChatReviewStatistics.Empty;
+    private bool _hasAny;
+
+    private bool _statisticsInitialized;
+    private IReadOnlyList<ChatMessageView> _statisticsMessages = [];
+    private IReadOnlyList<ChatReview> _statisticsReviews = [];
+    private int _statisticsRevision;
+
+    protected override void OnParametersSet()
+    {
+        // Parent renders also follow typing and modifier keys; only changed data needs statistics.
+        if (_statisticsInitialized
+            && ReferenceEquals(_statisticsMessages, Messages)
+            && ReferenceEquals(_statisticsReviews, Reviews)
+            && _statisticsRevision == ReviewsRevision) return;
+
+        Refresh();
+        _statisticsInitialized = true;
+        _statisticsMessages = Messages;
+        _statisticsReviews = Reviews;
+        _statisticsRevision = ReviewsRevision;
+    }
+
+    private void SetScope(ChatWidgetScope scope)
+    {
+        _scope = scope;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _stats = Calculator.Calculate(Messages, Reviews, _scope);
+        _hasAny = _scope == ChatWidgetScope.Chat
+            ? _stats.HasEntries
+            : Calculator.Calculate(Messages, Reviews, ChatWidgetScope.Chat).HasEntries;
+    }
+
+    private string? GetSummary()
+    {
+        if (!_stats.HasEntries) return null;
+        var parts = new List<string> { $"{_stats.Entries.Count} {(_stats.Entries.Count == 1 ? "review" : "reviews")}" };
+        if (_stats.Comments > 0) parts.Add($"{_stats.Comments} {(_stats.Comments == 1 ? "comment" : "comments")}");
+        return string.Join(" · ", parts);
+    }
+
+    private Task OpenAsync(ChatReviewEntry entry) =>
+        Widget.Act.OpenResource(new ChatResource(entry.Review.Id, ChatResourceKind.Review, string.Empty, entry.Review.Name,
+            entry.Review.Kind));
+
+    private string RowTitle(ChatReviewEntry entry)
+    {
+        var kind = entry.Kind == ChatReviewKind.Diff ? "changed files" : "part of a message";
+        var files = entry.Review.Files.Count == 1 ? "1 file" : $"{entry.Review.Files.Count} files";
+        var comments = entry.Comments == 1 ? "1 comment" : $"{entry.Comments} comments";
+        var saved = entry.Review.SourceCreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        return $"Saved from {kind} at {saved}: {files}, {comments}. Opens the review, where the files and every comment are shown side by side.";
+    }
+
+    private static string Icon(ChatReviewKind kind) => kind == ChatReviewKind.Diff ? "diff" : "message-circle";
+
+    private static string KindLabel(ChatReviewKind kind) => kind == ChatReviewKind.Diff ? "changed files" : "answer excerpt";
+
+    private static string FormatWhen(DateTimeOffset at) =>
+        at.LocalDateTime.ToString("d MMM HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+}

@@ -45,6 +45,9 @@ The documents describe the agreed-upon architecture and are the source of truth 
 39. [Recursive search (`AI.Search`)](40-search-engine.md)
 40. [Optional local AI component](41-local-ai.md)
 41. [IDE integration over ACP (proposal)](42-ide-integration-acp.md)
+42. [Browser runtime feasibility](43-browser-feasibility.md)
+43. [Agent browser design (proposal)](44-browser-design.md)
+44. [Browser implementation plan](45-browser-plan.md)
 
 Generator diagnostics and complaints are tracked separately in [Pure.DI observations and issues](pure-di-issues.md).
 
@@ -66,6 +69,7 @@ Generator diagnostics and complaints are tracked separately in [Pure.DI observat
 - [ADR-014: Replaceable boundaries and the user scope](decisions/ADR-014-replaceable-boundaries-and-user-scope.md)
 - [ADR-015: Server projects by layer](decisions/ADR-015-server-projects-by-layer.md)
 - [ADR-016: IDE integration over the Agent Client Protocol](decisions/ADR-016-ide-integration-over-acp.md)
+- [ADR-017: Host-managed agent browser (proposal)](decisions/ADR-017-host-managed-browser.md)
 
 ## Document status
 

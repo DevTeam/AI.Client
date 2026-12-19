@@ -250,7 +250,11 @@ Every teammate has one identity, `Name · Role` ("Ada · Backend"), stored on it
   submission, while the lead can still pick another. Names come in order from a fixed list in
   `team-assemble` (Ada, Bo, Cleo, …), so the model does not invent them.
 - The chat gives each teammate the first accent swatch no other teammate wears (teal, amber,
-  purple, green, pink, orange, indigo, then blue). The colour is drawn as a dot in the sidebar's
+  purple, green, pink, orange, indigo, then blue). The colour is chosen where the fork is accepted
+  (`ChatBranchMember.Next`) and travels with the queued command, and the domain keeps it as long as
+  it is still free: every fork runs in a branch of its own, so the branches reach the chat in
+  whatever order those runs commit, and a colour taken from that order would hand the same team
+  different swatches from run to run. The colour is drawn as a dot in the sidebar's
   branch row and in the queue, and as the left edge and dot of the teammate's cards in the
   transcript. Only a known swatch reaches a style, as the component's `--member-color`.
 - Message headers, sender cards and queue rows name a teammate by its identity, not by the branch

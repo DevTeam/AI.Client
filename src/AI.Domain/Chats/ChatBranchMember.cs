@@ -13,5 +13,15 @@ public sealed record ChatBranchMember(string Name, string Role, string Color)
     /// </summary>
     public static readonly IReadOnlyList<string> Colors = ["teal", "amber", "purple", "green", "pink", "orange", "indigo", "blue"];
 
+    /// <summary>
+    /// The colour a teammate accepted now is given: the first one none of the colours already worn
+    /// is, or past the last colour one that repeats. Called where the fork is accepted, so the
+    /// colour belongs to the submission rather than to the order the branches happen to be written
+    /// in — the domain keeps it as long as it is still free.
+    /// </summary>
+    public static string Next(IEnumerable<string> worn) =>
+        Colors.FirstOrDefault(item => !worn.Contains(item))
+        ?? Colors[worn.Count() % Colors.Count];
+
     public string Label => $"{Name} · {Role}";
 }

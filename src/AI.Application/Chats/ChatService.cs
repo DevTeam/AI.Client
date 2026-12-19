@@ -243,7 +243,8 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
         }
         else
             stored.Chat.AddMessage(message, now, request.BranchId, request.ParentBranchId, request.BranchTitle,
-                request.BranchMember is { } member ? new ChatBranchMember(member.Name, member.Role, string.Empty) : null,
+                request.BranchMember is { } member
+                    ? new ChatBranchMember(member.Name, member.Role, member.Color ?? string.Empty) : null,
                 BranchSettingsMapping.ToDomain(request.BranchSettings));
         var result = await repository.SaveAsync(stored.Chat, request.Revision, cancellationToken);
         return result.IsSaved ? ToDetails(stored.Chat, result.Revision) : null;

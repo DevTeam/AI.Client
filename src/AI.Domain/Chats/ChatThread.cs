@@ -384,8 +384,10 @@ public sealed class ChatThread
     }
 
     /// <summary>
-    /// A new teammate, trimmed, with a name no other teammate of this chat has and the first colour
-    /// none of them wears; past the last colour they repeat.
+    /// A new teammate, trimmed, with a name no other teammate of this chat has and the colour it was
+    /// accepted with; one taken while nothing else wears it is kept even when another teammate is
+    /// written first. Without a usable reservation the first colour none of them wears is given, and
+    /// past the last colour they repeat.
     /// </summary>
     private ChatBranchMember Member(ChatBranchMember requested)
     {
@@ -396,7 +398,17 @@ public sealed class ChatThread
         var members = _branches.Values.Select(item => item.Member).OfType<ChatBranchMember>().ToArray();
         if (members.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException($"The team already has a teammate named '{name}'.");
-        var color = ChatBranchMember.Colors.FirstOrDefault(item => members.All(member => member.Color != item))
+        // Teammates are accepted one after another, but their forks are written by separate runs, so
+        // the branches arrive in whatever order those runs commit. Deriving the colour from the
+        // arrival order alone would give the same team different swatches from run to run: the colour
+        // is picked once, where the fork is accepted, and only a reservation that is still free is
+        // honoured here.
+        var reserved = ChatBranchMember.Colors.Contains(requested.Color)
+            && members.All(member => member.Color != requested.Color)
+                ? requested.Color
+                : null;
+        var color = reserved
+            ?? ChatBranchMember.Colors.FirstOrDefault(item => members.All(member => member.Color != item))
             ?? ChatBranchMember.Colors[members.Length % ChatBranchMember.Colors.Count];
         return new ChatBranchMember(name, role, color);
     }

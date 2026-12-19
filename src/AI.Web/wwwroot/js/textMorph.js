@@ -19,8 +19,10 @@
     // would otherwise flash for a frame.
     const ThinkingAfterMs = 400;
 
-    const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
-        || document.documentElement.dataset.animations === "false";
+    // Settings → Appearance → Animations is the only switch over this motion. The system's
+    // reduced-motion preference is not consulted: Windows reports it for everyone who turns off
+    // "Show animations in Windows", and honouring it here hid the decode from someone who wants it.
+    const motionOff = () => document.documentElement.dataset.animations === "false";
 
     // The shared start, cut back to a word boundary, so a word is never half kept and half decoded.
     const sharedWords = (from, to) => {
@@ -47,7 +49,7 @@
         if (previous === text) return;
         element.morphText = text;
         stop(element);
-        if (previous === undefined || !element.isConnected || reducedMotion()) {
+        if (previous === undefined || !element.isConnected || motionOff()) {
             element.textContent = text;
             return;
         }

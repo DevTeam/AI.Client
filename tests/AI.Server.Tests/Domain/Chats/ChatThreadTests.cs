@@ -99,6 +99,45 @@ public class ChatThreadTests
     }
 
     [Fact]
+    public void ShouldGiveATeammateTheColourReservedWhenItsForkWasAccepted()
+    {
+        var chat = CreateChat();
+        var root = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Team charter", _now);
+        chat.AddMessage(root, _now);
+        var ada = Guid.CreateVersion7();
+        var bo = Guid.CreateVersion7();
+
+        // Teammates are accepted in one order, but each fork is written by its own run's worker,
+        // so the branches reach the chat in whichever order the workers get there. The colour has
+        // to follow the submission, not the write, or the same two teammates swap swatches between
+        // runs. Here Bo is written first and Ada second, and each keeps the colour it was given.
+        chat.AddMessage(new ChatMessage(new ChatMessageId(bo), root.Id, ChatMessageRole.User, "You are Bo.", _now),
+            _now, bo, chat.Id.Value, branchMember: new ChatBranchMember("Bo", "Tests", "amber"));
+        chat.AddMessage(new ChatMessage(new ChatMessageId(ada), root.Id, ChatMessageRole.User, "You are Ada.", _now),
+            _now, ada, chat.Id.Value, branchMember: new ChatBranchMember("Ada", "Backend", "teal"));
+
+        chat.Branches.Single(branch => branch.Id == bo).Member.ShouldBe(new ChatBranchMember("Bo", "Tests", "amber"));
+        chat.Branches.Single(branch => branch.Id == ada).Member.ShouldBe(new ChatBranchMember("Ada", "Backend", "teal"));
+    }
+
+    [Fact]
+    public void ShouldGiveATeammateWithoutAReservedColourTheFirstSwatchNobodyWears()
+    {
+        var chat = CreateChat();
+        var root = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Team charter", _now);
+        chat.AddMessage(root, _now);
+        var ada = Guid.CreateVersion7();
+        var bo = Guid.CreateVersion7();
+
+        chat.AddMessage(new ChatMessage(new ChatMessageId(ada), root.Id, ChatMessageRole.User, "You are Ada.", _now),
+            _now, ada, chat.Id.Value, branchMember: new ChatBranchMember("Ada", "Backend", "amber"));
+        chat.AddMessage(new ChatMessage(new ChatMessageId(bo), root.Id, ChatMessageRole.User, "You are Bo.", _now),
+            _now, bo, chat.Id.Value, branchMember: new ChatBranchMember("Bo", "Tests", string.Empty));
+
+        chat.Branches.Single(branch => branch.Id == bo).Member!.Color.ShouldBe("teal");
+    }
+
+    [Fact]
     public void ShouldKeepAnEmojiIntactWhenTruncatingAProvisionalTitle()
     {
         var chat = CreateChat();

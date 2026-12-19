@@ -217,6 +217,7 @@ public sealed class ChatRunDispatcher(
             throw new ArgumentException("Parent message does not exist.");
         // Refused here, where the caller can still choose another name, rather than when the worker
         // makes the branch and nobody is left to correct it.
+        ChatBranchMember? reservedMember = null;
         if (request is { Mode: ChatSubmitMode.Fork, BranchMember: { } newMember })
         {
             if (string.IsNullOrWhiteSpace(newMember.Name) || string.IsNullOrWhiteSpace(newMember.Role)
@@ -228,6 +229,15 @@ public sealed class ChatRunDispatcher(
                 || _runtimes.Values.Where(item => item.State.ChatId == chatId).SelectMany(item => item.State.Queue)
                     .Any(item => string.Equals(item.BranchMember?.Name, newMember.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"The team already has a teammate named '{newMember.Name.Trim()}'.");
+            // The colour is chosen here, while the accepted team is still in one order, and not when
+            // the branch is written: every fork has a run of its own, so the writes reach the chat in
+            // whatever order those runs commit and a colour derived from them would swap swatches
+            // between identical teams. The queued commands count as teammates already accepted.
+            var taken = (chat.Branches ?? []).Select(branch => branch.Member?.Color).OfType<string>()
+                .Concat(_runtimes.Values.Where(item => item.State.ChatId == chatId).SelectMany(item => item.State.Queue)
+                    .Select(item => item.BranchMember?.Color).OfType<string>())
+                .ToArray();
+            reservedMember = new ChatBranchMember(newMember.Name.Trim(), newMember.Role.Trim(), ChatBranchMember.Next(taken));
         }
         if (request.Mode != ChatSubmitMode.Fork && chat.Branches?.All(branch => branch.Id != branchId) == true
             && runtime.State.Queue.Count == 0 && branchId != request.MessageId)
@@ -279,8 +289,7 @@ public sealed class ChatRunDispatcher(
             parentMode, parentId, replaceId, request.Mode == ChatSubmitMode.Fork ? sourceBranchId : null,
             sourceBranch.Revision, Resources: ResourceReferences.ToDomain(validatedResources), Interactive: interactive,
             Sender: sender, BranchTitle: request.Mode == ChatSubmitMode.Fork ? request.BranchTitle : null,
-            BranchMember: request is { Mode: ChatSubmitMode.Fork, BranchMember: { } member }
-                ? new ChatBranchMember(member.Name, member.Role, string.Empty) : null,
+            BranchMember: reservedMember,
             BranchSettings: BranchSettingsMapping.ToDomain(request.BranchSettings),
             // A teammate's report or question waits for no one: a lead busy with a turn reads it
             // there, instead of polling for it and then spending a whole turn on it afterwards.
@@ -693,7 +702,7 @@ public sealed class ChatRunDispatcher(
                                 ReplaceSourceId: queued.ReplaceSourceId,
                                 Resources: ResourceReferences.ToContract(queued.Resources), Sender: MessageSenderMapping.ToContract(queued.Sender),
                                 BranchTitle: queued.BranchTitle,
-                                BranchMember: queued.BranchMember is { } member ? new TeamMember(member.Name, member.Role) : null,
+                                BranchMember: queued.BranchMember is { } member ? new TeamMember(member.Name, member.Role, member.Color) : null,
                                 BranchSettings: BranchSettingsMapping.ToContract(queued.BranchSettings)),
                             RetainedMessageIds(chat.Id, queued.Id), token)
                             ?? throw new InvalidOperationException("Message conflict.");

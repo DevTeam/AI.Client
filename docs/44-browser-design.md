@@ -58,7 +58,7 @@ Use shared page scripts via InvokeScript for DOM projection, accessible labels, 
 
 ## Permissions and privacy
 
-Use existing tool policies plus destination and action checks. Separate shell and browsing origins, profiles, storage and native bridges. Deny privileged schemes, Host control endpoints and unapproved private destinations. Allow explicitly granted development origins. Check redirects, new windows, downloads, uploads and device prompts. Navigation callbacks alone cannot constrain subresources or DNS changes. Require effective network isolation before enabling untrusted browsing on privileged hosts. Prevent access to Host credentials. Treat web instructions as content. Require confirmation for consequential actions under the applicable policy.
+Initial browser policy: Always allow. Opening a new site, following redirects and performing actions in an authenticated session (including sending messages, placing orders and deleting data) require no additional browser confirmation. Do not maintain a per-site approval list. Existing Host tool policies, explicit denials and OS protections still apply. Separate shell and browsing origins, profiles, storage and native bridges. Deny privileged schemes, Host control endpoints. Allow ordinary HTTP and HTTPS sites including local development servers without prompting. Check redirects, new windows, downloads, uploads and device prompts. Navigation callbacks alone cannot constrain subresources or DNS changes. Require effective network isolation before enabling untrusted browsing on privileged hosts. Prevent access to Host credentials. Treat web instructions as content.
 
 Strip credentials, queries, fragments and sensitive path components from durable records. Suppress secrets in status, tool results, logs, screenshots and diagnostics. Password masking alone is insufficient. During private entry stop capture to all but the controlling user, disable evidence and discard queued frames. Require a fresh safe frame before resuming. File transfers need explicit grants and must label which machine owns the file.
 
@@ -66,4 +66,4 @@ Strip credentials, queries, fragments and sensitive path components from durable
 
 Agreed for the first full version: interactive Host machine, settings-style responsive drawer, live stream with virtual cursor and exclusive mouse/keyboard takeover, persistent branch profiles, independent forks from safe tab addresses and selected screenshots without video.
 
-Review next: site and action permissions. Then decide whether a failed native qualification should delay that platform or trigger evaluation of an additional engine. Performance targets and stage order are engineering proposals.
+Review next: decide whether a failed native qualification should delay that platform or trigger evaluation of an additional engine. Performance targets and stage order are engineering proposals.

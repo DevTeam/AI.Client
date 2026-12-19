@@ -46,7 +46,7 @@ Decision gate: publish results per engine. If capture works only after actions, 
 ## 5. Diagnostics and release
 
 - Add responsive presets, selected-element context, bounded console/network summaries and evidence capture. Clearly distinguish script-observed requests from native coverage. Test each with the failing fixture.
-- Exercise build, update, uninstall and rollback for each supported runtime. Run local and remote workflows under constrained bandwidth. Verify blocked destinations, redirects, permission revocation, storage quotas and orphan cleanup.
+- Exercise build, update, uninstall and rollback for each supported runtime. Run local and remote workflows under constrained bandwidth. Verify that a new site, localhost, redirects and simulated authenticated submissions trigger no browser approval. Use fixture-only mock orders and deletions. Verify privileged endpoint blocking, Host policy denial, permission revocation, storage quotas and orphan cleanup.
 - Run existing .NET tests and UI checks. Verify dark and light themes, a non-blue accent, keyboard-only navigation and old chat compatibility. Publish the measured capability matrix, user guide, recovery instructions and known limitations.
 - Require live frames, mouse and keyboard takeover, branch isolation and profile persistence for full qualification. Release only qualified paths. Disable new session creation and drain workers on rollback. Preserve readable metadata. Defer alternative engines, unattended servers, scenario recording, CI export and pixel regression until separately approved.
 

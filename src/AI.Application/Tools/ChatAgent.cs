@@ -152,7 +152,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                 + (SubtaskNesting.CanDelegate(subtaskDepth, global)
                     ? "Delegate again only when the assigned work is itself independently divisible; retain each taskId, continue independent work and collect every result with subtask_wait before answering. "
                     : "Do not delegate: spawn_subtask refuses work from a subtask at this depth, so do the work yourself or report what is left as unresolved. ")
-                + "Keep necessary verification proportional and return a short factual result to the parent.",
+                + "Keep necessary verification proportional and return a short factual result to the parent, written in the "
+                + "language of the task you were given.",
                 995, ModelInstructionLifetime.Run, Required: true));
         // Set while the application compacts the history itself, so its summary is accounted as a
         // compaction rather than as a checkpoint the model asked for.
@@ -1163,8 +1164,9 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         + "with your first tool calls. During work, write a short user-facing note only for a meaningful finding, "
         + "a consequential decision or change of approach, a blocker, or material progress in a long run. Explain "
         + "why it matters to the user's goal. Do not narrate routine searches, edits, checks or every tool call; "
-        + "do not repeat tool output. Put any progress note in assistant content, in the user's language, alongside "
-        + "the next tool calls, not in reasoning or a separate reply. "
+        + "do not repeat tool output. Put every sentence you write beside a tool call in assistant content, in the user's "
+        + "language, alongside the next tool calls, not in reasoning or a separate reply: that text is what a progress "
+        + "note is, and it is read in the conversation's language like the answer. "
         + "A reply without a tool call ends your turn and is shown to the user as your final answer, so a progress "
         + "note must not be sent as a standalone reply: include the tool calls and take the next step. Do not end by asking "
         + "permission to continue (\"Shall I…?\", \"Want me to…?\"): if the request already covers that step, do it. When a "
@@ -1176,7 +1178,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
 
     private const string CompactFinishingInstruction =
         "Complete the authorized request with tools. In assistant content alongside calls, briefly note only "
-        + "meaningful findings, decisions, blockers or material progress in a long run, in the user's language. "
+        + "meaningful findings, decisions, blockers or material progress in a long run, in the user's language; also "
+        + "text beside a tool call is written in that language. "
         + "Do not narrate routine calls. "
         + "A reply without calls is final: never use it to announce another step or ask permission to continue authorized work. "
         + "Use ask_user for decisions that need the user. Lead the final answer with the outcome, then only essential "

@@ -102,6 +102,7 @@ public sealed class ChatAgentInstructions(IModelInstructionRegistry instructions
         }
         text.Append("\nKeep it current as you work: mark a step InProgress when you start it, report the progress of a long "
             + "step, and mark it Completed as soon as it is done, or Skipped or Failed with a note. Several moves go in one call. "
+            + "The title and notes are read by the user, so write them in the user's language."
             + "If the user's latest message is a different task, lay out a new plan for it, with its own criteria or "
             + "criteria [] for none, or skip the remaining steps. Settle each criterion with checks once you have checked "
             + "it, citing the tool call that showed it.");

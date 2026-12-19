@@ -235,7 +235,9 @@ public sealed class AppSubtaskTool(
             .AppendLine("Verify your own result before finishing with as few tool calls as possible, usually one that compares the result "
                 + "with its source or runs the relevant check; when cs_run is available, one script that reads both and returns only what differs "
                 + "is usually that call. Fix only what failed and recheck only that; do not explore further once the "
-                + "checks pass. Report only checks you actually ran; do not mark an inferred or skipped check as passed.")
+                + "checks pass. Report only checks you actually ran; do not mark an inferred or skipped check as passed. "
+                + "Write the answer and the evidence details in the language of the task above, not in English, unless the task "
+                + "itself is written in another language or names the language of the report.")
             .Append("End the response with one machine-readable line in this exact form: ")
             .Append(EvidenceStart)
             .Append("{\"checks\":[{\"name\":\"check performed\",\"status\":\"Passed|Failed|NotRun\",\"details\":\"concise evidence\"}],\"unresolved\":[\"remaining issue\"]}")

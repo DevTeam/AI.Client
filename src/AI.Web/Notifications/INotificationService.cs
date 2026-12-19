@@ -19,6 +19,13 @@ public interface INotificationService
 
     void MarkAllSeen();
 
+    /// <summary>
+    /// Removes every notification, the corner popup and the whole history, and forgets it in browser
+    /// storage. The clearing counterpart of the bell's history; one notification is
+    /// <see cref="Dismiss"/>'s, which keeps the history.
+    /// </summary>
+    void ClearAll();
+
     void MarkSeen(Guid id);
 
     void MarkChatBranchSeen(Guid chatId, Guid branchId);

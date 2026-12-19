@@ -5683,7 +5683,7 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .toast-recent button:disabled { cursor: default; text-decoration: none; }
 .toast-recent span { color: var(--color-text-faint); font-size: var(--font-size-xs); }
 
-.notifications-drawer { grid-template-rows: auto auto minmax(0, 1fr); }
+.notifications-drawer { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .notification-filters { display: flex; gap: .4rem; padding: .75rem 1.2rem; border-bottom: 1px solid var(--color-border); }
 .notification-filters button { padding: .35rem .6rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .notification-filters button.selected { background: var(--color-fill-active); color: var(--color-text-strong); }
@@ -5697,6 +5697,14 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .notification-history-item small { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
 .notification-history-item.attention > .app-icon { color: var(--color-warning); }
 .notification-history-item.error > .app-icon { color: var(--color-danger); }
+/* The panel's own actions: the same footer the other drawers use, with the buttons pushed to the end. */
+.notification-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; padding: .6rem 1.2rem; border-top: 1px solid var(--color-border); }
+.notification-actions button { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-text-secondary); font-size: var(--font-size-md); }
+.notification-actions button:hover:not(:disabled) { background: var(--color-fill-hover); color: var(--color-text-strong); }
+.notification-actions .app-icon { width: .9rem; height: .9rem; }
+.notification-actions .notification-clear-all { color: var(--color-danger-text); }
+.notification-actions .notification-clear-all:hover:not(:disabled) { background: var(--color-danger-bg-hover); color: var(--color-danger-text); }
+.notification-clear-confirm { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-text-subtle); font-size: var(--font-size-md); }
 
 .workspace-advanced {
     margin: 1rem 0;

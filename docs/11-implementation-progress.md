@@ -4,7 +4,26 @@ Status: Active
 
 This document is the log of actually completed work. It is updated after each finished increment together with the corresponding architecture and operations documents.
 
-## 2026-12-01 — A Host of another build is not reused, and the plugin can stop its own
+## 2026-12-19 — The Notifications drawer can be emptied in one go
+
+The drawer listed everything but could only act on a single item: one reminder at a time, one
+notification at a time, and the history behind them stayed. Its footer now carries the panel's own
+actions, the way every other drawer keeps its actions there.
+
+**Dismiss all reminders** hides every background-assistant suggestion that has a reminder. It writes
+one update to `ClientSettings.AssistantReminders` with `null` for each dismissed key — the value a
+single `Dismiss reminder` writes — so the suggestions stay hidden after a reload, and the button is
+shown only while some of them are on screen.
+
+**Clear all** removes the corner popup and the whole history, and persists that emptiness, so the
+unread dots on the chat rows and the count on the desktop badge go with it: all of them read the same
+history. It asks once in place (`Clear every notification?`) because a removed history cannot be read
+back, and Escape or the cancel button keeps it. `INotificationService.ClearAll` is the new member; the
+desktop badge decorator forwards it, so its published count follows.
+
+Checks: `AI.Web` builds with 0 warnings; `AI.Web.Tests` passes 845 tests, including two new
+`HomeAssistantRemindersTests` and a `NotificationServiceTests` case that clears the history and reloads.
+
 
 A stale `AI.Host.exe` outlived a plugin update: the ACP adapter found it through `host.json`, accepted it
 because the API version matched, and the workspace kept showing the previous build's UI. The API version

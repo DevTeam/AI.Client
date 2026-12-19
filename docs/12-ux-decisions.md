@@ -611,3 +611,11 @@ This replaces the parts of the 2026-10-13 Chat files, 2026-10-14 sidebar and 202
 - **Pins do not move with the list.** Dragging and `Alt+Up/Down` reorder the projects under the heading, and a pinned project is not a place to drop: it neither moves nor becomes the target. The pinned ones keep the order they were pinned in, and a newly pinned project goes last among them so the rows already on screen do not shift.
 - **The Host keeps the pins.** They live in `project-pins.json` beside the project order ([Storage](04-storage.md)), so every device and the browser agree, and pinning changes no project revision: it is not an edit of the project and cannot conflict with one. A pin whose project is gone is ignored when the list is read.
 
+## The Notifications drawer acts on everything at once (2026-12-19)
+
+- **The panel's own actions sit in its footer**, where every other drawer keeps `Reset all` or `Discard changes`, instead of a second row of buttons under the filter tabs: the list keeps the whole middle of the drawer, and the actions are always in the same place.
+- **`Dismiss all reminders` appears only while there is a reminder to dismiss.** It hides every background-assistant suggestion that carries one, and it writes the same `null` a single `Dismiss reminder` writes, so nothing comes back on reload. `Clear all` covers the whole history instead, which is why the two are separate buttons with separate wording: one hides suggestions the assistant keeps offering, the other throws away the record of what happened.
+- **`Clear all` asks once, in place.** The button becomes `Clear every notification?` with `Clear all` and a cancel cross beside it, matching the queued-messages confirmation rather than a modal: the row it replaces is the row the answer belongs to. Escape or the cross keeps everything, and the question disappears whenever the drawer opens again.
+- **The footer is absent while the drawer is empty**, so an empty panel is only its header, its tabs and `No notifications`.
+
+

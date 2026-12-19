@@ -1444,6 +1444,30 @@ else if (_guideInvitation is { } guideInvitation)
                 <p class="empty-hint">No notifications</p>
             }
         </div>
+        @* The panel's own actions, in the footer every drawer keeps its actions in: the background
+           assistant's reminders, then the history itself. Clearing asks once in place, because a
+           history the person removed cannot be read back. *@
+        @if (VisibleAssistantReminders.Count > 0 || Notifications.History.Count > 0)
+        {
+            <footer class="notification-actions">
+                @if (VisibleAssistantReminders.Count > 0)
+                {
+                    <button class="compact-action secondary-action" type="button" title="Dismiss the reminder of every suggestion that has one" @onclick="DismissAllAssistantRemindersAsync"><AppIcon Name="x" />Dismiss all reminders</button>
+                }
+                @if (_confirmingClearNotifications)
+                {
+                    <span class="notification-clear-confirm" role="group" aria-label="Confirm clearing notifications">
+                        <span>Clear every notification?</span>
+                        <button class="compact-action secondary-action notification-clear-all" type="button" @onclick="ClearAllNotifications">Clear all</button>
+                        <button class="icon-action" type="button" title="Keep them" aria-label="Keep the notifications" @onclick="() => _confirmingClearNotifications = false"><AppIcon Name="x" /></button>
+                    </span>
+                }
+                else
+                {
+                    <button class="compact-action secondary-action notification-clear-all" type="button" title="Remove every notification and the history behind them" aria-label="Clear all notifications" @onclick="() => _confirmingClearNotifications = true"><AppIcon Name="trash" />Clear all</button>
+                }
+            </footer>
+        }
     </section>
 }
 
@@ -1941,6 +1965,7 @@ else if (_guideInvitation is { } guideInvitation)
     private bool _hideNotificationPreview;
     private bool _notificationCenterHistoryEntry;
     private bool _showAttentionOnly;
+    private bool _confirmingClearNotifications;
     private bool _suppressNavigationWrite;
     private bool _workspaceInitialized;
     private Guid? _targetMessageId;
@@ -2249,11 +2274,23 @@ else if (_guideInvitation is { } guideInvitation)
         }
         if (!await CloseDrawersExceptAsync(Drawer.Notifications)) return;
         _notificationsOpen = true;
+        _confirmingClearNotifications = false;
         Notifications.Dismiss();
         Notifications.MarkAllSeen();
         _notificationCenterHistoryEntry = true;
         await RefreshBackgroundAssistantAsync();
         await SyncWorkspaceUrlAsync();
+    }
+
+    /// <summary>
+    /// The drawer's "Clear all": the popup and the history go, and with the history the dots on the
+    /// chats and the count on the desktop badge, since all of them read it. The row's own
+    /// confirmation has already been asked.
+    /// </summary>
+    private void ClearAllNotifications()
+    {
+        _confirmingClearNotifications = false;
+        Notifications.ClearAll();
     }
 
     private enum Drawer { Notifications, Permissions, GlobalSettings, ProjectSettings, BranchSettings, Archive, Review, Search, Widgets, FilePreview }
@@ -6554,6 +6591,10 @@ else if (_guideInvitation is { } guideInvitation)
         else if (_isConfirmingQueueClearAll)
         {
             _isConfirmingQueueClearAll = false;
+        }
+        else if (_confirmingClearNotifications)
+        {
+            _confirmingClearNotifications = false;
         }
         else if (_toolApprovalBar?.CancelTransientUi() == true)
         {

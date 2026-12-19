@@ -98,6 +98,16 @@ public sealed class NotificationService(IJSRuntime jsRuntime, IClientSettingsSer
         _ = PersistAsync();
     }
 
+    public void ClearAll()
+    {
+        if (Current is null && _history.Count == 0) return;
+        CancelAutoDismiss();
+        Current = null;
+        _history.Clear();
+        Changed?.Invoke();
+        _ = PersistAsync();
+    }
+
     public void MarkChatBranchSeen(Guid chatId, Guid branchId)
     {
         var changed = false;

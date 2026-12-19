@@ -75,6 +75,14 @@ public partial class Home
         .Where(suggestion => suggestion.PromptId is not { } promptId || suggestion.ChatId is { } chatId
             && suggestion.BranchId is { } branchId && GetRun(chatId, branchId)?.PendingPrompt?.Id == promptId);
 
+    /// <summary>
+    /// The suggestions on screen that can still be dismissed as reminders, so the drawer offers to
+    /// hide them all at once exactly while some of them are there to hide.
+    /// </summary>
+    private IReadOnlyList<AssistantSuggestion> VisibleAssistantReminders => VisibleAssistantSuggestions
+        .Where(suggestion => suggestion.ReminderId is not null)
+        .ToList();
+
     private static string? ReminderKey(AssistantSuggestion suggestion) => suggestion.ReminderId is { } id
         ? FormattableString.Invariant($"{suggestion.ProjectId:D}/{suggestion.ChatId:D}/{suggestion.BranchId:D}/{id:D}") : null;
 
@@ -88,6 +96,28 @@ public partial class Home
                 && (item.Value is null || item.Value > now)).TakeLast(255)
                 .ToDictionary(item => item.Key, item => item.Value);
             reminders[key] = until;
+            return current with { AssistantReminders = reminders };
+        });
+        _assistantReminders = saved.AssistantReminders;
+        SetAssistantReminderWake();
+    }
+
+    /// <summary>
+    /// Dismisses every reminder at once, which is the drawer's "Dismiss all reminders": one write
+    /// keeps the stored reminders bounded, as the single ones do.
+    /// </summary>
+    private async Task DismissAllAssistantRemindersAsync()
+    {
+        var keys = VisibleAssistantReminders.Select(ReminderKey).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        if (keys.Count == 0) return;
+        var saved = await ClientSettings.UpdateAsync(current =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var reminders = current.AssistantReminders.Where(item => !keys.Contains(item.Key)
+                && (item.Value is null || item.Value > now)).TakeLast(255)
+                .ToDictionary(item => item.Key, item => item.Value);
+            // A dismissed reminder is stored as null so it stays hidden after a reload.
+            foreach (var key in keys) reminders[key] = null;
             return current with { AssistantReminders = reminders };
         });
         _assistantReminders = saved.AssistantReminders;

@@ -169,6 +169,29 @@ public class NotificationServiceTests
     }
 
     [Fact]
+    public async Task ClearingAllRemovesPopupHistoryAndUnreadDotsForGood()
+    {
+        var js = new StorageJsRuntime();
+        using (var service = CreateService(js))
+        {
+            await service.InitializeAsync();
+            service.ShowSuccess("Project saved.");
+            service.ShowChatEvent("Reply ready", NotificationKind.Success, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            service.UnreadCount.ShouldBe(1);
+
+            service.ClearAll();
+
+            service.Current.ShouldBeNull();
+            service.History.ShouldBeEmpty();
+            service.UnreadCount.ShouldBe(0);
+        }
+
+        using var restored = CreateService(js);
+        await restored.InitializeAsync();
+        restored.History.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task DesktopBadgeFollowsUnreadChangesWithoutCountingGenericToasts()
     {
         var js = new StorageJsRuntime();
@@ -184,6 +207,10 @@ public class NotificationServiceTests
         var branchId = Guid.NewGuid();
         service.ShowChatEvent("Response ready", NotificationKind.Success, projectId, chatId, branchId);
         service.MarkSeen(service.History[0].Id);
+
+        publisher.Counts.ShouldBe([0, 1, 0]);
+
+        service.ClearAll();
 
         publisher.Counts.ShouldBe([0, 1, 0]);
     }

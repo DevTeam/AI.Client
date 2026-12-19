@@ -58,6 +58,7 @@ internal sealed class DesktopBadgeNotificationService(
     public void Open(NotificationMessage message) => baseNotificationService.Open(message);
     public void OpenCenter() => baseNotificationService.OpenCenter();
     public void MarkAllSeen() => baseNotificationService.MarkAllSeen();
+    public void ClearAll() => baseNotificationService.ClearAll();
     public void MarkSeen(Guid id) => baseNotificationService.MarkSeen(id);
     public void MarkChatBranchSeen(Guid chatId, Guid branchId) => baseNotificationService.MarkChatBranchSeen(chatId, branchId);
     public void ResolveChatAttention(Guid chatId, Guid branchId) => baseNotificationService.ResolveChatAttention(chatId, branchId);

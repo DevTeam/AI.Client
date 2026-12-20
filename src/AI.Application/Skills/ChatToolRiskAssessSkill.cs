@@ -98,6 +98,7 @@ public sealed class ChatToolRiskAssessSkill(
                 earlier_user_requests = requests.Length > 1
                     ? requests[..^1].Select(item => Clip(item, 2_000)).ToArray()
                     : null,
+                user_answers = UserAnswers(path) is { Length: > 0 } answers ? answers : null,
                 active_skill = active is null ? null : new
                 {
                     id = active.Id,
@@ -150,6 +151,14 @@ public sealed class ChatToolRiskAssessSkill(
     /// </summary>
     private const int RequestCount = 3;
 
+    /// <summary>
+    /// How many of the person's latest answers to the assistant's <c>ask_user</c> questions are
+    /// passed on: what they chose in an answer is as much their request as a message they sent.
+    /// </summary>
+    private const int AnswerCount = 10;
+
+    private const int AnswerLength = 1_000;
+
     private static readonly JsonSerializerOptions InputOptions =
         new()
         {
@@ -182,6 +191,25 @@ public sealed class ChatToolRiskAssessSkill(
         path.Where(item => item.Role == "User" && !string.IsNullOrWhiteSpace(item.Content))
             .Select(item => item.Content)
             .TakeLast(count)
+            .ToArray();
+
+    /// <summary>
+    /// What the person answered when the assistant asked them with <c>ask_user</c>, oldest first. The
+    /// answer is kept on the question's tool result as the person's own reply, so it is not tool
+    /// output and does not come from the tool's text. An answer the person left open carries the
+    /// assistant's default marked as assumed, so it is not read as their choice.
+    /// </summary>
+    private static object[] UserAnswers(IReadOnlyList<ChatMessageView> path) =>
+        path.Where(item => item is { Role: "Tool", UserAnswer: not null })
+            .SelectMany(item => item.UserAnswer!.Answers
+                .Where(answer => !string.IsNullOrWhiteSpace(answer.Answer))
+                .Select(answer => (object)new
+                {
+                    question = Clip(answer.Question, 500),
+                    answer = Clip(answer.Answer, AnswerLength),
+                    assumed = answer.Assumed ? true : (bool?)null
+                }))
+            .TakeLast(AnswerCount)
             .ToArray();
 
     /// <summary>How many of the turn's latest tool calls are passed on, and how much of each one's arguments.</summary>

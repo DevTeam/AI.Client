@@ -192,6 +192,73 @@ public class ChatToolRiskAssessSkillTests
     }
 
     [Fact]
+    public async Task ShouldPassTheAnswersThePersonGaveToTheAssistantsQuestions()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ids = Enumerable.Range(0, 4).Select(_ => Guid.CreateVersion7()).ToArray();
+        _messages =
+        [
+            new(ids[0], null, "User", "Set up the project", now),
+            new(ids[1], ids[0], "Assistant", "", now,
+                ToolCalls: [new("ask", "mcp_app__ask_user", """{"questions":[{"id":"scope"}]}""")]),
+            new(ids[2], ids[1], "Tool", "{\"isError\":false}", now, ToolCallId: "ask",
+                UserAnswer: new AI.Contracts.Tools.AskUserAnswer("answered",
+                [
+                    new("Scope", "Which scope?", "History, Reviews", false),
+                    new("Order", "Which first?", "History", false, Assumed: true)
+                ])),
+            new(ids[3], ids[2], "User", "Go on", now)
+        ];
+
+        await CreateApprover("""{"decision":"allow","risk":"low","reason":"x"}""")
+            .DecideAsync(_projectId, _chatId, _chatId, Tool(), "{}", TestContext.Current.CancellationToken);
+
+        using var input = Input();
+        input.RootElement.GetProperty("user_request").GetString().ShouldBe("Go on");
+        var answers = input.RootElement.GetProperty("user_answers").EnumerateArray().ToArray();
+        answers.Length.ShouldBe(2);
+        answers[0].GetProperty("question").GetString().ShouldBe("Which scope?");
+        answers[0].GetProperty("answer").GetString().ShouldBe("History, Reviews");
+        answers[0].TryGetProperty("assumed", out _).ShouldBeFalse();
+        answers[1].GetProperty("question").GetString().ShouldBe("Which first?");
+        answers[1].GetProperty("assumed").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ShouldMarkAnAnswerThePersonLeftAsTheAssistantsDefault()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ids = Enumerable.Range(0, 3).Select(_ => Guid.CreateVersion7()).ToArray();
+        _messages =
+        [
+            new(ids[0], null, "User", "Set up the project", now),
+            new(ids[1], ids[0], "Tool", "{}", now, ToolCallId: "ask",
+                UserAnswer: new AI.Contracts.Tools.AskUserAnswer("answered",
+                    [new(null, "Which first?", "History", false, Assumed: true)])),
+            new(ids[2], ids[1], "User", "Go on", now)
+        ];
+
+        await CreateApprover("""{"decision":"allow","risk":"low","reason":"x"}""")
+            .DecideAsync(_projectId, _chatId, _chatId, Tool(), "{}", TestContext.Current.CancellationToken);
+
+        using var input = Input();
+        var answer = input.RootElement.GetProperty("user_answers").EnumerateArray().ShouldHaveSingleItem();
+        answer.GetProperty("question").GetString().ShouldBe("Which first?");
+        answer.GetProperty("answer").GetString().ShouldBe("History");
+        answer.GetProperty("assumed").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ShouldOmitTheAnswersWhenTheAssistantNeverAsked()
+    {
+        await CreateApprover("""{"decision":"ask","risk":"medium","reason":"x"}""")
+            .DecideAsync(_projectId, _chatId, _chatId, Tool(), "{}", TestContext.Current.CancellationToken);
+
+        using var input = Input();
+        input.RootElement.TryGetProperty("user_answers", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task ShouldTellTheAssessmentWhereTheChatMayWriteItsScratchFiles()
     {
         await CreateApprover("""{"decision":"allow","risk":"low","reason":"Writes a scratch file."}""")

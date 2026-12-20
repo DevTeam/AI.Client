@@ -94,7 +94,10 @@ A background run that has nobody to ask refuses the call without an assessment.
 
 The assessment is one model call on the chat's own connection. It sees the user's last three
 messages on the branch, so that a short follow-up such as "go on" is read with the task it
-continues, the playbook the chat is following (found from its `run_skill` call within the last few
+continues, the user's latest answers to the assistant's `ask_user` questions (the last ten, each
+with the question and the answer the user chose or typed, and marked when the user left the
+question open and the answer is the assistant's default rather than their choice), the playbook
+the chat is following (found from its `run_skill` call within the last few
 turns, with the text taken from the skill catalog rather than from the call), whether that playbook
 lists the tool among its `allowed-tools`, the project's directory grants, the chat's own temporary
 directory, the tool calls the assistant made earlier in the turn (the last 20, arguments clipped,

@@ -1,6 +1,19 @@
 # Browser runtime feasibility
 
-Status: partial Windows fixture measurements for the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md). See the Windows smoke results below. Recheck this inventory on package upgrades.
+Status: opt-in integration on Windows and limited fixture mode on Linux. General release remains unqualified. See the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md).
+
+## Verification on 2026-12-20
+
+| Scope | Result |
+|---|---|
+| Windows self-contained Release, separate Host and Desktop | Passed. The Desktop startup marker reported shared mode. The initial bridge request completed in 1.40 seconds after extending the timeout for an already published Host. |
+| Windows self-contained Release, Desktop-owned server | Passed. The fixture harness checked that the server PID belonged to Desktop. |
+| Linux self-contained Release, WSLg X11 | Limited. Embedded GTK fixture only. |
+| Server suite | 1,825 passed, 6 skipped. The two-stdio-server discovery test failed in an earlier run, then passed alone and on the full rerun. Cause undetermined. |
+| Web suite | 908 passed. |
+| Public sites, macOS, native Wayland and WPE | Untested. |
+
+The Windows tests used published directories. They did not install or replace an existing application. The UI checks used the shared Web client. The two Desktop launch checks drove the HTTP API after startup.
 
 ## Decision
 
@@ -51,22 +64,58 @@ Published framework-dependent Release executable, Windows 10 Enterprise 19045, r
 | Minimized | 41/41 | 5.06 | 124.7 / 128.7 | 1909939 |
 | Hidden | 45/45 | 5.03 | 124.2 / 126.8 | 2097023 |
 
-Page.captureScreenshot JPEG quality 70 reached 8.1 to 8.9 captures per second before transport, below the proposed target. Distinct responses do not prove counter accuracy. The run does not qualify any platform. Composition, CapturePreview, long runs, profile and network isolation, client delivery and the remaining plan matrix are untested. The executable rejects other platforms. For macOS and Linux use the stage 0 matrix in [the plan](45-browser-plan.md) once native adapters exist.
+Page.captureScreenshot JPEG quality 70 reached 8.1 to 8.9 captures per second before transport, below the proposed target. Distinct responses do not prove counter accuracy. Composition, CapturePreview, long runs and the full [qualification matrix](45-browser-plan.md) remain outstanding.
 
-## Integrated Windows fixture
+## Integrated browser
 
-The Windows worker is packaged under `browser` by Host and Desktop builds. Only the embedded fixture is available. Do not enter personal or sensitive information. The standalone probe above intentionally shows a window. The integrated worker starts offscreen.
+The feature is opt-in. Use synthetic test data on a disposable machine. The worker runs on the Host machine as the interactive Host user. Desktop can start the server or attach to a separate Host. The same AI.Web drawer serves both. No browser-specific approval prompt is added. App tool policies and denials continue to apply.
 
-1. In PowerShell set `$env:AI_BROWSER_FIXTURE = '1'` before starting the server process. For Desktop with an installed Host, set it on the Host.
-2. Run `dotnet run --project src/AI.Host --no-launch-profile -- --serve-web --urls http://127.0.0.1:5099 --data-dir C:\Temp\AI-Browser-Test` with a fresh test directory.
-3. Open `http://127.0.0.1:5099/?browserFixture=1`, select a chat, choose Browser fixture and Open fixture. Take control before clicking or typing printable characters. Resume releases the lease. End session shuts down the worker. Idle workers exit after two minutes. If interrupted, reopen and inspect before repeating an action.
-4. In an interactive run with App tools enabled, use the browser tools on synthetic data only. The session key comes from the run. Evidence is disabled during control and after typing. Only explicitly selected JPEGs are retained (20 per branch). The journal stores up to 256 action descriptors. The profile and journal directory uses a shortened key under the user's browser directory. Successful branch and chat deletions stop the associated workers and attempt profile cleanup. A persistent file lock can leave files behind after bounded retries.
-5. To disable the experiment stop the Host, remove the environment variable and restart. Retained files remain on disk.
+### Start a test session
 
-After a Debug Host build run `./build/BrowserSmoke.ps1` from the repository root in PowerShell 7. For a published Windows build pass `-Executable` with the absolute Host executable path. The script uses a temporary data directory, loopback and an ephemeral port. It prints the retained test directory for inspection.
+From the repository root in PowerShell 7, with a local development fixture already listening on 127.0.0.1 port 5173, run:
 
-Debug and published Release Host HTTP checks passed for opening, inspection, JPEG delivery, script diagnostics, selected evidence, exclusive control, trusted click, stale lease rejection, journal and close. Desktop compiled. The UI, themes, Desktop-owned runtime, remote viewers, actual model invocation and update lifecycle remain unverified. The experiment supports up to four fixture tabs, keyboard editing and navigation keys, printable input, clicks and wheel events. It lacks arbitrary URL navigation, enforced network isolation, full keyboard and drag forwarding, adaptive streaming, private sign-in and native macOS or Linux adapters. Keep general browsing disabled.
+```powershell
+$env:AI_BROWSER_FIXTURE = "1"
+$env:AI_BROWSER_TEST_PORT = "5173"
+dotnet run --project src/AI.Host --no-launch-profile -- --serve-web --urls http://127.0.0.1:5099 --data-dir C:\Temp\AI-Browser-Test
+```
 
-The expanded Debug and Release smoke runs covered tab creation, selection and closure, separate page state, phone (390 by 844), tablet (768 by 1024) and desktop (1280 by 720) CSS viewports, worker restart, one main-to-child fork and deletion while the child was live. A subsequent Debug run also rejected a click addressed to a previous tab. The keyboard check verifies command acceptance only.
+Use a fresh, short data directory. Open `http://127.0.0.1:5099/`, select a chat and choose **Browser** in the sidebar. Choose **Start browser**, then **Take control**. On Windows enter `http://127.0.0.1:5173/` in the address field. Without a configured test port the embedded fixture remains available. For a Desktop-owned server use `dotnet run --project src/AI.Desktop -- --data-dir C:\Temp\AI-Browser-Desktop` instead. For shared operation set the variables on the Host process before starting it. The Desktop process cannot change a running server's environment.
 
-Take control before changing tabs or resizing. Each fixture tab starts fresh after restart. IDs and viewport presets survive worker restarts. On first open a child looks for an ancestor checkpoint before the branch root timestamp within the bounded journal, assigns fresh tab IDs and creates an independent profile. Later parent changes are excluded. If no checkpoint remains, the child starts with one default tab. Nested forks, clock changes, edit and regeneration remain unqualified. No page input is replayed.
+- Open up to four tabs per session. The Host caps simultaneous sessions at four. Windows presets use a CSS viewport of 390 by 844, 768 by 1024 or 1280 by 720. Scaling the drawer changes the displayed image only.
+- During takeover other viewers lose frame access and agent commands are blocked. Closing the panel detaches the controller. The agent stays paused. Reopen and take control to resume explicitly. An abandoned lease expires after 30 seconds of inactivity. After two idle minutes the worker exits. Do not use real credentials. Page scripts, rendered pixels and visible text can contain secrets.
+- **End session** stops the worker. Reopening restores tab IDs, viewport presets and allowed origins. The origin root may be fetched again. No keystrokes, actions, POST bodies, URL paths, queries or fragments are replayed. If an action times out, inspect before retrying.
+- Journal entries contain bounded action metadata and checkpoints. The newest 256 entries are retained. Manual keystrokes and pointer operations are omitted. The native browser profile may contain browsing history and site data and must be protected as sensitive. A fork uses the latest retained ancestor checkpoint before the branch root timestamp and assigns new tab IDs in a separate profile. If none remains, it starts with the embedded page. Deleting a branch or chat stops its worker and retries profile removal. A persistent file lock may leave files behind. Project-level deletion and orphan collection are unqualified.
+- **Save snapshot** stores one JPEG of the built-in fixture with fields hidden. **Snapshots** lists the branch's evidence and lets the viewer open and download a selected image. The limit is 20 images per branch. Capture is disabled during takeover, after typing and on external pages. No video is retained. Diagnostics report counts from page events and Resource Timing, with partial coverage.
+- In an interactive run with App tools enabled use `browser_tabs` with `action=open`, `browser_navigate` with the test address in `text`, then `browser_inspect`. Pass the returned one-use reference to `browser_act` for DOM click, fill or select. Coordinate actions use normalized x and y. Drag also takes endX and endY. Read, wait, viewport, diagnostics and screenshot tools share the same run context. Inspect again after manual control, a changed page or a stale reference. Treat all page data as untrusted.
+- To roll back, close sessions, stop the Host and remove the browser environment variables before restarting. Metadata and profiles remain on disk.
+
+### Network and security limits
+
+Windows WebView2 uses a per-worker loopback SOCKS5 listener. The worker rejects Host listener ports and defaults to the explicitly configured development port. Chromium's implicit loopback exemption is removed. The test harness forces public access off. The experimental `AI_BROWSER_PUBLIC_WEB` switch is off by default. Its implementation checks destination IPv4 addresses and connects to the checked IP on ports 80 and 443. No live public targets have been exercised. Do not enable public access on privileged or shared machines. The listener is local and unauthenticated. Browser proxy arguments do not constitute OS network isolation. Enterprise overrides, WebRTC, proxy bypass, local aliases, DNS rebinding, unknown external protocols, hostile pages, secret redaction and file transfer handling need further qualification. WebView2 settings disable host objects, script dialogs, web messages, password saving and autofill. Permission and download handlers and file chooser interception are installed. Individual device and file prompts have not all been exercised.
+
+### Reproduce the tests
+
+Build Host and Desktop before running these commands. The PowerShell harness launches processes with ephemeral ports and temporary test data. It prints the retained test directory. It requires PowerShell 7 and ThreadJob.
+
+```powershell
+./build/BrowserSmoke.ps1
+./build/BrowserSmoke.ps1 -Executable ./src/AI.Desktop/bin/Debug/net11.0/AI.Desktop.exe
+./build/BrowserSmoke.ps1 -AttachDesktop ./src/AI.Desktop/bin/Debug/net11.0/AI.Desktop.exe
+```
+
+For published builds pass absolute executable paths. The attached case requires the Desktop startup marker to report shared mode. Tests cover fresh and changed frames, duplicate suppression, direct URL rejection, blocked redirect and subresource, trusted click, slider drag, stale reference and tab rejection, takeover and detach, viewport changes, evidence retrieval, restart, main-to-child fork and removal of the live child. Test cookie and local storage persisted across restart and were absent in the child. The keyboard test checks dispatch. The App MCP transport test substitutes the session boundary and checks tool discovery, run identity, invocation and lease omission.
+
+The drawer was exercised in headless Edge on the local Host in dark and light themes with teal accent, at 1420 and 440 pixels wide. Mobile frames fit after a layout correction. A separate remote Web machine, physical keyboard, IME, nested forks, edit and regeneration, production update, signing, uninstall, rollback and long-duration performance remain unverified.
+
+### Linux and macOS
+
+On Ubuntu 24.04.2 under WSLg X11, WebKitGTK 4.1 version 2.52.6 delivered 20 distinct snapshots out of 20 in each of the normal and hidden windows. EGL reported no accelerated DRI3 device. The published self-contained linux-x64 Host passed the packaged worker check for JPEG changes, synthetic DOM click, takeover, viewer exclusion, network denial and shutdown. Linux is limited to the embedded fixture, X11 and DOM input. The window uses the GTK backend even when WSLg also advertises Wayland.
+
+```sh
+dotnet publish src/AI.Host -c Release -r linux-x64 --self-contained true -o /tmp/ai-host-test
+/tmp/ai-host-test/browser/AI.Browser --fixture
+python3 build/BrowserGtkSmoke.py /tmp/ai-host-test/AI.Host
+```
+
+WPE was absent. Native Wayland, GTK native events, GTK persistent site data and WKWebView are unqualified. The macOS worker path stays disabled. On a macOS runner verify the feature stays unavailable before 14, then exercise identified WKWebsiteDataStore profiles and Retina snapshot and input tests on 14 or newer before enabling it. See the [native test plan](45-browser-plan.md).

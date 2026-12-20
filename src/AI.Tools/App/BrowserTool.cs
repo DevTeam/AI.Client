@@ -1,0 +1,57 @@
+namespace AI.Mcp.App;
+
+using AI.Application;
+using AI.Application.Tools;
+using AI.Contracts;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+public abstract class BrowserTool(IBrowserSessions sessions, string name, string description) : IAppTool
+{
+    public bool IsAvailable(ToolRunContext run) =>
+        Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") == "1" &&
+        OperatingSystem.IsWindows() && Environment.UserInteractive && run.Interactive;
+
+    public McpServerTool Create(ToolRunContext run, IAppToolReply reply)
+    {
+        async Task<CallToolResult> ExecuteAsync(CancellationToken cancellationToken,
+            string? action = null, double x = 0, double y = 0, string? text = null)
+        {
+            var command = name switch
+            {
+                "browser_tabs" when action is null or "open" => new BrowserCommand("open"),
+                "browser_navigate" when text == "fixture" => new BrowserCommand("open"),
+                "browser_inspect" => new BrowserCommand("inspect"),
+                "browser_act" when action is "text" or "click" => new BrowserCommand(action, x, y, text),
+                "browser_read" => new BrowserCommand("read"),
+                "browser_wait" when !string.IsNullOrEmpty(text) => new BrowserCommand("read"),
+                "browser_screenshot" => new BrowserCommand("evidence"),
+                "browser_diagnostics" => new BrowserCommand("diagnostics"),
+                _ => null
+            };
+            if (command == null) return reply.Reply(new { error = "Unsupported fixture operation." }, true);
+            for (var attempt = 0; ; attempt++)
+            {
+                var result = await sessions.ExecuteAsync(run.ProjectId, run.ChatId, run.BranchId, command, true, cancellationToken);
+                if (result.Error != null || name != "browser_wait" || result.Data?.Contains(text!, StringComparison.Ordinal) == true)
+                    return reply.Reply(new { result.Error, result.Data }, result.Error != null);
+                if (attempt >= 19) return reply.Reply(new { error = "Fixture text wait timed out." }, true);
+                await Task.Delay(200, cancellationToken);
+            }
+        }
+
+        return McpServerTool.Create(ExecuteAsync, new McpServerToolCreateOptions
+        {
+            Name = name, SerializerOptions = reply.Json, Description = "Local test fixture only. " + description
+        });
+    }
+}
+
+public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Open the single fixture tab.");
+public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Set text to fixture to open the fixture.");
+public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sessions, "browser_inspect", "Read element types, labels and normalized centers.");
+public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use action click with normalized x and y or text with synthetic text. Never enter secrets.");
+public sealed class BrowserRead(IBrowserSessions sessions) : BrowserTool(sessions, "browser_read", "Read visible fixture text.");
+public sealed class BrowserWait(IBrowserSessions sessions) : BrowserTool(sessions, "browser_wait", "Wait for the supplied text.");
+public sealed class BrowserScreenshot(IBrowserSessions sessions) : BrowserTool(sessions, "browser_screenshot", "Save selected fixture evidence with form fields hidden.");
+public sealed class BrowserDiagnostics(IBrowserSessions sessions) : BrowserTool(sessions, "browser_diagnostics", "Read fixture script failure counts.");

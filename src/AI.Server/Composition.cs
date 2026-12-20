@@ -100,7 +100,7 @@ internal sealed class Composition
                     ? AppContext.BaseDirectory : null))
             // Reading embedded skill definitions once avoids repeated parsing.
             .Singleton<BrowserSessions>()
-            .Transient<AgentBrowserEndpoints>()
+            .Transient<AgentBrowserEndpoints, BrowserTabs, BrowserNavigate, BrowserInspect, BrowserAct, BrowserRead, BrowserWait, BrowserScreenshot, BrowserDiagnostics>(Tag.Unique)
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
             // Server hosting, storage and the chat services built on them.

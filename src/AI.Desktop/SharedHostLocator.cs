@@ -16,7 +16,9 @@ internal sealed class SharedHostLocator : ISharedHostLocator
         var address = HostAddress();
         try
         {
-            using var client = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(1) };
+            // On a cold Host the first route can still be compiling after publication.
+            var timeout = File.Exists(Path.Combine(dataDirectory, HostProtocol.AddressFileName)) ? 5 : 1;
+            using var client = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(timeout) };
             using var response = client.GetAsync("api/bridge/session").GetAwaiter().GetResult();
             if (!response.IsSuccessStatusCode)
                 return Incompatible();

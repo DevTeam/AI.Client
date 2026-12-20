@@ -12,7 +12,8 @@ $env:AI_BROWSER_TEST_PORT = $listener.LocalEndpoint.Port
 $site = "http://127.0.0.1:$env:AI_BROWSER_TEST_PORT"
 $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
     param($listener,$trapPort)
-    while ($true) {
+    while ($listener.Server.IsBound) {
+        if (!$listener.Pending()) { Start-Sleep -Milliseconds 20; continue }
         $client = $listener.AcceptTcpClient()
         try {
             $stream = $client.GetStream()

@@ -41,7 +41,7 @@ def run(server, log):
 
     opened = command("open")
     assert "WebKitGTK" in opened["data"]
-    assert opened["capabilities"]["domOnly"] and opened["capabilities"]["navigation"]
+    assert not opened["capabilities"]["domOnly"] and opened["capabilities"]["navigation"]
     print(opened["data"])
     frame = command("frame")
     assert frame["data"].startswith("/9j/")
@@ -51,7 +51,15 @@ def run(server, log):
     lease = command("take")["lease"]
     assert post(route, action="frame").get("error")
     command("click", x=button["x"], y=button["y"], lease=lease)
-    assert "Synthetic" in command("read", lease=lease)["data"]
+    time.sleep(0.3)
+    observed = command("read", lease=lease)["data"]
+    assert "Trusted" in observed, observed
+    for size, expected in (("phone", [390, 844]), ("tablet", [768, 1024]), ("desktop", [1280, 720])):
+        assert json.loads(command("viewport", text=size, lease=lease)["data"]) == expected
+    slider = json.loads(command("inspect",lease=lease)["data"])[3]
+    command("drag", x=slider["x"]-0.045, y=slider["y"], endX=slider["x"]+0.04, endY=slider["y"],lease=lease)
+    time.sleep(0.3)
+    assert "Dragged" in command("read",lease=lease)["data"]
     assert post(route, action="navigate", text=match[1], lease=lease).get("error")
     command("navigate", text=f"http://127.0.0.1:{site.server_port}/", lease=lease)
     time.sleep(1)
@@ -69,8 +77,22 @@ def run(server, log):
         assert command("evidence")["data"]
         print("Public HTTPS and screenshot OK")
     print("External snapshot OK")
+    lease = command("take")["lease"]
+    command("navigate", text=f"http://127.0.0.1:{site.server_port}/", lease=lease)
+    field = json.loads(command("inspect",lease=lease)["data"])[0]
+    command("click",x=field["x"],y=field["y"],lease=lease)
+    command("text",text="abc",lease=lease)
+    time.sleep(.2)
+    assert "application3" in command("read",lease=lease)["data"]
+    command("key",text="Backspace",lease=lease)
+    time.sleep(.2)
+    edited = command("read",lease=lease)["data"]
+    assert "application2" in edited, edited
+    command("resume", lease=lease)
+    assert post(route, action="evidence").get("error")
+
     command("close")
-    print("JPEG, DOM input, takeover, network denial and close passed")
+    print("JPEG, trusted GTK click, drag, viewport sizes, text, Backspace, takeover, network denial and close passed")
 
 
 if __name__ == "__main__":
@@ -80,7 +102,7 @@ if __name__ == "__main__":
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
-            self.wfile.write(f"""<body>Local application<input type="password" value="sample"><script>
+            self.wfile.write(f"""<body>Local application<input oninput="this.nextElementSibling.textContent=this.value.length"><span></span><input type="password" value="sample"><script>
                 fetch('http://127.0.0.1:{trap.server_port}/deny',{{mode:'no-cors'}})
                 .catch(()=>document.body.append(' blocked'))</script></body>""".encode())
 

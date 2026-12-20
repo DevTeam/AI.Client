@@ -219,7 +219,7 @@ internal sealed class Program : Application
         if (first.Protocol != null) await first.Protocol.RestrictAsync();
         else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress);
         var capabilities = first.Protocol == null
-            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, network.Enabled, false, true, false, false)
+            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", false, network.Enabled, true, true, true, true)
             : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];

@@ -29,9 +29,9 @@ $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
     }
 }
 $oldWeb = $env:AI_BROWSER_PUBLIC_WEB
-$env:AI_BROWSER_PUBLIC_WEB = if ($Internet) { "1" } else { "0" }
-$old = $env:AI_BROWSER_FIXTURE
-$env:AI_BROWSER_FIXTURE = "1"
+$env:AI_BROWSER_PUBLIC_WEB = if ($Internet) { $null } else { "0" }
+$old = $env:AI_BROWSER_ENABLED
+$env:AI_BROWSER_ENABLED = $null
 $launch = "--data-dir `"$root`""
 if ([IO.Path]::GetFileNameWithoutExtension($Executable) -ne "AI.Desktop") { $launch += " --urls http://127.0.0.1:0 --serve-web" }
 if ($AttachDesktop) { $launch += " --public-web --no-tray" }
@@ -213,7 +213,7 @@ finally {
     $listener.Stop()
     $trap.Stop()
 
-    $env:AI_BROWSER_FIXTURE = $old
+    $env:AI_BROWSER_ENABLED = $old
     if ($AttachDesktop -and $desktop -and !$desktop.HasExited) { $desktop.Kill($true); $desktop.WaitForExit() }
     if (!$server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     Write-Output "Logs and test data in $root"

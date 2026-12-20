@@ -13,7 +13,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private int developmentPort;
     private int[] hostPorts = [];
 
-    public bool Available => Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") == "1" &&
+    public bool Available => Environment.GetEnvironmentVariable("AI_BROWSER_ENABLED") != "0" &&
         (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) &&
         Environment.UserInteractive;
 
@@ -31,7 +31,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         bool agent, CancellationToken token)
     {
         if (!Available)
-            return new("Browser requires AI_BROWSER_FIXTURE=1 and Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
+            return new("Browser requires an enabled Host browser and Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
         var path = BranchDirectory(project, chat, branch);
         if (OperatingSystem.IsWindows() && path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
@@ -92,7 +92,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 })
                     if (Environment.GetEnvironmentVariable(variable) is { } value)
                         start.Environment[variable] = value;
-                var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") == "1";
+                var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") != "0";
                 session = new Session(Process.Start(start)!) { Paused = File.Exists(paused) };
                 sessions.Add(path, session);
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb }));

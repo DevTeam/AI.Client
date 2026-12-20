@@ -153,10 +153,15 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="gtk-browser-") as directory:
         logfile = pathlib.Path(directory) / "host.log"
         with logfile.open("w") as output:
+            environment = dict(os.environ, AI_BROWSER_TEST_PORT=str(site.server_port))
+            environment.pop("AI_BROWSER_ENABLED", None)
+            environment.pop("AI_BROWSER_PUBLIC_WEB", None)
+            if "--internet" not in sys.argv:
+                environment["AI_BROWSER_PUBLIC_WEB"] = "0"
             process = subprocess.Popen(
                 [executable, "--data-dir", directory] + ([] if executable.name == "AI.Desktop" else
                     ["--urls", "http://127.0.0.1:0", "--serve-web"]),
-                env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="1" if "--internet" in sys.argv else "0", AI_BROWSER_TEST_PORT=str(site.server_port)),
+                env=environment,
                 stdout=output, stderr=subprocess.STDOUT)
             try:
                 run(process, logfile)

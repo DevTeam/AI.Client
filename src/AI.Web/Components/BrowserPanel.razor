@@ -1,0 +1,117 @@
+@using AI.Contracts
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<aside class="permissions-drawer settings-drawer is-wide" aria-label="Browser fixture" @onkeydown="KeyAsync" @onkeydown:stopPropagation>
+    <DrawerHeader Icon="connection" Title="Browser" Subtitle="Host · WebView2 · Test data only" CloseLabel="Hide browser" OnClose="Close" />
+    <div class="settings-drawer-content">
+        <div>
+            <button class="secondary-action" @onclick='() => SendAsync("open")'>Open fixture</button>
+            <button class="secondary-action" disabled="@(!_active)" @onclick='() => SendAsync(_lease.HasValue ? "resume" : "take")'>
+                @(_lease.HasValue ? "Resume agent" : "Take control")
+            </button>
+            <button class="secondary-action" @onclick='() => SendAsync("history")'>Journal</button>
+            <button class="secondary-action" @onclick='() => SendAsync("close")'>End session</button>
+        </div>
+        <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching fixture" : "Session inactive"))</p>
+        @if (_frame != null)
+        {
+            <div class="browser-viewport">
+                <img @ref="_image" tabindex="0" src="@_frame" alt="Host fixture viewport" @onclick="ClickAsync" @onkeydown="TypeAsync" @onkeydown:preventDefault />
+                <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                    <ellipse cx="@(_x * 1000)" cy="@(_y * 1000)" rx="10" ry="18" />
+                </svg>
+            </div>
+        }
+        @if (_history != null) { <pre>@_history</pre> }
+    </div>
+</aside>
+
+@code {
+    [Parameter] public Guid Project { get; set; }
+    [Parameter] public Guid Chat { get; set; }
+    [Parameter] public Guid Branch { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _gate = new(1);
+    private ElementReference _image;
+    private IJSObjectReference? _module;
+    private Guid? _lease;
+    private string? _frame, _error, _history;
+    private double _x, _y;
+    private bool _active;
+    private Task? _poll;
+    private string Url => $"api/projects/{Project}/chats/{Chat}/browser/{Branch}";
+
+    protected override void OnInitialized() => _poll = WatchAsync();
+
+    private async Task WatchAsync()
+    {
+        try
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                await Task.Delay(100, _stop.Token);
+                if (!_active) continue;
+                await SendAsync("frame");
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task SendAsync(string action, double x = 0, double y = 0, string? text = null)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
+            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease), _stop.Token);
+            response.EnsureSuccessStatusCode();
+            var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token);
+            _error = result!.Error;
+            if (action == "close") _lease = null;
+            if (_error != null || action == "close") { _active = false; _frame = null; return; }
+            if (action == "open") _active = true;
+            if (action == "take") _lease = result.Lease;
+            if (action is "resume" or "close") _lease = null;
+            if (action == "history") _history = result.Data;
+            if (action == "frame") (_frame, _x, _y) = ("data:image/jpeg;base64," + result.Data, result.X, result.Y);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            _error = "Browser disconnected.";
+            _active = false;
+            _frame = null;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task ClickAsync(MouseEventArgs e)
+    {
+        if (!_lease.HasValue) return;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserFixture.js");
+        var point = await _module.InvokeAsync<double[]>("position", _image, e.ClientX, e.ClientY);
+        await SendAsync("click", point[0], point[1]);
+    }
+
+    private Task KeyAsync(KeyboardEventArgs e) => e.Key == "Escape" ? Close.InvokeAsync() : Task.CompletedTask;
+    private Task TypeAsync(KeyboardEventArgs e) => _lease.HasValue && e.Key.Length == 1 && !e.CtrlKey && !e.MetaKey
+        ? SendAsync("text", text: e.Key) : Task.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        if (_poll != null) await _poll;
+        if (_lease.HasValue)
+        {
+            try { using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand("resume", Lease: _lease)); }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { }
+        }
+        if (_module != null) await _module.DisposeAsync();
+        _stop.Dispose();
+        _gate.Dispose();
+    }
+}

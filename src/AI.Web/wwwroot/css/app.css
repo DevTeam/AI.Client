@@ -10865,3 +10865,8 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .chat-questions-meta { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
 .chat-questions-meta.is-open { color: var(--color-warning-text); }
 .chat-questions-meta.is-unresolved { color: var(--color-text-subtle); }
+
+.browser-viewport { position: relative; }
+.browser-viewport img { display: block; width: 100%; }
+.browser-viewport svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.browser-viewport ellipse { fill: var(--color-accent); stroke: var(--color-accent-text); }

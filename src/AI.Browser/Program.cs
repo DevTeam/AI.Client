@@ -42,7 +42,7 @@ internal sealed class Program : Application
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
-        var network = new BrowserNetwork(OperatingSystem.IsWindows() ? portNumber : 0, hostPorts, OperatingSystem.IsWindows() && publicWeb);
+        var network = new BrowserNetwork(portNumber, hostPorts, publicWeb);
         lifetime.Exit += (_, _) => network.Dispose();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         if (worker)
@@ -204,7 +204,11 @@ internal sealed class Program : Application
         window.Show();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
         window.Hide();
-        if (OperatingSystem.IsLinux()) return new Tab(window, view, null);
+        if (OperatingSystem.IsLinux())
+        {
+            await GtkProbe.ConfigureAsync(GtkProbe.Handle(view), network.ProxyAddress);
+            return new Tab(window, view, null);
+        }
         var protocol = GetProtocol(view);
         await protocol.RestrictAsync();
         return new Tab(window, view, protocol);
@@ -213,9 +217,9 @@ internal sealed class Program : Application
     private static async Task ServeAsync(Tab first, string profile, JsonElement restore, BrowserNetwork network)
     {
         if (first.Protocol != null) await first.Protocol.RestrictAsync();
-        else _ = GtkProbe.Handle(first.View);
+        else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress);
         var capabilities = first.Protocol == null
-            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, false, false, false, false, false)
+            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, network.Enabled, false, false, false, false)
             : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];

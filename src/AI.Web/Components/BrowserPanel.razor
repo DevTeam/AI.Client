@@ -106,7 +106,7 @@
     private double _x, _y;
     private BrowserCapabilities? _capabilities;
     private string Subtitle => _capabilities is not { } caps ? "Host · Test data only"
-        : caps.DomOnly ? $"Host · {caps.Engine} · DOM input · Fixture only"
+        : caps.DomOnly ? $"Host · {caps.Engine} · DOM input"
         : $"Host · {caps.Engine} · Test data only";
     private bool _active, _paused;
     private string[]? _snapshots;

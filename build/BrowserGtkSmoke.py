@@ -1,5 +1,7 @@
 """Run a published Linux Host against its packaged WebKitGTK worker under X11."""
 import json
+import http.server
+import threading
 import os
 import pathlib
 import re
@@ -39,7 +41,7 @@ def run(server, log):
 
     opened = command("open")
     assert "WebKitGTK" in opened["data"]
-    assert opened["capabilities"]["domOnly"] and not opened["capabilities"]["navigation"]
+    assert opened["capabilities"]["domOnly"] and opened["capabilities"]["navigation"]
     print(opened["data"])
     frame = command("frame")
     assert frame["data"].startswith("/9j/")
@@ -51,19 +53,38 @@ def run(server, log):
     command("click", x=button["x"], y=button["y"], lease=lease)
     assert "Synthetic" in command("read", lease=lease)["data"]
     assert post(route, action="navigate", text=match[1], lease=lease).get("error")
+    command("navigate", text=f"http://127.0.0.1:{site.server_port}/", lease=lease)
+    time.sleep(1)
+    body = command("read", lease=lease)["data"]
+    assert "Local application" in body and "blocked" in body and not trap.hits, (body, trap.hits)
+    print("Loopback application loaded and forbidden subresource blocked")
     command("resume", lease=lease)
     command("close")
     print("JPEG, DOM input, takeover, network denial and close passed")
 
 
 if __name__ == "__main__":
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.server.hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(f"""<body>Local application<script>
+                fetch('http://127.0.0.1:{trap.server_port}/deny',{{mode:'no-cors'}})
+                .catch(()=>document.body.append(' blocked'))</script></body>""".encode())
+
+    site, trap = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) for _ in range(2)]
+    for instance in (site, trap):
+        instance.hits = []
+        threading.Thread(target=instance.serve_forever, daemon=True).start()
     executable = pathlib.Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="gtk-browser-") as directory:
         logfile = pathlib.Path(directory) / "host.log"
         with logfile.open("w") as output:
             process = subprocess.Popen(
                 [executable, "--data-dir", directory, "--urls", "http://127.0.0.1:0", "--serve-web"],
-                env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="0"),
+                env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="0", AI_BROWSER_TEST_PORT=str(site.server_port)),
                 stdout=output, stderr=subprocess.STDOUT)
             try:
                 run(process, logfile)

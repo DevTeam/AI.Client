@@ -4,14 +4,14 @@ using AI.Contracts;
 using Avalonia.Controls;
 using System.Text.Json;
 
-// Only the embedded document is reachable on this path. Input is synthetic.
+// GTK uses synthetic input without moving the desktop pointer.
 internal static class GtkFixture
 {
     public static async Task<BrowserResult> DispatchAsync(NativeWebView view, BrowserCommand command)
     {
         switch (command.Action)
         {
-            case "open": return new(Data: "WebKitGTK 4.1 · DOM input · embedded fixture only");
+            case "open": return new(Data: "WebKitGTK 4.1 · DOM input");
             case "frame":
                 var data = await GtkProbe.ReadAsync(GtkProbe.Handle(view));
                 var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
@@ -20,9 +20,9 @@ internal static class GtkFixture
             case "read": return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
             case "inspect":
                 return new(Data: await view.InvokeScript("""
-                    JSON.stringify(Array.from(document.querySelectorAll('button,input')).map(e=>{
+                    JSON.stringify(Array.from(document.querySelectorAll('button,input,a,textarea,select,[role]')).slice(0,60).map(e=>{
                         const r=e.getBoundingClientRect();
-                        return {role:e.type,name:e.textContent,x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight}
+                        return {role:e.type,name:e.textContent.slice(0,120),x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight}
                     }))
                     """));
             case "click" when command.Reference == null && command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1:

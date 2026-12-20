@@ -30,6 +30,8 @@ internal sealed class BrowserNetwork : IDisposable
         _ = AcceptAsync(stop.Token);
     }
 
+    public string ProxyAddress => $"socks5://127.0.0.1:{localPort}";
+
     public bool Enabled => developmentPort > 0 || publicWeb;
 
     public string Arguments => "--disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp " +

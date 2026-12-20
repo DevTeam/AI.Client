@@ -80,6 +80,18 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     RedirectStandardInput = true, RedirectStandardOutput = true,
                     UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "--worker" }
                 };
+                // Do not pass Host provider keys, bridge credentials, profiler variables or
+                // WebView2 overrides to a process that renders third-party content.
+                start.Environment.Clear();
+                foreach (var variable in new[]
+                {
+                    "SystemRoot", "WINDIR", "PATH", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA",
+                    "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "USERPROFILE",
+                    "DOTNET_ROOT", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "DISPLAY",
+                    "XAUTHORITY", "XDG_RUNTIME_DIR", "XDG_DATA_DIRS", "DBUS_SESSION_BUS_ADDRESS"
+                })
+                    if (Environment.GetEnvironmentVariable(variable) is { } value)
+                        start.Environment[variable] = value;
                 var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") == "1";
                 session = new Session(Process.Start(start)!) { Paused = File.Exists(paused) };
                 sessions.Add(path, session);

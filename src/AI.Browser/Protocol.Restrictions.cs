@@ -10,6 +10,15 @@ internal sealed partial class Protocol
     {
         RestrictNative();
         await Call("Page.enable");
+        await Call("Page.addScriptToEvaluateOnNewDocument", System.Text.Json.JsonSerializer.Serialize(new
+        {
+            worldName = "AI.Browser",
+            source = """
+                globalThis.errorCounts={script:0,resource:0,rejection:0};
+                addEventListener('error',e=>errorCounts[e.target===window?'script':'resource']++,true);
+                addEventListener('unhandledrejection',()=>errorCounts.rejection++);
+                """
+        }));
         await Call("Page.setInterceptFileChooserDialog", """{"enabled":true,"cancel":true}""");
     }
 

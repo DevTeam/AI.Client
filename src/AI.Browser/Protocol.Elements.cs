@@ -26,6 +26,19 @@ internal sealed partial class Protocol
             result.TryGetProperty("value", out var value) ? value.GetRawText() : null;
     }
 
+    public async Task<BrowserResult> DiagnosticsAsync()
+    {
+        var data = await EvaluateAsync("""
+            (()=>{
+                const entries=performance.getEntriesByType('resource').slice(-100);
+                return {coverage:'DOM events and Resource Timing, last 100 resources',
+                    errors:globalThis.errorCounts||null,resources:entries.length,
+                    httpErrors:entries.filter(e=>e.responseStatus>=400).length};
+            })()
+            """, await CreateWorldAsync());
+        return new(Data: data);
+    }
+
     public async Task<BrowserResult> InspectAsync()
     {
         snapshotContext = await CreateWorldAsync();

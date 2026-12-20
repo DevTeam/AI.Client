@@ -49,6 +49,20 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             var paused = Path.Combine(path, "paused");
             var journal = Path.Combine(path, "journal.json");
             if (agent && File.Exists(paused)) return new("Paused for manual control.", Paused: true);
+            if (!agent && command.Action is "snapshots" or "snapshot")
+            {
+                if (File.Exists(paused)) return new("Snapshots are unavailable during manual control.", Paused: true);
+                var folder = Path.Combine(path, "evidence");
+                if (command.Action == "snapshots")
+                    return new(Data: Directory.Exists(folder)
+                        ? JsonSerializer.Serialize(new DirectoryInfo(folder).EnumerateFiles("*.jpg")
+                            .OrderByDescending(file => file.LastWriteTimeUtc).Take(20)
+                            .Select(file => Path.GetFileNameWithoutExtension(file.Name))) : "[]");
+                if (!Guid.TryParseExact(command.Text, "N", out var id)) return new("Invalid evidence ID.");
+                var image = new FileInfo(Path.Combine(folder, id.ToString("N") + ".jpg"));
+                if (!image.Exists || image.Length > 1500000) return new("Snapshot unavailable.");
+                return new(Data: Convert.ToBase64String(await File.ReadAllBytesAsync(image.FullName, token)));
+            }
             if (command.Action == "history")
                 return new(Data: File.Exists(journal) ? await File.ReadAllTextAsync(journal, token) : "[]");
             if (!sessions.TryGetValue(path, out var session))

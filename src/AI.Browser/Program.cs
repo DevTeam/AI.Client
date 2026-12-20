@@ -290,6 +290,9 @@ internal sealed class Program : Application
                 case "back" or "forward":
                     await tabs[active].View.InvokeScript(command.Action == "back" ? "history.back()" : "history.forward()");
                     break;
+                case "diagnostics" when tabs[active].External && tabs[active].Protocol != null:
+                    result = await tabs[active].Protocol!.DiagnosticsAsync();
+                    break;
                 case "evidence" when tabs[active].External:
                     result = new("Evidence disabled for development pages.");
                     break;

@@ -13,6 +13,15 @@
                 @(_lease.HasValue ? "Resume agent" : "Take control")
             </button>
             <button class="secondary-action" @onclick='() => SendAsync("history")'>Journal</button>
+            <button class="secondary-action" disabled="@(!_active)" @onclick='() => SendAsync("diagnostics")'>Diagnostics</button>
+            @if (_capabilities?.Evidence != false && !_lease.HasValue)
+            {
+                <button class="secondary-action" @onclick='() => SendAsync("snapshots")'>Snapshots</button>
+                @if (_active && _origins?.ContainsKey(_activeTab ?? Guid.Empty) != true)
+                {
+                    <button class="secondary-action" @onclick='() => SendAsync("evidence")'>Save snapshot</button>
+                }
+            }
             <button class="secondary-action" @onclick='() => SendAsync("close")'>End session</button>
         </div>
         @if (_active)
@@ -62,6 +71,21 @@
             </div>
         }
         @if (_history != null) { <pre>@_history</pre> }
+        @if (_snapshots != null)
+        {
+            <div>
+                <button class="secondary-action" @onclick="HideSnapshots">Hide snapshots</button>
+                @if (_snapshots.Length == 0) { <span>No saved snapshots</span> }
+                @foreach (var id in _snapshots)
+                {
+                    <button class="secondary-action" @onclick='() => SendAsync("snapshot", text: id)'>@id[..8]</button>
+                }
+            </div>
+            @if (_snapshot != null)
+            {
+                <a href="@_snapshot" download="browser.jpg"><img class="browser-evidence" src="@_snapshot" alt="Download saved snapshot" /></a>
+            }
+        }
     </div>
 </aside>
 
@@ -85,6 +109,9 @@
         : caps.DomOnly ? $"Host · {caps.Engine} · DOM input · Fixture only"
         : $"Host · {caps.Engine} · Test data only";
     private bool _active, _paused;
+    private string[]? _snapshots;
+    private string? _snapshot;
+    private void HideSnapshots() => (_snapshots, _snapshot) = (null, null);
     private int _frameDelay = 20;
     private long _sequence;
     private string? _lastAction, _frameId;
@@ -127,6 +154,25 @@
             if (result.Tabs != null) (_tabs, _activeTab, _origins) = (result.Tabs, result.ActiveTab, result.Origins);
             if (action is "selectTab" or "newTab" or "closeTab" or "open")
                 _address = _origins?.GetValueOrDefault(_activeTab ?? Guid.Empty) ?? "";
+            if (action is "evidence" or "snapshot" or "snapshots" or "diagnostics" or "history")
+            {
+                if (result.Error != null) return;
+                switch (action)
+                {
+                    case "evidence": _snapshots = [result.Data!, .. _snapshots ?? []]; break;
+                    case "snapshots": _snapshots = System.Text.Json.JsonSerializer.Deserialize<string[]>(result.Data!); break;
+                    case "snapshot": _snapshot = "data:image/jpeg;base64," + result.Data; break;
+                    case "diagnostics": _history = result.Data; break;
+                    case "history":
+                        if (_history != null) { _history = null; break; }
+                        using (var journal = System.Text.Json.JsonDocument.Parse(result.Data!))
+                            _history = string.Join(Environment.NewLine, journal.RootElement.EnumerateArray().Reverse()
+                                .Select(item => $"{item.GetProperty("At").GetDateTimeOffset().ToLocalTime():g} · {(item.GetProperty("Agent").GetBoolean() ? "Agent" : "User")} · {item.GetProperty("Action").GetString()}"));
+                        break;
+                }
+                return;
+            }
+            if (action == "take") HideSnapshots();
             if (action == "close" || (result.Error != null && !result.Paused && action == "frame")) _lease = null;
             if (result.Error != null && action == "navigate") { _address = ""; return; }
             if (action == "navigate") _address = result.Data ?? "";
@@ -135,7 +181,7 @@
             _paused = result.Paused;
             if (action == "take") _lease = result.Lease;
             if (action == "resume") { _lease = null; _frame = null; _frameId = null; }
-            if (action == "history") _history = _history == null ? result.Data : null;
+
             if (action == "frame")
             {
                 _frameDelay = result.Data == null ? Math.Min(500, _frameDelay * 2) : 20;

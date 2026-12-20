@@ -180,6 +180,12 @@ try {
             Write-Output "Fork OK"
         }
         $result = Invoke-FixturePost $path @{action=$action}
+        if ($action -eq "evidence") {
+            $ids = (Invoke-FixturePost $path @{action="snapshots"}).data | ConvertFrom-Json
+            if ($ids -notcontains $result.data) { throw "Missing evidence" }
+            $loaded = Invoke-FixturePost $path @{action="snapshot";text=$result.data}
+            if (!$loaded.data.StartsWith("/9j/")) { throw "Invalid evidence" }
+        }
         if ($action -eq "inspect") { $inspection = $result.data }
         if ($result.error) { throw $result.error }
         if ($action -eq "frame" -and !$result.data.StartsWith("/9j/")) { throw "Expected JPEG" }

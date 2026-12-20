@@ -11,10 +11,12 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim gate = new(1);
     private int developmentPort;
+    private int[] hostPorts = [];
 
     public void SetHostPorts(IEnumerable<int> ports)
     {
         var bound = ports.ToArray();
+        hostPorts = bound;
         if (bound.Length > 0 && !bound.Contains(0) &&
             int.TryParse(Environment.GetEnvironmentVariable("AI_BROWSER_TEST_PORT"), out var port) &&
             port is >= 1024 and <= 65535 && !bound.Contains(port))
@@ -59,9 +61,10 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     RedirectStandardInput = true, RedirectStandardOutput = true,
                     UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "--worker" }
                 };
+                var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") == "1";
                 session = new Session(Process.Start(start)!);
                 sessions.Add(path, session);
-                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort }));
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb }));
             }
 
             if (agent && session.Lease != null) return new("Paused for manual control.");

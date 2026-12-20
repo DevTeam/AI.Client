@@ -27,6 +27,8 @@ $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
         } catch [IO.IOException] { } finally { $client.Dispose() }
     }
 }
+$oldWeb = $env:AI_BROWSER_PUBLIC_WEB
+$env:AI_BROWSER_PUBLIC_WEB = "0"
 $old = $env:AI_BROWSER_FIXTURE
 $env:AI_BROWSER_FIXTURE = "1"
 $server = Start-Process -FilePath $Executable -ArgumentList "--data-dir `"$root`" --urls http://127.0.0.1:0 --serve-web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
@@ -130,6 +132,7 @@ try {
     }
 }
 finally {
+    $env:AI_BROWSER_PUBLIC_WEB = $oldWeb
     $env:AI_BROWSER_TEST_PORT = $oldPort
     $listener.Stop()
     $trap.Stop()

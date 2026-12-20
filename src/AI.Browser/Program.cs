@@ -26,6 +26,8 @@ internal sealed class Program : Application
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) return;
         JsonElement restore = default;
         var portNumber = 0;
+        int[] hostPorts = [];
+        var publicWeb = false;
         var worker = lifetime.Args is ["--worker"];
         var profile = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
         if (worker)
@@ -35,10 +37,12 @@ internal sealed class Program : Application
                 throw new InvalidDataException("Unsupported browser protocol.");
             if (hello.RootElement.TryGetProperty("restore", out var state)) restore = state.Clone();
             if (hello.RootElement.TryGetProperty("developmentPort", out var port)) portNumber = port.GetInt32();
+            hostPorts = hello.RootElement.GetProperty("hostPorts").Deserialize<int[]>()!;
+            publicWeb = hello.RootElement.GetProperty("publicWeb").GetBoolean();
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
-        var network = new TestNetwork(portNumber);
+        var network = new BrowserNetwork(portNumber, hostPorts, publicWeb);
         lifetime.Exit += (_, _) => network.Dispose();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         if (worker)
@@ -119,7 +123,7 @@ internal sealed class Program : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static void Configure(NativeWebView view, string profile, TestNetwork network)
+    private static void Configure(NativeWebView view, string profile, BrowserNetwork network)
     {
         view.EnvironmentRequested += (_, e) =>
         {
@@ -152,33 +156,7 @@ internal sealed class Program : Application
         public bool External { get; set; }
     }
 
-    private sealed class TestNetwork : IDisposable
-    {
-        private readonly System.Net.Sockets.Socket sink = new(System.Net.Sockets.AddressFamily.InterNetwork,
-            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { ExclusiveAddressUse = true };
-        private int Port { get; }
-        private int SinkPort { get; }
-
-        public TestNetwork(int port)
-        {
-            Port = port;
-            // Reserve an unlistened endpoint so no other process can accept proxy traffic.
-            sink.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
-            SinkPort = ((System.Net.IPEndPoint)sink.LocalEndPoint!).Port;
-        }
-
-        public void Dispose() => sink.Dispose();
-
-        // Remove Chromium's implicit loopback exemption before adding the isolated test listener.
-        public string Arguments => "--disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp " +
-            $"--proxy-server=http://127.0.0.1:{SinkPort} --proxy-bypass-list=<-loopback>" +
-            (Port > 0 ? $";127.0.0.1:{Port}" : "");
-
-        public bool Allows(Uri? uri) => Port > 0 && uri is { Scheme: "http" or "https", Host: "127.0.0.1", UserInfo.Length: 0 }
-            && uri.Port == Port;
-    }
-
-    private static async Task<AI.Contracts.BrowserResult> NavigateAsync(Tab tab, Uri address, TestNetwork network)
+    private static async Task<AI.Contracts.BrowserResult> NavigateAsync(Tab tab, Uri address, BrowserNetwork network)
     {
         var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Completed(object? sender, WebViewNavigationCompletedEventArgs args) => finished.TrySetResult(args.IsSuccess);
@@ -198,7 +176,7 @@ internal sealed class Program : Application
         finally { tab.View.NavigationCompleted -= Completed; }
     }
 
-    private static async Task<Tab> CreateTabAsync(string profile, TestNetwork network)
+    private static async Task<Tab> CreateTabAsync(string profile, BrowserNetwork network)
     {
         var view = new NativeWebView();
         Configure(view, profile, network);
@@ -217,7 +195,7 @@ internal sealed class Program : Application
         return new Tab(window, view, protocol);
     }
 
-    private static async Task ServeAsync(Tab first, string profile, JsonElement restore, TestNetwork network)
+    private static async Task ServeAsync(Tab first, string profile, JsonElement restore, BrowserNetwork network)
     {
         await first.Protocol.RestrictAsync();
         var saved = restore.ValueKind == JsonValueKind.Object;
@@ -280,7 +258,7 @@ internal sealed class Program : Application
                 case "navigate":
                     if (!Uri.TryCreate(command.Text, UriKind.Absolute, out var url) || !network.Allows(url))
                     {
-                        result = new("Only the isolated loopback test application is available.");
+                        result = new("The browser network policy blocked this destination.");
                         break;
                     }
                     result = await NavigateAsync(tabs[active], url, network);

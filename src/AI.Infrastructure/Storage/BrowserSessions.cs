@@ -37,6 +37,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         await gate.WaitAsync(token);
         try
         {
+            if (command.Action == "status" && !sessions.ContainsKey(path)) return new();
             if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
                 (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
                 return new("Unknown branch.");
@@ -46,6 +47,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     sessions.Remove(pair.Key);
                     pair.Value.Dispose();
                 }
+            if (command.Action == "status")
+            {
+                if (!sessions.TryGetValue(path, out var live) || live.Lease != null) return new();
+                return new(Paused: live.Paused, Capabilities: live.Capabilities, AgentSession: live.AgentSession);
+            }
             var paused = Path.Combine(path, "paused");
             var journal = Path.Combine(path, "journal.json");
             if (agent && File.Exists(paused)) return new("Paused for manual control.", Paused: true);
@@ -109,6 +115,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 await File.WriteAllTextAsync(paused, "", token);
                 session.Paused = true;
                 session.Lease = Guid.NewGuid();
+                session.Record(false, "take");
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Paused);
@@ -131,6 +138,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 session.Lease = null;
                 session.Paused = false;
                 session.NeedsInspection = true;
+                session.Record(false, "resume");
             }
             else if (command.Action == "close" && !agent)
             {
@@ -148,6 +156,12 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (line == null) throw new EndOfStreamException();
 
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                session.Capabilities ??= result.Capabilities;
+                if (agent) session.AgentSession ??= Guid.NewGuid();
+                if (command.Action is "open" or "tabs" or "inspect" or "read" or "diagnostics" or "evidence" or
+                    "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or
+                    "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                    session.Record(agent, command.Action, result.Error != null);
                 if (result.Error == null && agent && command.Action == "inspect") session.NeedsInspection = false;
                 if (result.Error == null && command.Action is "click" or "drag" or "fill" or "select")
                     (session.X, session.Y) = command.Reference == null && command.Action != "drag" ? (command.X, command.Y) : (result.X, result.Y);
@@ -173,8 +187,6 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (result.Error == null && (agent || command.Action is not ("click" or "text" or "key" or "fill" or "select" or "drag" or "scroll")) &&
                     command.Action is "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
-                    session.LastAction = (agent ? "Agent" : "User") + " · " + command.Action;
-                    session.Sequence++;
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
@@ -186,7 +198,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return result with
                 {
                     X = session.X, Y = session.Y, Paused = session.Paused,
-                    LastAction = session.LastAction, Sequence = session.Sequence
+                    LastAction = session.LastAction, Sequence = session.Sequence,
+                    Activity = command.Action == "frame" && session.Sequence > command.AfterSequence
+                        ? session.Activity.Where(item => item.Sequence > command.AfterSequence).ToArray() : null
                 };
             }
             return new();
@@ -288,7 +302,18 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public bool HasInput { get; set; }
         public bool NeedsInspection { get; set; }
         public bool Paused { get; set; }
-        public string? LastAction { get; set; }
+        public BrowserCapabilities? Capabilities { get; set; }
+        public Guid? AgentSession { get; set; }
+        public Queue<BrowserActivity> Activity { get; } = new();
+
+        public void Record(bool agent, string action, bool failed = false)
+        {
+            LastAction = (agent ? "Agent" : "User") + " · " + action;
+            Activity.Enqueue(new(++Sequence, DateTimeOffset.UtcNow, agent, action, failed));
+            if (Activity.Count > 256) Activity.Dequeue();
+        }
+
+        public string? LastAction { get; private set; }
         public long Sequence { get; set; }
         public double X { get; set; }
         public double Y { get; set; }

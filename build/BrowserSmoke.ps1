@@ -79,6 +79,8 @@ try {
     $rootId = [guid]::NewGuid()
     $details = Invoke-FixturePost $messages @{id=$rootId;role="user";content="Start";revision=$details.revision;branchId=$chat}
     $path = "projects/$project/chats/$chat/browser/$chat"
+    $idle = Invoke-FixturePost $path @{action="status"}
+    if ($idle.capabilities -or $idle.agentSession) { throw "Watching started a worker" }
     foreach ($action in "open","inspect","frame","diagnostics","evidence","history","close") {
         if ($action -eq "history") {
             $lease = (Invoke-FixturePost $path @{action="take"}).lease
@@ -200,6 +202,14 @@ try {
             if ($ids -notcontains $result.data) { throw "Missing evidence" }
             $loaded = Invoke-FixturePost $path @{action="snapshot";text=$result.data}
             if (!$loaded.data.StartsWith("/9j/")) { throw "Invalid evidence" }
+        }
+        if ($action -eq "frame") {
+            $live = Invoke-FixturePost $path @{action="status"}
+            if (!$live.capabilities -or $live.agentSession) { throw "Unexpected browser session status" }
+            if (($result.activity.action -join ",") -ne "open,inspect") { throw "Missing activity" }
+            $next = Invoke-FixturePost $path @{action="frame";afterSequence=$result.sequence}
+            if ($next.activity) { throw "Repeated activity" }
+            Write-Output "Activity stream OK"
         }
         if ($action -eq "inspect") { $inspection = $result.data }
         if ($result.error) { throw $result.error }

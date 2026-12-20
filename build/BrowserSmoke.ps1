@@ -35,6 +35,7 @@ try {
             $original = $click.activeTab
             $second = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             if ($second.tabs.Count -ne 2 -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -match "Trusted") { throw "New tab failed" }
+            if (!(Invoke-FixturePost $path @{action="click";lease=$lease;targetTab=$original;x=0.01;y=0.01}).error) { throw "Stale tab click accepted" }
             $selected = Invoke-FixturePost $path @{action="selectTab";lease=$lease;text=$original}
             if ($selected.activeTab -ne $original -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Tab state lost" }
             if ((Invoke-FixturePost $path @{action="closeTab";lease=$lease}).activeTab -ne $second.activeTab) { throw "Close tab failed" }

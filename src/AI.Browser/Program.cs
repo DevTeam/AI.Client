@@ -184,6 +184,11 @@ internal sealed class Program : Application
         {
             var command = JsonSerializer.Deserialize<AI.Contracts.BrowserCommand>(line)!;
             AI.Contracts.BrowserResult result = new();
+            if (command.TargetTab is { } target && target != active)
+            {
+                await Console.Out.WriteLineAsync(JsonSerializer.Serialize(new AI.Contracts.BrowserResult("Stale tab. Refresh the viewport.")));
+                continue;
+            }
             switch (command.Action)
             {
                 case "newTab" when tabs.Count < 4:

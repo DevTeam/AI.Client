@@ -83,14 +83,16 @@
 
     private async Task SendAsync(string action, double x = 0, double y = 0, string? text = null)
     {
+        var target = action is "click" or "key" or "text" or "scroll" or "closeTab" or "viewport" or "reload" ? _activeTab : null;
         await _gate.WaitAsync();
         try
         {
             if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
-            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease), _stop.Token);
+            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target), _stop.Token);
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token);
             _error = result!.Error;
+            if (action is "selectTab" or "newTab" or "closeTab" or "viewport" or "reload") _frame = null;
             if (result.Tabs != null) (_tabs, _activeTab) = (result.Tabs, result.ActiveTab);
             if (action == "close") _lease = null;
             if (_error != null || action == "close") { _active = false; _frame = null; return; }

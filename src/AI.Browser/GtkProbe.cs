@@ -1,7 +1,7 @@
 namespace AI.Browser;
 
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
+using SkiaSharp;
 using Avalonia.Controls;
 using Avalonia.Platform;
 
@@ -34,7 +34,10 @@ internal static partial class GtkProbe
 
     private sealed record Request(nint View, TaskCompletionSource<string> Completion);
 
-    private static unsafe Task<string> ReadAsync(nint view)
+    [LibraryImport(Cairo, EntryPoint = "cairo_image_surface_get_width")]
+    private static partial int Width(nint surface);
+
+    internal static unsafe Task<string> ReadAsync(nint view)
     {
         var request = new Request(view, new(TaskCreationOptions.RunContinuationsAsynchronously));
         var handle = GCHandle.Alloc(request);
@@ -51,7 +54,11 @@ internal static partial class GtkProbe
     {
         var request = (Request)GCHandle.FromIntPtr(state).Target!;
         try { Snapshot(request.View, 0, 0, 0, &Complete, state); }
-        catch (Exception e) { request.Completion.TrySetException(e); }
+        catch (Exception e)
+        {
+            GCHandle.FromIntPtr(state).Free();
+            request.Completion.TrySetException(e);
+        }
         return 0;
     }
 
@@ -65,8 +72,10 @@ internal static partial class GtkProbe
         {
             surface = Finish(view, result, 0);
             if (surface == 0 || Pixels(surface) == 0) throw new InvalidOperationException("Snapshot unavailable.");
-            var pixels = new ReadOnlySpan<byte>((void*)Pixels(surface), checked(Height(surface) * Stride(surface)));
-            request.Completion.TrySetResult(Convert.ToHexString(SHA256.HashData(pixels)));
+            using var pixels = new SKPixmap(new SKImageInfo(Width(surface), Height(surface), SKColorType.Bgra8888,
+                SKAlphaType.Premul), Pixels(surface), Stride(surface));
+            using var encoded = pixels.Encode(SKEncodedImageFormat.Jpeg, 75) ?? throw new InvalidOperationException("JPEG encoding failed.");
+            request.Completion.TrySetResult(Convert.ToBase64String(encoded.AsSpan()));
         }
         catch (Exception e) { request.Completion.TrySetException(e); }
         finally
@@ -76,11 +85,17 @@ internal static partial class GtkProbe
         }
     }
 
-    public static async Task RunAsync(Window window, NativeWebView view)
+    public static nint Handle(NativeWebView view)
     {
         if (view.TryGetPlatformHandle() is not IGtkWebViewPlatformHandle gtk || gtk.WebKitWebView == 0 ||
             !File.ReadLines("/proc/self/maps").Any(line => line.Contains("/libwebkit2gtk-4.1.so", StringComparison.Ordinal)))
             throw new PlatformNotSupportedException("WebKitGTK 4.1 required.");
+        return gtk.WebKitWebView;
+    }
+
+    public static async Task RunAsync(Window window, NativeWebView view)
+    {
+        var handle = Handle(view);
         await Task.Delay(500);
         Console.WriteLine(await view.InvokeScript("document.querySelector('button').click();document.querySelector('button').textContent"));
         foreach (var state in new[] { "normal", "hidden" })
@@ -89,7 +104,7 @@ internal static partial class GtkProbe
             var frames = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < 20; i++)
             {
-                frames.Add(await ReadAsync(gtk.WebKitWebView));
+                frames.Add(await ReadAsync(handle));
                 await Task.Delay(100);
             }
             Console.WriteLine($"WebKitGTK 4.1 {state} distinct={frames.Count}/20");

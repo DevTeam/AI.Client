@@ -5,4 +5,7 @@ public sealed record BrowserCommand(string Action, double X = 0, double Y = 0, s
 public sealed record BrowserResult(string? Error = null, string? Data = null, Guid? Lease = null,
     double X = 0, double Y = 0, bool Paused = false, Guid[]? Tabs = null, Guid? ActiveTab = null,
     Dictionary<Guid, string>? Viewports = null, Dictionary<Guid, string>? Origins = null,
-    string? FrameId = null, string? LastAction = null, long Sequence = 0);
+    string? FrameId = null, string? LastAction = null, long Sequence = 0, BrowserCapabilities? Capabilities = null);
+
+public sealed record BrowserCapabilities(string Engine, bool DomOnly, bool Navigation, bool Viewports,
+    bool Evidence, bool Drag, bool Keys);

@@ -14,7 +14,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private int[] hostPorts = [];
 
     public bool Available => Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") == "1" &&
-        OperatingSystem.IsWindows() && Environment.UserInteractive;
+        (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) &&
+        Environment.UserInteractive;
 
     public void SetHostPorts(IEnumerable<int> ports)
     {
@@ -30,9 +31,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         bool agent, CancellationToken token)
     {
         if (!Available)
-            return new("Browser requires an interactive Windows Host with AI_BROWSER_FIXTURE=1.");
+            return new("Browser requires AI_BROWSER_FIXTURE=1 and Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
         var path = BranchDirectory(project, chat, branch);
-        if (path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
+        if (OperatingSystem.IsWindows() && path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
         try
         {
@@ -52,7 +53,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             {
                 if (command.Action != "open") return new("Open the fixture first.");
                 if (sessions.Count >= 4) return new("Browser session limit reached.");
-                var executable = Path.Combine(AppContext.BaseDirectory, "browser", "AI.Browser.exe");
+                var executable = Path.Combine(AppContext.BaseDirectory, "browser", OperatingSystem.IsWindows() ? "AI.Browser.exe" : "AI.Browser");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
                 Directory.CreateDirectory(Path.Combine(path, "profile"));
                 var saved = Path.Combine(path, "tabs.json");

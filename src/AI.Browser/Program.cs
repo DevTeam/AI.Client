@@ -13,9 +13,9 @@ internal sealed class Program : Application
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args is not ["--fixture" or "--worker"] || !(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && args is ["--fixture"])) || !Environment.UserInteractive)
+        if (args is not ["--fixture" or "--worker"] || !(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))) || !Environment.UserInteractive)
         {
-            Console.Error.WriteLine("Browser unavailable. Requires an interactive Windows fixture session.");
+            Console.Error.WriteLine("Browser unavailable. Requires Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
             return 2;
         }
         return AppBuilder.Configure<Program>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
@@ -42,7 +42,7 @@ internal sealed class Program : Application
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
-        var network = new BrowserNetwork(portNumber, hostPorts, publicWeb);
+        var network = new BrowserNetwork(OperatingSystem.IsWindows() ? portNumber : 0, hostPorts, OperatingSystem.IsWindows() && publicWeb);
         lifetime.Exit += (_, _) => network.Dispose();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         if (worker)
@@ -69,7 +69,7 @@ internal sealed class Program : Application
                 if (worker)
                 {
                     window.Hide();
-                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile, restore, network);
+                    await ServeAsync(new Tab(window, view, OperatingSystem.IsWindows() ? GetProtocol(view) : null), profile, restore, network);
                     lifetime.Shutdown();
                     return;
                 }
@@ -165,7 +165,7 @@ internal sealed class Program : Application
         view.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle handle && handle.CoreWebView2 != 0
             ? new Protocol(handle.CoreWebView2) : throw new PlatformNotSupportedException();
 
-    private sealed record Tab(Window Window, NativeWebView View, Protocol Protocol)
+    private sealed record Tab(Window Window, NativeWebView View, Protocol? Protocol)
     {
         public bool External { get; set; }
     }
@@ -204,6 +204,7 @@ internal sealed class Program : Application
         window.Show();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
         window.Hide();
+        if (OperatingSystem.IsLinux()) return new Tab(window, view, null);
         var protocol = GetProtocol(view);
         await protocol.RestrictAsync();
         return new Tab(window, view, protocol);
@@ -211,7 +212,11 @@ internal sealed class Program : Application
 
     private static async Task ServeAsync(Tab first, string profile, JsonElement restore, BrowserNetwork network)
     {
-        await first.Protocol.RestrictAsync();
+        if (first.Protocol != null) await first.Protocol.RestrictAsync();
+        else _ = GtkProbe.Handle(first.View);
+        var capabilities = first.Protocol == null
+            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, false, false, false, false, false)
+            : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];
         if (ids.Length is < 1 or > 4 || ids.Distinct().Count() != ids.Length)
@@ -253,11 +258,11 @@ internal sealed class Program : Application
                 continue;
             }
             if (command.Reference == null && command.Action is not ("frame" or "read" or "inspect" or "tabs"))
-                tabs[active].Protocol.Invalidate();
+                tabs[active].Protocol?.Invalidate();
             switch (command.Action)
             {
-                case "click" or "fill" or "select" when command.Reference != null:
-                    result = await tabs[active].Protocol.ActAsync(command);
+                case "click" or "fill" or "select" when command.Reference != null && tabs[active].Protocol != null:
+                    result = await tabs[active].Protocol!.ActAsync(command);
                     break;
                 case "newTab" when tabs.Count < 4:
                     active = Guid.NewGuid();
@@ -288,8 +293,8 @@ internal sealed class Program : Application
                 case "evidence" when tabs[active].External:
                     result = new("Evidence disabled for development pages.");
                     break;
-                case "reload":
-                    await tabs[active].Protocol.Call("Page.reload");
+                case "reload" when tabs[active].Protocol != null:
+                    await tabs[active].Protocol!.Call("Page.reload");
                     break;
                 default:
                     var tab = tabs[active];
@@ -298,13 +303,15 @@ internal sealed class Program : Application
                     break;
             }
             await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active, Viewports = sizes,
+                Capabilities = command.Action == "open" ? capabilities : null,
                 Origins = tabs.Where(p => network.Allows(p.Value.View.Source))
                     .ToDictionary(p => p.Key, p => p.Value.View.Source!.GetLeftPart(UriPartial.Authority)) }));
         }
     }
-    private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol protocol,
+    private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol? protocol,
         AI.Contracts.BrowserCommand command)
     {
+        if (protocol == null) return await GtkFixture.DispatchAsync(view, command);
         switch (command.Action)
         {
             case "open":

@@ -5,14 +5,14 @@
   <ItemGroup>
     <ProjectReference Include="$(BrowserProject)" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
-  <Target Name="CopyBrowserWorker" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
+  <Target Name="CopyBrowserWorker" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' Or $([MSBuild]::IsOSPlatform('Linux'))">
     <ItemGroup>
       <BrowserFiles Include="$(MSBuildThisFileDirectory)..\src\AI.Browser\bin\$(Configuration)\$(TargetFramework)\**\*"
                     Exclude="$(MSBuildThisFileDirectory)..\src\AI.Browser\bin\$(Configuration)\$(TargetFramework)\publish\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(BrowserFiles)" DestinationFolder="$(OutDir)browser\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="PublishBrowserWorker" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And '$(OS)' == 'Windows_NT')">
+  <Target Name="PublishBrowserWorker" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('win')) Or $(RuntimeIdentifier.StartsWith('linux')) Or ('$(RuntimeIdentifier)' == '' And !$([MSBuild]::IsOSPlatform('OSX')))">
     <MSBuild Projects="$(BrowserProject)" Targets="Restore" Properties="Configuration=$(Configuration);BrowserRestore=true" />
     <MSBuild Projects="$(BrowserProject)" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)browser\" />
   </Target>

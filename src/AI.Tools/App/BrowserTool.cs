@@ -39,7 +39,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
             {
                 var result = await sessions.ExecuteAsync(run.ProjectId, run.ChatId, run.BranchId, command, true, cancellationToken);
                 if (result.Error != null || name != "browser_wait" || result.Data?.Contains(text!, StringComparison.Ordinal) == true)
-                    return reply.Reply(new { result.Error, result.Data, result.Tabs, result.ActiveTab }, result.Error != null);
+                    return reply.Reply(new { result.Error, result.Data, result.Tabs, result.ActiveTab, result.Capabilities }, result.Error != null);
                 if (attempt >= 19) return reply.Reply(new { error = "Fixture text wait timed out." }, true);
                 await Task.Delay(200, cancellationToken);
             }
@@ -53,7 +53,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
 }
 
 public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Use open, tabs, newTab, selectTab with text set to a tab ID, or closeTab for the active tab. Limit four tabs.");
-public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Use text fixture to start, then a loopback test URL in text or action back, forward or reload. Never include secrets.");
+public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Use text fixture to start, then an HTTP(S) URL in text when navigation is available or action back, forward or reload. Never include secrets.");
 public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sessions, "browser_inspect", "Read element types, labels and normalized centers.");
 public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use a fresh reference for DOM click, fill or select with text. Use drag with normalized x, y, endX, endY. Alternatively use click with normalized x and y or text with synthetic text, key with a key name, or scroll with x, y and text up or down. Never enter secrets.");
 public sealed class BrowserRead(IBrowserSessions sessions) : BrowserTool(sessions, "browser_read", "Read visible fixture text.");

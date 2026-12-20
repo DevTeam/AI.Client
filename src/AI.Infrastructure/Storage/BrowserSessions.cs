@@ -62,7 +62,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
-            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "reload")
+            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
@@ -95,7 +95,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     return new(Data: id);
                 }
                 if (command.Action == "evidence") return new("Evidence unavailable.");
-                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "reload")
+                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];

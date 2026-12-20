@@ -200,12 +200,42 @@ internal sealed class Program : Application
                 using (var frame = JsonDocument.Parse(await protocol.Call("Page.captureScreenshot",
                            """{"format":"jpeg","quality":70}""")))
                     return new(Data: frame.RootElement.GetProperty("data").GetString());
-            case "click" when command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1:
+            case "viewport" when command.Text is "phone" or "tablet" or "desktop":
+                var (width, height) = command.Text switch
+                {
+                    "phone" => (390, 844),
+                    "tablet" => (768, 1024),
+                    _ => (1280, 720)
+                };
+                await protocol.Call("Emulation.setDeviceMetricsOverride",
+                    JsonSerializer.Serialize(new { width, height, deviceScaleFactor = 1, mobile = false }));
+                return new(Data: await view.InvokeScript("[innerWidth,innerHeight]"));
+            case "key":
+                var code = command.Text switch
+                {
+                    "Backspace" => 8, "Tab" => 9, "Enter" => 13, "Home" => 36, "End" => 35,
+                    "ArrowLeft" => 37, "ArrowUp" => 38, "ArrowRight" => 39, "ArrowDown" => 40, "Delete" => 46,
+                    _ => 0
+                };
+                if (code == 0) return new("Unsupported key.");
+                foreach (var type in new[] { "rawKeyDown", "keyUp" })
+                    await protocol.Call("Input.dispatchKeyEvent",
+                        JsonSerializer.Serialize(new { type, key = command.Text, code = command.Text, windowsVirtualKeyCode = code }));
+                return new();
+            case "click" or "scroll" when command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1:
                 using (var metrics = JsonDocument.Parse(await protocol.Call("Page.getLayoutMetrics")))
                 {
                     var viewport = metrics.RootElement.GetProperty("cssLayoutViewport");
                     var x = command.X * viewport.GetProperty("clientWidth").GetDouble();
                     var y = command.Y * viewport.GetProperty("clientHeight").GetDouble();
+                    if (command.Action == "scroll")
+                    {
+                        await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+                        {
+                            type = "mouseWheel", x, y, deltaX = 0, deltaY = command.Text == "up" ? -120 : 120
+                        }));
+                        return new();
+                    }
                     foreach (var type in new[] { "mousePressed", "mouseReleased" })
                         await protocol.Call("Input.dispatchMouseEvent",
                             JsonSerializer.Serialize(new { type, x, y, button = "left", clickCount = 1 }));

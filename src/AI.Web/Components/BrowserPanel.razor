@@ -17,6 +17,12 @@
         </div>
         @if (_active)
         {
+            <div aria-label="Viewport size">
+                @foreach (var size in new[] { "phone", "tablet", "desktop" })
+                {
+                    <button class="secondary-action" disabled="@(!_lease.HasValue)" @onclick='() => SendAsync("viewport", text: size)'>@size</button>
+                }
+            </div>
             <div aria-label="Browser tabs">
                 @foreach (var id in _tabs)
                 {
@@ -31,7 +37,7 @@
         @if (_frame != null)
         {
             <div class="browser-viewport">
-                <img @ref="_image" tabindex="0" src="@_frame" alt="Host fixture viewport" @onclick="ClickAsync" @onkeydown="TypeAsync" @onkeydown:preventDefault />
+                <img @ref="_image" tabindex="0" src="@_frame" alt="Host fixture viewport" @onclick="ClickAsync" @onwheel="ScrollAsync" @onwheel:preventDefault="_lease.HasValue" @onkeydown="TypeAsync" @onkeydown:preventDefault="_lease.HasValue" />
                 <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                     <ellipse cx="@(_x * 1000)" cy="@(_y * 1000)" rx="10" ry="18" />
                 </svg>
@@ -103,17 +109,21 @@
         finally { _gate.Release(); }
     }
 
-    private async Task ClickAsync(MouseEventArgs e)
+    private Task ScrollAsync(WheelEventArgs e) => PointerAsync(e, "scroll", e.DeltaY < 0 ? "up" : "down");
+    private Task ClickAsync(MouseEventArgs e) => PointerAsync(e, "click", null);
+    private async Task PointerAsync(MouseEventArgs e, string action, string? text)
     {
         if (!_lease.HasValue) return;
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserFixture.js");
         var point = await _module.InvokeAsync<double[]>("position", _image, e.ClientX, e.ClientY);
-        await SendAsync("click", point[0], point[1]);
+        await SendAsync(action, point[0], point[1], text);
     }
 
     private Task KeyAsync(KeyboardEventArgs e) => e.Key == "Escape" ? Close.InvokeAsync() : Task.CompletedTask;
     private Task TypeAsync(KeyboardEventArgs e) => _lease.HasValue && e.Key.Length == 1 && !e.CtrlKey && !e.MetaKey
-        ? SendAsync("text", text: e.Key) : Task.CompletedTask;
+        ? SendAsync("text", text: e.Key)
+        : _lease.HasValue && e.Key is "Backspace" or "Tab" or "Enter" or "Home" or "End" or "ArrowLeft" or "ArrowRight" or "ArrowDown" or "ArrowUp" or "Delete"
+            ? SendAsync("key", text: e.Key) : Task.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {

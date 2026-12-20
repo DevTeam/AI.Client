@@ -35,6 +35,15 @@ try {
             if ($selected.activeTab -ne $original -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Tab state lost" }
             if ((Invoke-FixturePost $path @{action="closeTab";lease=$lease}).activeTab -ne $second.activeTab) { throw "Close tab failed" }
             Write-Output "Tabs OK"
+            foreach ($size in "phone","tablet","desktop") {
+                $dimensions = Invoke-FixturePost $path @{action="viewport";lease=$lease;text=$size}
+                if ($dimensions.error -or !$dimensions.data) { throw "Resize failed" }
+                Write-Output "$size $($dimensions.data)"
+            }
+            $field = ((Invoke-FixturePost $path @{action="inspect";lease=$lease}).data | ConvertFrom-Json)[1]
+            $null = Invoke-FixturePost $path @{action="click";lease=$lease;x=$field[2];y=$field[3]}
+            $null = Invoke-FixturePost $path @{action="text";lease=$lease;text="test"}
+            if ((Invoke-FixturePost $path @{action="key";lease=$lease;text="Backspace"}).error) { throw "Keyboard failed" }
             if ((Invoke-FixturePost $path @{action="resume";lease=$lease}).error) { throw "Resume failed" }
             if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
             Write-Output "Control OK"

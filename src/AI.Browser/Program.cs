@@ -228,6 +228,15 @@ internal sealed class Program : Application
         if (saved)
         {
             active = restore.GetProperty("Active").GetGuid();
+            if (restore.TryGetProperty("Origins", out var origins) && origins.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var pair in origins.Deserialize<Dictionary<Guid, string>>()!)
+                {
+                    if (tabs.TryGetValue(pair.Key, out var target) && Uri.TryCreate(pair.Value, UriKind.Absolute, out var url)
+                        && network.Allows(url) && url.GetLeftPart(UriPartial.Authority) == pair.Value)
+                        await NavigateAsync(target, url, network);
+                }
+            }
             if (!tabs.ContainsKey(active)) throw new InvalidDataException("Invalid active tab.");
             if (restore.TryGetProperty("Viewports", out var presets) && presets.ValueKind == JsonValueKind.Object)
             {
@@ -288,7 +297,9 @@ internal sealed class Program : Application
                     if (command.Action == "viewport" && result.Error == null) sizes[active] = command.Text!;
                     break;
             }
-            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active, Viewports = sizes }));
+            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active, Viewports = sizes,
+                Origins = tabs.Where(p => network.Allows(p.Value.View.Source))
+                    .ToDictionary(p => p.Key, p => p.Value.View.Source!.GetLeftPart(UriPartial.Authority)) }));
         }
     }
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol protocol,

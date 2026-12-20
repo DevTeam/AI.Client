@@ -20,7 +20,7 @@ $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
             $reader = [IO.StreamReader]::new($stream)
             $request = $reader.ReadLine()
             while ($reader.ReadLine()) {}
-            $page = "<body>Loopback fixture<script>document.body.append(localStorage.seen?' returning':' fresh');localStorage.seen='1';fetch('http://127.0.0.1:$trapPort/blocked',{mode:'no-cors'}).catch(()=>document.body.append(' blocked'))</script></body>"
+            $page = "<body>Loopback fixture<script>document.body.append(localStorage.seen?' returning':' fresh');document.body.append(document.cookie.includes('test=1')?' cookie':' empty');document.cookie='test=1; Max-Age=3600; SameSite=Strict';localStorage.seen='1';fetch('http://127.0.0.1:$trapPort/blocked',{mode:'no-cors'}).catch(()=>document.body.append(' blocked'))</script></body>"
             $status = if ($request -like "GET /redirect *") { "302 Found`r`nLocation: http://127.0.0.1:$trapPort/redirect" } else { "200 OK" }
             $data = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $status`r`nContent-Type: text/html`r`nContent-Length: $($page.Length)`r`nConnection: close`r`n`r`n$page")
             $stream.Write($data)
@@ -72,8 +72,10 @@ try {
             if ($navigation.error) { throw $navigation.error }
             Start-Sleep -Milliseconds 500
             $page = Invoke-FixturePost $path @{action="read";lease=$lease}
-            if ($trap.Pending() -or $page.data -notmatch "fresh blocked") { throw "Network isolation failed $($page.data)" }
+            if ($trap.Pending() -or $page.data -notmatch "fresh empty blocked") { throw "Network isolation failed $($page.data)" }
             if (!(Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/redirect"}).error -or $trap.Pending()) { throw "Redirect escaped" }
+            $again = Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/private?token=synthetic#discard"}
+            if ($again.error -or $again.origins.($again.activeTab) -ne $site) { throw "Origin projection failed" }
             Write-Output "Network OK"
             $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}
@@ -92,6 +94,12 @@ try {
             $null = Invoke-FixturePost $path @{action="close"}
             $restored = Invoke-FixturePost $path @{action="open"}
             if ($restored.activeTab -ne $second.activeTab -or $restored.viewports.($second.activeTab) -ne "desktop") { throw "Restore failed" }
+            $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            $null = Invoke-FixturePost $path @{action="selectTab";lease=$lease;text=$again.activeTab}
+            $same = Invoke-FixturePost $path @{action="read";lease=$lease}
+            if ($same.data -notmatch "returning cookie") { throw "Profile lost $($same.data)" }
+            $null = Invoke-FixturePost $path @{action="selectTab";lease=$lease;text=$restored.activeTab}
+            $null = Invoke-FixturePost $path @{action="resume";lease=$lease}
             Write-Output "Restore OK"
             $details = Invoke-FixturePost $messages @{parentId=$rootId;role="assistant";content="Parent";revision=$details.revision;branchId=$chat}
             $child = [guid]::NewGuid()
@@ -102,6 +110,12 @@ try {
             $childPath = "projects/$project/chats/$chat/browser/$child"
             $fork = Invoke-FixturePost $childPath @{action="open"}
             if ($fork.error -or $fork.activeTab -eq $restored.activeTab -or $fork.viewports.($fork.activeTab) -ne "desktop") { throw "Fork checkpoint failed $($fork.error)" }
+            $childLease = (Invoke-FixturePost $childPath @{action="take"}).lease
+            $null = Invoke-FixturePost $childPath @{action="selectTab";lease=$childLease;text=($fork.origins.PSObject.Properties | Where-Object Value -eq $site).Name}
+            $fresh = Invoke-FixturePost $childPath @{action="read";lease=$childLease}
+            if ($fresh.data -notmatch "fresh empty") { throw "Fork profile isolation failed $($fresh.data)" }
+            if (Get-ChildItem "$root/users/*/browser/*/*.json" | Select-String -SimpleMatch 'synthetic') { throw "Query persisted" }
+            Write-Output "Profile isolation OK"
             $deleted = Invoke-RestMethod -Method Delete -Uri "$url/api/projects/$project/chats/$chat/branches/${child}?revision=$($details.revision)"
             if (!$deleted.isDeleted -or !(Invoke-FixturePost $childPath @{action="open"}).error) { throw "Deleted branch accepted" }
             if ((Get-ChildItem "$root/users/*/browser/*" -Directory | Measure-Object).Count -ne 1) { throw "Child profile left behind" }

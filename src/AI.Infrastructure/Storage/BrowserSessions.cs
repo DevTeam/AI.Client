@@ -106,10 +106,10 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
                 if (command.Action == "evidence") return new("Evidence unavailable.");
                 if (result.Error == null && result.Tabs != null && result.ActiveTab is { } active &&
-                    command.Action is "open" or "selectTab" or "newTab" or "closeTab" or "viewport")
+                    command.Action is "open" or "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward")
                 {
                     var saved = Path.Combine(path, "tabs.json");
-                    var state = new TabState(result.Tabs, active, result.Viewports);
+                    var state = new TabState(result.Tabs, active, result.Viewports, result.Origins);
                     await File.WriteAllTextAsync(saved + ".tmp", JsonSerializer.Serialize(state), token);
                     File.Move(saved + ".tmp", saved, true);
                 }
@@ -119,7 +119,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
                         agent, command.Action, result.ActiveTab?.ToString("N") ?? "fixture",
-                        result.Tabs != null && result.ActiveTab is { } current ? new TabState(result.Tabs, current, result.Viewports) : null));
+                        result.Tabs != null && result.ActiveTab is { } current ? new TabState(result.Tabs, current, result.Viewports, result.Origins) : null));
                     await File.WriteAllTextAsync(journal + ".tmp", JsonSerializer.Serialize(entries.TakeLast(256)), token);
                     File.Move(journal + ".tmp", journal, true);
                 }
@@ -206,14 +206,16 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     // Only copy safe fixture descriptors. Never reuse handles, credentials or history.
                     var ids = state.Tabs.ToDictionary(id => id, _ => Guid.NewGuid());
                     return new TabState([.. state.Tabs.Select(id => ids[id])], ids[state.Active],
-                        state.Viewports?.ToDictionary(pair => ids[pair.Key], pair => pair.Value));
+                        state.Viewports?.ToDictionary(pair => ids[pair.Key], pair => pair.Value),
+                        state.Origins?.ToDictionary(pair => ids[pair.Key], pair => pair.Value));
                 }
             }
             branch = parent;
         }
         return null;
     }
-    private sealed record TabState(Guid[] Tabs, Guid Active, Dictionary<Guid, string>? Viewports);
+    private sealed record TabState(Guid[] Tabs, Guid Active, Dictionary<Guid, string>? Viewports,
+        Dictionary<Guid, string>? Origins = null);
 
     private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab, TabState? State = null);
 

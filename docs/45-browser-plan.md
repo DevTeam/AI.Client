@@ -17,7 +17,7 @@ For every run record pass, limited, fail or untested for each capability. Observ
 
 Proposed initial measurement targets at 1280 x 720 on loopback: 10 fresh fps during motion, p95 input-to-visible response under 250 ms, final frame within one second after settling, correct target across all fixture clicks. Treat these as tuning goals. Wrong-target input, secret leakage, uncontrolled focus and cross-branch delivery block release.
 
-Decision gate: publish results per engine. If capture works only after actions, label snapshot mode. If native input fails, label DOM-only mode. If invisible rendering fails, investigate an explicitly visible helper or a separate runtime with product approval. A limited mode cannot count as full live support. Recheck licensing, signing and native dependencies for distribution.
+Decision gate: publish results per engine. If capture works only after actions, label snapshot mode. If native input fails, label DOM-only mode. If invisible rendering fails, investigate an explicitly visible helper using the same engine. A limited mode cannot count as full live support. Recheck licensing, signing and native dependencies for distribution.
 
 ## 1. Host boundary and isolated worker
 
@@ -48,7 +48,7 @@ Decision gate: publish results per engine. If capture works only after actions, 
 - Add responsive presets, selected-element context, bounded console/network summaries and evidence capture. Clearly distinguish script-observed requests from native coverage. Test each with the failing fixture.
 - Exercise build, update, uninstall and rollback for each supported runtime. Run local and remote workflows under constrained bandwidth. Verify that a new site, localhost, redirects and simulated authenticated submissions trigger no browser approval. Use fixture-only mock orders and deletions. Verify privileged endpoint blocking, Host policy denial, permission revocation, storage quotas and orphan cleanup.
 - Run existing .NET tests and UI checks. Verify dark and light themes, a non-blue accent, keyboard-only navigation and old chat compatibility. Publish the measured capability matrix, user guide, recovery instructions and known limitations.
-- Require live frames, mouse and keyboard takeover, branch isolation and profile persistence for full qualification. Release only qualified paths. Disable new session creation and drain workers on rollback. Preserve readable metadata. Defer alternative engines, unattended servers, scenario recording, CI export and pixel regression until separately approved.
+- Require live frames, mouse and keyboard takeover, branch isolation and profile persistence for full qualification. Release only qualified paths. Disable new session creation and drain workers on rollback. Preserve readable metadata. Exclude fallback engines. Defer unattended servers, scenario recording, CI export and pixel regression until separately approved.
 
 ## End-to-end acceptance story
 

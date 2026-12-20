@@ -66,4 +66,4 @@ Strip credentials, queries, fragments and sensitive path components from durable
 
 Agreed for the first full version: interactive Host machine, settings-style responsive drawer, live stream with virtual cursor and exclusive mouse/keyboard takeover, persistent branch profiles, independent forks from safe tab addresses and selected screenshots without video.
 
-Review next: decide whether a failed native qualification should delay that platform or trigger evaluation of an additional engine. Performance targets and stage order are engineering proposals.
+Use only the existing Avalonia WebView engines. If a platform fails qualification, document the blocker and keep that path disabled until fixed. Performance targets and stage order are engineering proposals.

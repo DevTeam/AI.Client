@@ -14,4 +14,4 @@ Follow [ADR-015](ADR-015-server-projects-by-layer.md). Keep transport DTOs in AI
 
 ## Consequences
 
-The remote user sees the Host network perspective. A service without a graphical user session is outside v1. An iframe cannot handle arbitrary external sites. A browser extension changes the execution machine. Bundled Chromium adds a dependency. Revisit these options only if [native qualification](../43-browser-feasibility.md) fails. See [design](../44-browser-design.md) and [plan](../45-browser-plan.md).
+The remote user sees the Host network perspective. A service without a graphical user session is outside v1. An iframe cannot handle arbitrary external sites. A browser extension changes the execution machine. Bundled Chromium adds a dependency. Use only existing Avalonia WebView engines. If [native qualification](../43-browser-feasibility.md) fails, fix or withhold the affected path without adding a fallback engine. See [design](../44-browser-design.md) and [plan](../45-browser-plan.md).

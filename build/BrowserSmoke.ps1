@@ -16,7 +16,11 @@ try {
         Invoke-RestMethod -Uri "$url/api/$path" -Method Post -ContentType application/json -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 25
     }
     $project = (Invoke-FixturePost projects @{name="Test";description="Fixture"}).id
-    $chat = (Invoke-FixturePost "projects/$project/chats" @{title="Fixture"}).id
+    $details = Invoke-FixturePost "projects/$project/chats" @{title="Fixture"}
+    $chat = $details.id
+    $messages = "projects/$project/chats/$chat/messages"
+    $rootId = [guid]::NewGuid()
+    $details = Invoke-FixturePost $messages @{id=$rootId;role="user";content="Start";revision=$details.revision;branchId=$chat}
     $path = "projects/$project/chats/$chat/browser/$chat"
     foreach ($action in "open","inspect","frame","diagnostics","evidence","history","close") {
         if ($action -eq "history") {
@@ -51,6 +55,17 @@ try {
             $restored = Invoke-FixturePost $path @{action="open"}
             if ($restored.activeTab -ne $second.activeTab -or $restored.viewports.($second.activeTab) -ne "desktop") { throw "Restore failed" }
             Write-Output "Restore OK"
+            $details = Invoke-FixturePost $messages @{parentId=$rootId;role="assistant";content="Parent";revision=$details.revision;branchId=$chat}
+            $child = [guid]::NewGuid()
+            $details = Invoke-FixturePost $messages @{id=$child;parentId=$rootId;role="assistant";content="Child";revision=$details.revision;branchId=$child;parentBranchId=$chat}
+            $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            $null = Invoke-FixturePost $path @{action="viewport";lease=$lease;text="phone"}
+            $null = Invoke-FixturePost $path @{action="resume";lease=$lease}
+            $childPath = "projects/$project/chats/$chat/browser/$child"
+            $fork = Invoke-FixturePost $childPath @{action="open"}
+            if ($fork.error -or $fork.activeTab -eq $restored.activeTab -or $fork.viewports.($fork.activeTab) -ne "desktop") { throw "Fork checkpoint failed $($fork.error)" }
+            $null = Invoke-FixturePost $childPath @{action="close"}
+            Write-Output "Fork OK"
         }
         $result = Invoke-FixturePost $path @{action=$action}
         if ($action -eq "inspect") { $inspection = $result.data }

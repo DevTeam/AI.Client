@@ -20,10 +20,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
             (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
             return new("Unknown branch.");
-        // Leave room for WebView2 to append EBWebView and its own nested profile paths.
-        var identity = System.Text.Encoding.ASCII.GetBytes($"{project:N}/{chat:N}/{branch:N}");
-        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(identity).AsSpan(0, 16));
-        var path = Path.Combine(storage.RootDirectory, "browser", key);
+        var path = BranchDirectory(project, chat, branch);
         if (path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
         try
@@ -46,7 +43,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 Directory.CreateDirectory(Path.Combine(path, "profile"));
                 var saved = Path.Combine(path, "tabs.json");
                 var restore = File.Exists(saved)
-                    ? JsonSerializer.Deserialize<TabState>(await File.ReadAllTextAsync(saved, token)) : null;
+                    ? JsonSerializer.Deserialize<TabState>(await File.ReadAllTextAsync(saved, token)) : await ForkAsync(project, chat, branch, token);
                 var start = new ProcessStartInfo(executable)
                 {
                     RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -111,7 +108,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
-                        agent, command.Action, result.ActiveTab?.ToString("N") ?? "fixture"));
+                        agent, command.Action, result.ActiveTab?.ToString("N") ?? "fixture",
+                        result.Tabs != null && result.ActiveTab is { } current ? new TabState(result.Tabs, current, result.Viewports) : null));
                     await File.WriteAllTextAsync(journal + ".tmp", JsonSerializer.Serialize(entries.TakeLast(256)), token);
                     File.Move(journal + ".tmp", journal, true);
                 }
@@ -136,9 +134,53 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         gate.Dispose();
     }
 
+    private string BranchDirectory(Guid project, Guid chat, Guid branch)
+    {
+        // Leave room for WebView2 to append EBWebView and its own nested profile paths.
+        var identity = System.Text.Encoding.ASCII.GetBytes($"{project:N}/{chat:N}/{branch:N}");
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(identity).AsSpan(0, 16));
+        return Path.Combine(storage.RootDirectory, "browser", key);
+    }
+
+    private async Task<TabState?> ForkAsync(Guid project, Guid chat, Guid branch, CancellationToken token)
+    {
+        if (chat == branch || await chats.GetAsync(project, chat, token) is not { Branches: { } branches } details)
+            return null;
+        var messages = details.Messages.ToDictionary(m => m.Id);
+        var ancestors = new HashSet<Guid>();
+        var cutoff = DateTimeOffset.MaxValue;
+        var visited = new HashSet<Guid>();
+        while (visited.Add(branch) && branches.FirstOrDefault(b => b.Id == branch) is
+               { ParentBranchId: { } parent, RootMessageId: { } root } && messages.TryGetValue(root, out var start))
+        {
+            if (start.CreatedAt < cutoff) cutoff = start.CreatedAt;
+            var cursor = start.ParentId;
+            if (visited.Count == 1)
+            {
+                while (cursor is { } id && ancestors.Add(id) && messages.TryGetValue(id, out var message))
+                    cursor = message.ParentId;
+            }
+            var file = Path.Combine(BranchDirectory(project, chat, parent), "journal.json");
+            if (File.Exists(file))
+            {
+                var entries = JsonSerializer.Deserialize<Entry[]>(await File.ReadAllTextAsync(file, token))!;
+                var entry = entries.LastOrDefault(e => e.At < cutoff && e.State != null &&
+                    (e.Head == null || ancestors.Contains(e.Head.Value)));
+                if (entry?.State is { } state)
+                {
+                    // Only copy safe fixture descriptors. Never reuse handles, credentials or history.
+                    var ids = state.Tabs.ToDictionary(id => id, _ => Guid.NewGuid());
+                    return new TabState([.. state.Tabs.Select(id => ids[id])], ids[state.Active],
+                        state.Viewports?.ToDictionary(pair => ids[pair.Key], pair => pair.Value));
+                }
+            }
+            branch = parent;
+        }
+        return null;
+    }
     private sealed record TabState(Guid[] Tabs, Guid Active, Dictionary<Guid, string>? Viewports);
 
-    private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab);
+    private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab, TabState? State = null);
 
     private sealed class Session(Process worker) : IDisposable
     {

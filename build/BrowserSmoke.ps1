@@ -1,4 +1,4 @@
-param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe")
+param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop)
 $ErrorActionPreference = "Stop"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $root
@@ -31,14 +31,43 @@ $oldWeb = $env:AI_BROWSER_PUBLIC_WEB
 $env:AI_BROWSER_PUBLIC_WEB = "0"
 $old = $env:AI_BROWSER_FIXTURE
 $env:AI_BROWSER_FIXTURE = "1"
-$server = Start-Process -FilePath $Executable -ArgumentList "--data-dir `"$root`" --urls http://127.0.0.1:0 --serve-web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
+$launch = "--data-dir `"$root`""
+if ([IO.Path]::GetFileNameWithoutExtension($Executable) -ne "AI.Desktop") { $launch += " --urls http://127.0.0.1:0 --serve-web" }
+if ($AttachDesktop) { $launch += " --public-web --no-tray" }
+$server = Start-Process -FilePath $Executable -ArgumentList $launch -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
 try {
     for ($i=0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 200
         if ($server.HasExited) { throw "Startup failed. See $root" }
-        if ((Get-Content "$root/output.log" -Raw) -match 'Now listening on: (http://127.0.0.1:\d+)') { $url=$Matches[1]; break }
+        if (Test-Path "$root/host.json") {
+            $publication = Get-Content "$root/host.json" -Raw | ConvertFrom-Json
+            if ($publication.processId -ne $server.Id) { throw "Test server ownership mismatch" }
+            $url = $publication.address.TrimEnd("/")
+            break
+        }
     }
     if (!$url) { throw "Missing Host address in $root" }
+    if ($AttachDesktop) {
+        $previousDirectory = $env:AI_CLIENT_DATA_DIRECTORY
+        $previousAddress = $env:AI_CLIENT_HOST_ADDRESS
+        try {
+            $env:AI_CLIENT_DATA_DIRECTORY = $root
+            $env:AI_CLIENT_HOST_ADDRESS = $url
+            $desktop = Start-Process -FilePath $AttachDesktop -ArgumentList "--data-dir `"$root`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$root/desktop.log"
+        }
+        finally {
+            $env:AI_CLIENT_DATA_DIRECTORY = $previousDirectory
+            $env:AI_CLIENT_HOST_ADDRESS = $previousAddress
+        }
+        for ($i=0; $i -lt 100; $i++) {
+            Start-Sleep -Milliseconds 200
+            $timeline = Get-Content "$root/desktop.log" -Raw
+            if ($timeline -match 'mode=shared') { break }
+            if ($timeline -match 'mode=failed') { throw "Desktop startup failed. See $root" }
+        }
+        if ($i -eq 100) { throw "Desktop did not attach. See $root" }
+        Write-Output "Shared Host OK"
+    }
     function Invoke-FixturePost($path, $body) {
         Invoke-RestMethod -Uri "$url/api/$path" -Method Post -ContentType application/json -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 25
     }
@@ -154,8 +183,10 @@ finally {
     $env:AI_BROWSER_TEST_PORT = $oldPort
     $listener.Stop()
     $trap.Stop()
-    Remove-Job $fixtureJob -Force
+
     $env:AI_BROWSER_FIXTURE = $old
+    if ($AttachDesktop -and $desktop -and !$desktop.HasExited) { $desktop.Kill($true); $desktop.WaitForExit() }
     if (!$server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     Write-Output "Logs and test data in $root"
+    Remove-Job $fixtureJob -Force
 }

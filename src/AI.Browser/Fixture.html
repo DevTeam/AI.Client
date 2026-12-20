@@ -10,6 +10,8 @@
 <script>
 setInterval(()=>document.querySelector('output').value=performance.now().toFixed(),50)
 document.querySelector('canvas').getContext('2d').fillRect(5,5,100,100)
-fetch('data:invalid').catch(()=>{})
+window.failures={errors:0,requests:0}
+addEventListener('error',()=>failures.errors++)
+fetch('data:invalid').catch(()=>failures.requests++)
 throw Error('Fixture error')
 </script>

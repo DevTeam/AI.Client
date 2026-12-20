@@ -1,0 +1,32 @@
+param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe")
+$ErrorActionPreference = "Stop"
+$root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
+$null = New-Item -ItemType Directory -Path $root
+$old = $env:AI_BROWSER_FIXTURE
+$env:AI_BROWSER_FIXTURE = "1"
+$server = Start-Process -FilePath $Executable -ArgumentList "--data-dir `"$root`" --urls http://127.0.0.1:0 --serve-web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
+try {
+    for ($i=0; $i -lt 100; $i++) {
+        Start-Sleep -Milliseconds 200
+        if ($server.HasExited) { throw "Startup failed. See $root" }
+        if ((Get-Content "$root/output.log" -Raw) -match 'Now listening on: (http://127.0.0.1:\d+)') { $url=$Matches[1]; break }
+    }
+    if (!$url) { throw "Missing Host address in $root" }
+    function Invoke-FixturePost($path, $body) {
+        Invoke-RestMethod -Uri "$url/api/$path" -Method Post -ContentType application/json -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 25
+    }
+    $project = (Invoke-FixturePost projects @{name="Test";description="Fixture"}).id
+    $chat = (Invoke-FixturePost "projects/$project/chats" @{title="Fixture"}).id
+    $path = "projects/$project/chats/$chat/browser/$chat"
+    foreach ($action in "open","inspect","frame","diagnostics","evidence","history","close") {
+        $result = Invoke-FixturePost $path @{action=$action}
+        if ($result.error) { throw $result.error }
+        if ($action -eq "frame" -and !$result.data.StartsWith("/9j/")) { throw "Expected JPEG" }
+        Write-Output "$action OK $($result.data.Length)"
+    }
+}
+finally {
+    $env:AI_BROWSER_FIXTURE = $old
+    if (!$server.HasExited) { $server.Kill($true); $server.WaitForExit() }
+    Write-Output "Logs and test data in $root"
+}

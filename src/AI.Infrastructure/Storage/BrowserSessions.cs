@@ -20,7 +20,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
             (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
             return new("Unknown branch.");
-        var path = Path.Combine(storage.RootDirectory, "browser", project.ToString("N"), chat.ToString("N"), branch.ToString("N"));
+        // Leave room for WebView2 to append EBWebView and its own nested profile paths.
+        var identity = System.Text.Encoding.ASCII.GetBytes($"{project:N}/{chat:N}/{branch:N}");
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(identity).AsSpan(0, 16));
+        var path = Path.Combine(storage.RootDirectory, "browser", key);
+        if (path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
         try
         {
@@ -39,7 +43,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (sessions.Count >= 4) return new("Browser session limit reached.");
                 var executable = Path.Combine(AppContext.BaseDirectory, "browser", "AI.Browser.exe");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
-                Directory.CreateDirectory(path);
+                Directory.CreateDirectory(Path.Combine(path, "profile"));
                 var start = new ProcessStartInfo(executable)
                 {
                     RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -73,6 +77,17 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (line == null) throw new EndOfStreamException();
                 if (command.Action == "click") (session.X, session.Y) = (command.X, command.Y);
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                if (command.Action == "evidence" && result.Data is { Length: > 0 and < 2000000 } data)
+                {
+                    var directory = Directory.CreateDirectory(Path.Combine(path, "evidence"));
+                    if (directory.EnumerateFiles("*.jpg").Take(20).Count() >= 20)
+                        return new("Fixture evidence limit reached.");
+                    var id = Guid.NewGuid().ToString("N");
+                    await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"),
+                        Convert.FromBase64String(data), token);
+                    return new(Data: id);
+                }
+                if (command.Action == "evidence") return new("Evidence unavailable.");
                 if (result.Error == null && command.Action is "open" or "click" or "text")
                 {
                     var entries = File.Exists(journal)

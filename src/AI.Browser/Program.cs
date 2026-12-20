@@ -35,6 +35,12 @@ internal sealed class Program : Application
         }
         var view = new NativeWebView();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
+        if (worker)
+        {
+            window.ShowInTaskbar = false;
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = new PixelPoint(-30000, -30000);
+        }
         lifetime.MainWindow = window;
         view.EnvironmentRequested += (_, e) =>
         {
@@ -143,6 +149,25 @@ internal sealed class Program : Application
             case "text" when command.Text is { Length: > 0 and <= 1024 }:
                 await protocol.Call("Input.insertText", JsonSerializer.Serialize(new { text = command.Text }));
                 return new();
+            case "diagnostics":
+                return new(Data: await view.InvokeScript("({coverage:'fixture script only',...window.failures})"));
+            case "evidence":
+                try
+                {
+                    var safe = await view.InvokeScript("""
+                        Array.from(document.querySelectorAll('input')).every(e=>{
+                            e.hidden=true;
+                            return e.getClientRects().length===0
+                        })
+                        """);
+                    if (safe != "true") return new("Unable to hide form fields.");
+                    await Task.Delay(300);
+                    return await DispatchAsync(view, protocol, new AI.Contracts.BrowserCommand("frame"));
+                }
+                finally
+                {
+                    await view.InvokeScript("document.querySelectorAll('input').forEach(e=>e.hidden=false)");
+                }
             case "inspect":
                 return new(Data: await view.InvokeScript("""
                     Array.from(document.querySelectorAll('button,input')).slice(0,50).map(e=>{

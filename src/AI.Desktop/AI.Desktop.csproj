@@ -41,4 +41,5 @@
   </ItemGroup>
   <Import Project="..\..\build\McpBuiltIn.targets" />
   <Import Project="..\..\build\Notices.targets" />
+  <Import Project="..\..\build\Browser.targets" />
 </Project>

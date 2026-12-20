@@ -13,7 +13,7 @@ internal sealed class Program : Application
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args is not ["--fixture"] || !OperatingSystem.IsWindows() || !Environment.UserInteractive)
+        if (args is not ["--fixture" or "--worker"] || !OperatingSystem.IsWindows() || !Environment.UserInteractive)
         {
             Console.Error.WriteLine("Browser unavailable. Requires an interactive Windows fixture session.");
             return 2;
@@ -24,6 +24,15 @@ internal sealed class Program : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) return;
+        var worker = lifetime.Args is ["--worker"];
+        var profile = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
+        if (worker)
+        {
+            using var hello = JsonDocument.Parse(Console.ReadLine()!);
+            if (hello.RootElement.GetProperty("version").GetInt32() != 1)
+                throw new InvalidDataException("Unsupported browser protocol.");
+            profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
+        }
         var view = new NativeWebView();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         lifetime.MainWindow = window;
@@ -31,7 +40,7 @@ internal sealed class Program : Application
         {
             if (e is not WindowsWebView2EnvironmentRequestedEventArgs settings)
                 throw new PlatformNotSupportedException("WebView2 required");
-            settings.UserDataFolder = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
+            settings.UserDataFolder = profile;
             e.EnableDevTools = false;
         };
         view.NewWindowRequested += (_, e) => e.Handled = true;
@@ -51,6 +60,13 @@ internal sealed class Program : Application
                 await Task.Delay(1000);
                 if (await view.InvokeScript("!!document.querySelector('button')") != "true")
                     throw new InvalidOperationException("Fixture did not load.");
+                if (worker)
+                {
+                    window.Hide();
+                    await ServeAsync(view, protocol);
+                    lifetime.Shutdown();
+                    return;
+                }
                 foreach (var type in new[] { "mousePressed", "mouseReleased" })
                     await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = 20, y = 16, button = "left", clickCount = 1 }));
                 if (await view.InvokeScript("document.querySelector('button').textContent === 'Trusted'") != "true")
@@ -88,7 +104,56 @@ internal sealed class Program : Application
                 lifetime.Shutdown(1);
             }
         };
-        DispatcherTimer.RunOnce(() => lifetime.Shutdown(3), TimeSpan.FromSeconds(35));
+        if (!worker) DispatcherTimer.RunOnce(() => lifetime.Shutdown(3), TimeSpan.FromSeconds(35));
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task ServeAsync(NativeWebView view, Protocol protocol)
+    {
+        while (await Task.Run(Console.ReadLine).WaitAsync(TimeSpan.FromMinutes(2)) is { } line)
+        {
+            var command = JsonSerializer.Deserialize<AI.Contracts.BrowserCommand>(line)!;
+            var result = await DispatchAsync(view, protocol, command);
+            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result));
+        }
+    }
+
+    private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol protocol,
+        AI.Contracts.BrowserCommand command)
+    {
+        switch (command.Action)
+        {
+            case "open":
+                return new(Data: "WebView2 fixture v1");
+            case "frame":
+                using (var frame = JsonDocument.Parse(await protocol.Call("Page.captureScreenshot",
+                           """{"format":"jpeg","quality":70}""")))
+                    return new(Data: frame.RootElement.GetProperty("data").GetString());
+            case "click" when command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1:
+                using (var metrics = JsonDocument.Parse(await protocol.Call("Page.getLayoutMetrics")))
+                {
+                    var viewport = metrics.RootElement.GetProperty("cssLayoutViewport");
+                    var x = command.X * viewport.GetProperty("clientWidth").GetDouble();
+                    var y = command.Y * viewport.GetProperty("clientHeight").GetDouble();
+                    foreach (var type in new[] { "mousePressed", "mouseReleased" })
+                        await protocol.Call("Input.dispatchMouseEvent",
+                            JsonSerializer.Serialize(new { type, x, y, button = "left", clickCount = 1 }));
+                }
+                return new();
+            case "text" when command.Text is { Length: > 0 and <= 1024 }:
+                await protocol.Call("Input.insertText", JsonSerializer.Serialize(new { text = command.Text }));
+                return new();
+            case "inspect":
+                return new(Data: await view.InvokeScript("""
+                    Array.from(document.querySelectorAll('button,input')).slice(0,50).map(e=>{
+                        const r=e.getBoundingClientRect();
+                        return [e.type,e.textContent,(r.x+r.width/2)/innerWidth,(r.y+r.height/2)/innerHeight]
+                    })
+                    """));
+            case "read":
+                return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
+            default:
+                return new("Unsupported fixture command.");
+        }
     }
 }

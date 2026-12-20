@@ -1,0 +1,107 @@
+namespace AI.Infrastructure.Storage;
+
+using AI.Application;
+using AI.Application.Chats;
+using AI.Contracts;
+using System.Diagnostics;
+using System.Text.Json;
+
+public sealed class BrowserSessions(IUserStorageLocation storage, IChatService chats) : IBrowserSessions, IDisposable
+{
+    private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim gate = new(1);
+
+    public async Task<BrowserResult> ExecuteAsync(Guid project, Guid chat, Guid branch, BrowserCommand command,
+        bool agent, CancellationToken token)
+    {
+        if (Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") != "1" ||
+            !OperatingSystem.IsWindows() || !Environment.UserInteractive)
+            return new("Browser requires an interactive Windows Host with AI_BROWSER_FIXTURE=1.");
+        if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
+            (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
+            return new("Unknown branch.");
+        var path = Path.Combine(storage.RootDirectory, "browser", project.ToString("N"), chat.ToString("N"), branch.ToString("N"));
+        await gate.WaitAsync(token);
+        try
+        {
+            foreach (var pair in sessions.ToArray())
+                if (pair.Value.Worker.HasExited || DateTime.UtcNow - pair.Value.Last > TimeSpan.FromMinutes(2))
+                {
+                    sessions.Remove(pair.Key);
+                    pair.Value.Dispose();
+                }
+            if (!sessions.TryGetValue(path, out var session))
+            {
+                if (command.Action != "open") return new("Open the fixture first.");
+                if (sessions.Count >= 4) return new("Browser session limit reached.");
+                var executable = Path.Combine(AppContext.BaseDirectory, "browser", "AI.Browser.exe");
+                if (!File.Exists(executable)) return new("Browser worker missing.");
+                var start = new ProcessStartInfo(executable)
+                {
+                    RedirectStandardInput = true, RedirectStandardOutput = true,
+                    UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "--worker" }
+                };
+                session = new Session(Process.Start(start)!);
+                sessions.Add(path, session);
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path }));
+            }
+            session.Last = DateTime.UtcNow;
+            if (agent && session.Lease != null) return new("Paused for manual control.");
+            if (command.Action == "take" && !agent && session.Lease == null)
+            {
+                session.Lease = Guid.NewGuid();
+                return new(Lease: session.Lease, Paused: true);
+            }
+            if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
+            if (command.Action == "resume" && !agent) session.Lease = null;
+            else if (command.Action == "close" && !agent)
+            {
+                sessions.Remove(path);
+                session.Dispose();
+                return new();
+            }
+            else
+            {
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(TimeSpan.FromSeconds(15));
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(command).AsMemory(), deadline.Token);
+                var line = await session.Worker.StandardOutput.ReadLineAsync(deadline.Token);
+                if (line == null) throw new EndOfStreamException();
+                if (command.Action == "click") (session.X, session.Y) = (command.X, command.Y);
+                return JsonSerializer.Deserialize<BrowserResult>(line)! with
+                {
+                    X = session.X, Y = session.Y, Paused = session.Lease != null
+                };
+            }
+            return new();
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or JsonException or System.ComponentModel.Win32Exception)
+        {
+            if (sessions.Remove(path, out var failed)) failed.Dispose();
+            return new("Browser interrupted. Action outcome unknown. Reopen without replaying actions.");
+        }
+        finally { gate.Release(); }
+    }
+
+    public void Dispose()
+    {
+        foreach (var session in sessions.Values) session.Dispose();
+        gate.Dispose();
+    }
+
+    private sealed class Session(Process worker) : IDisposable
+    {
+        public Process Worker { get; } = worker;
+        public DateTime Last { get; set; }
+        public Guid? Lease { get; set; }
+        public double X { get; set; }
+        public double Y { get; set; }
+
+        public void Dispose()
+        {
+            Worker.StandardInput.Close();
+            if (!Worker.WaitForExit(1500)) Worker.Kill(true);
+            Worker.Dispose();
+        }
+    }
+}

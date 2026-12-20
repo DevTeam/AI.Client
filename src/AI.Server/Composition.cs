@@ -99,6 +99,8 @@ internal sealed class Composition
                 && System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "AI.Desktop"
                     ? AppContext.BaseDirectory : null))
             // Reading embedded skill definitions once avoids repeated parsing.
+            .Singleton<BrowserSessions>()
+            .Transient<AgentBrowserEndpoints>()
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
             // Server hosting, storage and the chat services built on them.

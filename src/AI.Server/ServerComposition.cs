@@ -40,6 +40,7 @@ internal sealed partial class ServerComposition : ServiceProviderFactory<ServerC
             .Root<IDirectoryBrowser>()
             .Root<IGitBrowser>()
             .Root<IProjectService>()
+            .Root<AI.Application.IBrowserSessions>()
             .Root<IChatService>()
             .Root<IChatKindPolicyRegistry>()
             .Root<IChatArchiveService>()

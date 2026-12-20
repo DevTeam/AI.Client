@@ -17,15 +17,15 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         if (Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") != "1" ||
             !OperatingSystem.IsWindows() || !Environment.UserInteractive)
             return new("Browser requires an interactive Windows Host with AI_BROWSER_FIXTURE=1.");
-        if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
-            (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
-            return new("Unknown branch.");
         var path = BranchDirectory(project, chat, branch);
         if (path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
         try
         {
-            foreach (var pair in sessions.ToArray())
+            if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
+                (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
+                return new("Unknown branch.");
+                foreach (var pair in sessions.ToArray())
                 if (pair.Value.Worker.HasExited || DateTime.UtcNow - pair.Value.Last > TimeSpan.FromMinutes(2))
                 {
                     sessions.Remove(pair.Key);
@@ -132,6 +132,31 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     {
         foreach (var session in sessions.Values) session.Dispose();
         gate.Dispose();
+    }
+
+    public async Task DeleteAsync(Guid project, Guid chat, Guid branch)
+    {
+        var path = BranchDirectory(project, chat, branch);
+        await gate.WaitAsync();
+        try
+        {
+            if (sessions.Remove(path, out var session)) session.Dispose();
+            // WebView2 can retain file handles briefly after the worker exits.
+            for (var attempt = 0; Directory.Exists(path); attempt++)
+            {
+                try { Directory.Delete(path, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= 5)
+                    {
+                        Trace.TraceWarning("Browser profile cleanup incomplete for branch {0}.", branch);
+                        break;
+                    }
+                    await Task.Delay(100 << attempt);
+                }
+            }
+        }
+        finally { gate.Release(); }
     }
 
     private string BranchDirectory(Guid project, Guid chat, Guid branch)

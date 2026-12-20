@@ -64,7 +64,10 @@ try {
             $childPath = "projects/$project/chats/$chat/browser/$child"
             $fork = Invoke-FixturePost $childPath @{action="open"}
             if ($fork.error -or $fork.activeTab -eq $restored.activeTab -or $fork.viewports.($fork.activeTab) -ne "desktop") { throw "Fork checkpoint failed $($fork.error)" }
-            $null = Invoke-FixturePost $childPath @{action="close"}
+            $deleted = Invoke-RestMethod -Method Delete -Uri "$url/api/projects/$project/chats/$chat/branches/${child}?revision=$($details.revision)"
+            if (!$deleted.isDeleted -or !(Invoke-FixturePost $childPath @{action="open"}).error) { throw "Deleted branch accepted" }
+            if ((Get-ChildItem "$root/users/*/browser/*" -Directory | Measure-Object).Count -ne 1) { throw "Child profile left behind" }
+            Write-Output "Cleanup OK"
             Write-Output "Fork OK"
         }
         $result = Invoke-FixturePost $path @{action=$action}

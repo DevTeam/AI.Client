@@ -30,7 +30,7 @@ using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 public sealed class ChatRunDispatcher(
-    IChatRunRepository repository, IChatService chats, IChatMutations chatMutations, IProjectService projects,
+    IChatRunRepository repository, IBrowserSessions browsers, IChatService chats, IChatMutations chatMutations, IProjectService projects,
     IGlobalSettingsRepository settings, IGlobalSettingsService globalSettings, IAgentHarness agent,
     IGlobalSecretStore secretStore, IClock clock, IIdGenerator ids, IChatSynchronization synchronization,
     IWorkspaceChangeTracker workspace, IToolPolicyResolver policies,
@@ -1594,6 +1594,8 @@ public sealed class ChatRunDispatcher(
                 await scheduleStore.DeleteExceptAsync(projectId, chatId, null, CancellationToken.None);
                 await reviews.DeleteChatAsync(projectId, chatId, CancellationToken.None);
                 temporaryDirectory.DeleteChat(projectId, chatId);
+                foreach (var id in branchIds.Collect(chat).Append(chatId).Distinct())
+                    await browsers.DeleteAsync(projectId, chatId, id);
             }
             return result;
         }
@@ -1618,6 +1620,7 @@ public sealed class ChatRunDispatcher(
 
             var latest = await chats.GetAsync(projectId, chatId, CancellationToken.None);
             var retained = branchIds.Collect(latest!);
+            await browsers.DeleteAsync(projectId, chatId, branchId);
             foreach (var runtime in _runtimes.Values.Where(item => item.State.ChatId == chatId && !retained.Contains(item.State.BranchId)))
                 runtime.State.Clear();
             await RemoveAsync(projectId, chatId, retained, CancellationToken.None);

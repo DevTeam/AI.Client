@@ -1,4 +1,4 @@
-"""Run a published Linux Host against its packaged WebKitGTK worker under X11."""
+"""Run a published Linux Host against its packaged WebKit worker under X11 or Wayland."""
 import json
 import http.server
 import threading
@@ -54,15 +54,20 @@ def run(server, log):
         return result
 
     opened = command("open")
-    assert "WebKitGTK" in opened["data"]
+    assert "WebKit" in opened["data"]
+    if "--wpe" in sys.argv or not os.environ.get("DISPLAY"):
+        assert "WPE WebKit" in opened["data"]
     assert not opened["capabilities"]["domOnly"] and opened["capabilities"]["navigation"]
     print(opened["data"])
     frame = command("frame")
     assert frame["data"].startswith("/9j/")
     time.sleep(0.25)
     assert command("frame")["data"] != frame["data"]
-    button = json.loads(command("inspect")["data"])[0]
     lease = command("take")["lease"]
+    other = command("newTab", lease=lease)
+    assert other["activeTab"] != opened["activeTab"] and len(other["tabs"]) == 2
+    assert command("closeTab", lease=lease)["activeTab"] == opened["activeTab"]
+    button = json.loads(command("inspect", lease=lease)["data"])[0]
     assert post(route, action="frame").get("error")
     command("click", x=button["x"], y=button["y"], lease=lease)
     time.sleep(0.3)
@@ -127,7 +132,7 @@ def run(server, log):
     post(child_route, action="close")
     command("close")
     print("Persistent cookie, local storage and isolated branch passed")
-    print("JPEG, trusted GTK click, drag, viewport sizes, text, Backspace, takeover, network denial and close passed")
+    print("JPEG, trusted WebKit click, drag, viewport sizes, text, Backspace, takeover, network denial and close passed")
 
 
 if __name__ == "__main__":

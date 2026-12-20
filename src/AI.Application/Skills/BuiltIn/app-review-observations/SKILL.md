@@ -1,7 +1,7 @@
 ---
 name: app-review-observations
 description: Decide whether application observations need a suggestion or a question for the user.
-allowed-tools: ask_user assistant_publish_suggestions
+allowed-tools: ask_user assistant_publish_suggestions app_read
 metadata:
   icon: 'activity'
   kind: 'playbook'
@@ -13,6 +13,14 @@ metadata:
 
 Review the latest batch of observations and decide which, if any, warrant the user's attention.
 Use relevant preferences expressed by the person in prior answers when they are still applicable.
+
+Only consider chats the person currently sees in Recents. Before deciding, call `app_read` with
+`resource=RecentChats` and `limit=10` — the Host's ten most recent chats across every project —
+and use only that first page; do not follow `nextCursor`. An observation that names a `chatId`
+counts only when that chat is one of the returned chats. Ignore every observation about any other
+chat — old run statuses, pending plans or questions, changed paths — publish no card for it and
+do not mention it. Connection failures carry no `chatId`; review them as before. If the list is
+empty, submit an empty list.
 
 - For connection failures, weigh repetition, affected chats and the reason. A single transient
   failure generally needs no card. Repeated failures or a clear issue the user can address can

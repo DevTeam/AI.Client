@@ -9,7 +9,7 @@ using Avalonia.Threading;
 using System.Diagnostics;
 using System.Text.Json;
 
-internal sealed class Program : Application
+internal sealed partial class Program : Application
 {
     internal static bool Wpe { get; private set; }
 
@@ -75,6 +75,7 @@ internal sealed class Program : Application
         if (worker)
         {
             lifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Conceal(window);
             window.ShowInTaskbar = false;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Position = new PixelPoint(-30000, -30000);
@@ -224,6 +225,22 @@ internal sealed class Program : Application
         finally { tab.View.NavigationCompleted -= Completed; }
     }
 
+    [System.Runtime.InteropServices.LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
+
+    private static void Conceal(Window window)
+    {
+        if (Wpe) return;
+        window.WindowDecorations = WindowDecorations.None;
+        window.Opacity = 0;
+        // Cloak before the first Show. WebView2 owns a child HWND that ignores visual opacity.
+        if (OperatingSystem.IsWindows() && window.TryGetPlatformHandle() is { } handle)
+        {
+            const int cloak = 13;
+            DwmSetWindowAttribute(handle.Handle, cloak, 1, sizeof(int));
+        }
+    }
+
     private static async Task<Tab> CreateTabAsync(string profile, BrowserNetwork network)
     {
         var view = new NativeWebView();
@@ -235,6 +252,7 @@ internal sealed class Program : Application
         };
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         view.NavigationCompleted += (_, _) => ready.TrySetResult();
+        Conceal(window);
         window.Show();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
         if (!Wpe) window.Hide();

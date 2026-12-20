@@ -78,6 +78,13 @@ try {
             if (!(Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/redirect"}).error -or $trap.Pending()) { throw "Redirect escaped" }
             $again = Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/private?token=synthetic#discard"}
             if ($again.error -or $again.origins.($again.activeTab) -ne $site) { throw "Origin projection failed" }
+            $still = Invoke-FixturePost $path @{action="frame";lease=$lease}
+            for ($retry = 0; $retry -lt 8; $retry++) {
+                $next = Invoke-FixturePost $path @{action="frame";lease=$lease;previousFrame=$still.frameId}
+                if ($next.frameId -and !$next.data -and $next.frameId -eq $still.frameId) { break }
+                $still = $next
+            }
+            if ($retry -eq 8) { throw "Unchanged frame was retransmitted" }
             Write-Output "Network OK"
             $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}

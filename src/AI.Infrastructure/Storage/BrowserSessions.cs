@@ -122,6 +122,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
                 if (result.Error == null && command.Action is "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
+                    session.LastAction = (agent ? "Agent" : "User") + " · " + command.Action;
+                    session.Sequence++;
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
@@ -132,7 +134,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
                 return result with
                 {
-                    X = session.X, Y = session.Y, Paused = session.Lease != null
+                    X = session.X, Y = session.Y, Paused = session.Lease != null,
+                    LastAction = session.LastAction, Sequence = session.Sequence
                 };
             }
             return new();
@@ -232,6 +235,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public DateTime Last { get; set; }
         public Guid? Lease { get; set; }
         public bool HasInput { get; set; }
+        public string? LastAction { get; set; }
+        public long Sequence { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
 

@@ -298,7 +298,12 @@ internal sealed class Program : Application
             case "frame":
                 using (var frame = JsonDocument.Parse(await protocol.Call("Page.captureScreenshot",
                            """{"format":"jpeg","quality":70}""")))
-                    return new(Data: frame.RootElement.GetProperty("data").GetString());
+                {
+                    var data = frame.RootElement.GetProperty("data").GetString()!;
+                    var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                        System.Text.Encoding.ASCII.GetBytes(data)));
+                    return new(Data: digest == command.PreviousFrame ? null : data, FrameId: digest);
+                }
             case "viewport" when command.Text is "phone" or "tablet" or "desktop":
                 var (width, height) = command.Text switch
                 {

@@ -40,6 +40,7 @@
             </div>
         }
         <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching Host browser" : "Session inactive"))</p>
+        @if (_active && _lastAction != null) { <div aria-live="polite">#@_sequence @_lastAction</div> }
         @if (_frame != null)
         {
             <div class="browser-stage">
@@ -71,6 +72,9 @@
     private string? _frame, _error, _history;
     private double _x, _y;
     private bool _active;
+    private int _frameDelay = 20;
+    private long _sequence;
+    private string? _lastAction, _frameId;
     private Task? _poll;
     private string Url => $"api/projects/{Project}/chats/{Chat}/browser/{Branch}";
 
@@ -82,7 +86,7 @@
         {
             while (!_stop.IsCancellationRequested)
             {
-                await Task.Delay(100, _stop.Token);
+                await Task.Delay(_active ? _frameDelay : 250, _stop.Token);
                 if (!_active) continue;
                 await SendAsync("frame");
                 StateHasChanged();
@@ -99,7 +103,7 @@
         try
         {
             if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
-            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target, EndX: endX, EndY: endY), _stop.Token);
+            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target, EndX: endX, EndY: endY, PreviousFrame: action == "frame" && _frame != null ? _frameId : null), _stop.Token);
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) ?? throw new System.Text.Json.JsonException();
             if (action != "frame" || result.Error != null) _error = result.Error;
@@ -115,7 +119,14 @@
             if (action == "take") _lease = result.Lease;
             if (action == "resume") _lease = null;
             if (action == "history") _history = _history == null ? result.Data : null;
-            if (action == "frame") (_frame, _x, _y) = ("data:image/jpeg;base64," + result.Data, result.X, result.Y);
+            if (action == "frame")
+            {
+                _frameDelay = result.Data == null ? Math.Min(500, _frameDelay * 2) : 20;
+                if (result.Data != null) _frame = "data:image/jpeg;base64," + result.Data;
+                (_frameId, _x, _y) = (result.FrameId, result.X, result.Y);
+                (_lastAction, _sequence) = (result.LastAction, result.Sequence);
+            }
+            else _frameDelay = 20;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {

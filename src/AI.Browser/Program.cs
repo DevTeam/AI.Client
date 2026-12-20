@@ -321,12 +321,40 @@ internal sealed class Program : Application
                     await protocol.Call("Input.dispatchKeyEvent",
                         JsonSerializer.Serialize(new { type, key = command.Text, code = command.Text, windowsVirtualKeyCode = code }));
                 return new();
+            case "drag" when command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1 &&
+                command.EndX is >= 0 and <= 1 && command.EndY is >= 0 and <= 1:
             case "click" or "scroll" when command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1:
                 using (var metrics = JsonDocument.Parse(await protocol.Call("Page.getLayoutMetrics")))
                 {
                     var viewport = metrics.RootElement.GetProperty("cssLayoutViewport");
                     var x = command.X * viewport.GetProperty("clientWidth").GetDouble();
                     var y = command.Y * viewport.GetProperty("clientHeight").GetDouble();
+                    if (command.Action == "drag")
+                    {
+                        var endX = command.EndX!.Value * viewport.GetProperty("clientWidth").GetDouble();
+                        var endY = command.EndY!.Value * viewport.GetProperty("clientHeight").GetDouble();
+                        await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+                        {
+                            type = "mousePressed", x, y, button = "left", buttons = 1, clickCount = 1
+                        }));
+                        try
+                        {
+                            for (var i = 1; i <= 12; i++)
+                                await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+                                {
+                                    type = "mouseMoved", x = x + (endX - x) * i / 12,
+                                    y = y + (endY - y) * i / 12, button = "left", buttons = 1
+                                }));
+                        }
+                        finally
+                        {
+                            await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+                            {
+                                type = "mouseReleased", x = endX, y = endY, button = "left", buttons = 0, clickCount = 1
+                            }));
+                        }
+                        return new(X: command.EndX.Value, Y: command.EndY.Value);
+                    }
                     if (command.Action == "scroll")
                     {
                         await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new

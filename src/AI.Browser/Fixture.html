@@ -3,6 +3,7 @@
 <button onclick="this.textContent=event.isTrusted?'Trusted':'Synthetic'">Test</button>
 <input id="text"><input type=password>
 <output></output><progress></progress>
+<input type="range" value="0" aria-label="Drag test" oninput="this.nextElementSibling.textContent=this.value>60?'Dragged':'Ready'"><span>Ready</span>
 <div draggable=true>Drag</div><div style="height:50px;overflow:auto"><p style="height:500px">Scroll</p></div>
 <canvas></canvas><button onclick="open('about:blank')">Popup</button>
 <button onclick="this.replaceWith('Updated')">Replace</button>

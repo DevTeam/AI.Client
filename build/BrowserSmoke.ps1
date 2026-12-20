@@ -94,6 +94,10 @@ try {
             if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
             $control = Invoke-FixturePost $path @{action="take"}
             $nodes = (Invoke-FixturePost $path @{action="inspect";lease=$control.lease}).data | ConvertFrom-Json
+            $range = $nodes | Where-Object name -eq "Drag test"
+            $drag = Invoke-FixturePost $path @{action="drag";lease=$control.lease;x=($range.x-0.045);y=$range.y;endX=($range.x+0.04);endY=$range.y}
+            if ($drag.error -or (Invoke-FixturePost $path @{action="read";lease=$control.lease}).data -notmatch 'Dragged') { throw "Drag failed" }
+            $nodes = (Invoke-FixturePost $path @{action="inspect";lease=$control.lease}).data | ConvertFrom-Json
             $replace = ($nodes | Where-Object name -eq "Replace").ref
             if (!$replace) { throw "Missing element reference" }
             $act = @{action="click";lease=$control.lease;reference=$replace}

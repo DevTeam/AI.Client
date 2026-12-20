@@ -13,7 +13,8 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply)
     {
         async Task<CallToolResult> ExecuteAsync(CancellationToken cancellationToken,
-            string? action = null, double x = 0, double y = 0, string? text = null, string? reference = null)
+            string? action = null, double x = 0, double y = 0, string? text = null, string? reference = null,
+            double? endX = null, double? endY = null)
         {
             var command = name switch
             {
@@ -23,6 +24,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
                 "browser_navigate" when text == "fixture" => new BrowserCommand("open"),
                 "browser_navigate" when text != null => new BrowserCommand("navigate", Text: text),
                 "browser_inspect" => new BrowserCommand("inspect"),
+                "browser_act" when action == "drag" => new BrowserCommand(action, x, y, EndX: endX, EndY: endY),
                 "browser_act" when reference != null && action is "click" or "fill" or "select" => new BrowserCommand(action, Text: text, Reference: reference),
                 "browser_act" when action is "text" or "click" or "key" or "scroll" => new BrowserCommand(action, x, y, text),
                 "browser_viewport" => new BrowserCommand("viewport", Text: text),
@@ -53,7 +55,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
 public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Use open, tabs, newTab, selectTab with text set to a tab ID, or closeTab for the active tab. Limit four tabs.");
 public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Use text fixture to start, then a loopback test URL in text or action back, forward or reload. Never include secrets.");
 public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sessions, "browser_inspect", "Read element types, labels and normalized centers.");
-public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use a fresh reference for DOM click, fill or select with text. Alternatively use click with normalized x and y or text with synthetic text, key with a key name, or scroll with x, y and text up or down. Never enter secrets.");
+public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use a fresh reference for DOM click, fill or select with text. Use drag with normalized x, y, endX, endY. Alternatively use click with normalized x and y or text with synthetic text, key with a key name, or scroll with x, y and text up or down. Never enter secrets.");
 public sealed class BrowserRead(IBrowserSessions sessions) : BrowserTool(sessions, "browser_read", "Read visible fixture text.");
 public sealed class BrowserWait(IBrowserSessions sessions) : BrowserTool(sessions, "browser_wait", "Wait for the supplied text.");
 public sealed class BrowserScreenshot(IBrowserSessions sessions) : BrowserTool(sessions, "browser_screenshot", "Save selected fixture evidence with form fields hidden.");

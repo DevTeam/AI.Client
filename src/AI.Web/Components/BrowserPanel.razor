@@ -44,7 +44,7 @@
         {
             <div class="browser-stage">
             <div class="browser-viewport">
-                <img @ref="_image" tabindex="0" src="@_frame" alt="Host browser viewport" @onclick="ClickAsync" @onwheel="ScrollAsync" @onwheel:preventDefault="_lease.HasValue" @onkeydown="TypeAsync" @onkeydown:preventDefault="_lease.HasValue" />
+                <img @ref="_image" tabindex="0" src="@_frame" alt="Host browser viewport" draggable="false" @onpointerdown="StartPointer" @onpointerup="FinishPointerAsync" @onpointercancel="CancelPointer" @onpointerleave="CancelPointer" @onwheel="ScrollAsync" @onwheel:preventDefault="_lease.HasValue" @onkeydown="TypeAsync" @onkeydown:preventDefault="_lease.HasValue" />
                 <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                     <ellipse cx="@(_x * 1000)" cy="@(_y * 1000)" rx="10" ry="18" />
                 </svg>
@@ -91,14 +91,15 @@
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
-    private async Task SendAsync(string action, double x = 0, double y = 0, string? text = null)
+    private async Task SendAsync(string action, double x = 0, double y = 0, string? text = null,
+        double? endX = null, double? endY = null)
     {
-        var target = action is "click" or "key" or "text" or "scroll" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload" ? _activeTab : null;
+        var target = action is "click" or "drag" or "key" or "text" or "scroll" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload" ? _activeTab : null;
         await _gate.WaitAsync();
         try
         {
             if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
-            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target), _stop.Token);
+            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target, EndX: endX, EndY: endY), _stop.Token);
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) ?? throw new System.Text.Json.JsonException();
             if (action != "frame" || result.Error != null) _error = result.Error;
@@ -126,7 +127,24 @@
     }
 
     private Task ScrollAsync(WheelEventArgs e) => PointerAsync(e, "scroll", e.DeltaY < 0 ? "up" : "down");
-    private Task ClickAsync(MouseEventArgs e) => PointerAsync(e, "click", null);
+    private PointerEventArgs? _press;
+    private void StartPointer(PointerEventArgs e) => _press = e.Button == 0 && _lease.HasValue ? e : null;
+    private void CancelPointer() => _press = null;
+
+    private async Task FinishPointerAsync(PointerEventArgs e)
+    {
+        if (_press is not { } start || start.PointerId != e.PointerId || !_lease.HasValue) return;
+        _press = null;
+        if (Math.Abs(e.ClientX - start.ClientX) + Math.Abs(e.ClientY - start.ClientY) < 4)
+        {
+            await PointerAsync(e, "click", null);
+            return;
+        }
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserFixture.js");
+        var from = await _module.InvokeAsync<double[]>("position", _image, start.ClientX, start.ClientY);
+        var to = await _module.InvokeAsync<double[]>("position", _image, e.ClientX, e.ClientY);
+        await SendAsync("drag", from[0], from[1], endX: to[0], endY: to[1]);
+    }
     private async Task PointerAsync(MouseEventArgs e, string action, string? text)
     {
         if (!_lease.HasValue) return;

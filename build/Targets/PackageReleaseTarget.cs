@@ -77,6 +77,9 @@ internal sealed class PackageReleaseTarget(IProcessRunner processes, IBuildPaths
         {
             await File.WriteAllTextAsync(Path.Combine(directory, "update-installation.json"),
                 System.Text.Json.JsonSerializer.Serialize(new { product, runtime, version }), cancellationToken);
+            if (prefix is "win" or "linux" &&
+                !File.Exists(Path.Combine(directory, "browser", prefix == "win" ? "AI.Browser.exe" : "AI.Browser")))
+                throw new InvalidDataException($"{product} {runtime} publish does not contain the browser worker.");
             if (!File.Exists(Path.Combine(directory, "wwwroot", "index.html"))
                 || !File.Exists(Path.Combine(directory, "wwwroot", "_framework", "blazor.webassembly.js")))
                 throw new InvalidDataException($"{product} {runtime} publish does not contain the Web interface.");
@@ -203,6 +206,7 @@ internal sealed class PackageReleaseTarget(IProcessRunner processes, IBuildPaths
         var hostRoot = Path.Combine(stage, "host");
         CopyTree(host, Path.Combine(hostRoot, "opt", "ai-client-host"));
         MakeExecutable(Path.Combine(hostRoot, "opt", "ai-client-host", "AI.Host"));
+        MakeExecutable(Path.Combine(hostRoot, "opt", "ai-client-host", "browser", "AI.Browser"));
         var units = Path.Combine(hostRoot, "usr", "lib", "systemd", "user");
         Directory.CreateDirectory(units);
         File.Copy(Path.Combine(paths.SolutionDirectory, "build", "Packaging", "linux", "ai-client-host.service"),
@@ -243,6 +247,7 @@ internal sealed class PackageReleaseTarget(IProcessRunner processes, IBuildPaths
         var desktopRoot = Path.Combine(stage, "desktop");
         CopyTree(desktop, Path.Combine(desktopRoot, "opt", "ai-client-desktop"));
         MakeExecutable(Path.Combine(desktopRoot, "opt", "ai-client-desktop", "AI.Desktop"));
+        MakeExecutable(Path.Combine(desktopRoot, "opt", "ai-client-desktop", "browser", "AI.Browser"));
         var applications = Path.Combine(desktopRoot, "usr", "share", "applications");
         Directory.CreateDirectory(applications);
         File.Copy(Path.Combine(paths.SolutionDirectory, "build", "Packaging", "linux", "ai-client.desktop"),

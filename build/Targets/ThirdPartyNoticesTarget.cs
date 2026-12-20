@@ -15,7 +15,7 @@ internal sealed class ThirdPartyNoticesTarget(IBuildPaths paths, IProcessRunner 
 {
     /// <summary>The projects whose output is installed: the two applications and the built-in MCP server.</summary>
     private static readonly string[] ShippedProjects =
-        ["src/AI.Host/AI.Host.csproj", "src/AI.Desktop/AI.Desktop.csproj", "src/AI.Mcp.BuiltIn/AI.Mcp.BuiltIn.csproj"];
+        ["src/AI.Host/AI.Host.csproj", "src/AI.Desktop/AI.Desktop.csproj", "src/AI.Mcp.BuiltIn/AI.Mcp.BuiltIn.csproj", "src/AI.Browser/AI.Browser.csproj"];
 
     /// <param name="Text">The license text when it is the package's own rather than a standard one.</param>
     /// <param name="Notices">A package's own third-party notices, for what it bundles (native Skia, HarfBuzz…).</param>

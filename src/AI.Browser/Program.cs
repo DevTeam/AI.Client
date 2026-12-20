@@ -37,11 +37,84 @@ internal sealed class Program : Application
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         if (worker)
         {
+            lifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             window.ShowInTaskbar = false;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Position = new PixelPoint(-30000, -30000);
         }
         lifetime.MainWindow = window;
+        Configure(view, profile);
+        var started = false;
+        view.NavigationCompleted += async (_, _) =>
+        {
+            if (started) return;
+            started = true;
+            await RunAsync();
+        };
+
+        async Task RunAsync()
+        {
+            try
+            {
+                if (worker)
+                {
+                    window.Hide();
+                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile);
+                    lifetime.Shutdown();
+                    return;
+                }
+                await ProbeAsync();
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error);
+                lifetime.Shutdown(1);
+            }
+        }
+
+        async Task ProbeAsync()
+        {
+            var protocol = GetProtocol(view);
+            await Task.Delay(1000);
+            if (await view.InvokeScript("!!document.querySelector('button')") != "true")
+                throw new InvalidOperationException("Fixture did not load.");
+            foreach (var type in new[] { "mousePressed", "mouseReleased" })
+                await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = 20, y = 16, button = "left", clickCount = 1 }));
+            if (await view.InvokeScript("document.querySelector('button').textContent === 'Trusted'") != "true")
+                throw new InvalidOperationException("Trusted click missing.");
+            await view.InvokeScript("document.querySelector('input').focus()");
+            await protocol.Call("Input.insertText", """{"text":"fixture"}""");
+            if (await view.InvokeScript("document.querySelector('input').value === 'fixture'") != "true")
+                throw new InvalidOperationException("Text insertion failed.");
+            Console.WriteLine($"Trusted click and text insertion passed. Scale={window.RenderScaling}");
+            foreach (var state in new[] { "normal", "minimized", "hidden" })
+            {
+                if (state == "minimized") window.WindowState = WindowState.Minimized;
+                if (state == "hidden") window.Hide();
+                var timer = Stopwatch.StartNew();
+                var frames = new HashSet<int>();
+                var times = new List<double>();
+                long bytes = 0;
+                do
+                {
+                    var start = timer.Elapsed;
+                    var frame = await protocol.Call("Page.captureScreenshot", """{"format":"jpeg","quality":70}""");
+                    times.Add((timer.Elapsed - start).TotalMilliseconds);
+                    frames.Add(frame.GetHashCode(StringComparison.Ordinal));
+                    bytes += frame.Length;
+                } while (timer.Elapsed.TotalSeconds < 5);
+                if (frames.Count < 2) throw new InvalidOperationException($"Frozen frames in {state}.");
+                times.Sort();
+                Console.WriteLine($"{state} unique={frames.Count}/{times.Count} seconds={timer.Elapsed.TotalSeconds:F2} p50={times[times.Count/2]:F1} p95={times[times.Count*95/100]:F1} bytes={bytes}");
+            }
+            lifetime.Shutdown();
+        }
+        if (!worker) DispatcherTimer.RunOnce(() => lifetime.Shutdown(3), TimeSpan.FromSeconds(35));
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void Configure(NativeWebView view, string profile)
+    {
         view.EnvironmentRequested += (_, e) =>
         {
             if (e is not WindowsWebView2EnvironmentRequestedEventArgs settings)
@@ -56,74 +129,66 @@ internal sealed class Program : Application
             using var reader = new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("AI.Browser.Fixture.html")!);
             view.NavigateToString(reader.ReadToEnd());
         };
-        view.NavigationCompleted += async (_, _) =>
-        {
-            try
-            {
-                if (view.TryGetPlatformHandle() is not IWindowsWebView2PlatformHandle handle || handle.CoreWebView2 == 0)
-                    throw new PlatformNotSupportedException();
-                var protocol = new Protocol(handle.CoreWebView2);
-                await Task.Delay(1000);
-                if (await view.InvokeScript("!!document.querySelector('button')") != "true")
-                    throw new InvalidOperationException("Fixture did not load.");
-                if (worker)
-                {
-                    window.Hide();
-                    await ServeAsync(view, protocol);
-                    lifetime.Shutdown();
-                    return;
-                }
-                foreach (var type in new[] { "mousePressed", "mouseReleased" })
-                    await protocol.Call("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = 20, y = 16, button = "left", clickCount = 1 }));
-                if (await view.InvokeScript("document.querySelector('button').textContent === 'Trusted'") != "true")
-                    throw new InvalidOperationException("Trusted click missing.");
-                await view.InvokeScript("document.querySelector('input').focus()");
-                await protocol.Call("Input.insertText", """{"text":"fixture"}""");
-                if (await view.InvokeScript("document.querySelector('input').value === 'fixture'") != "true")
-                    throw new InvalidOperationException("Text insertion failed.");
-                Console.WriteLine($"Trusted click and text insertion passed. Scale={window.RenderScaling}");
-                foreach (var state in new[] { "normal", "minimized", "hidden" })
-                {
-                    if (state == "minimized") window.WindowState = WindowState.Minimized;
-                    if (state == "hidden") window.Hide();
-                    var timer = Stopwatch.StartNew();
-                    var frames = new HashSet<int>();
-                    var times = new List<double>();
-                    long bytes = 0;
-                    do
-                    {
-                        var start = timer.Elapsed;
-                        var frame = await protocol.Call("Page.captureScreenshot", """{"format":"jpeg","quality":70}""");
-                        times.Add((timer.Elapsed - start).TotalMilliseconds);
-                        frames.Add(frame.GetHashCode(StringComparison.Ordinal));
-                        bytes += frame.Length;
-                    } while (timer.Elapsed.TotalSeconds < 5);
-                    if (frames.Count < 2) throw new InvalidOperationException($"Frozen frames in {state}.");
-                    times.Sort();
-                    Console.WriteLine($"{state} unique={frames.Count}/{times.Count} seconds={timer.Elapsed.TotalSeconds:F2} p50={times[times.Count/2]:F1} p95={times[times.Count*95/100]:F1} bytes={bytes}");
-                }
-                lifetime.Shutdown();
-            }
-            catch (Exception error)
-            {
-                Console.Error.WriteLine(error);
-                lifetime.Shutdown(1);
-            }
-        };
-        if (!worker) DispatcherTimer.RunOnce(() => lifetime.Shutdown(3), TimeSpan.FromSeconds(35));
-        base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task ServeAsync(NativeWebView view, Protocol protocol)
+    private static Protocol GetProtocol(NativeWebView view) =>
+        view.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle handle && handle.CoreWebView2 != 0
+            ? new Protocol(handle.CoreWebView2) : throw new PlatformNotSupportedException();
+
+    private sealed record Tab(Window Window, NativeWebView View, Protocol Protocol);
+
+    private static async Task<Tab> CreateTabAsync(string profile)
     {
+        var view = new NativeWebView();
+        Configure(view, profile);
+        var window = new Window
+        {
+            Width = 1280, Height = 720, ShowActivated = false, ShowInTaskbar = false,
+            Position = new PixelPoint(-30000, -30000), Content = view
+        };
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        view.NavigationCompleted += (_, _) => ready.TrySetResult();
+        window.Show();
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        window.Hide();
+        return new Tab(window, view, GetProtocol(view));
+    }
+
+    private static async Task ServeAsync(Tab first, string profile)
+    {
+        var active = Guid.NewGuid();
+        var tabs = new Dictionary<Guid, Tab> { [active] = first };
         while (await Task.Run(Console.ReadLine).WaitAsync(TimeSpan.FromMinutes(2)) is { } line)
         {
             var command = JsonSerializer.Deserialize<AI.Contracts.BrowserCommand>(line)!;
-            var result = await DispatchAsync(view, protocol, command);
-            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result));
+            AI.Contracts.BrowserResult result = new();
+            switch (command.Action)
+            {
+                case "newTab" when tabs.Count < 4:
+                    active = Guid.NewGuid();
+                    tabs.Add(active, await CreateTabAsync(profile));
+                    break;
+                case "selectTab" when Guid.TryParse(command.Text, out var id) && tabs.ContainsKey(id):
+                    active = id;
+                    break;
+                case "closeTab" when tabs.Count > 1:
+                    tabs[active].Window.Close();
+                    tabs.Remove(active);
+                    active = tabs.Keys.First();
+                    break;
+                case "tabs":
+                    break;
+                case "reload":
+                    await tabs[active].Protocol.Call("Page.reload");
+                    break;
+                default:
+                    var tab = tabs[active];
+                    result = await DispatchAsync(tab.View, tab.Protocol, command);
+                    break;
+            }
+            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active }));
         }
     }
-
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol protocol,
         AI.Contracts.BrowserCommand command)
     {

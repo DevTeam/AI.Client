@@ -15,6 +15,18 @@
             <button class="secondary-action" @onclick='() => SendAsync("history")'>Journal</button>
             <button class="secondary-action" @onclick='() => SendAsync("close")'>End session</button>
         </div>
+        @if (_active)
+        {
+            <div aria-label="Browser tabs">
+                @foreach (var id in _tabs)
+                {
+                    <button class="secondary-action" disabled="@(!_lease.HasValue || id == _activeTab)" @onclick='() => SendAsync("selectTab", text: id.ToString())'>Fixture @(Array.IndexOf(_tabs, id) + 1)</button>
+                }
+                <button class="secondary-action" disabled="@(!_lease.HasValue || _tabs.Length >= 4)" @onclick='() => SendAsync("newTab")'>New tab</button>
+                <button class="secondary-action" disabled="@(!_lease.HasValue || _tabs.Length <= 1)" @onclick='() => SendAsync("closeTab")'>Close tab</button>
+                <button class="secondary-action" disabled="@(!_lease.HasValue)" @onclick='() => SendAsync("reload")'>Reload</button>
+            </div>
+        }
         <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching fixture" : "Session inactive"))</p>
         @if (_frame != null)
         {
@@ -38,7 +50,8 @@
     private readonly SemaphoreSlim _gate = new(1);
     private ElementReference _image;
     private IJSObjectReference? _module;
-    private Guid? _lease;
+    private Guid? _lease, _activeTab;
+    private Guid[] _tabs = [];
     private string? _frame, _error, _history;
     private double _x, _y;
     private bool _active;
@@ -72,6 +85,7 @@
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token);
             _error = result!.Error;
+            if (result.Tabs != null) (_tabs, _activeTab) = (result.Tabs, result.ActiveTab);
             if (action == "close") _lease = null;
             if (_error != null || action == "close") { _active = false; _frame = null; return; }
             if (action == "open") _active = true;

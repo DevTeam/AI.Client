@@ -2,4 +2,4 @@ namespace AI.Contracts;
 
 public sealed record BrowserCommand(string Action, double X = 0, double Y = 0, string? Text = null, Guid? Lease = null);
 public sealed record BrowserResult(string? Error = null, string? Data = null, Guid? Lease = null,
-    double X = 0, double Y = 0, bool Paused = false);
+    double X = 0, double Y = 0, bool Paused = false, Guid[]? Tabs = null, Guid? ActiveTab = null);

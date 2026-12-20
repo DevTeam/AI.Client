@@ -62,7 +62,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
-            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume")
+            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "reload")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
@@ -95,12 +95,12 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     return new(Data: id);
                 }
                 if (command.Action == "evidence") return new("Evidence unavailable.");
-                if (result.Error == null && command.Action is "open" or "click" or "text")
+                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "reload")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
-                        agent, command.Action, "fixture"));
+                        agent, command.Action, result.ActiveTab?.ToString("N") ?? "fixture"));
                     await File.WriteAllTextAsync(journal + ".tmp", JsonSerializer.Serialize(entries.TakeLast(256)), token);
                     File.Move(journal + ".tmp", journal, true);
                 }

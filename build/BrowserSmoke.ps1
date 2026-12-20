@@ -28,6 +28,13 @@ try {
             $button = ($inspection | ConvertFrom-Json)[0]
             $click = Invoke-FixturePost $path @{action="click";lease=$lease;x=$button[2];y=$button[3]}
             if ($click.error -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Click failed" }
+            $original = $click.activeTab
+            $second = Invoke-FixturePost $path @{action="newTab";lease=$lease}
+            if ($second.tabs.Count -ne 2 -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -match "Trusted") { throw "New tab failed" }
+            $selected = Invoke-FixturePost $path @{action="selectTab";lease=$lease;text=$original}
+            if ($selected.activeTab -ne $original -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Tab state lost" }
+            if ((Invoke-FixturePost $path @{action="closeTab";lease=$lease}).activeTab -ne $second.activeTab) { throw "Close tab failed" }
+            Write-Output "Tabs OK"
             if ((Invoke-FixturePost $path @{action="resume";lease=$lease}).error) { throw "Resume failed" }
             if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
             Write-Output "Control OK"

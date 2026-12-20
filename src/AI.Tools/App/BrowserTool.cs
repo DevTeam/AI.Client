@@ -20,6 +20,8 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
             var command = name switch
             {
                 "browser_tabs" when action is null or "open" => new BrowserCommand("open"),
+                "browser_tabs" when action is "tabs" or "newTab" or "selectTab" or "closeTab" => new BrowserCommand(action, Text: text),
+                "browser_navigate" when action == "reload" => new BrowserCommand("reload"),
                 "browser_navigate" when text == "fixture" => new BrowserCommand("open"),
                 "browser_inspect" => new BrowserCommand("inspect"),
                 "browser_act" when action is "text" or "click" => new BrowserCommand(action, x, y, text),
@@ -34,7 +36,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
             {
                 var result = await sessions.ExecuteAsync(run.ProjectId, run.ChatId, run.BranchId, command, true, cancellationToken);
                 if (result.Error != null || name != "browser_wait" || result.Data?.Contains(text!, StringComparison.Ordinal) == true)
-                    return reply.Reply(new { result.Error, result.Data }, result.Error != null);
+                    return reply.Reply(new { result.Error, result.Data, result.Tabs, result.ActiveTab }, result.Error != null);
                 if (attempt >= 19) return reply.Reply(new { error = "Fixture text wait timed out." }, true);
                 await Task.Delay(200, cancellationToken);
             }
@@ -47,7 +49,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
     }
 }
 
-public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Open the single fixture tab.");
+public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Use open, tabs, newTab, selectTab with text set to a tab ID, or closeTab for the active tab. Limit four tabs.");
 public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Set text to fixture to open the fixture.");
 public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sessions, "browser_inspect", "Read element types, labels and normalized centers.");
 public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use action click with normalized x and y or text with synthetic text. Never enter secrets.");

@@ -24,6 +24,7 @@ internal sealed class Program : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) return;
+        JsonElement restore = default;
         var worker = lifetime.Args is ["--worker"];
         var profile = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
         if (worker)
@@ -31,6 +32,7 @@ internal sealed class Program : Application
             using var hello = JsonDocument.Parse(Console.ReadLine()!);
             if (hello.RootElement.GetProperty("version").GetInt32() != 1)
                 throw new InvalidDataException("Unsupported browser protocol.");
+            if (hello.RootElement.TryGetProperty("restore", out var state)) restore = state.Clone();
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
@@ -59,7 +61,7 @@ internal sealed class Program : Application
                 if (worker)
                 {
                     window.Hide();
-                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile);
+                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile, restore);
                     lifetime.Shutdown();
                     return;
                 }
@@ -154,10 +156,30 @@ internal sealed class Program : Application
         return new Tab(window, view, GetProtocol(view));
     }
 
-    private static async Task ServeAsync(Tab first, string profile)
+    private static async Task ServeAsync(Tab first, string profile, JsonElement restore)
     {
-        var active = Guid.NewGuid();
+        var saved = restore.ValueKind == JsonValueKind.Object;
+        var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];
+        if (ids.Length is < 1 or > 4 || ids.Distinct().Count() != ids.Length)
+            throw new InvalidDataException("Invalid tab descriptors.");
+        var active = ids[0];
         var tabs = new Dictionary<Guid, Tab> { [active] = first };
+        foreach (var id in ids.Skip(1)) tabs.Add(id, await CreateTabAsync(profile));
+        var sizes = new Dictionary<Guid, string>();
+        if (saved)
+        {
+            active = restore.GetProperty("Active").GetGuid();
+            if (!tabs.ContainsKey(active)) throw new InvalidDataException("Invalid active tab.");
+            if (restore.TryGetProperty("Viewports", out var presets) && presets.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var pair in presets.Deserialize<Dictionary<Guid, string>>()!)
+                {
+                    if (!tabs.TryGetValue(pair.Key, out var target)) continue;
+                    var resized = await DispatchAsync(target.View, target.Protocol, new("viewport", Text: pair.Value));
+                    if (resized.Error == null) sizes.Add(pair.Key, pair.Value);
+                }
+            }
+        }
         while (await Task.Run(Console.ReadLine).WaitAsync(TimeSpan.FromMinutes(2)) is { } line)
         {
             var command = JsonSerializer.Deserialize<AI.Contracts.BrowserCommand>(line)!;
@@ -173,6 +195,7 @@ internal sealed class Program : Application
                     break;
                 case "closeTab" when tabs.Count > 1:
                     tabs[active].Window.Close();
+                    sizes.Remove(active);
                     tabs.Remove(active);
                     active = tabs.Keys.First();
                     break;
@@ -184,9 +207,10 @@ internal sealed class Program : Application
                 default:
                     var tab = tabs[active];
                     result = await DispatchAsync(tab.View, tab.Protocol, command);
+                    if (command.Action == "viewport" && result.Error == null) sizes[active] = command.Text!;
                     break;
             }
-            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active }));
+            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active, Viewports = sizes }));
         }
     }
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol protocol,

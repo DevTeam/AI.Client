@@ -47,6 +47,10 @@ try {
             if ((Invoke-FixturePost $path @{action="resume";lease=$lease}).error) { throw "Resume failed" }
             if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
             Write-Output "Control OK"
+            $null = Invoke-FixturePost $path @{action="close"}
+            $restored = Invoke-FixturePost $path @{action="open"}
+            if ($restored.activeTab -ne $second.activeTab -or $restored.viewports.($second.activeTab) -ne "desktop") { throw "Restore failed" }
+            Write-Output "Restore OK"
         }
         $result = Invoke-FixturePost $path @{action=$action}
         if ($action -eq "inspect") { $inspection = $result.data }

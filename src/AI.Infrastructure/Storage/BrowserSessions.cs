@@ -44,6 +44,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 var executable = Path.Combine(AppContext.BaseDirectory, "browser", "AI.Browser.exe");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
                 Directory.CreateDirectory(Path.Combine(path, "profile"));
+                var saved = Path.Combine(path, "tabs.json");
+                var restore = File.Exists(saved)
+                    ? JsonSerializer.Deserialize<TabState>(await File.ReadAllTextAsync(saved, token)) : null;
                 var start = new ProcessStartInfo(executable)
                 {
                     RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -51,7 +54,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 };
                 session = new Session(Process.Start(start)!);
                 sessions.Add(path, session);
-                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path }));
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore }));
             }
 
             if (agent && session.Lease != null) return new("Paused for manual control.");
@@ -95,6 +98,14 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     return new(Data: id);
                 }
                 if (command.Action == "evidence") return new("Evidence unavailable.");
+                if (result.Error == null && result.Tabs != null && result.ActiveTab is { } active &&
+                    command.Action is "open" or "selectTab" or "newTab" or "closeTab" or "viewport")
+                {
+                    var saved = Path.Combine(path, "tabs.json");
+                    var state = new TabState(result.Tabs, active, result.Viewports);
+                    await File.WriteAllTextAsync(saved + ".tmp", JsonSerializer.Serialize(state), token);
+                    File.Move(saved + ".tmp", saved, true);
+                }
                 if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
@@ -124,6 +135,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         foreach (var session in sessions.Values) session.Dispose();
         gate.Dispose();
     }
+
+    private sealed record TabState(Guid[] Tabs, Guid Active, Dictionary<Guid, string>? Viewports);
 
     private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab);
 

@@ -63,7 +63,7 @@ internal static partial class GtkProbe
         try
         {
             // Keep the named isolated script world alive between inspection and action calls.
-            var script = Script("globalThis.targets=new Map()", 1, 0, "AI.Browser", 0, 0);
+            var script = Script(ElementScripts.Observe, 1, 0, "AI.Browser", 0, 0);
             try { AddScript(ContentManager(view), script); }
             finally { FreeScript(script); }
             var manager = Manager(view);

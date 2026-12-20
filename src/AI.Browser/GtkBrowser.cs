@@ -42,8 +42,8 @@ internal static class GtkBrowser
                 try { await GtkProbe.InputAsync(GtkProbe.Handle(view), command); }
                 catch (ArgumentException) { return new("Unsupported key."); }
                 return new(Data: "GTK keyboard command dispatched.");
-            case "diagnostics": return new(Data: await view.InvokeScript("JSON.stringify(window.failures)"));
-            default: return new("Unavailable in WebKitGTK fixture mode.");
+            case "diagnostics": return new(Data: await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Diagnostics));
+            default: return new("Unsupported WebKitGTK command.");
         }
     }
 }

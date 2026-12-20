@@ -30,14 +30,7 @@ internal sealed partial class Protocol
 
     public async Task<BrowserResult> DiagnosticsAsync()
     {
-        var data = await EvaluateAsync("""
-            (()=>{
-                const entries=performance.getEntriesByType('resource').slice(-100);
-                return {coverage:'DOM events and Resource Timing, last 100 resources',
-                    errors:globalThis.errorCounts||null,resources:entries.length,
-                    httpErrors:entries.filter(e=>e.responseStatus>=400).length};
-            })()
-            """, await CreateWorldAsync());
+        var data = await EvaluateAsync(ElementScripts.Diagnostics, await CreateWorldAsync());
         return new(Data: data);
     }
 

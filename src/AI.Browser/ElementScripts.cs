@@ -5,6 +5,21 @@ using System.Text.Json;
 
 internal static class ElementScripts
 {
+    internal const string Observe = """
+                globalThis.errorCounts={script:0,resource:0,rejection:0};
+                addEventListener('error',e=>errorCounts[e.target===window?'script':'resource']++,true);
+                addEventListener('unhandledrejection',()=>errorCounts.rejection++);
+                """;
+
+    internal const string Diagnostics = """
+            (()=>{
+                const entries=performance.getEntriesByType('resource').slice(-100);
+                return {coverage:'DOM events and Resource Timing, last 100 resources',
+                    errors:globalThis.errorCounts||null,resources:entries.length,
+                    httpErrors:entries.filter(e=>e.responseStatus>=400).length};
+            })()
+            """;
+
     internal const string Inspect = """
             (()=>{
                 const nodes = globalThis.targets = new Map(), items=[];

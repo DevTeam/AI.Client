@@ -78,11 +78,13 @@ def run(server, log):
     ref = next(item["ref"] for item in elements if item["name"] == "Replace")
     command("click", lease=lease, reference=ref)
     assert post(route, action="click", lease=lease, reference=ref).get("error")
-    assert post(route, action="navigate", text=match[1], lease=lease).get("error")
+    assert post(route, action="navigate", text=address, lease=lease).get("error")
     command("navigate", text=f"http://127.0.0.1:{site.server_port}/", lease=lease)
     time.sleep(1)
     body = command("read", lease=lease)["data"]
     assert "Local application" in body and "blocked" in body and not trap.hits, (body, trap.hits)
+    diagnostics = json.loads(command("diagnostics", lease=lease)["data"])
+    assert diagnostics["errors"] is not None and diagnostics["resources"] >= 0
     print("Loopback application loaded and forbidden subresource blocked")
     command("resume", lease=lease)
     evidence = command("evidence")["data"]

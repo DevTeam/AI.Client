@@ -9,6 +9,8 @@ public interface IBackgroundAssistant
 {
     Task<BackgroundAssistantStatus> GetAsync(CancellationToken cancellationToken);
     void ReportUserActivity(UserActivityReport activity);
+    /// <summary>Closes the away digest the client has read; true when it was still the current one.</summary>
+    bool AcknowledgeDigest(Guid digestId);
     bool IsUserAvailableForReview();
     AssistantSuggestionSubmission StageSuggestions(ToolRunContext run, IReadOnlyList<AssistantReviewProposal?> suggestions);
     long Observe();

@@ -313,7 +313,7 @@
                 <button @attributes="@(ControlHints.Attributes("workspace.notifications"))" class="history-notifications-button" type="button" aria-label="Notifications" aria-expanded="@_notificationsOpen" @onclick="ToggleNotificationsAsync">
                     <AppIcon Name="bell" />
                     @if (Notifications.UnreadCount > 0) { <span class="notification-count">@Notifications.UnreadCount</span> }
-                    else if (VisibleAssistantSuggestions.Any())
+                    else if (VisibleAssistantSuggestions.Any() || VisibleAssistantDigest is not null)
                     {
                         <span class="notification-count" title="Background assistant suggestions">!</span>
                     }
@@ -324,6 +324,13 @@
                     <div class="notification-quick-popover">
                         <div class="notification-quick-surface" role="group" aria-label="Recent chat notifications">
                             <div class="notification-quick-heading">Recent notifications</div>
+                            @if (VisibleAssistantDigest is { } quickDigest)
+                            {
+                                <button class="notification-quick-item attention" type="button" @onclick="ToggleNotificationsAsync">
+                                    <AppIcon Name="history" />
+                                    <span><strong>While you were away</strong><small>@AssistantDigestSummary(quickDigest)</small></span>
+                                </button>
+                            }
                             @foreach (var item in recentNotifications)
                             {
                                 <button class="notification-quick-item @(item.IsSeen ? string.Empty : "new") @(item.Kind == NotificationKind.Error ? "error" : item.RequiresAction && !item.IsResolved ? "attention" : string.Empty)" type="button" @onclick="() => OpenNotificationAsync(item)">
@@ -331,7 +338,7 @@
                                     <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
                                 </button>
                             }
-                            @if (recentNotifications.Count == 0) { <p class="notification-quick-empty">No chat notifications yet</p> }
+                            @if (recentNotifications.Count == 0 && VisibleAssistantDigest is null) { <p class="notification-quick-empty">No chat notifications yet</p> }
                             <button class="notification-quick-all" type="button" @onclick="ToggleNotificationsAsync">All notifications <AppIcon Name="chevron-right" /></button>
                         </div>
                     </div>
@@ -1456,6 +1463,39 @@ else if (_guideInvitation is { } guideInvitation)
             <button type="button" class="@(_showAttentionOnly ? "selected" : string.Empty)" @onclick="() => _showAttentionOnly = true">Needs attention</button>
         </div>
         <div class="notification-history">
+            @if (VisibleAssistantDigest is { } digest)
+            {
+                <div class="assistant-digest @(_assistantDigestExpanded ? "is-expanded" : null)">
+                    <button class="assistant-digest-summary" type="button" aria-expanded="@_assistantDigestExpanded"
+                            @onclick="() => _assistantDigestExpanded = !_assistantDigestExpanded">
+                        <AppIcon Name="history" />
+                        <span>
+                            <strong>While you were away</strong>
+                            <small>@AssistantDigestSummary(digest)</small>
+                        </span>
+                        <AppIcon Name="@(_assistantDigestExpanded ? "chevron-up" : "chevron-down")" />
+                    </button>
+                    @if (_assistantDigestExpanded)
+                    {
+                        <div class="assistant-digest-items">
+                            @foreach (var item in digest.Items)
+                            {
+                                <button @key="(item.ChatId, item.BranchId)" class="notification-history-item" type="button"
+                                        disabled="@(item.ChatId is null)" @onclick="() => OpenAssistantDigestItemAsync(item)">
+                                    <AppIcon Name="check" />
+                                    <span>
+                                        <strong>@item.Title@(item.BranchName is null ? null : $" · {item.BranchName}")</strong>
+                                        <small>@AssistantDigestItemNote(item)</small>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    <div class="assistant-digest-actions">
+                        <button class="chat-card-action" type="button" @onclick="() => AcknowledgeAssistantDigestAsync(digest)">Dismiss</button>
+                    </div>
+                </div>
+            }
             @foreach (var suggestion in VisibleAssistantSuggestions)
             {
                 <div @key="suggestion.Id" class="notification-history-item attention">
@@ -1487,7 +1527,7 @@ else if (_guideInvitation is { } guideInvitation)
                     <span><strong>@item.Message</strong><small>@item.CreatedAt.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)@(item.IsResolved ? " · Resolved" : string.Empty)</small></span>
                 </button>
             }
-            @if (!VisibleAssistantSuggestions.Any()
+            @if (VisibleAssistantDigest is null && !VisibleAssistantSuggestions.Any()
                 && !Notifications.History.Any(item => !_showAttentionOnly || item.RequiresAction && !item.IsResolved))
             {
                 <p class="empty-hint">No notifications</p>

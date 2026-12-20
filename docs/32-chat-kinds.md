@@ -42,6 +42,16 @@ Scheduled is the first kind added through this contract after the migration: a p
 
 The Host supplies connection errors and branch observations. A branch observation can include a plan with its step and criterion statuses, the latest question's outcome, and paths changed during work on the branch. The hidden chat follows `app-assistant-conventions`, `app-review-observations`, and `app-review-pending-work`. The model interprets the facts and chooses which observations warrant a suggestion or a global `ask_user` question. The Host associates each suggestion with the observed target, validates the action against that target, and discards stale suggestions when the source state changes. A pending question opens the original chat so it can be answered there. The client stores deferrals and dismissals for the specific reminder on the current device.
 
+Ordinary work stays quiet. A completed run that only changed files, and a single transient
+connection failure, never reach the model as a card. When such a run finishes while no client is
+active, the Host adds one line per branch to the away digest (`AssistantDigest` in the status):
+the client shows it as a single unfoldable element of the notifications panel, titled "While you
+were away", with the changed file count and a link to the chat. Closing the digest posts its id to
+`/api/settings/background-assistant/digest/ack`; the next away period starts a new digest. Runs
+recovered at startup are not added to it, because they are already listed as unfinished work. A
+failure, an interruption, a pending question or a plan with open work still becomes a card, and an
+incident the Host has already judged is not reviewed again.
+
 The Host accumulates the latest run and connection observations per subject. The review skill's
 `trigger` frontmatter declares `user_activity_changed`, `when: active`, the client idle interval
 and whether to cancel an in-flight review when all clients become inactive. The client renews its

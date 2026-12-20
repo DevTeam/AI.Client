@@ -20,8 +20,9 @@ public sealed class AppAssistantPublishSuggestionsTool(IBackgroundAssistant assi
             {
                 SerializerOptions = reply.Json,
                 Description = "Submit the complete list of cards for this assistant review. Each suggestion needs observationId, "
-                    + "title, message, and action (none, openChat, openQuestion, resume, or openConnection). Use a current observation "
-                    + "ID and an action supported by that observation. An empty list means no cards. If rejected, correct the listed "
+                    + "title, message, and action (openChat, openQuestion, resume, or openConnection). Use a current observation "
+                    + "ID and an action supported by that observation. An empty list means no cards, and an observation that needs "
+                    + "no card is left out (an entry with action none is ignored). If rejected, correct the listed "
                     + "issues and resubmit the complete list. An accepted list replaces the previous list and becomes visible only "
                     + "when this review completes. The tool does not execute any of the suggested actions."
             });

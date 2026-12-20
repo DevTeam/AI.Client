@@ -43,6 +43,15 @@ public sealed class GlobalSettingsApi(HttpClient httpClient) : IGlobalSettingsAp
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task AcknowledgeAssistantDigestAsync(Guid digestId, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/settings/background-assistant/digest/ack",
+            new AssistantDigestAck(digestId), cancellationToken);
+        // A digest the Host no longer holds is already closed, which is the outcome asked for.
+        if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
+            response.EnsureSuccessStatusCode();
+    }
+
     public Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings item, ConnectionSettings? expected,
         CancellationToken cancellationToken) => PutSettingsItemAsync($"api/settings/connections/{item.Id}",
         new SettingsItemChange<ConnectionSettings>(item, expected), cancellationToken);

@@ -5777,6 +5777,17 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .notification-history-item small { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
 .notification-history-item.attention > .app-icon { color: var(--color-warning); }
 .notification-history-item.error > .app-icon { color: var(--color-danger); }
+/* The away digest: quiet work that finished while nobody was at the app, kept as one element. */
+.assistant-digest { display: grid; gap: .35rem; margin-bottom: .5rem; padding: .5rem; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface); }
+.assistant-digest-summary { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .25rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; text-align: left; }
+.assistant-digest-summary:hover { background: var(--color-fill-active); }
+.assistant-digest-summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.assistant-digest-summary > span { display: grid; flex: 1; min-width: 0; gap: .15rem; }
+.assistant-digest-summary strong { color: var(--color-text-strong); font-size: var(--font-size-md); font-weight: 500; }
+.assistant-digest-summary small { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
+.assistant-digest-summary > .app-icon:first-child { color: var(--color-accent); }
+.assistant-digest-items { display: grid; gap: .1rem; padding-top: .25rem; border-top: 1px solid var(--color-border-subtle); }
+.assistant-digest-actions { display: flex; justify-content: flex-end; }
 /* The panel's own actions: the same footer the other drawers use, with the buttons pushed to the end. */
 .notification-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; padding: .6rem 1.2rem; border-top: 1px solid var(--color-border); }
 .notification-actions button { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-text-secondary); font-size: var(--font-size-md); }

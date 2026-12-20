@@ -12,6 +12,8 @@ public interface IGlobalSettingsApi
     Task<GlobalSettings> GetAsync(CancellationToken cancellationToken);
     Task<BackgroundAssistantStatus> GetBackgroundAssistantAsync(CancellationToken cancellationToken);
     Task ReportUserActivityAsync(UserActivityReport activity, CancellationToken cancellationToken);
+    /// <summary>Closes the away digest this client has read; a later away period starts a new one.</summary>
+    Task AcknowledgeAssistantDigestAsync(Guid digestId, CancellationToken cancellationToken);
 
     Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings item, ConnectionSettings? expected, CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveConnectionAsync(Guid id, ConnectionSettings expected, CancellationToken cancellationToken);

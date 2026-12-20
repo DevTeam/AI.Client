@@ -23,6 +23,10 @@ public sealed class SettingsEndpoints : IEndpointModule
                 assistant.ReportUserActivity(activity);
                 return Results.NoContent();
             });
+        routes.MapPost("/api/settings/background-assistant/digest/ack",
+            (AssistantDigestAck ack, [FromServices] IBackgroundAssistant assistant) =>
+                ack.Id == Guid.Empty ? Results.BadRequest()
+                : assistant.AcknowledgeDigest(ack.Id) ? Results.NoContent() : Results.NotFound());
         routes.MapGet("/api/settings/local-ai", ([FromServices] ILocalModelService service) => service.Status);
         routes.MapPost("/api/settings/local-ai/retry", ([FromServices] ILocalModelService service) =>
             service.Retry() ? Results.Ok(service.Status) : Results.Conflict(service.Status));

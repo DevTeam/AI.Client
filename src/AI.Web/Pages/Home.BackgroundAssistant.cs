@@ -8,6 +8,7 @@ public partial class Home
 {
     private BackgroundAssistantStatus _backgroundAssistant = new(false, []);
     private long _assistantRefresh;
+    private bool _assistantDigestExpanded;
     private IReadOnlyDictionary<string, DateTimeOffset?> _assistantReminders = new Dictionary<string, DateTimeOffset?>();
     private DateTimeOffset? _assistantReminderWake;
     private readonly Guid _assistantActivityClientId = Guid.NewGuid();
@@ -58,6 +59,7 @@ public partial class Home
             var status = await GlobalSettingsApi.GetBackgroundAssistantAsync(CancellationToken.None);
             if (refresh == _assistantRefresh)
             {
+                if (_backgroundAssistant.Digest?.Id != status.Digest?.Id) _assistantDigestExpanded = false;
                 _backgroundAssistant = status;
                 SetAssistantReminderWake();
                 await AttachAssistantActivityAsync();
@@ -82,6 +84,46 @@ public partial class Home
     private IReadOnlyList<AssistantSuggestion> VisibleAssistantReminders => VisibleAssistantSuggestions
         .Where(suggestion => suggestion.ReminderId is not null)
         .ToList();
+
+    /// <summary>
+    /// The away digest: quiet work that finished while no client was active. It is one element of
+    /// the notifications panel that unfolds into its tasks, never a card per run.
+    /// </summary>
+    private AssistantDigest? VisibleAssistantDigest => _backgroundAssistant.Digest is { Items.Count: > 0 } digest ? digest : null;
+
+    private static string AssistantDigestSummary(AssistantDigest digest)
+    {
+        var tasks = digest.Items.Count;
+        var files = digest.Items.Sum(item => item.ChangedFiles);
+        return $"{tasks} {(tasks == 1 ? "task" : "tasks")} finished with {files} changed {(files == 1 ? "file" : "files")}";
+    }
+
+    private static string AssistantDigestItemNote(AssistantDigestItem item)
+    {
+        var files = $"{item.ChangedFiles} changed {(item.ChangedFiles == 1 ? "file" : "files")}";
+        return $"{files} · {item.At.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture)}";
+    }
+
+    private async Task OpenAssistantDigestItemAsync(AssistantDigestItem item)
+    {
+        if (item.ChatId is not { } chatId) return;
+        await NavigateToTargetAsync(new WorkspaceTarget(item.ProjectId, chatId, item.BranchId, null, false));
+    }
+
+    private async Task AcknowledgeAssistantDigestAsync(AssistantDigest digest)
+    {
+        try
+        {
+            await GlobalSettingsApi.AcknowledgeAssistantDigestAsync(digest.Id, CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+            return;
+        }
+        if (_backgroundAssistant.Digest?.Id == digest.Id)
+            _backgroundAssistant = _backgroundAssistant with { Digest = null };
+        _assistantDigestExpanded = false;
+    }
 
     private static string? ReminderKey(AssistantSuggestion suggestion) => suggestion.ReminderId is { } id
         ? FormattableString.Invariant($"{suggestion.ProjectId:D}/{suggestion.ChatId:D}/{suggestion.BranchId:D}/{id:D}") : null;

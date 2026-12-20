@@ -1,0 +1,27 @@
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+@if (_available && HasChat)
+{
+    <button class="workspace-nav-item" type="button" @onclick="Open"><AppIcon Name="connection" /><span>Browser</span></button>
+}
+
+@code {
+    [Parameter] public bool HasChat { get; set; }
+    [Parameter] public EventCallback Open { get; set; }
+    private bool _available;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            _available = await Http.GetFromJsonAsync<bool>("api/browser/available", timeout.Token);
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Older Hosts have no browser endpoint.
+            _available = false;
+        }
+    }
+}

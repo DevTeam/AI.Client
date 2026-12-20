@@ -8,7 +8,7 @@
     <DrawerHeader Icon="connection" Title="Browser" Subtitle="Host · WebView2 · Test data only" CloseLabel="Hide browser" OnClose="Close" />
     <div class="settings-drawer-content browser-content">
         <div>
-            <button class="secondary-action" @onclick='() => SendAsync("open")' disabled="@_active">Open fixture</button>
+            <button class="secondary-action" @onclick='() => SendAsync("open")' disabled="@_active">Start browser</button>
             <button class="secondary-action" disabled="@(!_active)" @onclick='() => SendAsync(_lease.HasValue ? "resume" : "take")'>
                 @(_lease.HasValue ? "Resume agent" : "Take control")
             </button>
@@ -18,7 +18,7 @@
         @if (_active)
         {
             <form @onsubmit='() => SendAsync("navigate", text: _address)' @onsubmit:preventDefault>
-                <input type="url" @bind="_address" disabled="@(!_lease.HasValue)" placeholder="http://127.0.0.1:port/" aria-label="Test application address" required />
+                <input type="url" @bind="_address" disabled="@(!_lease.HasValue)" placeholder="Enter a site address" aria-label="Browser address" required />
                 <button class="secondary-action" disabled="@(!_lease.HasValue)" type="submit">Go</button>
                 <button class="secondary-action" disabled="@(!_lease.HasValue)" type="button" @onclick='() => SendAsync("back")'>Back</button>
                 <button class="secondary-action" disabled="@(!_lease.HasValue)" type="button" @onclick='() => SendAsync("forward")'>Forward</button>

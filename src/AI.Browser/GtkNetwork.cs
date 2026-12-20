@@ -47,7 +47,13 @@ internal static partial class GtkProbe
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handle = GCHandle.Alloc((view, address, profile, ready));
-        if (Idle(&Configure, GCHandle.ToIntPtr(handle)) == 0)
+        if (Program.Wpe)
+        {
+            delegate* unmanaged<nint, int> configure = &Configure;
+            configure(GCHandle.ToIntPtr(handle));
+            Wake(0);
+        }
+        else if (Idle(&Configure, GCHandle.ToIntPtr(handle)) == 0)
         {
             handle.Free();
             throw new InvalidOperationException("GTK context unavailable.");
@@ -66,16 +72,20 @@ internal static partial class GtkProbe
             var script = Script(ElementScripts.Observe, 1, 0, "AI.Browser", 0, 0);
             try { AddScript(ContentManager(view), script); }
             finally { FreeScript(script); }
-            var manager = Manager(view);
+            var manager = Program.Wpe ? NetworkSession(view) : Manager(view);
             if (manager == 0) throw new InvalidOperationException("Missing website data manager.");
-            SetStorage(Cookies(manager), Path.Combine(profile, "cookies.sqlite"), 1);
+            SetStorage(Program.Wpe ? SessionCookies(manager) : Cookies(manager), Path.Combine(profile, "cookies.sqlite"), 1);
             var proxy = Proxy(address, 0);
             if (proxy == 0) throw new InvalidOperationException("Proxy initialization failed.");
-            try { Apply(manager, 2, proxy); }
+            try
+            {
+                if (Program.Wpe) ApplySession(manager, 2, proxy);
+                else Apply(manager, 2, proxy);
+            }
             finally { FreeProxy(proxy); }
             if (Connect(view, "permission-request", (nint)(delegate* unmanaged<nint,nint,nint,int>)&Permission, 0, 0, 0) == 0 ||
                 Connect(view, "run-file-chooser", (nint)(delegate* unmanaged<nint,nint,nint,int>)&Chooser, 0, 0, 0) == 0 ||
-                Connect(Context(view), "download-started", (nint)(delegate* unmanaged<nint,nint,nint,void>)&Download, 0, 0, 0) == 0)
+                Connect(Program.Wpe ? manager : Context(view), "download-started", (nint)(delegate* unmanaged<nint,nint,nint,void>)&Download, 0, 0, 0) == 0)
                 throw new InvalidOperationException("GTK security hooks unavailable.");
             ready.TrySetResult();
         }

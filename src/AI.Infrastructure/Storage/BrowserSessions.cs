@@ -14,7 +14,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private int[] hostPorts = [];
 
     public bool Available => Environment.GetEnvironmentVariable("AI_BROWSER_ENABLED") != "0" &&
-        (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) &&
+        (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))) &&
         Environment.UserInteractive;
 
     public void SetHostPorts(IEnumerable<int> ports)
@@ -31,7 +31,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         bool agent, CancellationToken token)
     {
         if (!Available)
-            return new("Browser requires an enabled Host browser and Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
+            return new("Browser requires an enabled Host browser and Windows WebView2 or Linux WebKitGTK 4.1 with X11 or WPE WebKit 2.0 with Wayland.");
         var path = BranchDirectory(project, chat, branch);
         if (OperatingSystem.IsWindows() && path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
@@ -67,7 +67,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Data: File.Exists(journal) ? await File.ReadAllTextAsync(journal, token) : "[]");
             if (!sessions.TryGetValue(path, out var session))
             {
-                if (command.Action != "open") return new("Open the fixture first.");
+                if (command.Action != "open") return new("Open the browser first.");
                 if (sessions.Count >= 4) return new("Browser session limit reached.");
                 var executable = Path.Combine(AppContext.BaseDirectory, "browser", OperatingSystem.IsWindows() ? "AI.Browser.exe" : "AI.Browser");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
@@ -88,7 +88,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     "SystemRoot", "WINDIR", "PATH", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA",
                     "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "USERPROFILE",
                     "DOTNET_ROOT", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "DISPLAY",
-                    "XAUTHORITY", "XDG_RUNTIME_DIR", "XDG_DATA_DIRS", "DBUS_SESSION_BUS_ADDRESS"
+                    "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "XDG_DATA_DIRS", "DBUS_SESSION_BUS_ADDRESS"
                 })
                     if (Environment.GetEnvironmentVariable(variable) is { } value)
                         start.Environment[variable] = value;

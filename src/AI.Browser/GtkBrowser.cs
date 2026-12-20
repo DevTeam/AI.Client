@@ -7,13 +7,16 @@ using System.Text.Json;
 // GTK targets the embedded widget without moving the desktop pointer.
 internal static class GtkBrowser
 {
+    private static Task InputAsync(NativeWebView view, BrowserCommand command) =>
+        Program.Wpe ? WpeBrowser.InputAsync(view, command) : GtkProbe.InputAsync(GtkProbe.Handle(view), command);
+
     public static async Task<BrowserResult> DispatchAsync(NativeWebView view, BrowserCommand command)
     {
         switch (command.Action)
         {
-            case "open": return new(Data: "WebKitGTK 4.1 · GTK pointer input");
+            case "open": return new(Data: Program.Wpe ? "WPE WebKit 2.0" : "WebKitGTK 4.1 · GTK pointer input");
             case "frame":
-                var data = await GtkProbe.ReadAsync(GtkProbe.Handle(view));
+                var data = Program.Wpe ? WpeBrowser.Frame(view) : await GtkProbe.ReadAsync(GtkProbe.Handle(view));
                 var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                     System.Text.Encoding.ASCII.GetBytes(data)));
                 return new(Data: command.PreviousFrame == digest ? null : data, FrameId: digest);
@@ -28,10 +31,10 @@ internal static class GtkBrowser
             case "click" or "scroll" or "drag" when command.Reference == null &&
                 command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1 &&
                 (command.Action != "drag" || command.EndX is >= 0 and <= 1 && command.EndY is >= 0 and <= 1):
-                await GtkProbe.InputAsync(GtkProbe.Handle(view), command);
-                return new(Data: "GTK input dispatched.", X: command.EndX ?? command.X, Y: command.EndY ?? command.Y);
+                await InputAsync(view, command);
+                return new(Data: "WebKit input dispatched.", X: command.EndX ?? command.X, Y: command.EndY ?? command.Y);
             case "viewport" when command.Text is "desktop" or "tablet" or "phone":
-                await GtkProbe.InputAsync(GtkProbe.Handle(view), command);
+                await InputAsync(view, command);
                 await Task.Delay(150);
                 return new(Data: await view.InvokeScript("JSON.stringify([innerWidth,innerHeight])"));
             case "reload":
@@ -39,11 +42,11 @@ internal static class GtkBrowser
                 return new();
             case "key":
             case "text" when command.Text is { Length: > 0 and <= 1024 }:
-                try { await GtkProbe.InputAsync(GtkProbe.Handle(view), command); }
+                try { await InputAsync(view, command); }
                 catch (ArgumentException) { return new("Unsupported key."); }
-                return new(Data: "GTK keyboard command dispatched.");
+                return new(Data: "WebKit keyboard command dispatched.");
             case "diagnostics": return new(Data: await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Diagnostics));
-            default: return new("Unsupported WebKitGTK command.");
+            default: return new("Unsupported WebKit command.");
         }
     }
 }

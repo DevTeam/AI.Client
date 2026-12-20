@@ -22,11 +22,21 @@ internal static partial class GtkProbe
     [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_object_unref")]
     private static partial void Release(nint value);
 
+    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_main_context_wakeup")]
+    private static partial void Wake(nint context);
+
     internal static unsafe Task<string?> EvaluateAsync(nint view, string script)
     {
         var request = new Evaluation(view, script, new(TaskCreationOptions.RunContinuationsAsynchronously));
         var handle = GCHandle.Alloc(request);
-        if (Idle(&BeginScript, GCHandle.ToIntPtr(handle)) == 0)
+        if (Program.Wpe)
+        {
+            // Avalonia owns the WPE GLib context on the UI thread.
+            delegate* unmanaged<nint, int> begin = &BeginScript;
+            begin(GCHandle.ToIntPtr(handle));
+            Wake(0);
+        }
+        else if (Idle(&BeginScript, GCHandle.ToIntPtr(handle)) == 0)
         {
             handle.Free();
             throw new InvalidOperationException("GTK context unavailable.");

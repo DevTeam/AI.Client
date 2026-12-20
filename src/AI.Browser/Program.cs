@@ -4,19 +4,46 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
+using Avalonia.Headless;
 using Avalonia.Threading;
 using System.Diagnostics;
 using System.Text.Json;
 
 internal sealed class Program : Application
 {
+    internal static bool Wpe { get; private set; }
+
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args is not ["--fixture" or "--worker"] || !(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))) || !Environment.UserInteractive)
+        var x11 = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
+        var wayland = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+        if (args is not ["--fixture" or "--worker"] || !Environment.UserInteractive ||
+            !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && (x11 || wayland)))
         {
-            Console.Error.WriteLine("Browser unavailable. Requires Windows WebView2 or Linux WebKitGTK 4.1 with X11.");
+            Console.Error.WriteLine("Browser requires an interactive Windows or Linux session.");
             return 2;
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            Wpe = wayland && WebViewAdapterInfo.GetAdapterInfo(WebViewAdapterType.WpeWebKit).IsInstalled;
+            if (!Wpe && (!x11 || !WebViewAdapterInfo.GetAdapterInfo(WebViewAdapterType.WebKitGtk).IsInstalled))
+            {
+                const string error = "Install WPE WebKit 2.0 with a supported backend for Wayland or WebKitGTK 4.1 for X11/XWayland.";
+                Console.Error.WriteLine(error);
+                if (args is ["--worker"])
+                {
+                    Console.ReadLine();
+                    Console.ReadLine();
+                    Console.WriteLine(JsonSerializer.Serialize(new AI.Contracts.BrowserResult(error)));
+                }
+                return 2;
+            }
+        }
+        if (Wpe)
+        {
+            GtkProbe.UseWpe();
+            return AppBuilder.Configure<Program>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().StartWithClassicDesktopLifetime(args);
         }
         return AppBuilder.Configure<Program>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
@@ -68,7 +95,7 @@ internal sealed class Program : Application
             {
                 if (worker)
                 {
-                    window.Hide();
+                    if (!Wpe) window.Hide();
                     await ServeAsync(new Tab(window, view, OperatingSystem.IsWindows() ? GetProtocol(view) : null), profile, restore, network);
                     lifetime.Shutdown();
                     return;
@@ -131,9 +158,16 @@ internal sealed class Program : Application
 
     private static void Configure(NativeWebView view, string profile, BrowserNetwork network)
     {
-        if (OperatingSystem.IsLinux()) view.AdapterPreference = [WebViewAdapterType.WebKitGtk];
+        if (OperatingSystem.IsLinux()) view.AdapterPreference = [Wpe ? WebViewAdapterType.WpeWebKit : WebViewAdapterType.WebKitGtk];
         view.EnvironmentRequested += (_, e) =>
         {
+            if (e is LinuxWpeWebViewEnvironmentRequestedEventArgs wpe)
+            {
+                wpe.DataDirectory = Path.Combine(profile, "data");
+                wpe.CacheDirectory = Path.Combine(profile, "cache");
+                wpe.RenderingMode = WpeRenderingMode.Shm;
+                return;
+            }
             if (OperatingSystem.IsLinux() && e is GtkWebViewEnvironmentRequestedEventArgs gtk)
             {
                 gtk.ForceX11GdkBackend = true;
@@ -203,7 +237,7 @@ internal sealed class Program : Application
         view.NavigationCompleted += (_, _) => ready.TrySetResult();
         window.Show();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
-        window.Hide();
+        if (!Wpe) window.Hide();
         if (OperatingSystem.IsLinux())
         {
             await GtkProbe.ConfigureAsync(GtkProbe.Handle(view), network.ProxyAddress, profile);
@@ -219,7 +253,7 @@ internal sealed class Program : Application
         if (first.Protocol != null) await first.Protocol.RestrictAsync();
         else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress, profile);
         var capabilities = first.Protocol == null
-            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", false, network.Enabled, true, true, true, true)
+            ? new AI.Contracts.BrowserCapabilities(Wpe ? "WPE WebKit 2.0" : "WebKitGTK 4.1", false, network.Enabled, true, true, true, true)
             : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];

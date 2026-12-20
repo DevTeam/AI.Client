@@ -87,6 +87,8 @@ internal static partial class GtkProbe
 
     public static nint Handle(NativeWebView view)
     {
+        if (Program.Wpe && view.TryGetPlatformHandle() is ILinuxWpePlatformHandle { WebKitWebView: not 0 } wpe)
+            return wpe.WebKitWebView;
         if (view.TryGetPlatformHandle() is not IGtkWebViewPlatformHandle gtk || gtk.WebKitWebView == 0 ||
             !File.ReadLines("/proc/self/maps").Any(line => line.Contains("/libwebkit2gtk-4.1.so", StringComparison.Ordinal)))
             throw new PlatformNotSupportedException("WebKitGTK 4.1 required.");
@@ -100,15 +102,15 @@ internal static partial class GtkProbe
         Console.WriteLine(await view.InvokeScript("document.querySelector('button').click();document.querySelector('button').textContent"));
         foreach (var state in new[] { "normal", "hidden" })
         {
-            if (state == "hidden") window.Hide();
+            if (state == "hidden" && !Program.Wpe) window.Hide();
             var frames = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < 20; i++)
             {
-                frames.Add(await ReadAsync(handle));
+                frames.Add(Program.Wpe ? WpeBrowser.Frame(view) : await ReadAsync(handle));
                 await Task.Delay(100);
             }
-            Console.WriteLine($"WebKitGTK 4.1 {state} distinct={frames.Count}/20");
-            if (frames.Count < 2) throw new InvalidOperationException("Frozen GTK snapshot.");
+            Console.WriteLine($"{(Program.Wpe ? "WPE WebKit 2.0" : "WebKitGTK 4.1")} {state} distinct={frames.Count}/20");
+            if (frames.Count < 2) throw new InvalidOperationException("Frozen WebKit snapshot.");
         }
     }
 }

@@ -30,12 +30,16 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     sessions.Remove(pair.Key);
                     pair.Value.Dispose();
                 }
+            var journal = Path.Combine(path, "journal.json");
+            if (command.Action == "history")
+                return new(Data: File.Exists(journal) ? await File.ReadAllTextAsync(journal, token) : "[]");
             if (!sessions.TryGetValue(path, out var session))
             {
                 if (command.Action != "open") return new("Open the fixture first.");
                 if (sessions.Count >= 4) return new("Browser session limit reached.");
                 var executable = Path.Combine(AppContext.BaseDirectory, "browser", "AI.Browser.exe");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
+                Directory.CreateDirectory(path);
                 var start = new ProcessStartInfo(executable)
                 {
                     RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -68,7 +72,17 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 var line = await session.Worker.StandardOutput.ReadLineAsync(deadline.Token);
                 if (line == null) throw new EndOfStreamException();
                 if (command.Action == "click") (session.X, session.Y) = (command.X, command.Y);
-                return JsonSerializer.Deserialize<BrowserResult>(line)! with
+                var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                if (result.Error == null && command.Action is "open" or "click" or "text")
+                {
+                    var entries = File.Exists(journal)
+                        ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
+                    entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
+                        agent, command.Action, "fixture"));
+                    await File.WriteAllTextAsync(journal + ".tmp", JsonSerializer.Serialize(entries.TakeLast(256)), token);
+                    File.Move(journal + ".tmp", journal, true);
+                }
+                return result with
                 {
                     X = session.X, Y = session.Y, Paused = session.Lease != null
                 };
@@ -88,6 +102,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         foreach (var session in sessions.Values) session.Dispose();
         gate.Dispose();
     }
+
+    private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab);
 
     private sealed class Session(Process worker) : IDisposable
     {

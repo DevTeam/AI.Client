@@ -206,7 +206,7 @@ internal sealed class Program : Application
         window.Hide();
         if (OperatingSystem.IsLinux())
         {
-            await GtkProbe.ConfigureAsync(GtkProbe.Handle(view), network.ProxyAddress);
+            await GtkProbe.ConfigureAsync(GtkProbe.Handle(view), network.ProxyAddress, profile);
             return new Tab(window, view, null);
         }
         var protocol = GetProtocol(view);
@@ -217,7 +217,7 @@ internal sealed class Program : Application
     private static async Task ServeAsync(Tab first, string profile, JsonElement restore, BrowserNetwork network)
     {
         if (first.Protocol != null) await first.Protocol.RestrictAsync();
-        else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress);
+        else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress, profile);
         var capabilities = first.Protocol == null
             ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", false, network.Enabled, true, true, true, true)
             : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);

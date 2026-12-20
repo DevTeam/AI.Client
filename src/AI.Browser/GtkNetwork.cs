@@ -6,6 +6,10 @@ internal static partial class GtkProbe
 {
     [LibraryImport(WebKit, EntryPoint = "webkit_web_view_get_website_data_manager")]
     private static partial nint Manager(nint view);
+    [LibraryImport(WebKit, EntryPoint = "webkit_website_data_manager_get_cookie_manager")]
+    private static partial nint Cookies(nint manager);
+    [LibraryImport(WebKit, EntryPoint = "webkit_cookie_manager_set_persistent_storage", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial void SetStorage(nint cookies, string path, int storage);
     [LibraryImport(WebKit, EntryPoint = "webkit_network_proxy_settings_new", StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint Proxy(string address, nint bypass);
     [LibraryImport(WebKit, EntryPoint = "webkit_network_proxy_settings_free")]
@@ -39,10 +43,10 @@ internal static partial class GtkProbe
     [LibraryImport(WebKit, EntryPoint = "webkit_user_script_unref")]
     private static partial void FreeScript(nint script);
 
-    public static unsafe Task ConfigureAsync(nint view, string address)
+    public static unsafe Task ConfigureAsync(nint view, string address, string profile)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var handle = GCHandle.Alloc((view, address, ready));
+        var handle = GCHandle.Alloc((view, address, profile, ready));
         if (Idle(&Configure, GCHandle.ToIntPtr(handle)) == 0)
         {
             handle.Free();
@@ -55,7 +59,7 @@ internal static partial class GtkProbe
     private static unsafe int Configure(nint state)
     {
         var handle = GCHandle.FromIntPtr(state);
-        var (view, address, ready) = ((nint, string, TaskCompletionSource))handle.Target!;
+        var (view, address, profile, ready) = ((nint, string, string, TaskCompletionSource))handle.Target!;
         try
         {
             // Keep the named isolated script world alive between inspection and action calls.
@@ -64,6 +68,7 @@ internal static partial class GtkProbe
             finally { FreeScript(script); }
             var manager = Manager(view);
             if (manager == 0) throw new InvalidOperationException("Missing website data manager.");
+            SetStorage(Cookies(manager), Path.Combine(profile, "cookies.sqlite"), 1);
             var proxy = Proxy(address, 0);
             if (proxy == 0) throw new InvalidOperationException("Proxy initialization failed.");
             try { Apply(manager, 2, proxy); }

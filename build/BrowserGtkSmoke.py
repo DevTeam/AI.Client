@@ -10,19 +10,29 @@ import sys
 import tempfile
 import time
 import urllib.request
+import uuid
 
 
 def run(server, log):
     for _ in range(150):
-        match = re.search(r"Now listening on: (http://127.0.0.1:\d+)", log.read_text())
-        if match or server.poll() is not None:
+        publication = log.parent / "host.json"
+        if publication.exists():
+            host = json.loads(publication.read_text())
+            assert host["processId"] == server.pid
+            address = host["address"].rstrip("/")
             break
+        match = re.search(r"Now listening on: (http://127.0.0.1:\d+)", log.read_text())
+        if match:
+            address = match[1]
+            break
+        if server.poll() is not None:
+            raise RuntimeError(log.read_text()[-1000:])
         time.sleep(0.2)
-    if not match:
+    else:
         raise RuntimeError(log.read_text()[-1000:])
 
     def post(path, **body):
-        request = urllib.request.Request(match[1] + "/api/" + path,
+        request = urllib.request.Request(address + "/api/" + path,
                                          data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=25) as reply:
@@ -30,7 +40,11 @@ def run(server, log):
 
     project = post("projects", name="Browser", description="Linux fixture")["id"]
     chats = f"projects/{project}/chats"
-    chat = post(chats, title="Smoke")["id"]
+    details = post(chats, title="Smoke")
+    chat = details["id"]
+    messages = f"{chats}/{chat}/messages"
+    root = str(uuid.uuid4())
+    details = post(messages, id=root, branchId=chat, revision=details["revision"], role="user", content="Root")
     route = f"{chats}/{chat}/browser/{chat}"
 
     def command(action, **args):
@@ -96,6 +110,21 @@ def run(server, log):
     assert post(route, action="evidence").get("error")
 
     command("close")
+    command("open")
+    restored = command("read")["data"]
+    assert "returning cookie" in restored, restored
+    details = post(messages, parentId=root, branchId=chat, revision=details["revision"], role="assistant", content="Main")
+    child = str(uuid.uuid4())
+    post(messages, parentId=root, id=child, branchId=child, parentBranchId=chat,
+         revision=details["revision"], role="assistant", content="Child")
+    child_route = f"{chats}/{chat}/browser/{child}"
+    fork = post(child_route, action="open")
+    assert fork.get("activeTab") and fork["activeTab"] != opened["activeTab"]
+    fresh = post(child_route, action="read")["data"]
+    assert "fresh empty" in fresh, fresh
+    post(child_route, action="close")
+    command("close")
+    print("Persistent cookie, local storage and isolated branch passed")
     print("JPEG, trusted GTK click, drag, viewport sizes, text, Backspace, takeover, network denial and close passed")
 
 
@@ -107,6 +136,10 @@ if __name__ == "__main__":
             self.send_header("Content-Type", "text/html")
             self.end_headers()
             self.wfile.write(f"""<body>Local application<input oninput="this.nextElementSibling.textContent=this.value.length"><span></span><input type="password" value="sample"><script>
+                document.body.append(localStorage.visited ? ' returning' : ' fresh');
+                document.body.append(document.cookie.includes('smoke=1') ? ' cookie' : ' empty');
+                document.cookie='smoke=1; Max-Age=3600; SameSite=Strict';
+                localStorage.visited='1';
                 fetch('http://127.0.0.1:{trap.server_port}/deny',{{mode:'no-cors'}})
                 .catch(()=>document.body.append(' blocked'))</script></body>""".encode())
 
@@ -119,7 +152,8 @@ if __name__ == "__main__":
         logfile = pathlib.Path(directory) / "host.log"
         with logfile.open("w") as output:
             process = subprocess.Popen(
-                [executable, "--data-dir", directory, "--urls", "http://127.0.0.1:0", "--serve-web"],
+                [executable, "--data-dir", directory] + ([] if executable.name == "AI.Desktop" else
+                    ["--urls", "http://127.0.0.1:0", "--serve-web"]),
                 env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="1" if "--internet" in sys.argv else "0", AI_BROWSER_TEST_PORT=str(site.server_port)),
                 stdout=output, stderr=subprocess.STDOUT)
             try:

@@ -9,11 +9,12 @@
                 aria-label="Move @Widget.Definition.Title" @onkeydown="HandleHandleKeyAsync">
             <AppIcon Name="drag" />
         </button>
-        <button @attributes="@(ControlHints.Attributes(("widgets." + Widget.Definition.Id + ".title")))" class="chat-widget-title" id="chat-widget-title-@Widget.Definition.Id" type="button"
+        <button @attributes="@(ControlHints.Attributes(("widgets." + Widget.Definition.Id + ".title"), ToggleHint))" class="chat-widget-title" id="chat-widget-title-@Widget.Definition.Id" type="button"
+                data-hotkey="Alt+Shift+Key@(Widget.Definition.ShortcutKey)" aria-keyshortcuts="@Shortcut"
                 aria-expanded="@(Collapsed ? "false" : "true")" @onclick="Widget.ToggleCollapsed">
             <AppIcon Name="@Widget.Definition.Icon" Class="chat-widget-icon" />
             <span class="chat-widget-name">@Widget.Definition.Title</span>
-            @if (Collapsed && Summary is not null) { <span class="chat-widget-summary" title="@($"{Widget.Definition.Description} · {Summary}")">@Summary</span> }
+            @if (Collapsed && Summary is not null) { <span class="chat-widget-summary" title="@($"{ToggleHint} · {Widget.Definition.Description} · {Summary}")">@Summary</span> }
             <AppIcon Name="chevron-down" Class="chat-widget-chevron" />
         </button>
         @HeaderActions
@@ -29,6 +30,8 @@
 </section>
 
 @code {
+    private string Shortcut => $"Alt+Shift+{Widget.Definition.ShortcutKey}";
+    private string ToggleHint => $"{(Collapsed ? "Expand" : "Collapse")} {Widget.Definition.Title} ({Shortcut})";
     private bool Collapsed => Widget.Preference.Collapsed && !Widget.GuideExpanded;
     [Parameter, EditorRequired]
     public ChatWidgetContext Widget { get; set; } = null!;

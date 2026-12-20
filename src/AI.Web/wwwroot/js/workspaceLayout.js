@@ -519,6 +519,23 @@ export function attach(workspace, callbacks, saved) {
     const comboOf = event => [
         event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Meta", event.code
     ].filter(Boolean).join("+");
+    let pendingWidgetReveal;
+    const revealOnExpansion = control => {
+        pendingWidgetReveal?.disconnect();
+        if (control.getAttribute("aria-expanded") !== "false") return;
+        if (isCompact()) openDrawer("right");
+        else toggle("right", true);
+
+        // Blazor inserts the body asynchronously. Measure after the expanded render.
+        pendingWidgetReveal = new MutationObserver(() => {
+            pendingWidgetReveal.disconnect();
+            const widget = control.closest(".chat-widget");
+            const list = widget?.closest(".chat-widgets-list");
+            if (!list || control.getAttribute("aria-expanded") !== "true") return;
+            widget.scrollIntoView({ block: widget.offsetHeight > list.clientHeight ? "start" : "nearest" });
+        });
+        pendingWidgetReveal.observe(control, { attributes: true, attributeFilter: ["aria-expanded"] });
+    };
     const pressHotkey = event => {
         // A bare key stays with whatever has focus; only chords are the workspace's.
         if (event.repeat || event.defaultPrevented || !(event.ctrlKey || event.altKey || event.metaKey)) return;
@@ -530,6 +547,7 @@ export function attach(workspace, callbacks, saved) {
             .find(element => element.dataset.hotkey.split(" ").includes(combo));
         if (!control || control.disabled) return;
         event.preventDefault();
+        if (control.matches(".chat-widget-title")) revealOnExpansion(control);
         // click() reaches a control that is only hidden, such as a row of a collapsed sidebar or
         // a hover-only button, exactly as a pointer press on it would.
         control.click();
@@ -548,6 +566,7 @@ export function attach(workspace, callbacks, saved) {
             clearTimeout(peekTimer);
             window.aiClientEclipseWatchPointer?.(false);
             observer.disconnect();
+            pendingWidgetReveal?.disconnect();
             sizeObserver.disconnect();
             menuObserver.disconnect();
             projectMenuObserver.disconnect();

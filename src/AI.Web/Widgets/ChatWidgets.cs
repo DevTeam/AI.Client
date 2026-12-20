@@ -15,7 +15,7 @@ public enum ChatWidgetScope
 
 /// <summary>A kind of widget the column can hold.</summary>
 /// <param name="Description">One line for the list where widgets are shown and hidden.</param>
-public sealed record ChatWidgetDefinition(string Id, string Title, string Icon, string Description);
+public sealed record ChatWidgetDefinition(string Id, string Title, string Icon, string Description, char ShortcutKey);
 
 public interface IChatWidgetCatalog
 {
@@ -52,28 +52,28 @@ public sealed class ChatWidgetCatalog(IAppNavigationTargets targets) : IChatWidg
 
     public IReadOnlyList<ChatWidgetDefinition> Widgets { get; } =
     [
-        new(ChatSchedule, "Schedule", "stopwatch", targets.Find("widgets." + ChatSchedule)!.Hint!),
-        new(ChatPlan, "Plan", "list-checks", targets.Find("widgets." + ChatPlan)!.Hint!),
-        new(ChatContext, "Context", "chart-pie", targets.Find("widgets." + ChatContext)!.Hint!),
-        new(ChatUsage, "Usage", "gauge", targets.Find("widgets." + ChatUsage)!.Hint!),
-        new(ChatHistory, "History", "scroll", targets.Find("widgets." + ChatHistory)!.Hint!),
-        new(ChatInstructions, "Instructions", "file-text", targets.Find("widgets." + ChatInstructions)!.Hint!),
-        new(ChatQuestions, "Questions", "message-circle", targets.Find("widgets." + ChatQuestions)!.Hint!),
-        new(ChatReviews, "Reviews", "clipboard", targets.Find("widgets." + ChatReviews)!.Hint!),
-        new(ChatFiles, "Files", "diff", targets.Find("widgets." + ChatFiles)!.Hint!),
-        new(ChatTools, "Tools", "tool", targets.Find("widgets." + ChatTools)!.Hint!),
-        new(ChatSkills, "Skills", "skill", targets.Find("widgets." + ChatSkills)!.Hint!),
-        new(ChatMemory, "Memory", "memory", targets.Find("widgets." + ChatMemory)!.Hint!),
-        new(ChatPerformance, "Performance", "timer", targets.Find("widgets." + ChatPerformance)!.Hint!),
-        new(ChatSubtasks, "Subtasks", "fork", targets.Find("widgets." + ChatSubtasks)!.Hint!),
-        new(ChatKnowledge, "Knowledge", "book", targets.Find("widgets." + ChatKnowledge)!.Hint!),
-        new(ChatReferences, "References", "link", targets.Find("widgets." + ChatReferences)!.Hint!),
-        new(ChatModels, "Models", "cpu", targets.Find("widgets." + ChatModels)!.Hint!),
-        new(ChatTimeline, "Timeline", "history", targets.Find("widgets." + ChatTimeline)!.Hint!),
-        new(ChatBranches, "Branches", "git-branch", targets.Find("widgets." + ChatBranches)!.Hint!),
-        new(ChatTeam, "Team", "users", targets.Find("widgets." + ChatTeam)!.Hint!),
-        new(ChatUnfinished, "Unfinished work", "list-checks", targets.Find("widgets." + ChatUnfinished)!.Hint!),
-        new(AppGuide, "Application guide", "book", targets.Find("widgets." + AppGuide)!.Hint!)
+        new(ChatSchedule, "Schedule", "stopwatch", targets.Find("widgets." + ChatSchedule)!.Hint!, 'S'),
+        new(ChatPlan, "Plan", "list-checks", targets.Find("widgets." + ChatPlan)!.Hint!, 'P'),
+        new(ChatContext, "Context", "chart-pie", targets.Find("widgets." + ChatContext)!.Hint!, 'C'),
+        new(ChatUsage, "Usage", "gauge", targets.Find("widgets." + ChatUsage)!.Hint!, 'U'),
+        new(ChatHistory, "History", "scroll", targets.Find("widgets." + ChatHistory)!.Hint!, 'H'),
+        new(ChatInstructions, "Instructions", "file-text", targets.Find("widgets." + ChatInstructions)!.Hint!, 'I'),
+        new(ChatQuestions, "Questions", "message-circle", targets.Find("widgets." + ChatQuestions)!.Hint!, 'Q'),
+        new(ChatReviews, "Reviews", "clipboard", targets.Find("widgets." + ChatReviews)!.Hint!, 'R'),
+        new(ChatFiles, "Files", "diff", targets.Find("widgets." + ChatFiles)!.Hint!, 'F'),
+        new(ChatTools, "Tools", "tool", targets.Find("widgets." + ChatTools)!.Hint!, 'T'),
+        new(ChatSkills, "Skills", "skill", targets.Find("widgets." + ChatSkills)!.Hint!, 'K'),
+        new(ChatMemory, "Memory", "memory", targets.Find("widgets." + ChatMemory)!.Hint!, 'M'),
+        new(ChatPerformance, "Performance", "timer", targets.Find("widgets." + ChatPerformance)!.Hint!, 'E'),
+        new(ChatSubtasks, "Subtasks", "fork", targets.Find("widgets." + ChatSubtasks)!.Hint!, 'A'),
+        new(ChatKnowledge, "Knowledge", "book", targets.Find("widgets." + ChatKnowledge)!.Hint!, 'W'),
+        new(ChatReferences, "References", "link", targets.Find("widgets." + ChatReferences)!.Hint!, 'L'),
+        new(ChatModels, "Models", "cpu", targets.Find("widgets." + ChatModels)!.Hint!, 'O'),
+        new(ChatTimeline, "Timeline", "history", targets.Find("widgets." + ChatTimeline)!.Hint!, 'D'),
+        new(ChatBranches, "Branches", "git-branch", targets.Find("widgets." + ChatBranches)!.Hint!, 'B'),
+        new(ChatTeam, "Team", "users", targets.Find("widgets." + ChatTeam)!.Hint!, 'G'),
+        new(ChatUnfinished, "Unfinished work", "list-checks", targets.Find("widgets." + ChatUnfinished)!.Hint!, 'X'),
+        new(AppGuide, "Application guide", "book", targets.Find("widgets." + AppGuide)!.Hint!, 'Y')
     ];
 
     public ChatWidgetDefinition? Find(string id) => Widgets.FirstOrDefault(widget => widget.Id == id);

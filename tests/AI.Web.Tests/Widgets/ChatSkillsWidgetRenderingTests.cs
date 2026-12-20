@@ -38,6 +38,9 @@ public sealed class ChatSkillsWidgetRenderingTests
         ], [new SkillDefinition("commit", "Commit changes", "", "BuiltIn", "", true,
             JsonElement.Parse("{}"), Kind: SkillKinds.Playbook, Icon: "git-commit")]));
 
+        html.ShouldContain("data-hotkey=\"Alt+Shift+KeyK\"");
+        html.ShouldContain("aria-keyshortcuts=\"Alt+Shift+K\"");
+        html.ShouldContain("title=\"Collapse Skills (Alt+Shift+K)");
         html.ShouldContain("Commit changes");
         html.ShouldContain("Playbook");
         html.ShouldContain("1 from you");

@@ -19,6 +19,15 @@ public class ChatWidgetLayoutTests
     }
 
     [Fact]
+    public void WidgetShortcutsAreUniqueAndLeaveNewProjectAvailable()
+    {
+        var keys = new ChatWidgetCatalog(new AI.Contracts.Navigation.AppNavigationTargets())
+            .Widgets.Select(widget => widget.ShortcutKey).ToArray();
+        keys.Distinct().Count().ShouldBe(keys.Length);
+        keys.ShouldNotContain('N');
+    }
+
+    [Fact]
     public void ShouldKeepTheSavedOrderAddNewWidgetsLastAndDropUnknownOnes()
     {
         var arranged = _layout.Arrange([new("c", Collapsed: true), new("gone"), new("a", Hidden: true), new("c")]);
@@ -115,5 +124,5 @@ public class ChatWidgetLayoutTests
         ReferenceEquals(updated[0], alreadyCollapsed).ShouldBeTrue();
     }
 
-    private static ChatWidgetDefinition Widget(string id) => new(id, id, "gauge", id);
+    private static ChatWidgetDefinition Widget(string id) => new(id, id, "gauge", id, id[0]);
 }

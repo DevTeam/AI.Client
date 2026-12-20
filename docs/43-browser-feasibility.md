@@ -1,6 +1,6 @@
 # Browser runtime feasibility
 
-Status: opt-in integration on Windows and limited fixture mode on Linux. General release remains unqualified. See the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md).
+Status: enabled by default on interactive Windows and Linux hosts. General release remains unqualified. See the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md).
 
 ## Verification on 2026-12-20
 
@@ -8,10 +8,12 @@ Status: opt-in integration on Windows and limited fixture mode on Linux. General
 |---|---|
 | Windows self-contained Release, separate Host and Desktop | Passed. The Desktop startup marker reported shared mode. The initial bridge request completed in 1.40 seconds after extending the timeout for an already published Host. |
 | Windows self-contained Release, Desktop-owned server | Passed. The fixture harness checked that the server PID belonged to Desktop. |
-| Linux self-contained Release, WSLg X11 | Limited. Embedded GTK fixture only. |
+| Linux self-contained Release, WSLg X11 | Passed with WebKitGTK 4.1, including public HTTPS and evidence. |
 | Server suite | 1,825 passed, 6 skipped. The two-stdio-server discovery test failed in an earlier run, then passed alone and on the full rerun. Cause undetermined. |
 | Web suite | 908 passed. |
-| Public sites, macOS, native Wayland and WPE | Untested. |
+| Linux Desktop with WSLg XWayland and WPE worker | Passed with WPE selected automatically. |
+| Linux Host, WSLg with DISPLAY unset | Passed with offscreen WPE WebKit 2.0, including HTTPS, snapshots, trusted input and profile isolation. |
+| macOS and a native Wayland Desktop window | Untested. |
 
 The Windows tests used published directories. They did not install or replace an existing application. The UI checks used the shared Web client. The two Desktop launch checks drove the HTTP API after startup.
 
@@ -68,14 +70,13 @@ Page.captureScreenshot JPEG quality 70 reached 8.1 to 8.9 captures per second be
 
 ## Integrated browser
 
-The feature is opt-in. Use synthetic test data on a disposable machine. The worker runs on the Host machine as the interactive Host user. Desktop can start the server or attach to a separate Host. The same AI.Web drawer serves both. No browser-specific approval prompt is added. App tool policies and denials continue to apply.
+The browser and public HTTP/HTTPS access are enabled by default. No browser environment variables are required. Use synthetic test data on a disposable machine. The worker runs on the Host machine as the interactive Host user. Desktop can start the server or attach to a separate Host. The same AI.Web drawer serves both. No browser-specific approval prompt is added. App tool policies and denials continue to apply.
 
 ### Start a test session
 
 From the repository root in PowerShell 7, with a local development fixture already listening on 127.0.0.1 port 5173, run:
 
 ```powershell
-$env:AI_BROWSER_FIXTURE = "1"
 $env:AI_BROWSER_TEST_PORT = "5173"
 dotnet run --project src/AI.Host --no-launch-profile -- --serve-web --urls http://127.0.0.1:5099 --data-dir C:\Temp\AI-Browser-Test
 ```
@@ -88,11 +89,11 @@ Use a fresh, short data directory. Open `http://127.0.0.1:5099/`, select a chat 
 - Journal entries contain bounded action metadata and checkpoints. The newest 256 entries are retained. Manual keystrokes and pointer operations are omitted. The native browser profile may contain browsing history and site data and must be protected as sensitive. A fork uses the latest retained ancestor checkpoint before the branch root timestamp and assigns new tab IDs in a separate profile. If none remains, it starts with the embedded page. Deleting a branch or chat stops its worker and retries profile removal. A persistent file lock may leave files behind. Project-level deletion and orphan collection are unqualified.
 - **Save snapshot** stores one JPEG of the fixture or an allowed external page. Resume agent control before saving. Fields, editable content, marked private regions, frames and embedded media are masked. Capture can fail on custom elements, shadow DOM or when the mask cannot be verified. Visible text and images may still contain sensitive information. **Snapshots** lists the branch's evidence and lets the viewer open and download a selected image. The limit is 20 images per branch. Capture is disabled during takeover and after typing until the worker restarts. No video is retained. Diagnostics report counts from page events and Resource Timing, with partial coverage.
 - In an interactive run with App tools enabled use `browser_tabs` with `action=open`, `browser_navigate` with the test address in `text`, then `browser_inspect`. Pass the returned one-use reference to `browser_act` for DOM click, fill or select. Coordinate actions use normalized x and y. Drag also takes endX and endY. Read, wait, viewport, diagnostics and screenshot tools share the same run context. Inspect again after manual control, a changed page or a stale reference. Treat all page data as untrusted.
-- To roll back, close sessions, stop the Host and remove the browser environment variables before restarting. Metadata and profiles remain on disk.
+- To roll back, close sessions, stop the Host and set `AI_BROWSER_ENABLED=0` before restarting. To disable only public browsing use `AI_BROWSER_PUBLIC_WEB=0`. Metadata and profiles remain on disk.
 
 ### Network and security limits
 
-Each Windows WebView2 or Linux WebKitGTK worker uses a per-worker loopback SOCKS5 listener. The worker rejects Host listener ports and defaults to the explicitly configured development port. Chromium's implicit loopback exemption is removed. Both test harnesses default to offline fixtures. The experimental `AI_BROWSER_PUBLIC_WEB` switch is off by default. Its implementation checks destination IPv4 addresses and connects to the checked IP on ports 80 and 443. To browse public sites set `AI_BROWSER_PUBLIC_WEB=1` alongside `AI_BROWSER_FIXTURE=1` before starting the Host. The test port is optional. The explicit online tests opened https://example.com/ and saved a JPEG on both engines. Do not enable public access on privileged or shared machines. The listener is local and unauthenticated. Browser proxy arguments do not constitute OS network isolation. Enterprise overrides, WebRTC, proxy bypass, local aliases, DNS rebinding, unknown external protocols, hostile pages, secret redaction and file transfer handling need further qualification. WebView2 settings disable host objects, script dialogs, web messages, password saving and autofill. Permission and download handlers and file chooser interception are installed. Individual device and file prompts have not all been exercised.
+Each WebView2, WebKitGTK or WPE worker uses a per-worker loopback SOCKS5 listener. The worker rejects Host listener ports and allows loopback only on the explicitly configured development port. Chromium's implicit loopback exemption is removed. Both test harnesses default to offline fixtures. The public network policy checks destination IPv4 addresses and connects to the checked IP on ports 80 and 443. The test port is optional. The explicit online tests opened https://example.com/ and saved a JPEG on all three engines. Disable public access on privileged or shared machines. The listener is local and unauthenticated. Browser proxy arguments do not constitute OS network isolation. Enterprise overrides, WebRTC, proxy bypass, local aliases, DNS rebinding, unknown external protocols, hostile pages, secret redaction and file transfer handling need further qualification. WebView2 settings disable host objects, script dialogs, web messages, password saving and autofill. Permission and download handlers and file chooser interception are installed. Individual device and file prompts have not all been exercised.
 
 ### Reproduce the tests
 
@@ -116,7 +117,9 @@ On Ubuntu 24.04.2 under WSLg X11, WebKitGTK 4.1 version 2.52.6 delivered 20 dist
 dotnet publish src/AI.Host -c Release -r linux-x64 --self-contained true -o /tmp/ai-host-test
 /tmp/ai-host-test/browser/AI.Browser --fixture
 python3 build/BrowserGtkSmoke.py /tmp/ai-host-test/AI.Host --internet
-AI_BROWSER_FIXTURE=1 AI_BROWSER_PUBLIC_WEB=1 /tmp/ai-host-test/AI.Host --serve-web --urls http://127.0.0.1:5099 --data-dir /tmp/ai-browser-demo
+/tmp/ai-host-test/AI.Host --serve-web --urls http://127.0.0.1:5099 --data-dir /tmp/ai-browser-demo
 ```
 
-WPE was absent. Native Wayland, non-WSL Linux distributions and WKWebView are unqualified. The macOS worker path stays disabled. On a macOS runner verify the feature stays unavailable before 14, then exercise identified WKWebsiteDataStore profiles and Retina snapshot and input tests on 14 or newer before enabling it. See the [native test plan](45-browser-plan.md).
+In a Wayland session the worker prefers Avalonia WPE WebKit with shared-memory rendering. It uses an in-process Avalonia headless surface with Skia for capture and targeted input. No X server is needed by this worker. Install libWPEWebKit-2.0.so.1 and its matching subprocesses with WPEPlatform or the legacy libwpe and WPEBackend-fdo backend. When WPE is unavailable, GTK requires X11 or XWayland. The Avalonia Desktop shell itself still requires X11 or XWayland. On Wayland-only systems run AI.Host with --serve-web and use the Web client.
+
+The WPE check used Debian trixie WPE WebKit 2.48.3 with the legacy backend in a temporary mount namespace under WSLg. Use maintained distribution packages for deployment. To require WPE in the test, run `env -u DISPLAY python3 build/BrowserGtkSmoke.py /tmp/ai-host-test/AI.Host --internet --wpe` in a Wayland session. Omit --internet for local fixtures. Add --defaults to --internet for a separate smoke test with all AI_BROWSER_* overrides removed. Run with --disabled to verify the Host opt-out. Rendering via WPEPlatform, non-WSL desktop sessions and WKWebView remain unqualified. The macOS worker path stays disabled. On a macOS runner verify the feature stays unavailable before 14, then exercise identified WKWebsiteDataStore profiles and Retina snapshot and input tests on 14 or newer before enabling it. See the [native test plan](45-browser-plan.md).

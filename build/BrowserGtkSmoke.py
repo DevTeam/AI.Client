@@ -38,6 +38,13 @@ def run(server, log):
         with urllib.request.urlopen(request, timeout=25) as reply:
             return json.load(reply)
 
+    with urllib.request.urlopen(address + "/api/browser/available", timeout=10) as response:
+        available = json.load(response)
+    if "--disabled" in sys.argv:
+        assert available is False
+        print("Browser opt-out passed")
+        return
+    assert available is True
     project = post("projects", name="Browser", description="Linux fixture")["id"]
     chats = f"projects/{project}/chats"
     details = post(chats, title="Smoke")
@@ -59,6 +66,17 @@ def run(server, log):
         assert "WPE WebKit" in opened["data"]
     assert not opened["capabilities"]["domOnly"] and opened["capabilities"]["navigation"]
     print(opened["data"])
+    if "--defaults" in sys.argv:
+        lease = command("take")["lease"]
+        command("navigate", text="https://example.com/", lease=lease)
+        body = command("read", lease=lease)["data"]
+        assert re.search("documentation examples|Example Domain", body), body[:160]
+        command("resume", lease=lease)
+        snapshot = command("evidence")["data"]
+        assert command("snapshot", text=snapshot)["data"].startswith("/9j/")
+        command("close")
+        print("Public HTTPS and JPEG with no browser environment overrides passed")
+        return
     frame = command("frame")
     assert frame["data"].startswith("/9j/")
     time.sleep(0.25)
@@ -161,7 +179,13 @@ if __name__ == "__main__":
             environment = dict(os.environ, AI_BROWSER_TEST_PORT=str(site.server_port))
             environment.pop("AI_BROWSER_ENABLED", None)
             environment.pop("AI_BROWSER_PUBLIC_WEB", None)
-            if "--internet" not in sys.argv:
+            if "--disabled" in sys.argv:
+                environment["AI_BROWSER_ENABLED"] = "0"
+            if "--defaults" in sys.argv:
+                if "--internet" not in sys.argv:
+                    raise ValueError("--defaults requires --internet")
+                environment = {k: v for k, v in environment.items() if not k.startswith("AI_BROWSER_")}
+            elif "--internet" not in sys.argv:
                 environment["AI_BROWSER_PUBLIC_WEB"] = "0"
             process = subprocess.Popen(
                 [executable, "--data-dir", directory] + ([] if executable.name == "AI.Desktop" else

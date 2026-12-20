@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 internal sealed class AiClientServer(
     ServerOptions options,
+    AI.Application.IBrowserSessions browsers,
     IDataDirectoryLock dataDirectoryLock,
     IHostAddressFile addressFile,
     ILoggerProvider fileLogger,
@@ -34,6 +35,7 @@ internal sealed class AiClientServer(
             // Published only once the port is bound, so the address in the file is the real one,
             // and only by the holder of the lock, so the file names the server that owns the data.
             var address = new Uri(app.Urls.First());
+            browsers.SetHostPorts(app.Urls.Select(url => new Uri(url).Port));
             var publication = await addressFile.PublishAsync(address, cancellationToken);
             return new RunningServer(app, address, publication, directoryLock);
         }

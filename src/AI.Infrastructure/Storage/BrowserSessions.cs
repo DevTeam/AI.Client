@@ -10,6 +10,16 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
 {
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim gate = new(1);
+    private int developmentPort;
+
+    public void SetHostPorts(IEnumerable<int> ports)
+    {
+        var bound = ports.ToArray();
+        if (bound.Length > 0 && !bound.Contains(0) &&
+            int.TryParse(Environment.GetEnvironmentVariable("AI_BROWSER_TEST_PORT"), out var port) &&
+            port is >= 1024 and <= 65535 && !bound.Contains(port))
+            developmentPort = port;
+    }
 
     public async Task<BrowserResult> ExecuteAsync(Guid project, Guid chat, Guid branch, BrowserCommand command,
         bool agent, CancellationToken token)
@@ -25,7 +35,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (await chats.GetHeaderAsync(project, chat, token) is not { } header ||
                 (branch != chat && header.Branches?.Any(b => b.Id == branch) != true))
                 return new("Unknown branch.");
-                foreach (var pair in sessions.ToArray())
+            foreach (var pair in sessions.ToArray())
                 if (pair.Value.Worker.HasExited || DateTime.UtcNow - pair.Value.Last > TimeSpan.FromMinutes(2))
                 {
                     sessions.Remove(pair.Key);
@@ -51,7 +61,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 };
                 session = new Session(Process.Start(start)!);
                 sessions.Add(path, session);
-                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore }));
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort }));
             }
 
             if (agent && session.Lease != null) return new("Paused for manual control.");
@@ -62,7 +72,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
-            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "reload" or "key" or "scroll" or "viewport")
+            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
@@ -103,7 +113,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     await File.WriteAllTextAsync(saved + ".tmp", JsonSerializer.Serialize(state), token);
                     File.Move(saved + ".tmp", saved, true);
                 }
-                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "reload" or "key" or "scroll" or "viewport")
+                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];

@@ -25,6 +25,7 @@ internal sealed class Program : Application
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) return;
         JsonElement restore = default;
+        var portNumber = 0;
         var worker = lifetime.Args is ["--worker"];
         var profile = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
         if (worker)
@@ -33,9 +34,12 @@ internal sealed class Program : Application
             if (hello.RootElement.GetProperty("version").GetInt32() != 1)
                 throw new InvalidDataException("Unsupported browser protocol.");
             if (hello.RootElement.TryGetProperty("restore", out var state)) restore = state.Clone();
+            if (hello.RootElement.TryGetProperty("developmentPort", out var port)) portNumber = port.GetInt32();
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
+        var network = new TestNetwork(portNumber);
+        lifetime.Exit += (_, _) => network.Dispose();
         var window = new Window { Width = 1280, Height = 720, ShowActivated = false, Content = view };
         if (worker)
         {
@@ -45,7 +49,7 @@ internal sealed class Program : Application
             window.Position = new PixelPoint(-30000, -30000);
         }
         lifetime.MainWindow = window;
-        Configure(view, profile);
+        Configure(view, profile, network);
         var started = false;
         view.NavigationCompleted += async (_, _) =>
         {
@@ -61,7 +65,7 @@ internal sealed class Program : Application
                 if (worker)
                 {
                     window.Hide();
-                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile, restore);
+                    await ServeAsync(new Tab(window, view, GetProtocol(view)), profile, restore, network);
                     lifetime.Shutdown();
                     return;
                 }
@@ -115,17 +119,23 @@ internal sealed class Program : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static void Configure(NativeWebView view, string profile)
+    private static void Configure(NativeWebView view, string profile, TestNetwork network)
     {
         view.EnvironmentRequested += (_, e) =>
         {
             if (e is not WindowsWebView2EnvironmentRequestedEventArgs settings)
                 throw new PlatformNotSupportedException("WebView2 required");
             settings.UserDataFolder = profile;
+            settings.AdditionalBrowserArguments = network.Arguments;
             e.EnableDevTools = false;
         };
         view.NewWindowRequested += (_, e) => e.Handled = true;
-        view.NavigationStarted += (_, e) => e.Cancel = e.Request?.Scheme is not ("data" or "about");
+        var initial = true;
+        view.NavigationStarted += (_, e) =>
+        {
+            e.Cancel = !(initial && e.Request?.Scheme is "data" or "about") && !network.Allows(e.Request);
+            initial = false;
+        };
         view.AdapterCreated += (_, _) =>
         {
             using var reader = new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("AI.Browser.Fixture.html")!);
@@ -137,12 +147,61 @@ internal sealed class Program : Application
         view.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle handle && handle.CoreWebView2 != 0
             ? new Protocol(handle.CoreWebView2) : throw new PlatformNotSupportedException();
 
-    private sealed record Tab(Window Window, NativeWebView View, Protocol Protocol);
+    private sealed record Tab(Window Window, NativeWebView View, Protocol Protocol)
+    {
+        public bool External { get; set; }
+    }
 
-    private static async Task<Tab> CreateTabAsync(string profile)
+    private sealed class TestNetwork : IDisposable
+    {
+        private readonly System.Net.Sockets.Socket sink = new(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { ExclusiveAddressUse = true };
+        private int Port { get; }
+        private int SinkPort { get; }
+
+        public TestNetwork(int port)
+        {
+            Port = port;
+            // Reserve an unlistened endpoint so no other process can accept proxy traffic.
+            sink.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+            SinkPort = ((System.Net.IPEndPoint)sink.LocalEndPoint!).Port;
+        }
+
+        public void Dispose() => sink.Dispose();
+
+        // Remove Chromium's implicit loopback exemption before adding the isolated test listener.
+        public string Arguments => "--disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp " +
+            $"--proxy-server=http://127.0.0.1:{SinkPort} --proxy-bypass-list=<-loopback>" +
+            (Port > 0 ? $";127.0.0.1:{Port}" : "");
+
+        public bool Allows(Uri? uri) => Port > 0 && uri is { Scheme: "http" or "https", Host: "127.0.0.1", UserInfo.Length: 0 }
+            && uri.Port == Port;
+    }
+
+    private static async Task<AI.Contracts.BrowserResult> NavigateAsync(Tab tab, Uri address, TestNetwork network)
+    {
+        var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Completed(object? sender, WebViewNavigationCompletedEventArgs args) => finished.TrySetResult(args.IsSuccess);
+        tab.View.NavigationCompleted += Completed;
+        try
+        {
+            tab.External = true;
+            tab.View.Navigate(address);
+            if (await finished.Task.WaitAsync(TimeSpan.FromSeconds(8)) && network.Allows(tab.View.Source))
+                return new(Data: tab.View.Source!.GetLeftPart(UriPartial.Authority));
+            return new("Navigation failed or was blocked.");
+        }
+        catch (TimeoutException)
+        {
+            return new("Navigation timed out. Inspect the current page before retrying.");
+        }
+        finally { tab.View.NavigationCompleted -= Completed; }
+    }
+
+    private static async Task<Tab> CreateTabAsync(string profile, TestNetwork network)
     {
         var view = new NativeWebView();
-        Configure(view, profile);
+        Configure(view, profile, network);
         var window = new Window
         {
             Width = 1280, Height = 720, ShowActivated = false, ShowInTaskbar = false,
@@ -156,7 +215,7 @@ internal sealed class Program : Application
         return new Tab(window, view, GetProtocol(view));
     }
 
-    private static async Task ServeAsync(Tab first, string profile, JsonElement restore)
+    private static async Task ServeAsync(Tab first, string profile, JsonElement restore, TestNetwork network)
     {
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];
@@ -164,7 +223,7 @@ internal sealed class Program : Application
             throw new InvalidDataException("Invalid tab descriptors.");
         var active = ids[0];
         var tabs = new Dictionary<Guid, Tab> { [active] = first };
-        foreach (var id in ids.Skip(1)) tabs.Add(id, await CreateTabAsync(profile));
+        foreach (var id in ids.Skip(1)) tabs.Add(id, await CreateTabAsync(profile, network));
         var sizes = new Dictionary<Guid, string>();
         if (saved)
         {
@@ -193,7 +252,7 @@ internal sealed class Program : Application
             {
                 case "newTab" when tabs.Count < 4:
                     active = Guid.NewGuid();
-                    tabs.Add(active, await CreateTabAsync(profile));
+                    tabs.Add(active, await CreateTabAsync(profile, network));
                     break;
                 case "selectTab" when Guid.TryParse(command.Text, out var id) && tabs.ContainsKey(id):
                     active = id;
@@ -205,6 +264,20 @@ internal sealed class Program : Application
                     active = tabs.Keys.First();
                     break;
                 case "tabs":
+                    break;
+                case "navigate":
+                    if (!Uri.TryCreate(command.Text, UriKind.Absolute, out var url) || !network.Allows(url))
+                    {
+                        result = new("Only the isolated loopback test application is available.");
+                        break;
+                    }
+                    result = await NavigateAsync(tabs[active], url, network);
+                    break;
+                case "back" or "forward":
+                    await tabs[active].View.InvokeScript(command.Action == "back" ? "history.back()" : "history.forward()");
+                    break;
+                case "evidence" when tabs[active].External:
+                    result = new("Evidence disabled for development pages.");
                     break;
                 case "reload":
                     await tabs[active].Protocol.Call("Page.reload");

@@ -2,6 +2,31 @@ param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.H
 $ErrorActionPreference = "Stop"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $root
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listener.Start()
+$trap = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$trap.Start()
+$trapPort = $trap.LocalEndpoint.Port
+$oldPort = $env:AI_BROWSER_TEST_PORT
+$env:AI_BROWSER_TEST_PORT = $listener.LocalEndpoint.Port
+$site = "http://127.0.0.1:$env:AI_BROWSER_TEST_PORT"
+$fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
+    param($listener,$trapPort)
+    while ($true) {
+        $client = $listener.AcceptTcpClient()
+        try {
+            $stream = $client.GetStream()
+            $stream.ReadTimeout = 1500
+            $reader = [IO.StreamReader]::new($stream)
+            $request = $reader.ReadLine()
+            while ($reader.ReadLine()) {}
+            $page = "<body>Loopback fixture<script>document.body.append(localStorage.seen?' returning':' fresh');localStorage.seen='1';fetch('http://127.0.0.1:$trapPort/blocked',{mode:'no-cors'}).catch(()=>document.body.append(' blocked'))</script></body>"
+            $status = if ($request -like "GET /redirect *") { "302 Found`r`nLocation: http://127.0.0.1:$trapPort/redirect" } else { "200 OK" }
+            $data = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $status`r`nContent-Type: text/html`r`nContent-Length: $($page.Length)`r`nConnection: close`r`n`r`n$page")
+            $stream.Write($data)
+        } catch [IO.IOException] { } finally { $client.Dispose() }
+    }
+}
 $old = $env:AI_BROWSER_FIXTURE
 $env:AI_BROWSER_FIXTURE = "1"
 $server = Start-Process -FilePath $Executable -ArgumentList "--data-dir `"$root`" --urls http://127.0.0.1:0 --serve-web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
@@ -40,6 +65,18 @@ try {
             if ($selected.activeTab -ne $original -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Tab state lost" }
             if ((Invoke-FixturePost $path @{action="closeTab";lease=$lease}).activeTab -ne $second.activeTab) { throw "Close tab failed" }
             Write-Output "Tabs OK"
+            foreach ($blocked in $url,"file:///","http://127.0.0.1:$trapPort/") {
+                if (!(Invoke-FixturePost $path @{action="navigate";lease=$lease;text=$blocked}).error) { throw "Privileged URL accepted" }
+            }
+            $navigation = Invoke-FixturePost $path @{action="navigate";lease=$lease;text=$site}
+            if ($navigation.error) { throw $navigation.error }
+            Start-Sleep -Milliseconds 500
+            $page = Invoke-FixturePost $path @{action="read";lease=$lease}
+            if ($trap.Pending() -or $page.data -notmatch "fresh blocked") { throw "Network isolation failed $($page.data)" }
+            if (!(Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/redirect"}).error -or $trap.Pending()) { throw "Redirect escaped" }
+            Write-Output "Network OK"
+            $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
+            $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}
             foreach ($size in "phone","tablet","desktop") {
                 $dimensions = Invoke-FixturePost $path @{action="viewport";lease=$lease;text=$size}
                 if ($dimensions.error -or !$dimensions.data) { throw "Resize failed" }
@@ -79,6 +116,10 @@ try {
     }
 }
 finally {
+    $env:AI_BROWSER_TEST_PORT = $oldPort
+    $listener.Stop()
+    $trap.Stop()
+    Remove-Job $fixtureJob -Force
     $env:AI_BROWSER_FIXTURE = $old
     if (!$server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     Write-Output "Logs and test data in $root"

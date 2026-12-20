@@ -17,6 +17,12 @@
         </div>
         @if (_active)
         {
+            <form @onsubmit='() => SendAsync("navigate", text: _address)' @onsubmit:preventDefault>
+                <input type="url" @bind="_address" disabled="@(!_lease.HasValue)" placeholder="http://127.0.0.1:port/" aria-label="Test application address" required />
+                <button class="secondary-action" disabled="@(!_lease.HasValue)" type="submit">Go</button>
+                <button class="secondary-action" disabled="@(!_lease.HasValue)" type="button" @onclick='() => SendAsync("back")'>Back</button>
+                <button class="secondary-action" disabled="@(!_lease.HasValue)" type="button" @onclick='() => SendAsync("forward")'>Forward</button>
+            </form>
             <div aria-label="Viewport size">
                 @foreach (var size in new[] { "phone", "tablet", "desktop" })
                 {
@@ -58,6 +64,7 @@
     private IJSObjectReference? _module;
     private Guid? _lease, _activeTab;
     private Guid[] _tabs = [];
+    private string _address = "";
     private string? _frame, _error, _history;
     private double _x, _y;
     private bool _active;
@@ -83,7 +90,7 @@
 
     private async Task SendAsync(string action, double x = 0, double y = 0, string? text = null)
     {
-        var target = action is "click" or "key" or "text" or "scroll" or "closeTab" or "viewport" or "reload" ? _activeTab : null;
+        var target = action is "click" or "key" or "text" or "scroll" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload" ? _activeTab : null;
         await _gate.WaitAsync();
         try
         {
@@ -92,9 +99,11 @@
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token);
             _error = result!.Error;
-            if (action is "selectTab" or "newTab" or "closeTab" or "viewport" or "reload") _frame = null;
+            if (action is "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload") _frame = null;
             if (result.Tabs != null) (_tabs, _activeTab) = (result.Tabs, result.ActiveTab);
             if (action == "close") _lease = null;
+            if (_error != null && action == "navigate") { _address = ""; return; }
+            if (action == "navigate") _address = result.Data ?? "";
             if (_error != null || action == "close") { _active = false; _frame = null; return; }
             if (action == "open") _active = true;
             if (action == "take") _lease = result.Lease;

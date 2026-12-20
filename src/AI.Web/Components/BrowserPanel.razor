@@ -48,7 +48,7 @@
                 }
             </div>
         }
-        <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching Host browser" : "Session inactive"))</p>
+        <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active && _paused ? "Agent paused. Take control to continue." : _active ? "Watching Host browser" : "Session inactive"))</p>
         @if (_active && _lastAction != null) { <div aria-live="polite">#@_sequence @_lastAction</div> }
         @if (_frame != null)
         {
@@ -84,7 +84,7 @@
     private string Subtitle => _capabilities is not { } caps ? "Host · Test data only"
         : caps.DomOnly ? $"Host · {caps.Engine} · DOM input · Fixture only"
         : $"Host · {caps.Engine} · Test data only";
-    private bool _active;
+    private bool _active, _paused;
     private int _frameDelay = 20;
     private long _sequence;
     private string? _lastAction, _frameId;
@@ -100,7 +100,7 @@
             while (!_stop.IsCancellationRequested)
             {
                 await Task.Delay(_active ? _frameDelay : 250, _stop.Token);
-                if (!_active) continue;
+                if (!_active || _paused && !_lease.HasValue) continue;
                 await SendAsync("frame");
                 StateHasChanged();
             }
@@ -132,8 +132,9 @@
             if (action == "navigate") _address = result.Data ?? "";
             if (result.Error != null || action == "close") { _active = false; _frame = null; return; }
             if (action == "open") (_active, _capabilities) = (true, result.Capabilities);
+            _paused = result.Paused;
             if (action == "take") _lease = result.Lease;
-            if (action == "resume") _lease = null;
+            if (action == "resume") { _lease = null; _frame = null; _frameId = null; }
             if (action == "history") _history = _history == null ? result.Data : null;
             if (action == "frame")
             {
@@ -192,7 +193,7 @@
         if (_poll != null) await _poll;
         if (_lease.HasValue)
         {
-            try { using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand("resume", Lease: _lease)); }
+            try { using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand("detach", Lease: _lease)); }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { }
         }
         if (_module != null) await _module.DisposeAsync();

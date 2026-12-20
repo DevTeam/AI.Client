@@ -46,7 +46,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     sessions.Remove(pair.Key);
                     pair.Value.Dispose();
                 }
+            var paused = Path.Combine(path, "paused");
             var journal = Path.Combine(path, "journal.json");
+            if (agent && File.Exists(paused)) return new("Paused for manual control.", Paused: true);
             if (command.Action == "history")
                 return new(Data: File.Exists(journal) ? await File.ReadAllTextAsync(journal, token) : "[]");
             if (!sessions.TryGetValue(path, out var session))
@@ -65,28 +67,48 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "--worker" }
                 };
                 var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") == "1";
-                session = new Session(Process.Start(start)!);
+                session = new Session(Process.Start(start)!) { Paused = File.Exists(paused) };
                 sessions.Add(path, session);
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb }));
             }
 
-            if (agent && session.Lease != null) return new("Paused for manual control.");
+            if (agent && session.Paused) return new("Paused for manual control.", Paused: true);
+            if (agent && session.NeedsInspection && command.Action is "click" or "drag" or "fill" or "select" or "text" or "key" or "scroll")
+                return new("Inspect the current page after manual control.");
+            if (session.Lease != null && DateTime.UtcNow - session.Last > TimeSpan.FromSeconds(30))
+                session.Lease = null;
             if (command.Action == "take" && !agent && session.Lease == null)
             {
                 session.Last = DateTime.UtcNow;
+                await File.WriteAllTextAsync(paused, "", token);
+                session.Paused = true;
                 session.Lease = Guid.NewGuid();
                 return new(Lease: session.Lease, Paused: true);
             }
-            if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
+            if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Paused);
+            if (session.Paused && session.Lease == null && command.Action is not ("open" or "close"))
+                return new("Paused. Take control to continue.", Paused: true);
             if (!agent && session.Lease == null && command.Action is "click" or "drag" or "fill" or "select" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
             if (command.Action is "text" or "fill") session.HasInput = true;
             session.Last = DateTime.UtcNow;
-            if (command.Action == "resume" && !agent) session.Lease = null;
+            if (command.Action == "detach" && !agent && session.Lease != null)
+            {
+                session.Lease = null;
+                return new(Paused: true);
+            }
+            if (command.Action == "resume" && !agent)
+            {
+                File.Delete(paused);
+                session.Lease = null;
+                session.Paused = false;
+                session.NeedsInspection = true;
+            }
             else if (command.Action == "close" && !agent)
             {
+                File.Delete(paused);
                 sessions.Remove(path);
                 session.Dispose();
                 return new();
@@ -100,6 +122,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (line == null) throw new EndOfStreamException();
 
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                if (result.Error == null && agent && command.Action == "inspect") session.NeedsInspection = false;
                 if (result.Error == null && command.Action is "click" or "drag" or "fill" or "select")
                     (session.X, session.Y) = command.Reference == null && command.Action != "drag" ? (command.X, command.Y) : (result.X, result.Y);
                 if (command.Action == "evidence" && result.Data is { Length: > 0 and < 2000000 } data)
@@ -121,7 +144,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     await File.WriteAllTextAsync(saved + ".tmp", JsonSerializer.Serialize(state), token);
                     File.Move(saved + ".tmp", saved, true);
                 }
-                if (result.Error == null && command.Action is "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                if (result.Error == null && (agent || command.Action is not ("click" or "text" or "key" or "fill" or "select" or "drag" or "scroll")) &&
+                    command.Action is "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
                     session.LastAction = (agent ? "Agent" : "User") + " · " + command.Action;
                     session.Sequence++;
@@ -135,7 +159,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
                 return result with
                 {
-                    X = session.X, Y = session.Y, Paused = session.Lease != null,
+                    X = session.X, Y = session.Y, Paused = session.Paused,
                     LastAction = session.LastAction, Sequence = session.Sequence
                 };
             }
@@ -236,6 +260,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public DateTime Last { get; set; }
         public Guid? Lease { get; set; }
         public bool HasInput { get; set; }
+        public bool NeedsInspection { get; set; }
+        public bool Paused { get; set; }
         public string? LastAction { get; set; }
         public long Sequence { get; set; }
         public double X { get; set; }

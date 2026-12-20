@@ -132,7 +132,7 @@ try {
             $nodes = (Invoke-FixturePost $path @{action="inspect";lease=$control.lease}).data | ConvertFrom-Json
             $range = $nodes | Where-Object name -eq "Drag test"
             $drag = Invoke-FixturePost $path @{action="drag";lease=$control.lease;x=($range.x-0.045);y=$range.y;endX=($range.x+0.04);endY=$range.y}
-            if ($drag.error -or (Invoke-FixturePost $path @{action="read";lease=$control.lease}).data -notmatch 'Dragged') { throw "Drag failed" }
+            if ($drag.error -or (Invoke-FixturePost $path @{action="read";lease=$control.lease}).data -notmatch 'Dragged') { throw "Drag failed $($drag.error) $($range.x),$($range.y)" }
             $nodes = (Invoke-FixturePost $path @{action="inspect";lease=$control.lease}).data | ConvertFrom-Json
             $replace = ($nodes | Where-Object name -eq "Replace").ref
             if (!$replace) { throw "Missing element reference" }
@@ -150,6 +150,14 @@ try {
             $null = Invoke-FixturePost $path @{action="selectTab";lease=$lease;text=$restored.activeTab}
             $null = Invoke-FixturePost $path @{action="resume";lease=$lease}
             Write-Output "Restore OK"
+            $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            $null = Invoke-FixturePost $path @{action="detach";lease=$lease}
+            $paused = Invoke-FixturePost $path @{action="open"}
+            if (!$paused.paused -or !(Invoke-FixturePost $path @{action="frame"}).error) { throw "Detached controller exposed frames" }
+            $newLease = (Invoke-FixturePost $path @{action="take"}).lease
+            if (!$newLease -or $lease -eq $newLease) { throw "Control generation was reused" }
+            $null = Invoke-FixturePost $path @{action="resume";lease=$newLease}
+            Write-Output "Disconnect OK"
             $details = Invoke-FixturePost $messages @{parentId=$rootId;role="assistant";content="Parent";revision=$details.revision;branchId=$chat}
             $child = [guid]::NewGuid()
             $details = Invoke-FixturePost $messages @{id=$child;parentId=$rootId;role="assistant";content="Child";revision=$details.revision;branchId=$child;parentBranchId=$chat}

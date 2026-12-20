@@ -57,7 +57,7 @@ try {
                 if (!(Invoke-FixturePost $path @{action=$blocked}).error) { throw "Unleased $blocked accepted" }
             }
             $button = ($inspection | ConvertFrom-Json)[0]
-            $click = Invoke-FixturePost $path @{action="click";lease=$lease;x=$button[2];y=$button[3]}
+            $click = Invoke-FixturePost $path @{action="click";lease=$lease;x=$button.x;y=$button.y}
             if ($click.error -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Click failed" }
             $original = $click.activeTab
             $second = Invoke-FixturePost $path @{action="newTab";lease=$lease}
@@ -87,11 +87,18 @@ try {
                 Write-Output "$size $($dimensions.data)"
             }
             $field = ((Invoke-FixturePost $path @{action="inspect";lease=$lease}).data | ConvertFrom-Json)[1]
-            $null = Invoke-FixturePost $path @{action="click";lease=$lease;x=$field[2];y=$field[3]}
+            $null = Invoke-FixturePost $path @{action="click";lease=$lease;x=$field.x;y=$field.y}
             $null = Invoke-FixturePost $path @{action="text";lease=$lease;text="test"}
             if ((Invoke-FixturePost $path @{action="key";lease=$lease;text="Backspace"}).error) { throw "Keyboard failed" }
             if ((Invoke-FixturePost $path @{action="resume";lease=$lease}).error) { throw "Resume failed" }
             if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
+            $control = Invoke-FixturePost $path @{action="take"}
+            $nodes = (Invoke-FixturePost $path @{action="inspect";lease=$control.lease}).data | ConvertFrom-Json
+            $replace = ($nodes | Where-Object name -eq "Replace").ref
+            if (!$replace) { throw "Missing element reference" }
+            $act = @{action="click";lease=$control.lease;reference=$replace}
+            if ((Invoke-FixturePost $path $act).error -or !(Invoke-FixturePost $path $act).error) { throw "Stale reference accepted" }
+            $null = Invoke-FixturePost $path @{action="resume";lease=$control.lease}
             Write-Output "Control OK"
             $null = Invoke-FixturePost $path @{action="close"}
             $restored = Invoke-FixturePost $path @{action="open"}

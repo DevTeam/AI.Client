@@ -238,8 +238,13 @@ internal sealed class Program : Application
                 await Console.Out.WriteLineAsync(JsonSerializer.Serialize(new AI.Contracts.BrowserResult("Stale tab. Refresh the viewport.")));
                 continue;
             }
+            if (command.Reference == null && command.Action is not ("frame" or "read" or "inspect" or "tabs"))
+                tabs[active].Protocol.Invalidate();
             switch (command.Action)
             {
+                case "click" or "fill" or "select" when command.Reference != null:
+                    result = await tabs[active].Protocol.ActAsync(command);
+                    break;
                 case "newTab" when tabs.Count < 4:
                     active = Guid.NewGuid();
                     tabs.Add(active, await CreateTabAsync(profile, network));
@@ -358,12 +363,7 @@ internal sealed class Program : Application
                     await view.InvokeScript("document.querySelectorAll('input').forEach(e=>e.hidden=false)");
                 }
             case "inspect":
-                return new(Data: await view.InvokeScript("""
-                    Array.from(document.querySelectorAll('button,input')).slice(0,50).map(e=>{
-                        const r=e.getBoundingClientRect();
-                        return [e.type,e.textContent,(r.x+r.width/2)/innerWidth,(r.y+r.height/2)/innerHeight]
-                    })
-                    """));
+                return await protocol.InspectAsync();
             case "read":
                 return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
             default:

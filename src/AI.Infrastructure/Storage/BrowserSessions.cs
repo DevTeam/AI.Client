@@ -75,11 +75,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
-            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+            if (!agent && session.Lease == null && command.Action is "click" or "fill" or "select" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
-            if (command.Action == "text") session.HasInput = true;
+            if (command.Action is "text" or "fill") session.HasInput = true;
             session.Last = DateTime.UtcNow;
             if (command.Action == "resume" && !agent) session.Lease = null;
             else if (command.Action == "close" && !agent)
@@ -95,8 +95,10 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(command).AsMemory(), deadline.Token);
                 var line = await session.Worker.StandardOutput.ReadLineAsync(deadline.Token);
                 if (line == null) throw new EndOfStreamException();
-                if (command.Action == "click") (session.X, session.Y) = (command.X, command.Y);
+
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                if (result.Error == null && command.Action is "click" or "fill" or "select")
+                    (session.X, session.Y) = command.Reference == null ? (command.X, command.Y) : (result.X, result.Y);
                 if (command.Action == "evidence" && result.Data is { Length: > 0 and < 2000000 } data)
                 {
                     var directory = Directory.CreateDirectory(Path.Combine(path, "evidence"));
@@ -116,7 +118,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     await File.WriteAllTextAsync(saved + ".tmp", JsonSerializer.Serialize(state), token);
                     File.Move(saved + ".tmp", saved, true);
                 }
-                if (result.Error == null && command.Action is "open" or "click" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                if (result.Error == null && command.Action is "open" or "click" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];

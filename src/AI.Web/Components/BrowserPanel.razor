@@ -4,11 +4,11 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<aside class="permissions-drawer settings-drawer is-wide" aria-label="Browser fixture" @onkeydown="KeyAsync" @onkeydown:stopPropagation>
+<aside class="permissions-drawer settings-drawer is-wide" aria-label="Host browser" @onkeydown="KeyAsync" @onkeydown:stopPropagation>
     <DrawerHeader Icon="connection" Title="Browser" Subtitle="Host · WebView2 · Test data only" CloseLabel="Hide browser" OnClose="Close" />
-    <div class="settings-drawer-content">
+    <div class="settings-drawer-content browser-content">
         <div>
-            <button class="secondary-action" @onclick='() => SendAsync("open")'>Open fixture</button>
+            <button class="secondary-action" @onclick='() => SendAsync("open")' disabled="@_active">Open fixture</button>
             <button class="secondary-action" disabled="@(!_active)" @onclick='() => SendAsync(_lease.HasValue ? "resume" : "take")'>
                 @(_lease.HasValue ? "Resume agent" : "Take control")
             </button>
@@ -32,21 +32,23 @@
             <div aria-label="Browser tabs">
                 @foreach (var id in _tabs)
                 {
-                    <button class="secondary-action" disabled="@(!_lease.HasValue || id == _activeTab)" @onclick='() => SendAsync("selectTab", text: id.ToString())'>Fixture @(Array.IndexOf(_tabs, id) + 1)</button>
+                    <button class="secondary-action" disabled="@(!_lease.HasValue || id == _activeTab)" @onclick='() => SendAsync("selectTab", text: id.ToString())'>@(_origins?.GetValueOrDefault(id) ?? "Fixture") @(Array.IndexOf(_tabs, id) + 1)</button>
                 }
                 <button class="secondary-action" disabled="@(!_lease.HasValue || _tabs.Length >= 4)" @onclick='() => SendAsync("newTab")'>New tab</button>
                 <button class="secondary-action" disabled="@(!_lease.HasValue || _tabs.Length <= 1)" @onclick='() => SendAsync("closeTab")'>Close tab</button>
                 <button class="secondary-action" disabled="@(!_lease.HasValue)" @onclick='() => SendAsync("reload")'>Reload</button>
             </div>
         }
-        <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching fixture" : "Session inactive"))</p>
+        <p role="status">@(_error ?? (_lease.HasValue ? "Agent paused. Click a field and type." : _active ? "Watching Host browser" : "Session inactive"))</p>
         @if (_frame != null)
         {
+            <div class="browser-stage">
             <div class="browser-viewport">
-                <img @ref="_image" tabindex="0" src="@_frame" alt="Host fixture viewport" @onclick="ClickAsync" @onwheel="ScrollAsync" @onwheel:preventDefault="_lease.HasValue" @onkeydown="TypeAsync" @onkeydown:preventDefault="_lease.HasValue" />
+                <img @ref="_image" tabindex="0" src="@_frame" alt="Host browser viewport" @onclick="ClickAsync" @onwheel="ScrollAsync" @onwheel:preventDefault="_lease.HasValue" @onkeydown="TypeAsync" @onkeydown:preventDefault="_lease.HasValue" />
                 <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                     <ellipse cx="@(_x * 1000)" cy="@(_y * 1000)" rx="10" ry="18" />
                 </svg>
+            </div>
             </div>
         }
         @if (_history != null) { <pre>@_history</pre> }
@@ -64,6 +66,7 @@
     private IJSObjectReference? _module;
     private Guid? _lease, _activeTab;
     private Guid[] _tabs = [];
+    private Dictionary<Guid, string>? _origins;
     private string _address = "";
     private string? _frame, _error, _history;
     private double _x, _y;
@@ -97,18 +100,20 @@
             if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
             using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target), _stop.Token);
             response.EnsureSuccessStatusCode();
-            var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token);
-            _error = result!.Error;
+            var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) ?? throw new System.Text.Json.JsonException();
+            if (action != "frame" || result.Error != null) _error = result.Error;
             if (action is "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload") _frame = null;
-            if (result.Tabs != null) (_tabs, _activeTab) = (result.Tabs, result.ActiveTab);
-            if (action == "close") _lease = null;
-            if (_error != null && action == "navigate") { _address = ""; return; }
+            if (result.Tabs != null) (_tabs, _activeTab, _origins) = (result.Tabs, result.ActiveTab, result.Origins);
+            if (action is "selectTab" or "newTab" or "closeTab" or "open")
+                _address = _origins?.GetValueOrDefault(_activeTab ?? Guid.Empty) ?? "";
+            if (action == "close" || (result.Error != null && !result.Paused && action == "frame")) _lease = null;
+            if (result.Error != null && action == "navigate") { _address = ""; return; }
             if (action == "navigate") _address = result.Data ?? "";
-            if (_error != null || action == "close") { _active = false; _frame = null; return; }
+            if (result.Error != null || action == "close") { _active = false; _frame = null; return; }
             if (action == "open") _active = true;
             if (action == "take") _lease = result.Lease;
-            if (action is "resume" or "close") _lease = null;
-            if (action == "history") _history = result.Data;
+            if (action == "resume") _lease = null;
+            if (action == "history") _history = _history == null ? result.Data : null;
             if (action == "frame") (_frame, _x, _y) = ("data:image/jpeg;base64," + result.Data, result.X, result.Y);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

@@ -1,13 +1,59 @@
 @using System.Net.Http.Json
 @inject HttpClient Http
+@using AI.Contracts
+@implements IDisposable
 
-@if (_available && HasChat)
+@if (_available && Chat.HasValue)
 {
     <button class="workspace-nav-item" type="button" @onclick="Open"><AppIcon Name="connection" /><span>Browser</span></button>
 }
 
 @code {
-    [Parameter] public bool HasChat { get; set; }
+    [Parameter] public Guid? Project { get; set; }
+    [Parameter] public Guid? Chat { get; set; }
+    [Parameter] public Guid Branch { get; set; }
+    [Parameter] public bool Running { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    private readonly CancellationTokenSource _stop = new();
+    private Guid? _seen;
+    private bool _check = true, _wasRunning;
+
+    protected override void OnParametersSet()
+    {
+        if (Running != _wasRunning) _check = true;
+        _wasRunning = Running;
+    }
+
+    public void Dispose() => _stop.Cancel();
+
+    private async Task WatchAsync()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            try
+            {
+                if (Running || _check)
+                {
+                    _check = false;
+                    using var response = await Http.PostAsJsonAsync($"api/projects/{Project}/chats/{Chat}/browser/{Branch}",
+                        new BrowserCommand("status"), _stop.Token);
+                    if (response.IsSuccessStatusCode &&
+                        await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) is { AgentSession: { } id } &&
+                        id != _seen && !_stop.IsCancellationRequested)
+                    {
+                        _seen = id;
+                        if (!Visible) await Open.InvokeAsync();
+                    }
+                }
+                await Task.Delay(800, _stop.Token);
+            }
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                if (_stop.IsCancellationRequested) return;
+                await Task.Delay(1500);
+            }
+        }
+    }
     [Parameter] public EventCallback Open { get; set; }
     private bool _available;
 
@@ -17,6 +63,7 @@
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             _available = await Http.GetFromJsonAsync<bool>("api/browser/available", timeout.Token);
+            if (_available && Chat.HasValue) _ = WatchAsync();
         }
         catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {

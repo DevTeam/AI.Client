@@ -70,6 +70,22 @@
             </div>
             </div>
         }
+        @if (_activity.Count > 0)
+        {
+            <section aria-label="Browser activity">
+                <strong>Browser activity</strong>
+                <ol reversed>
+                    @foreach (var item in _activity.Take(_expanded ? 256 : 6))
+                    {
+                        <li @key="item.Sequence">@item.At.ToLocalTime().ToString("HH:mm:ss") · @(item.Agent ? "Agent" : "You") · @Describe(item.Action)@(item.Failed ? " · Failed" : "")</li>
+                    }
+                </ol>
+                @if (_activity.Count > 6)
+                {
+                    <button class="secondary-action" @onclick="() => _expanded = !_expanded">@(_expanded ? "Show recent" : $"Show all ({_activity.Count})")</button>
+                }
+            </section>
+        }
         @if (_history != null) { <pre>@_history</pre> }
         @if (_snapshots != null)
         {
@@ -113,6 +129,16 @@
     private string? _snapshot;
     private void HideSnapshots() => (_snapshots, _snapshot) = (null, null);
     private int _frameDelay = 20;
+    private readonly List<BrowserActivity> _activity = [];
+    private bool _expanded;
+    private static string Describe(string action) => action switch
+    {
+        "open" => "Open browser", "inspect" => "Inspect elements", "read" => "Read page",
+        "newTab" => "New tab", "selectTab" => "Switch tab", "closeTab" => "Close tab",
+        "evidence" => "Save snapshot", "viewport" => "Resize viewport", "take" => "Take control",
+        "resume" => "Resume agent", "key" => "Key press", "text" => "Type text",
+        _ => action
+    };
     private long _sequence;
     private string? _lastAction, _frameId;
     private Task? _poll;
@@ -126,7 +152,8 @@
         {
             while (!_stop.IsCancellationRequested)
             {
-                await Task.Delay(_active ? _frameDelay : 250, _stop.Token);
+                await Task.Delay(_active ? _frameDelay : 800, _stop.Token);
+                if (!_active || _paused && !_lease.HasValue) await SendAsync("status");
                 if (!_active || _paused && !_lease.HasValue) continue;
                 await SendAsync("frame");
                 StateHasChanged();
@@ -146,9 +173,17 @@
         try
         {
             if (_stop.IsCancellationRequested || (action == "frame" && !_active)) return;
-            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target, EndX: endX, EndY: endY, PreviousFrame: action == "frame" && _frame != null ? _frameId : null), _stop.Token);
+            using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action, x, y, text, _lease, target, EndX: endX, EndY: endY, PreviousFrame: action == "frame" && _frame != null ? _frameId : null, AfterSequence: _sequence), _stop.Token);
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) ?? throw new System.Text.Json.JsonException();
+            if (action == "status")
+            {
+                if (result.Capabilities == null) return;
+                if (!_active) ResetActivity();
+                (_active, _capabilities, _paused) = (true, result.Capabilities, result.Paused);
+                StateHasChanged();
+                return;
+            }
             if (action != "frame" || result.Error != null) _error = result.Error;
             if (action is "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward" or "reload") _frame = null;
             if (result.Tabs != null) (_tabs, _activeTab, _origins) = (result.Tabs, result.ActiveTab, result.Origins);
@@ -177,6 +212,7 @@
             if (result.Error != null && action == "navigate") { _address = ""; return; }
             if (action == "navigate") _address = result.Data ?? "";
             if (result.Error != null || action == "close") { _active = false; _frame = null; return; }
+            if (action == "open") ResetActivity();
             if (action == "open") (_active, _capabilities) = (true, result.Capabilities);
             _paused = result.Paused;
             if (action == "take") _lease = result.Lease;
@@ -187,6 +223,12 @@
                 _frameDelay = result.Data == null ? Math.Min(500, _frameDelay * 2) : 20;
                 if (result.Data != null) _frame = "data:image/jpeg;base64," + result.Data;
                 (_frameId, _x, _y) = (result.FrameId, result.X, result.Y);
+                if (result.Activity is { Length: > 0 } updates)
+                {
+                    _activity.InsertRange(0, updates.Reverse());
+                    if (_activity.Count > 256) _activity.RemoveRange(256, _activity.Count - 256);
+                }
+                if (!_lease.HasValue) _address = _origins?.GetValueOrDefault(_activeTab ?? Guid.Empty) ?? "";
                 (_lastAction, _sequence) = (result.LastAction, result.Sequence);
             }
             else _frameDelay = 20;
@@ -198,6 +240,13 @@
             _frame = null;
         }
         finally { _gate.Release(); }
+    }
+
+    private void ResetActivity()
+    {
+        _sequence = 0;
+        _lastAction = _frameId = null;
+        _activity.Clear();
     }
 
     private Task ScrollAsync(WheelEventArgs e) => PointerAsync(e, "scroll", e.DeltaY < 0 ? "up" : "down");

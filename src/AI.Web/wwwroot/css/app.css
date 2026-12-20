@@ -10842,11 +10842,26 @@ button.is-auto-pressed { filter: brightness(1.15); }
    a question that decided nothing says so in words instead of a second colour. */
 .chat-questions-assumed, .chat-questions-unresolved { font-variant-numeric: tabular-nums; }
 .chat-questions-assumed { color: var(--color-warning-text); }
-.chat-questions-answer { color: var(--color-text); }
 .chat-questions-path { font-family: var(--font-mono); font-size: var(--font-size-xs); }
-.chat-questions-widget .chat-widget-row.chat-questions-is-open .chat-widget-row-label { color: var(--color-text-secondary); }
-.chat-questions-widget .chat-widget-row.chat-questions-is-unresolved .chat-widget-row-meta > span:first-child { color: var(--color-warning-text); }
 
 /* Reviews widget: the reviews saved from this chat. "Uncommented" says a file nobody has looked
    at yet, which is the one thing the counts beside it cannot express. */
 .chat-reviews-unread { color: var(--color-warning-text); }
+
+/* One card per question, fully readable in the column: a compact transcript folds the asking
+   message into its tool group, so the question and the answer have to live here, with the link to
+   the reply always visible. Two columns — the tile and the text — and the text is a short stack:
+   the question, the answer, then the outcome word beside the link. */
+.chat-questions-cards { display: grid; gap: .15rem; margin: 0 -.35rem; }
+.chat-questions-card { display: grid; grid-template-columns: 1.65rem minmax(0, 1fr); align-items: start; column-gap: .45rem; padding: .35rem; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--color-border-subtle); }
+.chat-questions-card-tile { display: inline-flex; align-items: center; justify-content: center; width: 1.65rem; height: 1.65rem; border-radius: var(--radius-sm); background: var(--color-fill); color: var(--color-text-subtle); }
+.chat-questions-card-tile > .app-icon { width: .95rem; height: .95rem; }
+.chat-questions-card.chat-questions-is-open .chat-questions-card-tile { background: color-mix(in srgb, var(--color-warning) 16%, transparent); color: var(--color-warning-text); }
+.chat-questions-card-body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.chat-questions-card-question { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.chat-questions-card-answer { margin: 0; color: var(--color-text-strong); font-size: var(--font-size-md); font-weight: 600; overflow-wrap: anywhere; }
+.chat-questions-card-answer.is-open { color: var(--color-text-subtle); font-weight: 400; }
+.chat-questions-card-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.chat-questions-meta { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
+.chat-questions-meta.is-open { color: var(--color-warning-text); }
+.chat-questions-meta.is-unresolved { color: var(--color-text-subtle); }

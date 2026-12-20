@@ -30,7 +30,11 @@ public enum ChatQuestionOutcome
 }
 
 /// <summary>One question of one <c>ask_user</c> call, as the person saw it.</summary>
-/// <param name="MessageId">The assistant message that asked; the transcript scrolls there.</param>
+/// <param name="MessageId">The assistant message that asked; the transcript folds it into its tool group.</param>
+/// <param name="AnswerMessageId">
+/// The stored reply, drawn as the person's own bubble. It is the card the widget scrolls to,
+/// because the asking message itself has no block of its own in a compact transcript.
+/// </param>
 /// <param name="Label">The question's short chip, when it has one.</param>
 /// <param name="Question">The question as it was put, read from the call's own arguments.</param>
 /// <param name="Answer">The reply as one line; empty when there was none or the person left it open.</param>
@@ -40,6 +44,7 @@ public enum ChatQuestionOutcome
 /// <param name="At">When the asking message was recorded.</param>
 public sealed record ChatQuestionEntry(
     Guid MessageId,
+    Guid? AnswerMessageId,
     string? Label,
     string Question,
     string Answer,
@@ -51,6 +56,9 @@ public sealed record ChatQuestionEntry(
 {
     /// <summary>The person answered on their own; a default that stood in is not their decision.</summary>
     public bool IsAnswered => Outcome == ChatQuestionOutcome.Answered;
+
+    /// <summary>Where a row of the widget goes: the reply when one is stored, the asking message otherwise.</summary>
+    public Guid TargetMessageId => AnswerMessageId ?? MessageId;
 }
 
 /// <summary>
@@ -138,7 +146,7 @@ public sealed class ChatQuestionStatisticsCalculator : IChatQuestionStatisticsCa
                     var (label, question) = asked[index];
                     var item = reply is not null && index < reply.Answers.Count ? reply.Answers[index] : null;
                     var outcome = OutcomeOf(reply, item, pending);
-                    entries.Add(new ChatQuestionEntry(message.Id, label, question, item?.Answer ?? string.Empty, outcome,
+                    entries.Add(new ChatQuestionEntry(message.Id, result?.Id, label, question, item?.Answer ?? string.Empty, outcome,
                         item?.Remember ?? false, item?.IsPath ?? false, turn, message.CreatedAt));
                 }
             }

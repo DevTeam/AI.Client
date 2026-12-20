@@ -116,6 +116,31 @@ public class ChatQuestionStatisticsCalculatorTests
         stats.Calls.ShouldBe(0);
     }
 
+    [Fact]
+    public void ShouldPointAtTheStoredReplyBecauseTheAskingMessageHasNoBlockOfItsOwn()
+    {
+        var asking = Asking(("Scope", "Which widgets?", "History"));
+        var result = Reply(asking, "answered", new AskUserAnswerItem("Scope", "Which widgets?", "History", false));
+
+        var stats = _calculator.Calculate([User(), asking, result], ChatWidgetScope.Chat, isRunning: false);
+
+        var entry = stats.Entries.ShouldHaveSingleItem();
+        entry.AnswerMessageId.ShouldBe(result.Id);
+        entry.TargetMessageId.ShouldBe(result.Id);
+    }
+
+    [Fact]
+    public void ShouldFallBackToTheAskingMessageWhenNothingWasStored()
+    {
+        var asking = Asking(("Scope", "Which widgets?", "History"));
+
+        var stats = _calculator.Calculate([User(), asking], ChatWidgetScope.Chat, isRunning: true);
+
+        var entry = stats.Entries.ShouldHaveSingleItem();
+        entry.AnswerMessageId.ShouldBeNull();
+        entry.TargetMessageId.ShouldBe(asking.Id);
+    }
+
     private static ChatMessageView User() => Message("User", null);
 
     private static ChatMessageView Assistant() => Message("Assistant", null);

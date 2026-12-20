@@ -3,10 +3,13 @@
    it stays when the turn's steps are folded away, like anything else the person added to a turn.
    With no answer it keeps the bubble's place drawn dashed, as an aside is: something was decided
    at that point, but not in their words — and where the assistant's default stood in, the bubble
-   says what that default was, so "left to the assistant" never hides what it went on with. *@
+   says what that default was, so "left to the assistant" never hides what it went on with.
+
+   The article carries the message id, the same anchor every other transcript block has: a widget
+   row scrolls to this card by it, and without it the reply was reachable from nowhere. *@
 @using AI.Contracts.Tools
 
-<article class="workspace-message user user-answer @OutcomeClass" aria-label="Your answer">
+<article id="@AnchorId" class="workspace-message user user-answer @OutcomeClass" aria-label="Your answer">
     <div class="message-body">
         @if (Status is { } status)
         {
@@ -53,6 +56,14 @@
 
 @code {
     [Parameter] [EditorRequired] public AskUserAnswer Answer { get; set; } = default!;
+
+    /// <summary>
+    /// The message this reply is stored on. It makes the card a scroll target, like every other
+    /// transcript block: a widget row that locates a question lands on the answer here.
+    /// </summary>
+    [Parameter] public Guid MessageId { get; set; }
+
+    private string? AnchorId => MessageId == Guid.Empty ? null : $"message-{MessageId}";
 
     private bool Answered => Answer.Answers.Any(item => item.Answer.Length > 0 && !item.Assumed);
 

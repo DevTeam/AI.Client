@@ -3,7 +3,11 @@
 @* What the chat asked the person and what came back. A question is a decision the run could not
    take alone, so the list is a record of what the work depended on — including the two things a
    transcript hides: an answer the assistant's default stood in for, and a question that was never
-   resolved. *@
+   resolved.
+
+   Each question is a card that shows everything at once: the question, the answer, and a link to
+   the transcript. There is nothing to expand — the card exists so the person reads the question
+   and the answer without leaving the column, not so they can open it. *@
 <ChatWidget Widget="@Widget" Summary="@GetSummary()" Class="chat-questions-widget">
     @if (_hasAny) { <ChatWidgetScopeSwitch Value="_scope" ValueChanged="SetScope" /> }
 
@@ -27,7 +31,7 @@
                 }
                 else if (_stats.Unresolved > 0)
                 {
-                    <span class="chat-widget-headline-aside chat-questions-unresolved" title="Questions that decided nothing: refused, allowed to expire, still waiting, or stored without a readable reply">
+                    <span class="chat-widget-headline-aside chat-questions-unresolved" title="Questions that decided nothing: closed without an answer, refused, allowed to expire, still waiting, or stored without a readable reply">
                         @_stats.Unresolved unresolved
                     </span>
                 }
@@ -48,28 +52,32 @@
         </div>
 
         <div class="chat-usage-section">
-            <ul class="chat-widget-rows">
+            <div class="chat-questions-cards">
                 @foreach (var entry in _showAll ? _stats.Entries : _stats.Entries.Take(VisibleQuestions))
                 {
-                    <ChatWidgetRow @key="(entry.MessageId, entry.Question)" Widget="@Widget" OnOpen="() => Widget.Act.ShowMessage(entry.MessageId)"
-                                   LeavesChat="false" OpenTitle="@RowTitle(entry)" Uses="@([entry.MessageId])" UseNoun="question"
-                                   Class="@OutcomeClass(entry.Outcome)">
-                        <Tile><AppIcon Name="@Icon(entry.Outcome)" /></Tile>
-                        <Name>
-                            <span class="@(entry.Answer.Length > 0 ? "chat-questions-answer" : null)" title="@entry.Question">@(entry.Label ?? entry.Question)</span>
-                        </Name>
-                        <Details>
-                            <span title="@KindTitle(entry.Outcome)">@KindLabel(entry.Outcome)</span>
+                    <article @key="(entry.MessageId, entry.Question)" class="chat-questions-card @OutcomeClass(entry.Outcome)">
+                        <span class="chat-questions-card-tile" aria-hidden="true"><AppIcon Name="@Icon(entry.Outcome)" /></span>
+                        <div class="chat-questions-card-body">
+                            <p class="chat-questions-card-question">@entry.Question</p>
                             @if (entry.Answer.Length > 0)
                             {
-                                <span class="@(entry.IsPath ? "chat-questions-path" : null)" title="@($"{entry.Question} — the reply as it came back")">@entry.Answer</span>
+                                <p class="chat-questions-card-answer @(entry.IsPath ? "chat-questions-path" : null)">@entry.Answer</p>
                             }
-                            @if (entry.Remember) { <span title="You asked the assistant to remember this answer">remember</span> }
-                            <span title="The turn the question was asked in">turn @entry.Turn</span>
-                        </Details>
-                    </ChatWidgetRow>
+                            else
+                            {
+                                <p class="chat-questions-card-answer is-open">@OpenText(entry.Outcome)</p>
+                            }
+                            <div class="chat-questions-card-foot">
+                                <span class="@MetaClass(entry.Outcome)" title="@KindTitle(entry.Outcome)">@KindLabel(entry.Outcome)</span>
+                                <button class="chat-usage-link" type="button"
+                                        title="@ShowTitle(entry)" @onclick="() => Widget.Act.ShowMessage(entry.TargetMessageId)">
+                                    @(entry.AnswerMessageId is null ? "Show in the chat" : "Show the answer in the chat")
+                                </button>
+                            </div>
+                        </div>
+                    </article>
                 }
-            </ul>
+            </div>
             @if (_stats.Entries.Count > VisibleQuestions)
             {
                 <button class="chat-usage-link chat-widget-more" type="button" @onclick="() => _showAll = !_showAll">
@@ -153,13 +161,33 @@
         return string.Join(" · ", parts);
     }
 
-    private string RowTitle(ChatQuestionEntry entry)
+    private static string ShowTitle(ChatQuestionEntry entry) =>
+        entry.AnswerMessageId is null
+            ? "Scrolls the chat to the message that asked this question."
+            : "Scrolls the chat to your reply, drawn in the transcript as your own bubble.";
+
+    private static string OpenText(ChatQuestionOutcome outcome) => outcome switch
     {
-        var asked = entry.Label is { Length: > 0 } ? $"{entry.Label}: {entry.Question}" : entry.Question;
-        var reply = entry.Answer.Length > 0 ? $"You answered \"{entry.Answer}\"" : KindTitle(entry.Outcome);
-        var remember = entry.Remember ? " You asked for it to be remembered." : string.Empty;
-        return $"{asked} — {reply}.{remember}\nAsked in turn {entry.Turn} at {entry.At.LocalDateTime:g}. Pressing the row shows it in the chat; the button steps through every question from this message.";
-    }
+        ChatQuestionOutcome.Assumed => "Left open; the assistant went on with its default",
+        ChatQuestionOutcome.Dismissed => "Closed without an answer; the run went on",
+        ChatQuestionOutcome.Declined => "Refused; the action depending on it did not run",
+        ChatQuestionOutcome.Expired => "Nobody answered in time",
+        ChatQuestionOutcome.Pending => "The card is open and waits for you now",
+        ChatQuestionOutcome.Unrecorded => "A reply is stored but cannot be read",
+        _ => "No answer"
+    };
+
+    /// <summary>
+    /// The class of the outcome word, which is the only thing besides the tile that the colour
+    /// marks: an assumed answer or a card still waiting is what the person did not settle.
+    /// </summary>
+    private static string? MetaClass(ChatQuestionOutcome outcome) => outcome switch
+    {
+        ChatQuestionOutcome.Assumed or ChatQuestionOutcome.Pending => "chat-questions-meta is-open",
+        ChatQuestionOutcome.Declined or ChatQuestionOutcome.Expired or ChatQuestionOutcome.Unrecorded
+            => "chat-questions-meta is-unresolved",
+        _ => "chat-questions-meta"
+    };
 
     private static string Icon(ChatQuestionOutcome outcome) => outcome switch
     {

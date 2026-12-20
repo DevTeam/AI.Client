@@ -1191,9 +1191,23 @@ settled.
   from the call's own arguments, paired by call id with the `ChatMessageView.UserAnswer` the Host
   stored on the result. Nothing is inferred from the transcript's prose.
 - **What is shown.** A count of questions, the assumed or unresolved ones beside it, a legend of
-  outcomes, then one row per question: its chip or text, the outcome word, the reply itself, a
-  "remember" mark and its turn. A row shows the question; the locate button steps through every
-  question asked from the same message.
+  outcomes, then one card per question. The card shows everything at once: the question, the
+  answer (or the word for what happened instead), the outcome word and the link to the chat.
+- **Nothing to expand.** The card does not fold and has no chevron: it exists so the question and
+  the answer can be read in the column, not so they can be opened. The widget's "Show more" adds
+  cards when the list is long, which is a paging of the list rather than a card open.
+- **No technical detail on the card.** Who decided, when and which turn are kept out: they answered
+  no question the person had, and a card that reads as a record is not what the widget is for. The
+  outcome word carries the one fact that matters — whether the reply was theirs.
+- **Why cards and not rows.** A compact transcript folds an `ask_user` call into its tool group, so
+  a row that only scrolled to the asking message showed neither the question nor the answer. The
+  question and the reply are therefore read from the data and shown in the widget itself, and the
+  button is a way back to the transcript rather than the only way to see them.
+- **Where the button goes.** To the stored reply when there is one — it is drawn as the person's own
+  bubble and carries `id="message-<id>"`, the anchor every transcript block has for a widget row to
+  scroll to — and to the asking message only when nothing was stored. The reply is also a segment
+  pin *and* a step of its tool group; the scroll resolves a pin first, or it would stop at the
+  group's folded tool row instead of at the reply.
 - **Honesty rules.**
   - **An assumed answer is not an answer.** The run treats the assistant's default as settled, so
     the widget marks it `assumed` and keeps it out of the answered count.
@@ -1207,9 +1221,10 @@ settled.
 - **Folded summary.** `N · M assumed` or `N · M unresolved`; null without questions.
 - **Architecture.** `IChatQuestionStatisticsCalculator` in `src/AI.Web/Widgets` returns
   `ChatQuestionStatistics` with one `ChatQuestionEntry` per question; a pure function over the branch
-  and a flag for a running turn. Bound in `Composition.cs`, tested in `tests/AI.Web.Tests/Widgets`.
-  The widget adds `chat-questions-*` for the assumed mark and the monospace path answer; an outcome
-  word always accompanies the colour.
+  and a flag for a running turn. The entry carries the asking message id and the stored reply's id,
+  and `TargetMessageId` picks between them. Bound in `Composition.cs`, tested in
+  `tests/AI.Web.Tests/Widgets`. The widget adds `chat-questions-*` for the cards, the assumed
+  mark and the monospace path answer; an outcome word always accompanies the colour.
 
 ## Reviews widget
 

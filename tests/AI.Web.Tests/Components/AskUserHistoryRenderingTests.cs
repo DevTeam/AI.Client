@@ -43,14 +43,45 @@ public sealed class AskUserHistoryRenderingTests
         html.ShouldContain($"user-answer-value is-open\">{open}</p>");
     }
 
-    private static async Task<string> RenderAsync(AskUserAnswer answer)
+    private static async Task<string> RenderAsync(AskUserAnswer answer) => await RenderAsync(answer, Guid.Empty);
+
+    /// <summary>
+    /// A reply is a transcript block like any other, so a widget row can scroll to it. Without its
+    /// id the row found nothing and the person saw neither the question nor the answer.
+    /// </summary>
+    [Fact]
+    public async Task ShouldCarryTheMessageAnchorAWidgetRowScrollsTo()
+    {
+        var messageId = Guid.NewGuid();
+
+        var html = await RenderAsync(new AskUserAnswer("answered",
+            [new AskUserAnswerItem("Install", "How should the server be installed?", "Portable binary", false)]), messageId);
+
+        html.ShouldContain($"id=\"message-{messageId}\"");
+    }
+
+    [Fact]
+    public async Task ShouldNotRenderAnEmptyAnchorWithoutAMessage()
+    {
+        var html = await RenderAsync(new AskUserAnswer("answered",
+            [new AskUserAnswerItem(null, "Which?", "This one", false)]));
+
+        html.ShouldContain("workspace-message user user-answer");
+        html.ShouldNotContain("message-00000000");
+    }
+
+    private static async Task<string> RenderAsync(AskUserAnswer answer, Guid messageId)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var component = await renderer.RenderComponentAsync<AskUserAnswerCard>(ParameterView.FromDictionary(
-                new Dictionary<string, object?> { [nameof(AskUserAnswerCard.Answer)] = answer }));
+                new Dictionary<string, object?>
+                {
+                    [nameof(AskUserAnswerCard.Answer)] = answer,
+                    [nameof(AskUserAnswerCard.MessageId)] = messageId
+                }));
             return component.ToHtmlString();
         });
     }

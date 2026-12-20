@@ -220,7 +220,7 @@
                 else if (entry.AnswerMessage is { UserAnswer: { } userAnswer } answerMessage)
                 {
                     var answerKey = (answerMessage.Id, "user-answer");
-                    <AskUserAnswerCard @key="answerKey" Answer="@userAnswer" />
+                    <AskUserAnswerCard @key="answerKey" Answer="@userAnswer" MessageId="@answerMessage.Id" />
                 }
                 else if (entry.Plan is { } turnPlan)
                 {
@@ -1139,7 +1139,12 @@
             .FirstOrDefault(turn => turn.Id is not null
                 && turn.IntermediateMessages.Any(message => message.Id == messageId));
         // A message the person added to the turn is a pin, drawn whether its segment is folded or not.
-        var segment = owner is null ? null : Feed.BuildSegments(owner)
+        var segments = owner is null ? null : Feed.BuildSegments(owner);
+        // An answer to a question is a pin too, and it is drawn as its own card with its own anchor.
+        // Taken as a step of the group it sits in, the scroll would stop at the group's tool row —
+        // often a folded line with nothing to see — instead of at the reply the person asked for.
+        if (segments?.FirstOrDefault(item => item.Pin?.Id == messageId) is not null) return messageId;
+        var segment = segments?
             .FirstOrDefault(item => item.Messages.Any(message => message.Id == messageId));
         if (owner?.Id is { } turnId && segment is not null
             && !_expandedTurns.Contains(new TurnSegmentKey(turnId, segment.Index)))

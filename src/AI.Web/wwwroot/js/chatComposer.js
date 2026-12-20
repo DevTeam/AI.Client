@@ -424,6 +424,15 @@ export function attach(textarea, dotNetReference) {
     };
     textarea.addEventListener("input", resize);
     const onPaste = event => {
+        const token = event.clipboardData?.getData("text/plain");
+        const reference = readReference(event.clipboardData, token);
+        if (reference && !textarea.disabled && !textarea.readOnly) {
+            event.preventDefault();
+            const start = textarea.selectionStart;
+            const text = textarea.value.slice(0, start) + textarea.value.slice(textarea.selectionEnd);
+            void dotNetReference.invokeMethodAsync("InsertReferenceAsync", ...reference, text, start);
+            return;
+        }
         const file = Array.from(event.clipboardData?.items ?? [])
             .find(item => item.kind === "file" && item.type.startsWith("image/"))?.getAsFile();
         if (!file) return;
@@ -514,6 +523,44 @@ export function attach(textarea, dotNetReference) {
         },
         dispose: detach
     };
+}
+
+// Hosts without custom clipboard formats can still resolve recent links in this window.
+const copiedReferences = new Map();
+const referenceFormat = "web application/x-ai-client-reference";
+
+function readReference(clipboard, token) {
+    if (!token || !/^@(chat|project):/.test(token)) return null;
+    const data = clipboard.getData(referenceFormat);
+    if (!data) return copiedReferences.get(token);
+    try {
+        const [original, project, chat, branch, label] = JSON.parse(data);
+        const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+        if (original !== token || typeof label !== "string" || !guid.test(project)
+            || (chat !== null && !guid.test(chat)) || (branch !== null && !guid.test(branch))) return null;
+        return [project, chat, branch, label];
+    } catch {
+        return null;
+    }
+}
+
+export async function copyReference(token, projectId, chatId, branchId, label) {
+    if (globalThis.ClipboardItem?.supports?.(referenceFormat) && navigator.clipboard.write) {
+        try {
+            const data = JSON.stringify([token, projectId, chatId, branchId, label]);
+            await navigator.clipboard.write([new ClipboardItem({
+                "text/plain": new Blob([token], { type: "text/plain" }),
+                [referenceFormat]: new Blob([data], { type: referenceFormat.slice(4) })
+            })]);
+        } catch {
+            await copyText(token);
+        }
+    } else {
+        await copyText(token);
+    }
+    copiedReferences.delete(token);
+    copiedReferences.set(token, [projectId, chatId, branchId, label]);
+    if (copiedReferences.size > 50) copiedReferences.delete(copiedReferences.keys().next().value);
 }
 
 export function copyText(text) {
@@ -611,7 +658,15 @@ export function watchResourceDrop(dotNetReference) {
         window.setTimeout(() => chip.remove(), 0);
     };
     let dragSource = null;
+    let reference = null;
     const onDragStart = event => {
+        const row = event.target.closest?.("[data-reference-project]");
+        if (row && event.dataTransfer) {
+            reference = row.dataset;
+            event.dataTransfer.setData("application/x-ai-reference", reference.referenceProject);
+            event.dataTransfer.effectAllowed = "copyMove";
+            return;
+        }
         const source = dragSourceOf(event.target);
         if (!source || !event.dataTransfer) return;
         event.dataTransfer.clearData();
@@ -623,6 +678,8 @@ export function watchResourceDrop(dotNetReference) {
         dragSource.classList.add("path-drag-source");
     };
     const onDragEnd = () => {
+        reference = null;
+        clearHighlight();
         dragSource?.classList.remove("path-drag-source");
         dragSource = null;
     };
@@ -638,14 +695,14 @@ export function watchResourceDrop(dotNetReference) {
         if (Array.isArray(uris)) eclipseDragPaths = uris.map(toPath).filter(Boolean);
     };
     const onEnter = event => {
-        if (!hasFiles(event.dataTransfer)) return;
+        if (!reference && !hasFiles(event.dataTransfer)) return;
         rememberEclipseDrag();
         event.preventDefault();
         dragDepth++;
         composer.classList.add("resource-drop-active");
     };
     const onOver = event => {
-        if (!hasFiles(event.dataTransfer)) return;
+        if (!reference && !hasFiles(event.dataTransfer)) return;
         rememberEclipseDrag();
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
@@ -656,9 +713,21 @@ export function watchResourceDrop(dotNetReference) {
         clearHighlight();
     };
     const onDrop = event => {
-        if (!hasFiles(event.dataTransfer)) return;
+        if (!reference && !hasFiles(event.dataTransfer)) return;
         event.preventDefault();
         rememberEclipseDrag();
+        if (reference) {
+            const input = composer.querySelector("textarea");
+            const { referenceProject, referenceChat, referenceTitle, referenceBranch, referenceName } = reference;
+            reference = null;
+            clearHighlight();
+            if (input && !input.disabled && !input.readOnly) {
+                void dotNetReference.invokeMethodAsync("OnComposerReferenceDropped", referenceProject,
+                    referenceChat ?? null, referenceTitle ?? null, referenceBranch ?? null,
+                    referenceName ?? null, input.value, input.selectionStart);
+            }
+            return;
+        }
         const eclipsePaths = eclipseDragPaths;
         clearHighlight();
         const imageFiles = Array.from(event.dataTransfer?.files ?? [])

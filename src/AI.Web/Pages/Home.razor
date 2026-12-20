@@ -167,7 +167,7 @@
             <div class="sidebar-pinned-projects" role="group" aria-label="Pinned projects">
                 @foreach (var pinnedProject in pinnedProjects)
                 {
-                    @* Not draggable: dragging reorders the list under the Projects heading, while the
+                    @* Only draggable as a reference: dragging reorders the list under the Projects heading, while the
                        pinned ones keep the order they were pinned in. *@
                     RenderProjectRow(__builder, pinnedProject, draggable: false);
                     @if (IsProjectExpanded(pinnedProject.Id))
@@ -1150,6 +1150,7 @@
                 <button type="button" role="menuitem" @onclick="() => ToggleProjectPinAsync(_selectedProject!)"><AppIcon Name="@(_selectedProject!.IsPinned ? "unpin" : "pin")" /><span>@(_selectedProject!.IsPinned ? "Unpin project" : "Pin project")</span></button>
             }
             <button type="button" role="menuitem" @onclick="() => BeginProjectRenameAsync(_selectedProject!)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+            <button type="button" role="menuitem" @onclick="() => CopyReferenceAsync(_selectedProject!.Id)"><AppIcon Name="copy" /><span>Copy link</span></button>
             <div class="menu-color-row">
                 <span class="menu-color-label">Colour</span>
                 <SwatchPicker Color="_selectedProject!.Color" Label="Project colour" OnPick="color => SetProjectColorAsync(_selectedProject!, color)" />
@@ -1577,7 +1578,7 @@ else if (_guideInvitation is { } guideInvitation)
             }
             else
             {
-                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon" style="@SwatchStyle(chat.Color)">@if (_selectedChat is { } openChat && openChat.Id == chat.Id && openChat.IsTeamLead(chat.Id)) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<span class="status-dot @chatStatus" aria-hidden="true"></span></span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="chat-branch-count @GetChatBranchStatusClass(chat.Id)" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon" style="@SwatchStyle(chat.Color)">@if (_selectedChat is { } openChat && openChat.Id == chat.Id && openChat.IsTeamLead(chat.Id)) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<span class="status-dot @chatStatus" aria-hidden="true"></span></span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="chat-branch-count @GetChatBranchStatusClass(chat.Id)" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
             }
             <button class="icon-action chat-row-action chat-menu-button @(_chatMenuId == chat.Id && actionsHere ? "menu-open" : string.Empty)" type="button" title="Chat menu" aria-label="Chat menu" @onclick="() => ToggleChatMenuAsync(chat, surface)"><AppIcon Name="more" /></button>
             @if (_chatMenuId == chat.Id && actionsHere)
@@ -1586,6 +1587,7 @@ else if (_guideInvitation is { } guideInvitation)
                     @* Every chat and branch menu has the same three groups: what to do with the item, its
                        settings, and clearing it out — the destructive entries last, each confirmed in place. *@
                     <button type="button" role="menuitem" @onclick="() => BeginChatRename(chat, surface)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+                    <button type="button" role="menuitem" @onclick="() => CopyReferenceAsync(chat.ProjectId, chat)"><AppIcon Name="copy" /><span>Copy link</span></button>
                     <button type="button" role="menuitem" @onclick="() => ToggleChatPinAsync(chat)">
                         <AppIcon Name="@(chat.IsPinned ? "unpin" : "pin")" />
                         <span>@(chat.IsPinned ? "Unpin chat" : "Pin chat")</span>
@@ -1672,7 +1674,7 @@ else if (_guideInvitation is { } guideInvitation)
     {
         var isOpenProject = project.Id == _selectedProject?.Id;
         var isExpanded = showTree && IsProjectExpanded(project.Id);
-        <div @key="project.Id" data-project-id="@project.Id" data-pinned="@(project.IsPinned ? "true" : null)" class="project-nav-row @(isOpenProject ? "selected" : string.Empty) @(isExpanded ? "expanded" : string.Empty) @(_draggedProjectId == project.Id ? "dragging" : string.Empty) @(project.IsPinned ? "pinned" : string.Empty)" title="@GetProjectRunTitle(project.Id)" draggable="@(draggable ? "true" : null)" @ondragstart="() => OnProjectDragStart(project.Id)" @ondragover="OnDragOver" @ondragover:preventDefault="true" @ondrop="() => OnProjectDrop(project)" @oncontextmenu="() => OnProjectContextMenu(project)" @oncontextmenu:preventDefault="true">
+        <div @key="project.Id" data-project-id="@project.Id" data-pinned="@(project.IsPinned ? "true" : null)" class="project-nav-row @(isOpenProject ? "selected" : string.Empty) @(isExpanded ? "expanded" : string.Empty) @(_draggedProjectId == project.Id ? "dragging" : string.Empty) @(project.IsPinned ? "pinned" : string.Empty)" title="@GetProjectRunTitle(project.Id)" draggable="true" data-reference-project="@project.Id" @ondragstart="() => OnProjectDragStart(draggable ? project.Id : null)" @ondragend="() => _draggedProjectId = null" @ondragover="OnDragOver" @ondragover:preventDefault="true" @ondrop="() => OnProjectDrop(project)" @oncontextmenu="() => OnProjectContextMenu(project)" @oncontextmenu:preventDefault="true">
             @if (showTree && _editingProjectId == project.Id)
             {
                 <input class="sidebar-inline-editor" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty" @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveProjectTitleAsync(project))" @onblur="() => SaveProjectTitleAsync(project)" aria-label="Project name" />
@@ -1818,13 +1820,14 @@ else if (_guideInvitation is { } guideInvitation)
                 }
                 else
                 {
-                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon" style="@SwatchStyle(GetBranchColor(branch.RootId))">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" data-reference-branch="@branch.RootId" data-reference-name="@(branch.RootId == chat.Id ? "Main branch" : branch.Title)" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon" style="@SwatchStyle(GetBranchColor(branch.RootId))">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
                 }
                 <button class="icon-action chat-row-action chat-menu-button @(_branchMenuId == branch.RootId ? "menu-open" : string.Empty)" type="button" title="Branch menu" aria-label="Branch menu" @onclick="() => ToggleBranchMenuAsync(branch.RootId)"><AppIcon Name="more" /></button>
                 @if (_branchMenuId == branch.RootId)
                 {
                     <div class="chat-menu" role="menu" @onclick:stopPropagation="true">
                         <button type="button" role="menuitem" @onclick="() => BeginBranchRename(branch)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
+                        <button type="button" role="menuitem" @onclick="() => CopyReferenceAsync(chat.ProjectId, chat, branch)"><AppIcon Name="copy" /><span>Copy link</span></button>
                         <div class="menu-color-row">
                             <span class="menu-color-label">Colour</span>
                             <SwatchPicker Color="GetBranchColor(branch.RootId)" Label="Branch colour" OnPick="color => SetBranchColorAsync(branch, color)" />
@@ -6197,7 +6200,7 @@ else if (_guideInvitation is { } guideInvitation)
     {
     }
 
-    private void OnProjectDragStart(Guid projectId) => _draggedProjectId = projectId;
+    private void OnProjectDragStart(Guid? projectId) => _draggedProjectId = projectId;
 
     private async Task HandleProjectItemKeyDownAsync(KeyboardEventArgs args, ProjectSummary project, bool showTree)
     {
@@ -7950,6 +7953,65 @@ else if (_guideInvitation is { } guideInvitation)
         _chat.Message = text;
         _composerNeedsResize = true;
         WorkspaceStateService.QueueComposerDraftSave(GetComposerDraftKey(), _chat.Message);
+    }
+
+    private static string ReferenceToken(bool isChat, string label) =>
+        (isChat ? "@chat:" : "@project:") + AI.Web.Resources.ResourceMentionMatcher.Quote(label);
+
+    private async Task CopyReferenceAsync(Guid projectId, ChatSummary? chat = null, BranchTreeItem? branch = null)
+    {
+        CloseContextMenus();
+        if (_composerModule is null || _projects.FirstOrDefault(p => p.Id == projectId) is not { } project) return;
+        var label = chat is null ? project.Name : $"{project.Name} › {chat.Title}";
+        if (branch is not null) label += branch.RootId == chat?.Id ? " › Main branch" : $" › {branch.Title}";
+        try
+        {
+            await _composerModule.InvokeVoidAsync("copyReference", ReferenceToken(chat is not null, label),
+                projectId, chat?.Id, branch?.RootId, label);
+            Notifications.ShowSuccess("Link copied.");
+        }
+        catch (JSException error)
+        {
+            Notifications.ShowError($"Could not copy link: {error.Message}");
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnComposerReferenceDropped(Guid projectId, Guid? chatId, string? title,
+        Guid? branchId, string? branchName, string text, int caret)
+    {
+        if (_selectedProject is null || _composerHandle is null
+            || _projects.FirstOrDefault(p => p.Id == projectId) is not { } project) return;
+
+        var foreign = projectId != _selectedProject.Id;
+        var label = chatId is null ? project.Name : foreign ? $"{project.Name} › {title}" : title ?? string.Empty;
+        if (branchId is not null) label += $" › {branchName}";
+        await InsertReferenceAsync(projectId, chatId, branchId, label, text, caret);
+    }
+
+    [JSInvokable]
+    public async Task InsertReferenceAsync(Guid projectId, Guid? chatId, Guid? branchId, string label, string text, int caret)
+    {
+        if (_selectedProject is null || _composerHandle is null || !_projects.Any(p => p.Id == projectId)) return;
+        var foreign = projectId != _selectedProject.Id;
+        var token = ReferenceToken(chatId is not null, label);
+        var item = new AI.Web.Resources.ResourceMentionItem(
+            chatId is null ? AI.Web.Resources.ResourceMentionGroup.Projects
+                : branchId is null ? AI.Web.Resources.ResourceMentionGroup.Chats : AI.Web.Resources.ResourceMentionGroup.Branches,
+            chatId is null ? ChatResourceKind.Project : ChatResourceKind.Chat,
+            label, null, (chatId ?? projectId).ToString(), [], Token: token,
+            ProjectId: foreign && chatId is not null ? projectId : null, BranchId: branchId);
+        await AttachMentionAsync(item, false);
+        if (!_draftResources.Any(r => r.Kind == item.Kind && r.Path == item.Value
+            && r.ProjectId == item.ProjectId && r.BranchId == branchId)) return;
+
+        CloseMention();
+        caret = Math.Clamp(caret, 0, text.Length);
+        var before = text[..caret];
+        if (caret > 0 && !char.IsWhiteSpace(before[^1])) before += " ";
+        var edit = InsertMention(before, text[caret..], token);
+        await _composerHandle.InvokeVoidAsync("setText", edit.Text, edit.Caret);
+        StateHasChanged();
     }
 
     /// <summary>

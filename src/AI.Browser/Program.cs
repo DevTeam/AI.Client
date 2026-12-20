@@ -13,7 +13,7 @@ internal sealed class Program : Application
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args is not ["--fixture" or "--worker"] || !OperatingSystem.IsWindows() || !Environment.UserInteractive)
+        if (args is not ["--fixture" or "--worker"] || !(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && args is ["--fixture"])) || !Environment.UserInteractive)
         {
             Console.Error.WriteLine("Browser unavailable. Requires an interactive Windows fixture session.");
             return 2;
@@ -73,6 +73,12 @@ internal sealed class Program : Application
                     lifetime.Shutdown();
                     return;
                 }
+                if (OperatingSystem.IsLinux())
+                {
+                    await GtkProbe.RunAsync(window, view);
+                    lifetime.Shutdown();
+                    return;
+                }
                 await ProbeAsync();
             }
             catch (Exception error)
@@ -125,8 +131,16 @@ internal sealed class Program : Application
 
     private static void Configure(NativeWebView view, string profile, BrowserNetwork network)
     {
+        if (OperatingSystem.IsLinux()) view.AdapterPreference = [WebViewAdapterType.WebKitGtk];
         view.EnvironmentRequested += (_, e) =>
         {
+            if (OperatingSystem.IsLinux() && e is GtkWebViewEnvironmentRequestedEventArgs gtk)
+            {
+                gtk.ForceX11GdkBackend = true;
+                gtk.BaseDataDirectory = Path.Combine(profile, "data");
+                gtk.BaseCacheDirectory = Path.Combine(profile, "cache");
+                return;
+            }
             if (e is not WindowsWebView2EnvironmentRequestedEventArgs settings)
                 throw new PlatformNotSupportedException("WebView2 required");
             settings.UserDataFolder = profile;

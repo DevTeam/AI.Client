@@ -52,3 +52,17 @@ Published framework-dependent Release executable, Windows 10 Enterprise 19045, r
 | Hidden | 45/45 | 5.03 | 124.2 / 126.8 | 2097023 |
 
 Page.captureScreenshot JPEG quality 70 reached 8.1 to 8.9 captures per second before transport, below the proposed target. Distinct responses do not prove counter accuracy. The run does not qualify any platform. Composition, CapturePreview, long runs, profile and network isolation, client delivery and the remaining plan matrix are untested. The executable rejects other platforms. For macOS and Linux use the stage 0 matrix in [the plan](45-browser-plan.md) once native adapters exist.
+
+## Integrated Windows fixture
+
+The Windows worker is packaged under `browser` by Host and Desktop builds. Only the embedded fixture is available. Do not enter personal or sensitive information. The standalone probe above intentionally shows a window. The integrated worker starts offscreen.
+
+1. In PowerShell set `$env:AI_BROWSER_FIXTURE = '1'` before starting the server process. For Desktop with an installed Host, set it on the Host.
+2. Run `dotnet run --project src/AI.Host --no-launch-profile -- --serve-web --urls http://127.0.0.1:5099 --data-dir C:\Temp\AI-Browser-Test` with a fresh test directory.
+3. Open `http://127.0.0.1:5099/?browserFixture=1`, select a chat, choose Browser fixture and Open fixture. Take control before clicking or typing printable characters. Resume releases the lease. End session shuts down the worker. Idle workers exit after two minutes. If interrupted, reopen and inspect before repeating an action.
+4. In an interactive run with App tools enabled, use the browser tools on synthetic data only. The session key comes from the run. Evidence is disabled during control and after typing. Only explicitly selected JPEGs are retained (20 per branch). The journal stores up to 256 action descriptors. The profile and journal directory uses a shortened key under the user's browser directory. Deletion cleanup is pending.
+5. To disable the experiment stop the Host, remove the environment variable and restart. Retained files remain on disk.
+
+After a Debug Host build run `./build/BrowserSmoke.ps1` from the repository root in PowerShell 7. For a published Windows build pass `-Executable` with the absolute Host executable path. The script uses a temporary data directory, loopback and an ephemeral port. It prints the retained test directory for inspection.
+
+Debug and published Release Host HTTP checks passed for opening, inspection, JPEG delivery, script diagnostics, selected evidence, exclusive control, trusted click, stale lease rejection, journal and close. Desktop compiled. The UI, themes, Desktop-owned runtime, remote viewers, actual model invocation and update lifecycle remain unverified. The experiment has a single fixture tab, printable input and click only. It lacks arbitrary URL navigation, enforced network isolation, branch ancestry restore, full keyboard and drag forwarding, adaptive streaming, private sign-in and native macOS or Linux adapters. Keep general browsing disabled.

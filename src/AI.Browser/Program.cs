@@ -212,11 +212,14 @@ internal sealed class Program : Application
         window.Show();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
         window.Hide();
-        return new Tab(window, view, GetProtocol(view));
+        var protocol = GetProtocol(view);
+        await protocol.RestrictAsync();
+        return new Tab(window, view, protocol);
     }
 
     private static async Task ServeAsync(Tab first, string profile, JsonElement restore, TestNetwork network)
     {
+        await first.Protocol.RestrictAsync();
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];
         if (ids.Length is < 1 or > 4 || ids.Distinct().Count() != ids.Length)

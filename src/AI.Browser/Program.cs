@@ -219,7 +219,7 @@ internal sealed class Program : Application
         if (first.Protocol != null) await first.Protocol.RestrictAsync();
         else await GtkProbe.ConfigureAsync(GtkProbe.Handle(first.View), network.ProxyAddress);
         var capabilities = first.Protocol == null
-            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, network.Enabled, false, false, false, false)
+            ? new AI.Contracts.BrowserCapabilities("WebKitGTK 4.1", true, network.Enabled, false, true, false, false)
             : new AI.Contracts.BrowserCapabilities("WebView2", false, network.Enabled, true, true, true, true);
         var saved = restore.ValueKind == JsonValueKind.Object;
         var ids = saved ? restore.GetProperty("Tabs").Deserialize<Guid[]>()! : [Guid.NewGuid()];
@@ -297,8 +297,8 @@ internal sealed class Program : Application
                 case "diagnostics" when tabs[active].External && tabs[active].Protocol != null:
                     result = await tabs[active].Protocol!.DiagnosticsAsync();
                     break;
-                case "evidence" when tabs[active].External:
-                    result = new("Evidence disabled for development pages.");
+                case "evidence":
+                    result = await CaptureEvidenceAsync(tabs[active]);
                     break;
                 case "reload" when tabs[active].Protocol != null:
                     await tabs[active].Protocol!.Call("Page.reload");
@@ -315,6 +315,48 @@ internal sealed class Program : Application
                     .ToDictionary(p => p.Key, p => p.Value.View.Source!.GetLeftPart(UriPartial.Authority)) }));
         }
     }
+    private static async Task<AI.Contracts.BrowserResult> CaptureEvidenceAsync(Tab tab)
+    {
+        // Preserve layout and original visibility. Refuse the frame if navigation,
+        // page policy or a script prevents the mask from staying in place.
+        var marker = "mask" + Guid.NewGuid().ToString("N");
+        var source = tab.View.Source;
+        const string fields = "input,textarea,select,[contenteditable],[data-private],[data-sensitive],iframe,frame,object,embed,canvas,video";
+        var verify = $$"""
+            (() => {
+                const mask = document.getElementById('{{marker}}');
+                if (!mask?.sheet || document.readyState !== 'complete') return false;
+                for (const node of document.querySelectorAll('*')) {
+                    if (node.shadowRoot || node.localName.includes('-')) return false;
+                    if (node.matches('{{fields}}') && node.getClientRects().length &&
+                        (getComputedStyle(node).opacity !== '0' || getComputedStyle(node).visibility !== 'hidden')) return false;
+                }
+                return true;
+            })()
+            """;
+        try
+        {
+            await tab.View.InvokeScript($$"""
+                (() => {
+                    const mask=document.createElement('style');
+                    mask.id='{{marker}}';
+                    mask.textContent='{{fields}} { transition:none!important; animation:none!important; visibility:hidden!important; opacity:0!important }';
+                    document.documentElement.append(mask);
+                })()
+                """);
+            await Task.Delay(250);
+            if (await tab.View.InvokeScript(verify) != "true") return new("Cannot verify snapshot redaction.");
+            var frame = await DispatchAsync(tab.View, tab.Protocol, new("frame"));
+            if (source != tab.View.Source || await tab.View.InvokeScript(verify) != "true")
+                return new("Page changed during capture.");
+            return frame;
+        }
+        finally
+        {
+            await tab.View.InvokeScript($"document.getElementById('{marker}')?.remove()");
+        }
+    }
+
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol? protocol,
         AI.Contracts.BrowserCommand command)
     {
@@ -406,23 +448,6 @@ internal sealed class Program : Application
                 return new();
             case "diagnostics":
                 return new(Data: await view.InvokeScript("({coverage:'fixture script only',...window.failures})"));
-            case "evidence":
-                try
-                {
-                    var safe = await view.InvokeScript("""
-                        Array.from(document.querySelectorAll('input')).every(e=>{
-                            e.hidden=true;
-                            return e.getClientRects().length===0
-                        })
-                        """);
-                    if (safe != "true") return new("Unable to hide form fields.");
-                    await Task.Delay(300);
-                    return await DispatchAsync(view, protocol, new AI.Contracts.BrowserCommand("frame"));
-                }
-                finally
-                {
-                    await view.InvokeScript("document.querySelectorAll('input').forEach(e=>e.hidden=false)");
-                }
             case "inspect":
                 return await protocol.InspectAsync();
             case "read":

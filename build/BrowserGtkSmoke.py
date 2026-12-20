@@ -59,6 +59,9 @@ def run(server, log):
     assert "Local application" in body and "blocked" in body and not trap.hits, (body, trap.hits)
     print("Loopback application loaded and forbidden subresource blocked")
     command("resume", lease=lease)
+    evidence = command("evidence")["data"]
+    assert command("snapshot", text=evidence)["data"].startswith("/9j/")
+    print("External snapshot OK")
     command("close")
     print("JPEG, DOM input, takeover, network denial and close passed")
 
@@ -70,7 +73,7 @@ if __name__ == "__main__":
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
-            self.wfile.write(f"""<body>Local application<script>
+            self.wfile.write(f"""<body>Local application<input type="password" value="sample"><script>
                 fetch('http://127.0.0.1:{trap.server_port}/deny',{{mode:'no-cors'}})
                 .catch(()=>document.body.append(' blocked'))</script></body>""".encode())
 

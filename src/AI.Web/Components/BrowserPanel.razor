@@ -17,7 +17,7 @@
             @if (_capabilities?.Evidence != false && !_lease.HasValue)
             {
                 <button class="secondary-action" @onclick='() => SendAsync("snapshots")'>Snapshots</button>
-                @if (_active && _origins?.ContainsKey(_activeTab ?? Guid.Empty) != true)
+                @if (_active)
                 {
                     <button class="secondary-action" @onclick='() => SendAsync("evidence")'>Save snapshot</button>
                 }

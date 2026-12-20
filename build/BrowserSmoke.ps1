@@ -115,7 +115,11 @@ try {
                 $still = $next
             }
             if ($retry -eq 8) { throw "Unchanged frame was retransmitted" }
-            Write-Output "Network OK"
+            $null = Invoke-FixturePost $path @{action="resume";lease=$lease}
+            $external = Invoke-FixturePost $path @{action="evidence"}
+            if (!$external.data) { throw "External snapshot failed $($external.error)" }
+            $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            Write-Output "Network and external snapshot OK"
             $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}
             foreach ($size in "phone","tablet","desktop") {

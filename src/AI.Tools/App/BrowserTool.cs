@@ -58,6 +58,6 @@ public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sess
 public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use a fresh reference for DOM click, fill or select with text. Use drag with normalized x, y, endX, endY. Alternatively use click with normalized x and y or text with synthetic text, key with a key name, or scroll with x, y and text up or down. Never enter secrets.");
 public sealed class BrowserRead(IBrowserSessions sessions) : BrowserTool(sessions, "browser_read", "Read visible fixture text.");
 public sealed class BrowserWait(IBrowserSessions sessions) : BrowserTool(sessions, "browser_wait", "Wait for the supplied text.");
-public sealed class BrowserScreenshot(IBrowserSessions sessions) : BrowserTool(sessions, "browser_screenshot", "Save selected fixture evidence with form fields hidden.");
+public sealed class BrowserScreenshot(IBrowserSessions sessions) : BrowserTool(sessions, "browser_screenshot", "Save a viewport snapshot with form fields and embedded content hidden. Never capture personal or sensitive pages.");
 public sealed class BrowserDiagnostics(IBrowserSessions sessions) : BrowserTool(sessions, "browser_diagnostics", "Read fixture script failure counts.");
 public sealed class BrowserViewport(IBrowserSessions sessions) : BrowserTool(sessions, "browser_viewport", "Set text to phone, tablet or desktop to resize the active tab.");

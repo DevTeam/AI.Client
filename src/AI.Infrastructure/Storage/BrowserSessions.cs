@@ -53,14 +53,21 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 sessions.Add(path, session);
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path }));
             }
-            session.Last = DateTime.UtcNow;
+
             if (agent && session.Lease != null) return new("Paused for manual control.");
             if (command.Action == "take" && !agent && session.Lease == null)
             {
+                session.Last = DateTime.UtcNow;
                 session.Lease = Guid.NewGuid();
                 return new(Lease: session.Lease, Paused: true);
             }
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Lease != null);
+            if (!agent && session.Lease == null && command.Action is "click" or "text" or "resume")
+                return new("Take control first.");
+            if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
+                return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
+            if (command.Action == "text") session.HasInput = true;
+            session.Last = DateTime.UtcNow;
             if (command.Action == "resume" && !agent) session.Lease = null;
             else if (command.Action == "close" && !agent)
             {
@@ -125,6 +132,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public Process Worker { get; } = worker;
         public DateTime Last { get; set; }
         public Guid? Lease { get; set; }
+        public bool HasInput { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
 

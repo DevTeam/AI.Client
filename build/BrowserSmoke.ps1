@@ -19,7 +19,21 @@ try {
     $chat = (Invoke-FixturePost "projects/$project/chats" @{title="Fixture"}).id
     $path = "projects/$project/chats/$chat/browser/$chat"
     foreach ($action in "open","inspect","frame","diagnostics","evidence","history","close") {
+        if ($action -eq "history") {
+            $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            if (!$lease) { throw "Lease missing" }
+            foreach ($blocked in "frame","take","click","evidence") {
+                if (!(Invoke-FixturePost $path @{action=$blocked}).error) { throw "Unleased $blocked accepted" }
+            }
+            $button = ($inspection | ConvertFrom-Json)[0]
+            $click = Invoke-FixturePost $path @{action="click";lease=$lease;x=$button[2];y=$button[3]}
+            if ($click.error -or (Invoke-FixturePost $path @{action="read";lease=$lease}).data -notmatch "Trusted") { throw "Click failed" }
+            if ((Invoke-FixturePost $path @{action="resume";lease=$lease}).error) { throw "Resume failed" }
+            if (!(Invoke-FixturePost $path @{action="click";lease=$lease}).error) { throw "Stale lease accepted" }
+            Write-Output "Control OK"
+        }
         $result = Invoke-FixturePost $path @{action=$action}
+        if ($action -eq "inspect") { $inspection = $result.data }
         if ($result.error) { throw $result.error }
         if ($action -eq "frame" -and !$result.data.StartsWith("/9j/")) { throw "Expected JPEG" }
         Write-Output "$action OK $($result.data.Length)"

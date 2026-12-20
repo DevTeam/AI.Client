@@ -13,6 +13,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private int developmentPort;
     private int[] hostPorts = [];
 
+    public bool Available => Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") == "1" &&
+        OperatingSystem.IsWindows() && Environment.UserInteractive;
+
     public void SetHostPorts(IEnumerable<int> ports)
     {
         var bound = ports.ToArray();
@@ -26,8 +29,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     public async Task<BrowserResult> ExecuteAsync(Guid project, Guid chat, Guid branch, BrowserCommand command,
         bool agent, CancellationToken token)
     {
-        if (Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") != "1" ||
-            !OperatingSystem.IsWindows() || !Environment.UserInteractive)
+        if (!Available)
             return new("Browser requires an interactive Windows Host with AI_BROWSER_FIXTURE=1.");
         var path = BranchDirectory(project, chat, branch);
         if (path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");

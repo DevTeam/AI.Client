@@ -98,9 +98,19 @@ internal sealed class Composition
                 Environment.GetEnvironmentVariable("AI_LOCAL_MODEL_DIRECTORY") is null
                 && System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "AI.Desktop"
                     ? AppContext.BaseDirectory : null))
-            // Reading embedded skill definitions once avoids repeated parsing.
+            // Workers and exclusive control leases belong to the Host.
             .Singleton<BrowserSessions>()
-            .Transient<AgentBrowserEndpoints, BrowserTabs, BrowserNavigate, BrowserInspect, BrowserAct, BrowserRead, BrowserWait, BrowserScreenshot, BrowserDiagnostics, BrowserViewport>(Tag.Unique)
+            .Transient<AgentBrowserEndpoints>(Tag.Unique)
+            .Bind<IAppTool>(Tag.Unique).To<BrowserTabs>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserNavigate>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserInspect>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserAct>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserRead>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserWait>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserScreenshot>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserDiagnostics>()
+            .Bind<IAppTool>(Tag.Unique).To<BrowserViewport>()
+            // Reading embedded skill definitions once avoids repeated parsing.
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
             // Server hosting, storage and the chat services built on them.

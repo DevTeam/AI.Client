@@ -2247,12 +2247,35 @@ public sealed partial class AppToolTests
             .ShouldBeLessThan(policy.Resolve(connection).UsableTokens);
     }
 
+    [Fact]
+    public async Task BrowserToolsUseInteractiveRunIdentityAndKeepControlTokensPrivate()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var disabled = await fixture.OpenAsync();
+        disabled.Tools.ShouldNotContain(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal));
+        fixture.Browser.SetupGet(b => b.Available).Returns(true);
+        await using var unattended = await fixture.OpenAsync(interactive: false);
+        unattended.Tools.ShouldNotContain(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal));
+        await using var session = await fixture.OpenAsync();
+        session.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
+        var lease = Guid.NewGuid();
+        fixture.Browser.Setup(b => b.ExecuteAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId,
+                It.Is<AI.Contracts.BrowserCommand>(c => c.Action == "click" && c.Reference == "target" && c.Lease == null),
+                true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AI.Contracts.BrowserResult(Data: "dispatched", Lease: lease));
+        var response = await AppFixture.CallAsync(session, "browser_act", new { action = "click", reference = "target" });
+        response.GetProperty("data").GetString().ShouldBe("dispatched");
+        response.GetRawText().ShouldNotContain(lease.ToString());
+        fixture.Browser.VerifyAll();
+    }
+
     private sealed class AppFixture : IAsyncDisposable
     {
         private readonly AppToolsComposition _composition;
 
         /// <summary>Stands in for the run waiting on the question, so the tool can be exercised alone.</summary>
         public TestPromptBroker Broker { get; } = new();
+        public Mock<AI.Application.IBrowserSessions> Browser { get; } = new();
         public Mock<IConnectionImageProbe> ImageProbe { get; } = new(MockBehavior.Strict);
         public Mock<IConnectionModelsResolver> Models { get; } = new(MockBehavior.Strict);
         public Mock<IGlobalSecretStore> Secrets => Mock.Get(_composition.Secrets);
@@ -2274,6 +2297,7 @@ public sealed partial class AppToolTests
                 options: new ServerOptions("data", null, true),
                 fileSystem: new MemoryFileSystem(),
                 completion: Mock.Of<IChatCompletionClient>(),
+                browser: Browser.Object,
                 broker: Broker,
                 modelsResolver: Models.Object,
                 imageProbe: ImageProbe.Object);

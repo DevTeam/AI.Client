@@ -8,9 +8,7 @@ using ModelContextProtocol.Server;
 
 public abstract class BrowserTool(IBrowserSessions sessions, string name, string description) : IAppTool
 {
-    public bool IsAvailable(ToolRunContext run) =>
-        Environment.GetEnvironmentVariable("AI_BROWSER_FIXTURE") == "1" &&
-        OperatingSystem.IsWindows() && Environment.UserInteractive && run.Interactive;
+    public bool IsAvailable(ToolRunContext run) => sessions.Available && run.Interactive;
 
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply)
     {

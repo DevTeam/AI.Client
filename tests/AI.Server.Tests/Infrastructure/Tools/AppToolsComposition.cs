@@ -41,6 +41,7 @@ internal sealed partial class AppToolsComposition
             .Root<IAppNavigationSignal>(nameof(Navigation))
             .Root<AI.Application.Plans.IChatPlans>(nameof(Plans))
 #pragma warning disable DIW000 // These arguments intentionally replace production edge bindings.
+            .Arg<AI.Application.IBrowserSessions>("browser")
             .Arg<IUserPromptBroker>("broker")
             .Arg<IConnectionModelsResolver>("modelsResolver")
             .Arg<IConnectionImageProbe>("imageProbe");

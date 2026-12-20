@@ -319,6 +319,9 @@ internal sealed class Program : Application
     {
         // Preserve layout and original visibility. Refuse the frame if navigation,
         // page policy or a script prevents the mask from staying in place.
+        Task<string?> EvaluateAsync(string script) => tab.Protocol != null
+            ? tab.Protocol.EvaluatePageAsync(script)
+            : GtkProbe.EvaluateAsync(GtkProbe.Handle(tab.View), script);
         var marker = "mask" + Guid.NewGuid().ToString("N");
         var source = tab.View.Source;
         const string fields = "input,textarea,select,[contenteditable],[data-private],[data-sensitive],iframe,frame,object,embed,canvas,video";
@@ -336,7 +339,7 @@ internal sealed class Program : Application
             """;
         try
         {
-            await tab.View.InvokeScript($$"""
+            await EvaluateAsync($$"""
                 (() => {
                     const mask=document.createElement('style');
                     mask.id='{{marker}}';
@@ -345,22 +348,22 @@ internal sealed class Program : Application
                 })()
                 """);
             await Task.Delay(250);
-            if (await tab.View.InvokeScript(verify) != "true") return new("Cannot verify snapshot redaction.");
+            if (await EvaluateAsync(verify) != "true") return new("Cannot verify snapshot redaction.");
             var frame = await DispatchAsync(tab.View, tab.Protocol, new("frame"));
-            if (source != tab.View.Source || await tab.View.InvokeScript(verify) != "true")
+            if (source != tab.View.Source || await EvaluateAsync(verify) != "true")
                 return new("Page changed during capture.");
             return frame;
         }
         finally
         {
-            await tab.View.InvokeScript($"document.getElementById('{marker}')?.remove()");
+            await EvaluateAsync($"document.getElementById('{marker}')?.remove()");
         }
     }
 
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol? protocol,
         AI.Contracts.BrowserCommand command)
     {
-        if (protocol == null) return await GtkFixture.DispatchAsync(view, command);
+        if (protocol == null) return await GtkBrowser.DispatchAsync(view, command);
         switch (command.Action)
         {
             case "open":

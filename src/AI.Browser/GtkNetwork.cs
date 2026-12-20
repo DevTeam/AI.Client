@@ -30,6 +30,15 @@ internal static partial class GtkProbe
     [UnmanagedCallersOnly]
     private static void Download(nint context, nint download, nint data) => CancelDownload(download);
 
+    [LibraryImport(WebKit, EntryPoint = "webkit_web_view_get_user_content_manager")]
+    private static partial nint ContentManager(nint view);
+    [LibraryImport(WebKit, EntryPoint = "webkit_user_script_new_for_world", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint Script(string source, int frames, int time, string world, nint allow, nint block);
+    [LibraryImport(WebKit, EntryPoint = "webkit_user_content_manager_add_script")]
+    private static partial void AddScript(nint manager, nint script);
+    [LibraryImport(WebKit, EntryPoint = "webkit_user_script_unref")]
+    private static partial void FreeScript(nint script);
+
     public static unsafe Task ConfigureAsync(nint view, string address)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -49,6 +58,10 @@ internal static partial class GtkProbe
         var (view, address, ready) = ((nint, string, TaskCompletionSource))handle.Target!;
         try
         {
+            // Keep the named isolated script world alive between inspection and action calls.
+            var script = Script("globalThis.targets=new Map()", 1, 0, "AI.Browser", 0, 0);
+            try { AddScript(ContentManager(view), script); }
+            finally { FreeScript(script); }
             var manager = Manager(view);
             if (manager == 0) throw new InvalidOperationException("Missing website data manager.");
             var proxy = Proxy(address, 0);

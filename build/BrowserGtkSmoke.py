@@ -60,6 +60,10 @@ def run(server, log):
     command("drag", x=slider["x"]-0.045, y=slider["y"], endX=slider["x"]+0.04, endY=slider["y"],lease=lease)
     time.sleep(0.3)
     assert "Dragged" in command("read",lease=lease)["data"]
+    elements = json.loads(command("inspect", lease=lease)["data"])
+    ref = next(item["ref"] for item in elements if item["name"] == "Replace")
+    command("click", lease=lease, reference=ref)
+    assert post(route, action="click", lease=lease, reference=ref).get("error")
     assert post(route, action="navigate", text=match[1], lease=lease).get("error")
     command("navigate", text=f"http://127.0.0.1:{site.server_port}/", lease=lease)
     time.sleep(1)

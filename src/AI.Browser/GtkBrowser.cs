@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using System.Text.Json;
 
 // GTK targets the embedded widget without moving the desktop pointer.
-internal static class GtkFixture
+internal static class GtkBrowser
 {
     public static async Task<BrowserResult> DispatchAsync(NativeWebView view, BrowserCommand command)
     {
@@ -19,12 +19,12 @@ internal static class GtkFixture
                 return new(Data: command.PreviousFrame == digest ? null : data, FrameId: digest);
             case "read": return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
             case "inspect":
-                return new(Data: await view.InvokeScript("""
-                    JSON.stringify(Array.from(document.querySelectorAll('button,input,a,textarea,select,[role]')).slice(0,60).map(e=>{
-                        const r=e.getBoundingClientRect();
-                        return {role:e.type,name:e.textContent.slice(0,120),x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight}
-                    }))
-                    """));
+                return new(Data: await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Inspect));
+            case "click" or "fill" or "select" when command.Reference is { Length: > 0 and < 100 } && command.Text?.Length is null or <= 1024:
+                var json = await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Act(command));
+                if (json is null or "null") return new("Stale, covered or unsupported element. Inspect again.");
+                var point = JsonSerializer.Deserialize<double[]>(json)!;
+                return new(Data: "DOM action dispatched.", X: point[0], Y: point[1]);
             case "click" or "scroll" or "drag" when command.Reference == null &&
                 command.X is >= 0 and <= 1 && command.Y is >= 0 and <= 1 &&
                 (command.Action != "drag" || command.EndX is >= 0 and <= 1 && command.EndY is >= 0 and <= 1):

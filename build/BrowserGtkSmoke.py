@@ -61,6 +61,13 @@ def run(server, log):
     command("resume", lease=lease)
     evidence = command("evidence")["data"]
     assert command("snapshot", text=evidence)["data"].startswith("/9j/")
+    if "--internet" in sys.argv:
+        lease = command("take")["lease"]
+        command("navigate", text="https://example.com/", lease=lease)
+        assert re.search("documentation examples|Example Domain", command("read", lease=lease)["data"])
+        command("resume", lease=lease)
+        assert command("evidence")["data"]
+        print("Public HTTPS and screenshot OK")
     print("External snapshot OK")
     command("close")
     print("JPEG, DOM input, takeover, network denial and close passed")
@@ -87,7 +94,7 @@ if __name__ == "__main__":
         with logfile.open("w") as output:
             process = subprocess.Popen(
                 [executable, "--data-dir", directory, "--urls", "http://127.0.0.1:0", "--serve-web"],
-                env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="0", AI_BROWSER_TEST_PORT=str(site.server_port)),
+                env=dict(os.environ, AI_BROWSER_FIXTURE="1", AI_BROWSER_PUBLIC_WEB="1" if "--internet" in sys.argv else "0", AI_BROWSER_TEST_PORT=str(site.server_port)),
                 stdout=output, stderr=subprocess.STDOUT)
             try:
                 run(process, logfile)

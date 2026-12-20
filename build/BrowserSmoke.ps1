@@ -1,4 +1,4 @@
-param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop)
+param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop, [switch]$Internet)
 $ErrorActionPreference = "Stop"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $root
@@ -29,7 +29,7 @@ $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
     }
 }
 $oldWeb = $env:AI_BROWSER_PUBLIC_WEB
-$env:AI_BROWSER_PUBLIC_WEB = "0"
+$env:AI_BROWSER_PUBLIC_WEB = if ($Internet) { "1" } else { "0" }
 $old = $env:AI_BROWSER_FIXTURE
 $env:AI_BROWSER_FIXTURE = "1"
 $launch = "--data-dir `"$root`""
@@ -119,6 +119,16 @@ try {
             $external = Invoke-FixturePost $path @{action="evidence"}
             if (!$external.data) { throw "External snapshot failed $($external.error)" }
             $lease = (Invoke-FixturePost $path @{action="take"}).lease
+            if ($Internet) {
+                $visit = Invoke-FixturePost $path @{action="navigate";lease=$lease;text="https://example.com/"}
+                $body = Invoke-FixturePost $path @{action="read";lease=$lease}
+                if ($visit.error -or $body.data -notmatch 'documentation examples|Example Domain') { throw "Public HTTPS failed $($visit.error) $($body.data.Substring(0,[Math]::Min(140,$body.data.Length)))" }
+                $null = Invoke-FixturePost $path @{action="resume";lease=$lease}
+                if (!(Invoke-FixturePost $path @{action="evidence"}).data) { throw "Public snapshot failed" }
+                $lease = (Invoke-FixturePost $path @{action="take"}).lease
+                $null = Invoke-FixturePost $path @{action="navigate";lease=$lease;text=$site}
+                Write-Output "Public HTTPS and screenshot OK"
+            }
             Write-Output "Network and external snapshot OK"
             $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}

@@ -394,6 +394,21 @@ public class BuiltInSkillCatalogTests
     }
 
     [Fact]
+    public void ShouldKeepTheRiskAssessmentHonestAboutWhatTheUserAskedFor()
+    {
+        var skill = new BuiltInSkillCatalog().GetById("chat-tool-risk-assess").ShouldNotBeNull();
+        var body = SkillMarkdown.Body(skill.Content);
+
+        // An action the user named themselves stays authorized; the playbook's step is not their request.
+        body.ShouldContain("When the user explicitly names a consequential external action");
+        body.ShouldContain("A playbook step is not the user's own request");
+        body.ShouldContain("An ordinary push of the commit and tag the user asked to push");
+        // An ask must name a concrete risk, never only that the user did ask; allow always pairs with low.
+        body.ShouldContain("Never answer `ask` with a reason that only says the user asked");
+        body.ShouldContain("`allow` always has `risk` `low`");
+    }
+
+    [Fact]
     public void ShouldKeepTheMcpImportVerificationContract()
     {
         var skill = new BuiltInSkillCatalog().GetById("mcp-import").ShouldNotBeNull();

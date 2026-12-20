@@ -47,6 +47,18 @@ public class ChatToolRiskAssessSkillTests
         input.ShouldContain("\"readOnly\":true");
     }
 
+    [Fact]
+    public async Task ShouldTellTheAssessmentThatAnExplicitlyRequestedActionIsAuthorized()
+    {
+        await CreateApprover("""{"decision":"allow","risk":"low","reason":"x"}""",
+                "Закоммить заметки и запушь с новым тегом")
+            .DecideAsync(_projectId, _chatId, _chatId, Tool(), "{}", TestContext.Current.CancellationToken);
+
+        var system = _requests.ShouldHaveSingleItem().ContextMessages![0].Content;
+        system.ShouldContain("When the user explicitly names a consequential external action");
+        system.ShouldContain("Never answer `ask` with a reason that only says the user asked");
+    }
+
     [Theory]
     [InlineData("""{"decision":"ask","risk":"high","reason":"Deletes the repository."}""", "Deletes the repository.")]
     // An allow that does not also call the risk low contradicts itself.

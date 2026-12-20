@@ -86,7 +86,14 @@ tests can be low risk, including short understood shell scripts and unsandboxed 
 assessment checks their actual effects and the Host's findings; an interpreter or lack of a
 sandbox alone does not require a card. Ordinary build caches are allowed, but unrelated writes,
 secret access, private uploads, destructive changes, system changes, persistence and account
-actions still require confirmation. An explicit command rule set to Ask always requires a card.
+actions still require confirmation. A consequential external action the user explicitly named in
+a message or in a non-assumed `ask_user` answer — an ordinary push of the commit and tag to the
+remote they named, publishing the package they named — is authorized for that exact target and
+does not require a card; another remote, a forced push or a broader publication still does. An
+explicit command rule set to Ask always requires a card. The verdict keeps `decision` and `risk`
+consistent: `allow` is always `low` risk, and a medium or high risk is an `ask` whose reason names
+the concrete unresolved risk or the part the user did not request — never an `ask` that only says
+the user asked for the call.
 
 In "Ask for approval" mode the assessment is only advice, so the card does not wait for it: the card
 is shown at once and the assessment's reason joins it when it arrives, if the card is still waiting.

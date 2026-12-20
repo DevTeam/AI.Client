@@ -9,6 +9,7 @@
   <Folder Name="/src/">
     <Project Path="src/AI.Acp/AI.Acp.csproj" />
     <Project Path="src/AI.Application/AI.Application.csproj" />
+    <Project Path="src/AI.Browser/AI.Browser.csproj" />
     <Project Path="src/AI.Contracts/AI.Contracts.csproj" />
     <Project Path="src/AI.Desktop/AI.Desktop.csproj" />
     <Project Path="src/AI.Domain/AI.Domain.csproj" />

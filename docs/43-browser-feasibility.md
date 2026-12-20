@@ -1,6 +1,6 @@
 # Browser runtime feasibility
 
-Status: static assessment for the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md). No live capture, native input or performance tests have run. Recheck this inventory on package upgrades.
+Status: partial Windows fixture measurements for the [design](44-browser-design.md) and [delivery plan](45-browser-plan.md). See the Windows smoke results below. Recheck this inventory on package upgrades.
 
 ## Decision
 
@@ -38,3 +38,17 @@ The Windows path has the clearest diagnostics. Linux needs separate results per 
 These references describe candidate engine APIs. The pinned wrapper, installed runtime, native ABI and session environment determine actual capabilities.
 
 
+
+## Windows smoke results
+
+Run `dotnet run -c Release --project src/AI.Browser -- --fixture` in an interactive Windows session. The standalone process opens its own test window, minimizes and hides it, then exits. It accepts no target URL. The fixture profile lives under the temporary directory in AI.Browser/fixture. Run only one instance. A missing supportedOS manifest prevented native child creation. NavigateToString uses a data URL, so an about-only filter produced blank frames. The probe now checks the fixture and click result before timing.
+
+Published framework-dependent Release executable, Windows 10 Enterprise 19045, remote display adapter and Radeon R5 220, 175% scaling, WebView2 159.0.4402.55, Avalonia HWND, STA, one 1280 by 720 logical window. GPU use was not verified. CDP mouse press and release produced a trusted click. Input.insertText worked after script focus. No physical key or focus-stealing checks ran.
+
+| Window | Distinct response hashes / captures | Seconds | Capture p50 / p95 ms | Base64 JSON characters |
+|---|---:|---:|---:|---:|
+| Normal | 44/44 | 5.08 | 124.0 / 153.3 | 2048896 |
+| Minimized | 41/41 | 5.06 | 124.7 / 128.7 | 1909939 |
+| Hidden | 45/45 | 5.03 | 124.2 / 126.8 | 2097023 |
+
+Page.captureScreenshot JPEG quality 70 reached 8.1 to 8.9 captures per second before transport, below the proposed target. Distinct responses do not prove counter accuracy. The run does not qualify any platform. Composition, CapturePreview, long runs, profile and network isolation, client delivery and the remaining plan matrix are untested. The executable rejects other platforms. For macOS and Linux use the stage 0 matrix in [the plan](45-browser-plan.md) once native adapters exist.

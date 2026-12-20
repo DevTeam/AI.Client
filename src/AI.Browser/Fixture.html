@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8>
+<button onclick="this.textContent=event.isTrusted?'Trusted':'Synthetic'">Test</button>
+<input id="text"><input type=password>
+<output></output><progress></progress>
+<div draggable=true>Drag</div><div style="height:50px;overflow:auto"><p style="height:500px">Scroll</p></div>
+<canvas></canvas><button onclick="open('about:blank')">Popup</button>
+<button onclick="this.replaceWith('Updated')">Replace</button>
+<iframe srcdoc="<button>Child</button>"></iframe>
+<iframe sandbox srcdoc="<button>Opaque</button>"></iframe>
+<script>
+setInterval(()=>document.querySelector('output').value=performance.now().toFixed(),50)
+document.querySelector('canvas').getContext('2d').fillRect(5,5,100,100)
+fetch('data:invalid').catch(()=>{})
+throw Error('Fixture error')
+</script>

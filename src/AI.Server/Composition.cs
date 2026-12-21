@@ -101,6 +101,7 @@ internal sealed class Composition
             // Workers and exclusive control leases belong to the Host.
             .Singleton<BrowserSessions>()
             .Transient<AgentBrowserEndpoints>(Tag.Unique)
+            .Bind<IAppTool>(Tag.Unique).To<BrowserRequestControl>()
             .Bind<IAppTool>(Tag.Unique).To<BrowserTabs>()
             .Bind<IAppTool>(Tag.Unique).To<BrowserNavigate>()
             .Bind<IAppTool>(Tag.Unique).To<BrowserInspect>()

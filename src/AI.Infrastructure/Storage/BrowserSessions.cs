@@ -144,11 +144,46 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb, fixture }));
             }
 
+            if (agent && command.Action == "requestControl")
+            {
+                if (session.ControlId != null || session.Lease != null || session.AgentSession == null || command.ControlId == null)
+                    return new("Browser control unavailable. Open the page first.");
+                session.ControlId = command.ControlId;
+                session.Returned = false;
+                session.Last = DateTime.UtcNow;
+                return new();
+            }
+            if (agent && command.Action is "finishControl" or "cancelControl")
+            {
+                if (command.ControlId == null || command.ControlId != session.ControlId) return new("Control changed.");
+                session.ControlId = null;
+                if (command.Action == "finishControl" && session.Returned)
+                {
+                    session.Returned = false;
+                    session.NeedsInspection = true;
+                    session.Paused = false;
+                    File.Delete(paused);
+                    session.Record(false, "resume");
+                    return new();
+                }
+                // Never expose a partially completed form to the next agent command.
+                sessions.Remove(path);
+                session.Dispose();
+                File.Delete(paused);
+                return new("Control cancelled.");
+            }
+            if (agent && session.ControlId != null) return new("Waiting for browser control.", Paused: true);
+            if (!agent && command.ControlId != null && command.ControlId != session.ControlId)
+                return new("This browser request has expired.");
+            if (!agent && session.ControlId != null && command.Action != "frame" &&
+                (command.ControlId != session.ControlId || session.Returned))
+                return new("Control changed.");
             if (agent && session.Paused) return new("Paused for manual control.", Paused: true);
             if (agent && session.NeedsInspection && command.Action is "click" or "drag" or "fill" or "select" or "text" or "key" or "scroll")
                 return new("Inspect the current page after manual control.");
             if (session.Lease != null && DateTime.UtcNow - session.Last > TimeSpan.FromSeconds(30))
                 session.Lease = null;
+            if (command.Action == "take" && session.Lease != null) return new("Another window has control.");
             if (command.Action == "take" && !agent && session.Lease == null)
             {
                 session.Last = DateTime.UtcNow;
@@ -158,6 +193,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 session.Record(false, "take");
                 return new(Lease: session.Lease, Paused: true);
             }
+            if (!agent && command.ControlId != null && command.Action != "frame" && session.Lease == null)
+                return new("Take control first.");
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Paused);
             if (session.Paused && session.Lease == null && command.Action is not ("open" or "close"))
                 return new("Paused. Take control to continue.", Paused: true);
@@ -173,6 +210,12 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             {
                 session.Lease = null;
                 return new(Paused: true);
+            }
+            if (command.Action == "resume" && !agent && session.ControlId != null)
+            {
+                session.Returned = true;
+                session.Lease = null;
+                return new();
             }
             if (command.Action == "resume" && !agent)
             {
@@ -411,6 +454,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public Process Worker { get; } = worker;
         public DateTime Last { get; set; }
         public Guid? Lease { get; set; }
+        public Guid? ControlId { get; set; }
+        public bool Returned { get; set; }
         public bool HasInput { get; set; }
         public bool NeedsInspection { get; set; }
         public bool Paused { get; set; }

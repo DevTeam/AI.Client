@@ -41,6 +41,7 @@ public sealed class ToolConcepts : IToolConcepts
 
     private static readonly Dictionary<string, IReadOnlySet<string>> App = Map(
         ("browser_tabs", "Web"),
+        ("browser_request_control", "Web"),
         ("browser_navigate", "Web"),
         ("browser_read", "Web Read"),
         ("browser_inspect", "Web Read"),

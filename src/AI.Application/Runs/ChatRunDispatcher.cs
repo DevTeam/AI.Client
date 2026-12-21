@@ -1178,7 +1178,7 @@ public sealed class ChatRunDispatcher(
         var prompt = new UserPrompt(ids.Create(), request.Questions,
             timeout == Timeout.InfiniteTimeSpan ? 0 : (long)timeout.TotalSeconds,
             request.Presentation, request.SubmitDefaults,
-            timeout == Timeout.InfiniteTimeSpan ? null : clock.UtcNow.Add(timeout), defaultSubmitAt, request.ReplyButtons);
+            timeout == Timeout.InfiniteTimeSpan ? null : clock.UtcNow.Add(timeout), defaultSubmitAt, request.ReplyButtons, request.BrowserControl);
         var unanswerable = new UserPromptResponse(prompt.Id, UserPromptOutcome.Interrupted, []);
         if (run.Kind == BackgroundAssistantChatKindPolicy.AssistantKind && !assistant.IsUserAvailableForReview())
             return unanswerable;

@@ -24,7 +24,7 @@ public sealed record UserPrompt(
     IReadOnlyList<UserPromptQuestion> Questions,
     long TimeoutSeconds,
     string Presentation = "chat", bool SubmitDefaults = false, DateTimeOffset? ExpiresAt = null,
-    DateTimeOffset? DefaultSubmitAt = null, bool ReplyButtons = false);
+    DateTimeOffset? DefaultSubmitAt = null, bool ReplyButtons = false, Guid? BrowserControl = null);
 
 /// <param name="Text">
 /// Question text. An inline subset of markdown is rendered — emphasis, code spans, links — because

@@ -2248,6 +2248,29 @@ public sealed partial class AppToolTests
     }
 
     [Fact]
+    public async Task BrowserControlUsesPromptAndNeverReturnsControlIdentityToTheModel()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        fixture.Browser.SetupGet(b => b.Available).Returns(true);
+        await using var session = await fixture.OpenAsync();
+        var calls = new List<AI.Contracts.BrowserCommand>();
+        fixture.Browser.Setup(b => b.ExecuteAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId,
+                It.IsAny<AI.Contracts.BrowserCommand>(), true, It.IsAny<CancellationToken>()))
+            .Callback<Guid, Guid, Guid, AI.Contracts.BrowserCommand, bool, CancellationToken>(
+                (_, _, _, command, _, _) => calls.Add(command))
+            .ReturnsAsync(new AI.Contracts.BrowserResult());
+        var result = await AppFixture.CallAsync(session, "browser_request_control", new { purpose = "verification" });
+        var key = fixture.Broker.LastRequest!.BrowserControl!.Value;
+        fixture.Broker.LastTimeout.ShouldBe(Timeout.InfiniteTimeSpan);
+        calls.Select(c => c.Action).ShouldBe(new[] { "requestControl", "finishControl" });
+        calls.ShouldAllBe(c => c.ControlId == key);
+        result.GetRawText().ShouldNotContain(key.ToString());
+        fixture.Broker.Answer = _ => new UserPromptResponse(Guid.NewGuid(), UserPromptOutcome.Declined, []);
+        await AppFixture.CallAsync(session, "browser_request_control", new { }, expectError: true);
+        calls.Last().Action.ShouldBe("cancelControl");
+    }
+
+    [Fact]
     public async Task BrowserToolsUseInteractiveRunIdentityAndKeepControlTokensPrivate()
     {
         await using var fixture = await AppFixture.CreateAsync();
@@ -2257,11 +2280,11 @@ public sealed partial class AppToolTests
         await using var unattended = await fixture.OpenAsync(interactive: false);
         unattended.Tools.Where(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal))
             .Select(t => t.SchemaHash).Distinct().Count().ShouldBeGreaterThanOrEqualTo(8);
-        unattended.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
+        unattended.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(10);
         var denied = await AppFixture.CallAsync(unattended, "browser_tabs", new { action = "open" }, expectError: true);
         denied.GetProperty("error").GetString().ShouldBe("Browser tools require an interactive chat.");
         await using var session = await fixture.OpenAsync();
-        session.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
+        session.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(10);
         var lease = Guid.NewGuid();
         fixture.Browser.Setup(b => b.ExecuteAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId,
                 It.Is<AI.Contracts.BrowserCommand>(c => c.Action == "click" && c.Reference == "target" && c.Lease == null),

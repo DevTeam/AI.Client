@@ -19,7 +19,7 @@ public sealed record AgentTool(
     string SchemaHash)
 {
     // Only the App server can have calls whose timeout waits for a person rather than a tool.
-    internal bool AsksTheUser => ServerId == AppMcpServer.Id && OriginalName is "ask_user" or "app_navigate";
+    internal bool AsksTheUser => ServerId == AppMcpServer.Id && OriginalName is "ask_user" or "app_navigate" or "browser_request_control";
 }
 
 /// <summary>

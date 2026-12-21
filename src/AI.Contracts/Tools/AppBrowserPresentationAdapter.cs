@@ -14,6 +14,7 @@ public sealed class AppBrowserPresentationAdapter : BuiltInToolPresentationAdapt
         var action = Argument(arguments, "action");
         var title = (tool.Name, action) switch
         {
+            ("browser_request_control", _) => "Request browser control",
             ("browser_tabs", "tabs") => "List browser tabs",
             ("browser_tabs", "newTab") => "Open a new tab",
             ("browser_tabs", "selectTab") => "Switch tabs",

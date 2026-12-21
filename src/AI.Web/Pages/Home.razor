@@ -8163,6 +8163,7 @@ else if (_guideInvitation is { } guideInvitation)
     private string GetComposerPlaceholder() =>
         _replaceSourceId is not null ? "Edit the message to replace this branch..."
         : _isForking ? "Write the first message in the new branch..."
+        : GetSelectedRun()?.PendingPrompt?.BrowserControl != null ? "Enter details in the browser, never in chat..."
         : GetSelectedRun() is { PendingPrompt: not null } ? "Answer the question above..."
         : IsTurnInFlight() ? "Add to the current turn..."
         : _draftResources.Any(item => item.Kind == ChatResourceKind.Skill) ? "What should the skill do? (optional)"

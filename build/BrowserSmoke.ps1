@@ -79,6 +79,9 @@ try {
     $rootId = [guid]::NewGuid()
     $details = Invoke-FixturePost $messages @{id=$rootId;role="user";content="Start";revision=$details.revision;branchId=$chat}
     $path = "projects/$project/chats/$chat/browser/$chat"
+    function Invoke-FixtureAgent($body) {
+        Invoke-RestMethod -Uri "$url/api/$path" -Method Post -ContentType application/json -Headers @{"X-Browser-Fixture"="agent"} -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 25
+    }
     $idle = Invoke-FixturePost $path @{action="status"}
     if ($idle.capabilities -or $idle.agentSession) { throw "Watching started a worker" }
     foreach ($action in "open","inspect","frame","diagnostics","evidence","history","close") {
@@ -230,6 +233,49 @@ try {
         if ($action -eq "frame" -and !$result.data.StartsWith("/9j/")) { throw "Expected JPEG" }
         Write-Output "$action OK $($result.data.Length)"
     }
+    $originalPath = $path
+    $controlChat = (Invoke-FixturePost "projects/$project/chats" @{title="Control fixture"}).id
+    $path = "projects/$project/chats/$controlChat/browser/$controlChat"
+    $request = [guid]::NewGuid()
+    $null = Invoke-FixtureAgent @{action="open"}
+    $nodes = (Invoke-FixtureAgent @{action="inspect"}).data | ConvertFrom-Json
+    if ((Invoke-FixtureAgent @{action="requestControl";controlId=$request}).error) { throw "Control request failed" }
+    if (!(Invoke-FixturePost $path @{action="take";controlId=[guid]::NewGuid()}).error) { throw "Foreign request accepted" }
+    $owner = (Invoke-FixturePost $path @{action="take";controlId=$request}).lease
+    if (!$owner -or !(Invoke-FixtureAgent @{action="read"}).error) { throw "Agent was not paused" }
+    if (!(Invoke-FixturePost $path @{action="take";controlId=$request}).error) { throw "Second owner accepted" }
+    $null = Invoke-FixturePost $path @{action="detach";controlId=$request;lease=$owner}
+    $newOwner = (Invoke-FixturePost $path @{action="take";controlId=$request}).lease
+    if (!$newOwner -or $newOwner -eq $owner) { throw "Reattach failed" }
+    $secret = "fixture-" + [guid]::NewGuid()
+    foreach ($inputCommand in @(
+        @{action="click";x=$nodes[2].x;y=$nodes[2].y},
+        @{action="text";text=$secret},
+        @{action="key";text="Tab"},
+        @{action="resume"}
+    )) {
+        $inputCommand.controlId = $request
+        $inputCommand.lease = $newOwner
+        if ((Invoke-FixturePost $path $inputCommand).error) { throw "Control command failed: $($inputCommand.action)" }
+    }
+    if ((Invoke-FixtureAgent @{action="finishControl";controlId=$request}).error) { throw "Return failed" }
+    if (!(Invoke-FixtureAgent @{action="click";x=0.3;y=0.3}).error) { throw "Missing inspection guard" }
+    if ((Invoke-FixtureAgent @{action="inspect"}).error) { throw "Inspection failed" }
+    if ((Invoke-FixtureAgent @{action="read"}).data -notmatch "Password received") { throw "Password field did not receive input" }
+    if (!(Invoke-FixturePost $path @{action="take";controlId=$request}).error) { throw "Stale request accepted" }
+    if ((Invoke-FixturePost $path @{action="history"}).data.Contains($secret)) { throw "Input recorded" }
+    if (!(Invoke-FixtureAgent @{action="evidence"}).error) { throw "Evidence accepted after typing" }
+    $null = Invoke-FixturePost $path @{action="close"}
+    $null = Invoke-FixtureAgent @{action="open"}
+    $request = [guid]::NewGuid()
+    $null = Invoke-FixtureAgent @{action="requestControl";controlId=$request}
+    $null = Invoke-FixturePost $path @{action="take";controlId=$request}
+    $null = Invoke-FixtureAgent @{action="cancelControl";controlId=$request}
+    if ((Invoke-FixturePost $path @{action="status"}).agentSession) { throw "Cancelled browser remained live" }
+    if ((Invoke-FixtureAgent @{action="open"}).error) { throw "Cancellation left an orphaned pause" }
+    $null = Invoke-FixturePost $path @{action="close"}
+    $path = $originalPath
+    Write-Output "Control request, lease isolation, input and return OK"
 }
 finally {
     $env:AI_BROWSER_PUBLIC_WEB = $oldWeb

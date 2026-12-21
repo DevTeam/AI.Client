@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8>
 <body style="background:Canvas;color:CanvasText">
 <button onclick="this.textContent=event.isTrusted?'Trusted':'Synthetic'">Test</button>
-<input id="text"><input type=password>
+<input id="text"><input type=password oninput="document.getElementById('received').textContent=this.value?'Password received':''"><span id="received"></span>
 <output></output><progress></progress>
 <br><input type="range" value="0" aria-label="Drag test" oninput="this.nextElementSibling.textContent=this.value>60?'Dragged':'Ready'"><span>Ready</span>
 <div draggable=true>Drag</div><div style="height:50px;overflow:auto"><p style="height:500px">Scroll</p></div>

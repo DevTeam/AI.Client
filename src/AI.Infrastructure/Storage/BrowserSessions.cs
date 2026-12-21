@@ -93,7 +93,22 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Activity: history.Where(entry => entry.Agent)
                     .Select((entry, i) => new BrowserActivity(i + 1, entry.At, true, entry.Action, false, entry.Site)).ToArray());
             }
-            if (agent && File.Exists(paused)) return new("Paused for manual control.", Paused: true);
+            var recover = false;
+            if (File.Exists(paused) && !sessions.ContainsKey(path))
+            {
+                // The worker is gone. Only an explicit handoff can reopen a paused profile.
+                var marker = await File.ReadAllTextAsync(paused, token);
+                var matching = command.ControlId is { } id && marker == id.ToString("N");
+                if (matching && agent && command.Action is "cancelControl" or "finishControl")
+                {
+                    File.Delete(paused);
+                    return new("Browser closed before control returned.");
+                }
+                recover = matching && !agent && command.Action == "take"
+                    || agent && command.Action == "requestControl" && command.ControlId != null;
+            }
+            if (!recover && agent && command.Action is not ("finishControl" or "cancelControl") && File.Exists(paused))
+                return new("Paused for manual control. Request browser control to reconnect.", Paused: true);
             if (!agent && command.Action is "snapshots" or "snapshot")
             {
                 if (File.Exists(paused)) return new("Snapshots are unavailable during manual control.", Paused: true);
@@ -112,7 +127,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new(Data: File.Exists(journal) ? await File.ReadAllTextAsync(journal, token) : "[]");
             if (!sessions.TryGetValue(path, out var session))
             {
-                if (command.Action != "open") return new("Open the browser first.");
+                if (!recover && command.Action != "open") return new("Open the browser first.");
                 if (sessions.Count >= 4) return new("Browser session limit reached.");
                 var executable = Path.Combine(AppContext.BaseDirectory, "browser", OperatingSystem.IsWindows() ? "AI.Browser.exe" : "AI.Browser");
                 if (!File.Exists(executable)) return new("Browser worker missing.");
@@ -140,6 +155,12 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 var fixture = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "BrowserSmoke";
                 var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") != "0";
                 session = new Session(Process.Start(start)!) { Paused = File.Exists(paused) };
+                if (recover)
+                {
+                    session.AgentSession = Guid.NewGuid();
+                    session.Last = DateTime.UtcNow;
+                    if (!agent) session.ControlId = command.ControlId;
+                }
                 sessions.Add(path, session);
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb, fixture }));
             }
@@ -149,6 +170,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (session.ControlId != null || session.Lease != null || session.AgentSession == null || command.ControlId == null)
                     return new("Browser control unavailable. Open the page first.");
                 session.ControlId = command.ControlId;
+                if (recover) await File.WriteAllTextAsync(paused, command.ControlId.Value.ToString("N"), token);
                 session.Returned = false;
                 session.Last = DateTime.UtcNow;
                 return new();
@@ -187,7 +209,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (command.Action == "take" && !agent && session.Lease == null)
             {
                 session.Last = DateTime.UtcNow;
-                await File.WriteAllTextAsync(paused, "", token);
+                await File.WriteAllTextAsync(paused, session.ControlId?.ToString("N") ?? "", token);
                 session.Paused = true;
                 session.Lease = Guid.NewGuid();
                 session.Record(false, "take");

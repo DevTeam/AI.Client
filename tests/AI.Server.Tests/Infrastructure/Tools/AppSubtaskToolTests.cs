@@ -88,7 +88,7 @@ public sealed class AppSubtaskToolTests
         result.Meta.ShouldNotBeNull();
         result.Meta!.Value.GetProperty("transcript").GetArrayLength().ShouldBeGreaterThan(0);
         result.ModelContent.ShouldNotContain("transcript");
-        var replay = await WaitAsync(session, id);
+        var replay = await CallAsync(session, "subtask_wait", new { taskIds = new[] { id } }, TestContext.Current.CancellationToken);
         Outcome(replay).GetProperty("answer").GetString().ShouldBe("Result verified.");
         fixture.Completion.StreamRequests.ShouldBe(1);
     }

@@ -116,6 +116,8 @@ public sealed class StandingInstructions(
     /// </summary>
     private const string AppToolsGuide =
         "\nApplication tools (named here without their server prefix):\n"
+        + "- spawn_subtask: prefer early delegation for substantial independent investigations, review questions, "
+        + "disjoint changes and verification. Continue your own work and collect results with subtask_wait.\n"
         + "- app_read: this application's data (projects, chats, messages, runs, settings, memory, instructions). Ask for "
         + "the narrowest resource, prefer query and a small limit over reading whole chats, and keep the revision it returns.\n"
         + "- Chat archive: use app_read archiveScope Archived or All to find archived chats, app_chats Archive/Restore "
@@ -154,7 +156,7 @@ public sealed class StandingInstructions(
         + "- app_theme builds and switches the window's colour themes from four seeds (background, family, contrast, saturation). "
         + "For a request to create, change or fix a theme run the settings-create-theme or settings-improve-theme skill; "
         + "preview first, and save or switch only after the user agreed.\n"
-        + "- spawn_subtask: delegates substantial self-contained tasks whose coordination cost is justified. Long output is the "
+        + "- Large transformations: long output is the "
         + "slowest part of a run, because one model writes it token by token: when a task must write or transform more than about "
         + "20,000 tokens of text (for example rewriting or converting a file over about 50 KB), do not read the "
         + "whole source and write it yourself. Measure it with one script (size, line count, section boundaries) without reading "

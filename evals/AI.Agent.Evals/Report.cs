@@ -43,12 +43,17 @@ public sealed record ScenarioSummary(
     double MeanOutputTokens,
     double CacheHitRate,
     decimal? MeanCost,
-    IReadOnlyList<string> FailedChecks)
+    IReadOnlyList<string> FailedChecks,
+    int? AttemptsWithSpawn = null,
+    int? SpawnCalls = null)
 {
     public double PassRate => Attempts == 0 ? 0 : (double)Passed / Attempts;
 
     public static ScenarioSummary From(string scenario, IReadOnlyList<AttemptResult> attempts)
     {
+        var launches = attempts.Select(attempt => attempt.ToolsByName
+            .Where(tool => tool.Key.EndsWith("__spawn_subtask", StringComparison.Ordinal))
+            .Sum(tool => tool.Value)).ToArray();
         var input = attempts.Sum(item => item.InputTokens);
         var costs = attempts.Where(item => item.Cost is not null).Select(item => item.Cost!.Value).ToArray();
         return new ScenarioSummary(scenario, attempts.Count, attempts.Count(item => item.Passed), attempts.All(item => item.Passed),
@@ -61,7 +66,8 @@ public sealed record ScenarioSummary(
             costs.Length == 0 ? null : costs.Average(),
             attempts.SelectMany(item => item.Checks.Where(check => !check.Passed).Select(check => check.Name)
                     .Concat(item.Outcome == "completed" ? [] : [$"outcome: {item.Outcome}"]))
-                .GroupBy(name => name).Select(group => $"{group.Key} ×{group.Count()}").ToArray());
+                .GroupBy(name => name).Select(group => $"{group.Key} ×{group.Count()}").ToArray(),
+            launches.Count(count => count > 0), launches.Sum());
     }
 }
 
@@ -145,10 +151,10 @@ public static class Report
         text.AppendLine();
         text.AppendLine(Invariant($"**Passed {summary.Passed} of {summary.Attempts}**"));
         text.AppendLine();
-        text.AppendLine("| Scenario | Pass | Tools | Errors | Exit≠0 | Repeats | Compactions | Steps | Input | Output | Cache | Cost | Time, s |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        text.AppendLine("| Scenario | Pass | Attempts with spawn | Spawn calls | Tools | Errors | Exit≠0 | Repeats | Compactions | Steps | Input | Output | Cache | Cost | Time, s |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var item in summary.Scenarios)
-            text.AppendLine(Invariant($"| {item.Scenario} | {item.Passed}/{item.Attempts} | {item.MeanToolCalls:0.#} | {item.MeanToolErrors:0.#} | {item.MeanNonZeroExits:0.#} | {item.MeanRepeatedToolCalls:0.#} | {item.MeanCompactions:0.#} | {item.MeanModelSteps:0.#} | {item.MeanInputTokens:0} | {item.MeanOutputTokens:0} | {item.CacheHitRate:P0} | {Money(item.MeanCost)} | {item.MeanDurationMs / 1000:0} |"));
+            text.AppendLine(Invariant($"| {item.Scenario} | {item.Passed}/{item.Attempts} | {item.AttemptsWithSpawn}/{item.Attempts} | {item.SpawnCalls} | {item.MeanToolCalls:0.#} | {item.MeanToolErrors:0.#} | {item.MeanNonZeroExits:0.#} | {item.MeanRepeatedToolCalls:0.#} | {item.MeanCompactions:0.#} | {item.MeanModelSteps:0.#} | {item.MeanInputTokens:0} | {item.MeanOutputTokens:0} | {item.CacheHitRate:P0} | {Money(item.MeanCost)} | {item.MeanDurationMs / 1000:0} |"));
         var failures = summary.Scenarios.Where(item => item.FailedChecks.Count > 0).ToArray();
         if (failures.Length > 0)
         {

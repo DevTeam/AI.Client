@@ -132,11 +132,17 @@ the model does not supply those ids. Several scalar launches overlap even when t
 run sequentially. There is no batch-launch API or `sharedInstructions` parameter.
 
 Keep each `taskId`, do independent work, then call
-`subtask_wait(taskIds, mode="any", waitTimeoutMs=60000)`. `any` returns as soon as at least one
+`subtask_wait(taskIds, mode="any", waitTimeoutMs=180000)`. `any` returns as soon as at least one
 selected task is terminal; `all` waits for every selected task. A zero timeout takes an immediate
-snapshot. The bounded wait returns current states at timeout, with `result` on terminal entries and
+snapshot. The default and maximum are three minutes, capped by the effective tool policy.
+Use the default for collection and reserve short waits for time-sensitive work. The bounded wait returns current states at timeout, with `result` on terminal entries and
 `timedOut=true` when a positive wait elapsed before its condition was satisfied. Repeated
 bounded waits on active work do not trigger the Host's no-progress stall detector.
+When dividing independent review questions, the parent retains one area and investigates it
+while workers handle the others. After four model steps, a reminder asks reviewers to stay
+within scope. This is guidance, not a step limit. Once all results are collected, a one-request
+instruction asks the parent to integrate supported verdicts and check material gaps or conflicts.
+
 After consuming a result, wait on remaining handles. Waiting again replays results and never
 starts another task. Failure of one task does not cancel its siblings.
 

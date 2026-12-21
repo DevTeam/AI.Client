@@ -119,6 +119,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             .Select(grant => new ToolDirectoryGrant(grant.CanonicalRoot, grant.Recursive, grant.ToolNames,
                 grant.CanonicalRoot == project.PrimaryDirectory)).ToArray();
         var subtask = parentBranchId is not null;
+        var collectedSubtasks = false;
+        var delegated = false;
         var run = new ToolRunContext(projectId, chatId, branchId, interactive, kindPolicy.Kind, request.KindState,
             request.KindStateVersion, overlayPromptsAllowed, subtask, subtaskDepth,
             behavior.AllowDirectoryGrants ? request.InvokedSkillId : null,
@@ -152,6 +154,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                 + (SubtaskNesting.CanDelegate(subtaskDepth, global)
                     ? "Delegate again only when the assigned work is itself independently divisible; retain each taskId, continue independent work and collect every result with subtask_wait before answering. "
                     : "Do not delegate: spawn_subtask refuses work from a subtask at this depth, so do the work yourself or report what is left as unresolved. ")
+                + "For bounded reviews, aim for two to four batches of reads. Stop once you can cite evidence for the requested verdict. "
+                + "A supported no-defect verdict is sufficient. Avoid speculative follow-up searches. "
                 + "Keep necessary verification proportional and return a short factual result to the parent, written in the "
                 + "language of the task you were given.",
                 995, ModelInstructionLifetime.Run, Required: true));
@@ -246,6 +250,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         var continuedAnswer = new StringBuilder();
         var stalledSteps = 0;
         var modelSteps = 0;
+        int? delegationStart = null;
         var criteriaAsked = false;
         var observedResults = new HashSet<(string Name, string Arguments, string Result)>();
         // The first call of each read this turn, by what it returned: a read repeated with the same
@@ -376,6 +381,26 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                         AppliesToTools: ["process_run", "process_run_sandboxed", "cs_run"]));
                 }
             }
+            var pendingSubtasks = subtaskRuns.Outstanding(run);
+            delegated |= pendingSubtasks.Count > 0;
+            if (!subtask && !delegated && SubtaskNesting.CanDelegate(subtaskDepth, global)
+                && permitted.Any(tool => tool.ServerId == AppMcpServer.Id && tool.OriginalName == "spawn_subtask")
+                && permitted.Any(tool => tool.ServerId == AppMcpServer.Id && tool.OriginalName == "subtask_wait"))
+                instructions.Upsert(run, new ModelInstruction("run.delegation",
+                    "Before detailed work, identify substantial independent tasks. Prefer spawn_subtask early for separate "
+                    + "review areas, competing hypotheses, research, disjoint edits or independent verification of your changes. "
+                    + "For several independent, substantial review questions, launch workers before reading implementations "
+                    + "unless the user or permissions preclude it. Reserve one question for yourself. Give each worker one "
+                    + "question and request a concise verdict with line citations. Start your part before waiting "
+                    + "and continue useful work without duplicating assignments. Handle simple or sequential work directly. "
+                    + "Give workers essential context, scope, restrictions and acceptance criteria. Workers cannot request "
+                    + "approval, so resolve required permissions first. Retain taskIds and evaluate results with subtask_wait.",
+                    980, ModelInstructionLifetime.Run, ModelInstructionPlacement.Trailing, Required: true,
+                    CompactContent: "Prefer spawn_subtask early for substantial independent reviews, investigations, disjoint edits "
+                        + "or verification. Keep one part and work on it before waiting. Handle simple tasks directly. Give scope, inputs and checks. Workers cannot "
+                        + "ask for approval. Continue independent work and collect taskIds with subtask_wait.",
+                    AppliesToTools: ["spawn_subtask"]));
+            else instructions.Remove(run, "run.delegation");
             if (maxModelSteps is { } warningLimit && modelSteps == Math.Max(1, warningLimit - 5))
                 instructions.Upsert(run, new ModelInstruction("run.subtask-step-warning",
                     "Only five model steps remain. Stop exploring and complete the requested output now; verify only the essential result.",
@@ -426,13 +451,40 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                 await agentInstructions.UpsertActiveSkillAsync(run, context, token);
             else if (withoutSkills)
                 agentInstructions.RemoveActiveSkill(run);
-            if (subtaskRuns.Outstanding(run) is { Count: > 0 } pendingSubtasks)
+            if (pendingSubtasks.Count > 0) delegationStart ??= modelSteps;
+            else delegationStart = null;
+            // A focused review can drift into an audit long before the generic worker step limit.
+            // Remind both sides at the point of decision, without limiting implementation work.
+            if ((subtask || delegationStart.HasValue) && modelSteps - (delegationStart ?? 0) == 4)
+                instructions.Upsert(run, new ModelInstruction("run.review-scope",
+                    "Only for bounded reviews: conclude your assigned question now from the evidence gathered. "
+                    + "A file limit is a ceiling, not a quota. Do not expand into adjacent cases. If a decisive fact is "
+                    + "missing, batch only the essential lookups. State any remaining uncertainty and cite verified lines. "
+                    + (pendingSubtasks.Count > 0
+                        ? "Collect outstanding results with subtask_wait mode=all now if your part is supported. Do not recheck completed areas."
+                        : "Return the verdict and evidence directly once supported."),
+                    985, ModelInstructionLifetime.Request, Required: true));
+            if (pendingSubtasks.Count > 0)
                 instructions.Upsert(run, new ModelInstruction("run.subtasks",
-                    "Delegated work remains uncollected. Continue independent work, then call subtask_wait for these taskIds "
+                    "Finish only your assigned part. For a bounded review, aim for two to four batches of reads and "
+                    + "stop at a supported verdict. Do not repeat worker investigations. Once only integration remains, "
+                    + "call subtask_wait with mode=all and omit waitTimeoutMs. Use any if an early result unlocks work. Collect these taskIds "
                     + "before your final answer (or explicitly stop tasks you no longer need): "
                     + string.Join(", ", pendingSubtasks.Select(task => task.TaskId + " (" + task.Status + ")")),
                     990, ModelInstructionLifetime.Run, Required: true));
-            else instructions.Remove(run, "run.subtasks");
+            else
+            {
+                instructions.Remove(run, "run.subtasks");
+                if (collectedSubtasks)
+                    instructions.Upsert(run, new ModelInstruction("run.subtask-integration",
+                        "All delegated results have been collected. Integrate them now. For independent review questions, "
+                        + "use supported verdicts and source citations directly. Do not repeat the workers' searches or "
+                        + "reopen their files unless a specific contradiction or missing fact prevents answering. "
+                        + "Report nonessential uncertainty as a limitation. If your own part is done and the requested "
+                        + "evidence is present, give the combined answer now.",
+                        990, ModelInstructionLifetime.UntilAcknowledged, Required: true));
+                collectedSubtasks = false;
+            }
             if (plansAllowed) agentInstructions.UpsertPlan(run);
             // Every step is finished and only the criteria are left: the answer this step may write
             // would be dropped at the gate below, so the check is asked for now, before it is written.
@@ -639,7 +691,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     continue;
                 }
                 calls.Add(new ChatToolCall($"collect_{Guid.CreateVersion7():N}", waitTool.ModelDefinition.Name,
-                    JsonSerializer.Serialize(new { taskIds = outstanding.Select(task => task.TaskId).ToArray(), mode = "all", waitTimeoutMs = 60000 })));
+                    JsonSerializer.Serialize(new { taskIds = outstanding.Select(task => task.TaskId).ToArray(), mode = "all", waitTimeoutMs = ISubtaskRuns.WaitLimitMs })));
                 content.Clear();
                 continuedAnswer.Clear();
             }
@@ -745,8 +797,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                             if (tool.ServerId == AppMcpServer.Id && tool.OriginalName == "subtask_wait")
                             {
                                 var input = System.Text.Json.Nodes.JsonNode.Parse(arguments)!;
-                                input["waitTimeoutMs"] = Math.Min(input["waitTimeoutMs"]?.GetValue<int>() ?? 60000,
-                                    Math.Min(60000, (int)policy.TimeoutSeconds * 1000));
+                                input["waitTimeoutMs"] = Math.Min(input["waitTimeoutMs"]?.GetValue<int>() ?? ISubtaskRuns.WaitLimitMs,
+                                    Math.Min(ISubtaskRuns.WaitLimitMs, (int)policy.TimeoutSeconds * 1000));
                                 arguments = input.ToJsonString();
                             }
                             var count = counts.GetValueOrDefault(call.Name) + 1;
@@ -865,7 +917,10 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     if (!result.IsError
                         && callable.Any(tool => tool.ModelDefinition.Name == call.Name && tool.ServerId == AppMcpServer.Id
                             && tool.OriginalName is "subtask_wait" or "subtask_stop"))
+                    {
                         subtaskRuns.Acknowledge(run, result.StructuredContent);
+                        collectedSubtasks = true;
+                    }
                     toolImages.AddRange(result.Content.Where(item => item.Kind == ToolContentKind.Image)
                         .Select(item => item.AssetId).OfType<string>());
                     await activity(null, token);

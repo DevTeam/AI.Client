@@ -65,8 +65,10 @@ internal static class Program
         var hostProject = Path.Combine(repository, "src", "AI.Host", "AI.Host.csproj");
         if (!options.Has("--no-build") && await ExecuteAsync("dotnet", ["build", hostProject, "-c", configuration, "--nologo", "-v", "q"], repository, token) != 0)
             return Fail("The Host did not build.");
-        var hostAssembly = Directory.EnumerateFiles(Path.Combine(repository, "src", "AI.Host", "bin", configuration), "AI.Host.dll", SearchOption.AllDirectories)
-            .FirstOrDefault() ?? throw new InvalidOperationException($"AI.Host.dll is not built for {configuration}.");
+        var hostAssembly = (await CaptureAsync("dotnet", ["msbuild", hostProject, "-nologo",
+            $"-property:Configuration={configuration}", "-getProperty:TargetPath"], repository, token)).Trim();
+        if (!File.Exists(hostAssembly)) return Fail($"Cannot find the Host target for {configuration}: {hostAssembly}");
+        Console.WriteLine($"Host: {hostAssembly}");
 
         var started = DateTimeOffset.Now;
         var commit = (await CaptureAsync("git", ["rev-parse", "--short", "HEAD"], repository, token)).Trim();

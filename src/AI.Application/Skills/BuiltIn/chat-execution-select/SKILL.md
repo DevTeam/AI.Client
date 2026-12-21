@@ -35,7 +35,9 @@ that is likely to finish the authorized work sooner after briefing, verification
   number of useful workers rather than filling every slot. A failed hypothesis is evidence,
   not a reason to duplicate another worker's investigation.
   Start independent investigations before reading all their implementations yourself: give
-  workers search targets and collect their findings before doing shared integration work.
+  workers search targets and reserve one independent area for yourself. Work on it while
+  they run. Once only integration remains, wait for all outstanding handles in one call
+  with the default timeout. Revisit worker evidence only for gaps or conflicts.
 - **Team:** at least two substantial assignments can proceed together, ownership does not overlap,
   contracts can be fixed up front, and continuing questions, decisions or phased coordination
   justify persistent teammate branches. Run `team-assemble` without a separate request for a team.

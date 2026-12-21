@@ -9,6 +9,22 @@ using Xunit;
 
 public sealed partial class ChatExecutionTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FirstRequestEncouragesDelegationOnlyWhenOffered(bool offered)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: false, SuggestReplies: false));
+        fixture.Tools.OfferSubtasks = offered;
+        await fixture.SubmitAsync(new(Guid.NewGuid(), Guid.NewGuid(), "Review independent modules"));
+        var first = await fixture.NextCallAsync();
+        first.Answer.SetResult("Done");
+        first.Request.ContextMessages!.Any(message => IsInstruction(message)
+            && message.ForModel.Contains("Prefer spawn_subtask early")).ShouldBe(offered);
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
+    }
+
     [Fact]
     public async Task RepeatedBoundedSubtaskWaitsDoNotStallAnOtherwiseHealthyRun()
     {
@@ -25,6 +41,8 @@ public sealed partial class ChatExecutionTests
         for (var index = 0; index < 6; index++)
         {
             var waiting = await fixture.NextCallAsync();
+            waiting.Request.ContextMessages!.Any(message => IsInstruction(message)
+                && message.ForModel.Contains("Only for bounded reviews")).ShouldBe(index == 4);
             waiting.ToolCalls = [new($"wait-{index}", "mcp_app__subtask_wait",
                 $"{{\"taskIds\":[\"{fixture.Tools.SubtaskId}\"],\"waitTimeoutMs\":10}}")];
             waiting.Answer.SetResult("");
@@ -50,6 +68,11 @@ public sealed partial class ChatExecutionTests
         launch.ToolCalls = [new("launch", "mcp_app__spawn_subtask", "{\"task\":\"policy\"}")];
         launch.Answer.SetResult("");
         var own = await fixture.NextCallAsync();
+        own.Request.ContextMessages!.ShouldContain(message => message.Role == "system"
+            && message.Content.Contains("Finish only your assigned part")
+            && message.Content.Contains("omit waitTimeoutMs"));
+        own.Request.ContextMessages!.ShouldNotContain(message => IsInstruction(message)
+            && message.ForModel.Contains("Prefer spawn_subtask early"));
         own.ToolCalls = [new("own", "mcp_built_in__process_run_sandboxed", "{}")];
         own.Answer.SetResult("");
         var premature = await fixture.NextCallAsync();
@@ -58,6 +81,8 @@ public sealed partial class ChatExecutionTests
         await fixture.Tools.SubtaskWaitStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         fixture.Tools.SubtaskRelease.SetResult();
         var integrated = await fixture.NextCallAsync();
+        integrated.Request.ContextMessages!.ShouldContain(message => IsInstruction(message)
+            && message.ForModel.Contains("All delegated results have been collected"));
         integrated.Request.ContextMessages!.ShouldContain(message => message.ToolCallId != null
             && message.ForModel.Contains("Verified policy", StringComparison.Ordinal));
         integrated.Answer.SetResult("Integrated completion");

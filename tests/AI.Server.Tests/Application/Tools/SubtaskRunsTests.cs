@@ -23,6 +23,8 @@ public sealed class SubtaskRunsTests
         var gate = Gate();
         var slow = runs.Start(owner, "slow", async (_, token) => { await gate.Task.WaitAsync(token); return Done("slow"); });
         var fast = runs.Start(owner, "fast", (_, _) => Task.FromResult(Done("fast")));
+        slow.TaskId.Length.ShouldBe(12);
+        fast.TaskId.ShouldNotBe(slow.TaskId);
         var first = await runs.WaitAsync(owner, [slow.TaskId, fast.TaskId], false, 10000, null, Token);
         first.Tasks[0].Result.ShouldBeNull();
         first.Tasks[1].Result!.Answer.ShouldBe("fast");
@@ -30,7 +32,9 @@ public sealed class SubtaskRunsTests
         snapshot.Tasks.ShouldHaveSingleItem().Result.ShouldBeNull();
         snapshot.TimedOut.ShouldBeFalse();
         (await runs.WaitAsync(owner, [slow.TaskId], true, 10, null, Token)).TimedOut.ShouldBeTrue();
-        var all = runs.WaitAsync(owner, [slow.TaskId, fast.TaskId], true, 10000, null, Token);
+        await Should.ThrowAsync<ArgumentOutOfRangeException>(() =>
+            runs.WaitAsync(owner, [slow.TaskId], true, 180_001, null, Token));
+        var all = runs.WaitAsync(owner, [slow.TaskId, fast.TaskId], true, 180_000, null, Token);
         all.IsCompleted.ShouldBeFalse();
         gate.SetResult();
         (await all).Tasks.ShouldAllBe(task => task.Status == "completed");

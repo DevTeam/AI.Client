@@ -6,6 +6,8 @@ using System.Text.Json;
 /// <summary>Delegated work belongs to one parent run, independently of individual MCP calls.</summary>
 public interface ISubtaskRuns
 {
+    const int WaitLimitMs = 180_000;
+
     IAsyncDisposable Begin(ToolRunContext owner, CancellationToken cancellationToken);
     int NextConnection(ToolRunContext owner);
     SubtaskSnapshot Start(ToolRunContext owner, string task,

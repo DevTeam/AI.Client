@@ -83,7 +83,7 @@ public sealed class StandingInstructionsTests : IDisposable
 
         preview.Layers.Select(layer => layer.Key).ShouldBe(["app.base", "project.instructions", "memory.index", "skills.catalog"]);
         preview.Layers[0].Content.ShouldContain("spawn_subtask");
-        preview.Layers[0].Content.ShouldContain("self-contained tasks whose coordination cost is justified");
+        preview.Layers[0].Content.ShouldContain("prefer early delegation for substantial independent investigations");
         preview.Layers[0].Content.ShouldContain("finish within one context and the subtask step budget");
         preview.Layers[0].Content.ShouldContain("more than about 20,000 tokens of text");
         preview.Layers[0].Content.ShouldContain("join the parts in one execution-tool call");

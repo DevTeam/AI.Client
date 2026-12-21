@@ -18,7 +18,7 @@ public sealed class AppSubtaskWaitTool(ISubtaskRuns tasks) : IAppTool
         {
             SerializerOptions = reply.Json,
             Description = "Collect run-owned subtask handles without restarting work. any waits for the first finished task; "
-                + "all waits for the whole selection. Returns each task's status and terminal result, including checks, artifacts and "
+                + "all waits for the whole selection. Omit waitTimeoutMs for normal collection; avoid polling. Returns each task's status and terminal result, including checks, artifacts and "
                 + "unresolved items. waitTimeoutMs 0 snapshots immediately. Wait on remaining running taskIds after consuming results. "
                 + "timedOut means this bounded wait elapsed while work continues. Cancellation or a new user message ends only this wait. Results remain replayable until the parent run ends."
         });
@@ -28,7 +28,7 @@ public sealed class AppSubtaskWaitTool(ISubtaskRuns tasks) : IAppTool
         private async Task<CallToolResult> WaitAsync([MinLength(1)] string[] taskIds,
             IProgress<ProgressNotificationValue> progress,
             [RegularExpression("^(any|all)$")] string mode = "any",
-            [Range(0, 60000)] int waitTimeoutMs = 60000, CancellationToken cancellationToken = default)
+            [Range(0, ISubtaskRuns.WaitLimitMs)] int waitTimeoutMs = ISubtaskRuns.WaitLimitMs, CancellationToken cancellationToken = default)
         {
             if (mode is not ("any" or "all")) return reply.Reply(new SubtaskWaitResult([], "Choose any or all."), true);
             try

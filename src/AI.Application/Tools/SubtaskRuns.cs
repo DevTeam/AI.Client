@@ -33,7 +33,12 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
                 throw new InvalidOperationException("The parent run has ended.");
             if (scope.Jobs.Count >= MaxTasksPerRun)
                 throw new InvalidOperationException("This run has reached its subtask resource limit.");
-            var job = new Job(Guid.CreateVersion7().ToString("N"), task, scope.Cancellation.Token);
+            // Handles are opaque and scoped to the owner. Short random IDs are easier to copy
+            // and avoid identical timestamp prefixes in concurrent progress notifications.
+            string id;
+            do id = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6));
+            while (scope.Jobs.ContainsKey(id));
+            var job = new Job(id, task, scope.Cancellation.Token);
             scope.Jobs.Add(job.Id, job);
             job.Work = Task.Run(() => ExecuteAsync(job, owner.IsSubtask, execute), CancellationToken.None);
             return Snapshot(job, false);
@@ -82,28 +87,28 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
     public async Task<SubtaskWaitResult> WaitAsync(ToolRunContext owner, IReadOnlyList<string> taskIds, bool all,
         int waitTimeoutMs, IProgress<SubtaskProgress>? progress, CancellationToken cancellationToken)
     {
-        if (waitTimeoutMs is < 0 or > 60000) throw new ArgumentOutOfRangeException(nameof(waitTimeoutMs));
+        if (waitTimeoutMs is < 0 or > ISubtaskRuns.WaitLimitMs) throw new ArgumentOutOfRangeException(nameof(waitTimeoutMs));
         var jobs = Resolve(owner, taskIds);
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        Task? completion = null;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var snapshots = jobs.Select(job => Snapshot(job, true)).ToArray();
             var done = snapshots.Count(item => Terminal(item.Status));
             progress?.Report(new(done, jobs.Length, string.Join(" · ", snapshots.Select(item =>
-                $"{item.TaskId[..8]}: {item.Activity ?? item.Status}"))));
+                $"{item.TaskId}: {item.Activity ?? item.Status}"))));
             var settled = all ? done == jobs.Length : done > 0;
             if (settled || clock.ElapsedMilliseconds >= waitTimeoutMs)
                 return new(snapshots, Next: done == jobs.Length
-                    ? "Integrate these results. Trust passed local checks and verify the combined result; inspect errors and unresolved items."
+                    ? "Use verified findings and citations directly. Check cross-task dependencies and address only material gaps or conflicts."
                     : "Some tasks are still running. Continue independent work or wait on their taskIds; do not restart them.",
                     TimedOut: !settled && waitTimeoutMs > 0);
             var remaining = Math.Min(1000, waitTimeoutMs - (int)clock.ElapsedMilliseconds);
             if (remaining <= 0) continue;
-            var active = jobs.Where(job => !job.Work.IsCompleted).Select(job => job.Work).ToArray();
-            // Already-finished handles are evaluated above. Waiting on only active tasks avoids a busy loop.
-            if (active.Length == 0) continue;
-            var completion = all ? Task.WhenAll(active) : Task.WhenAny(active);
+            // Reuse one completion signal across progress ticks. A job may finish between
+            // taking its snapshot and subscribing, so include every selected handle.
+            completion ??= all ? Task.WhenAll(jobs.Select(job => job.Work)) : Task.WhenAny(jobs.Select(job => job.Work));
             await Task.WhenAny(completion, Task.Delay(remaining, cancellationToken));
         }
     }

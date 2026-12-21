@@ -70,10 +70,15 @@ picker answers, dismissal, branch completion and that grant/transcript verdicts 
 
 Run `--filter tag:execution --parallel 1` to check a small direct edit, independent reviews of
 three bounded questions in a fixed repository export, and a coordinated server/client
-implementation. These requests do not select an execution method. Review checks require the
+implementation. These requests do not select an execution method. The automatic-subtask-review checks require the
 execution policy to be consulted, source evidence for each question and completed results if
 subtasks are used; they allow direct work when delegation would cost more. A teammate may reasonably
 implement small policy modules directly; this is not a delegation failure.
+
+Run `--filter proactive-subtask-review,automatic-direct-edit --repeat 3 --parallel 3` to measure
+spontaneous delegation. The first scenario requires a launch and completed review evidence.
+The one-line edit forbids delegation. The summary counts attempts with a spawn call and total
+spawn calls, including failed calls. These counts exclude model requests inside workers.
 
 Run `--filter asynchronous-subtasks --parallel 1` for a small scalar-launch probe: two workers,
 independent parent work before collection, matching completed handles and the combined answer.

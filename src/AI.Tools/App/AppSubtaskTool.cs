@@ -82,7 +82,9 @@ public sealed class AppSubtaskTool(
         public McpServerTool Create() => McpServerTool.Create(RunAsync, new McpServerToolCreateOptions
         {
             SerializerOptions = reply.Json,
-            Description = "Start one independent subtask and immediately return its run-owned taskId and queued/running status. "
+            Description = "Delegate substantial independent work to a concurrent worker. Launch early for parallel investigation, "
+                + "review, research, disjoint implementation or independent verification. Returns a run-owned taskId "
+                + "and queued/running status immediately. "
                 + "Put essential context, absolute workspace, owned paths and restrictions in task. Continue independent work, "
                 + "then collect the result with subtask_wait; do not relaunch it. The current project, chat, permissions and model "
                 + "selection are supplied by the Host. A named connection overrides the marked subtask pool and inherited model. "

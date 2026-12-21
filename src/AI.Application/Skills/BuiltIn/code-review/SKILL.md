@@ -45,6 +45,19 @@ When a diff is too large for the tool response, use the `purpose: "chatTemporary
 `list_allowed_directories` for a task-only copy if available. Inspect relevant hunks, keep source
 unchanged, and remove the scratch copy after review.
 
+For a bounded set of independent correctness questions, assign one reviewer per question.
+When delegation is available and allowed, keep one substantial question yourself and launch
+the other independent investigations before reading their files. Include the user's scope and
+limits in each brief. Ask for one verdict, the decisive evidence with file and line references,
+and any material uncertainty. Avoid speculative edge cases outside the question.
+
+Apply steps 3–5 once per question, by its assigned reviewer. For narrow questions, inspect
+only the code necessary to decide them. A supported answer ends that investigation.
+A worker's verified citations and verdict satisfy the source inspection for its question.
+After collection, go directly to steps 6–7. Only reopen a delegated area to resolve a specific
+contradiction or missing evidence essential to the requested verdict. Keep any such check
+within the original scope and file limit.
+
 3. Determine the review source from `scope` and the request. For uncommitted changes inspect
    both staged and unstaged diffs plus relevant untracked source; keep existing changes visible
    as review input. For files/modules read the implementation and callers. For branches or

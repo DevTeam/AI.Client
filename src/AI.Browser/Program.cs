@@ -11,6 +11,7 @@ using System.Text.Json;
 
 internal sealed partial class Program : Application
 {
+    private static bool UseFixture { get; set; }
     internal static bool Wpe { get; private set; }
 
     [STAThread]
@@ -56,6 +57,7 @@ internal sealed partial class Program : Application
         int[] hostPorts = [];
         var publicWeb = false;
         var worker = lifetime.Args is ["--worker"];
+        UseFixture = !worker;
         var profile = Path.Combine(Path.GetTempPath(), "AI.Browser", "fixture");
         if (worker)
         {
@@ -66,6 +68,7 @@ internal sealed partial class Program : Application
             if (hello.RootElement.TryGetProperty("developmentPort", out var port)) portNumber = port.GetInt32();
             hostPorts = hello.RootElement.GetProperty("hostPorts").Deserialize<int[]>()!;
             publicWeb = hello.RootElement.GetProperty("publicWeb").GetBoolean();
+            UseFixture = hello.RootElement.TryGetProperty("fixture", out var fixture) && fixture.ValueKind == JsonValueKind.True;
             profile = Path.Combine(hello.RootElement.GetProperty("path").GetString()!, "profile");
         }
         var view = new NativeWebView();
@@ -191,6 +194,11 @@ internal sealed partial class Program : Application
         };
         view.AdapterCreated += (_, _) =>
         {
+            if (!UseFixture)
+            {
+                view.NavigateToString("<!doctype html><html><body></body></html>");
+                return;
+            }
             using var reader = new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("AI.Browser.Fixture.html")!);
             view.NavigateToString(reader.ReadToEnd());
         };
@@ -333,6 +341,12 @@ internal sealed partial class Program : Application
                     tabs.Remove(active);
                     active = tabs.Keys.First();
                     break;
+                case "frame" when !UseFixture && !tabs[active].External:
+                    result = new(FrameId: "start");
+                    break;
+                case "evidence" when !UseFixture && !tabs[active].External:
+                    result = new("Navigate to a page before capturing a snapshot.");
+                    break;
                 case "tabs":
                     break;
                 case "navigate":
@@ -419,7 +433,7 @@ internal sealed partial class Program : Application
         switch (command.Action)
         {
             case "open":
-                return new(Data: "WebView2 fixture v1");
+                return new(Data: "WebView2");
             case "frame":
                 using (var frame = JsonDocument.Parse(await protocol.Call("Page.captureScreenshot",
                            """{"format":"jpeg","quality":70}""")))
@@ -508,7 +522,7 @@ internal sealed partial class Program : Application
             case "read":
                 return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
             default:
-                return new("Unsupported fixture command.");
+                return new("Unsupported browser command.");
         }
     }
 }

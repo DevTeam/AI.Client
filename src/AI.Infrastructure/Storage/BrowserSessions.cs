@@ -137,10 +137,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 })
                     if (Environment.GetEnvironmentVariable(variable) is { } value)
                         start.Environment[variable] = value;
+                var fixture = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "BrowserSmoke";
                 var publicWeb = Environment.GetEnvironmentVariable("AI_BROWSER_PUBLIC_WEB") != "0";
                 session = new Session(Process.Start(start)!) { Paused = File.Exists(paused) };
                 sessions.Add(path, session);
-                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb }));
+                await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, path, restore, developmentPort, hostPorts, publicWeb, fixture }));
             }
 
             if (agent && session.Paused) return new("Paused for manual control.", Paused: true);
@@ -163,7 +164,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (!agent && session.Lease == null && command.Action is "click" or "drag" or "fill" or "select" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
-                return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
+                return new("Evidence is disabled during takeover and after typing. Reopen the browser to reset.");
             if (command.Action is "text" or "fill") session.HasInput = true;
             if (command.Action != "frame" || session.Lease != null) session.Last = DateTime.UtcNow;
             if (command.Action == "detach" && !agent && session.Lease != null)
@@ -217,7 +218,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 {
                     var directory = Directory.CreateDirectory(Path.Combine(path, "evidence"));
                     if (directory.EnumerateFiles("*.jpg").Take(20).Count() >= 20)
-                        return new("Fixture evidence limit reached.");
+                        return new("Snapshot limit reached.");
                     var id = Guid.NewGuid().ToString("N");
                     await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"),
                         Convert.FromBase64String(data), token);

@@ -12,3 +12,44 @@ export function show(layer, x, y, click) {
     if (!cursor.isConnected) layer.append(cursor);
     if (click) pressCursor(cursor);
 }
+
+export function resizeCard(grip) {
+    const card = grip?.closest(".browser-card");
+    if (!card || grip.dataset.bound) return;
+    grip.dataset.bound = "true";
+    const key = "ai-client.browser-height.v1";
+    let height = 50, drag = null;
+    function apply(value, save = false) {
+        height = Math.min(75, Math.max(25, Math.round(value)));
+        card.style.setProperty("--browser-height", height + "dvh");
+        grip.setAttribute("aria-valuenow", height);
+        grip.setAttribute("aria-valuetext", height + "%");
+        if (save) {
+            try { localStorage.setItem(key, String(height)); } catch { }
+        }
+    }
+    grip.setAttribute("aria-valuemin", "25");
+    grip.setAttribute("aria-valuemax", "75");
+    try { height = Number(localStorage.getItem(key)) || 50; } catch { }
+    apply(height);
+    grip.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || drag) return;
+        grip.setPointerCapture(event.pointerId);
+        drag = { id: event.pointerId, y: event.clientY, height };
+    });
+    grip.addEventListener("pointermove", event => {
+        if (drag?.id !== event.pointerId) return;
+        apply(drag.height + (drag.y - event.clientY) * 100 / window.innerHeight);
+    });
+    grip.addEventListener("lostpointercapture", () => {
+        drag = null;
+        apply(height, true);
+    });
+    grip.addEventListener("dblclick", () => apply(50, true));
+    grip.addEventListener("keydown", event => {
+        const sizes = { ArrowUp: height + 5, ArrowDown: height - 5, Home: 25, End: 75, Enter: 50 };
+        if (!Object.hasOwn(sizes, event.key)) return;
+        event.preventDefault();
+        apply(sizes[event.key], true);
+    });
+}

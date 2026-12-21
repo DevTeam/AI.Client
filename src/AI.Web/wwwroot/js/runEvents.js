@@ -225,6 +225,7 @@ export function watchDrawerDismiss(dotNetReference) {
         const drawer = document.querySelector(".permissions-drawer:not(.is-leaving), .review-workspace:not(.is-leaving)");
         const target = event.target instanceof Element ? event.target : null;
         if (!drawer || !target || target.closest(".permissions-drawer, .review-workspace, .modal-backdrop, .drawer-resizer, .sidebar-global-nav, .toast-region, .history-notifications-button")) return;
+        if (drawer.matches(".browser-side") && (target.closest(".browser-card") || window.matchMedia("(min-width: 90rem)").matches)) return;
         // A small drawer docked beside the chat on a wide window (drawerLayout.js) stays while the
         // chat is used; its close button and Escape still close it.
         if (drawer.matches(".permissions-drawer:not(.is-wide)") && window.matchMedia("(min-width: 100rem)").matches) return;

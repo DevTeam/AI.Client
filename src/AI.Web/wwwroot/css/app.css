@@ -10886,3 +10886,16 @@ button.is-auto-pressed { filter: brightness(1.15); }
     .ghost-cursor.browser-cursor { transition: none; }
 }
 .browser-card .chat-summary-toggle:disabled { cursor: default; background: transparent; }
+.browser-card { --dock-details-max-height: var(--browser-height, 50dvh); }
+.browser-grip { position: sticky; top: 0; z-index: var(--z-side-panel); height: .75rem; display: grid; place-items: center; cursor: ns-resize; touch-action: none; background: var(--color-surface); }
+.browser-grip::before { content: ""; width: 3rem; height: .2rem; border-radius: var(--radius-sm); background: var(--color-border-strong); }
+.browser-grip:is(:hover, :focus-visible)::before { background: var(--color-accent); }
+@media (width > 900px) { .browser-side { width: min(94vw, 64rem); } }
+.browser-side { box-sizing: border-box; }
+.browser-side .browser-stage { flex: 1; display: grid; place-items: center; container-type: size; border-radius: 0; }
+.browser-side .browser-viewport { width: fit-content; }
+.browser-side img { width: auto; max-width: 100cqw; max-height: 100cqh; }
+@media (min-width: 90rem) {
+    .workspace-shell:has(.browser-side:not(.is-leaving)) { --browser-width: min(44vw, 64rem); width: calc(100vw - var(--browser-width)); }
+    .browser-side { width: var(--browser-width); box-shadow: none; }
+}

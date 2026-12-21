@@ -7,7 +7,7 @@
 @if (_latest != null || _progress != null)
 {
     var available = _live && _frame != null;
-    var expanded = available && _expanded;
+    var expanded = available && _expanded && !_side;
     <section class="chat-summary-card browser-card opens-upward @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
         <div class="chat-summary-top">
             <button class="chat-summary-toggle chat-card-header" type="button" disabled="@(!available)"
@@ -19,23 +19,72 @@
                     <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
                 }
             </button>
+            @if (available)
+            {
+                <div class="chat-card-header-actions">
+                    <button class="icon-action" type="button" title="Open browser in side panel" aria-label="Open browser in side panel"
+                            aria-pressed="@_side" @onclick="TogglePanelAsync"><AppIcon Name="panel-right" /></button>
+                </div>
+            }
         </div>
         <div class="chat-summary-details" id="@_detailsId" aria-hidden="@(!expanded)" inert="@(!expanded)">
             <div class="chat-summary-details-inner">
-                @if (available)
+                <div class="browser-grip" role="separator" aria-label="Resize browser" aria-orientation="horizontal"
+                     title="Drag to resize · Double-click to reset" tabindex="0" @ref="_grip"></div>
+                @if (available && !_side)
                 {
-                    <div class="browser-stage">
-                        <div class="browser-viewport">
-                            <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-                            <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
-                        </div>
-                    </div>
+                    @Viewport
                 }
             </div>
         </div>
     </section>
+    @if (available && _side)
+    {
+        <section class="review-workspace browser-side" aria-label="Browser preview">
+            <header class="review-workspace-header">
+                <AppIcon Name="globe" />
+                <div class="review-workspace-identity"><strong>@(_latest?.Site ?? "Browser")</strong></div>
+                <button class="icon-action review-close" type="button" title="Close browser preview" aria-label="Close browser preview"
+                        @onclick="ClosePanel"><AppIcon Name="drawer-close" /></button>
+            </header>
+            @Viewport
+        </section>
+    }
 }
 @code {
+    private RenderFragment Viewport => @<div class="browser-stage">
+        <div class="browser-viewport">
+            <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
+            <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
+        </div>
+    </div>;
+
+    [Parameter, EditorRequired] public Func<Task<bool>> PreparePanel { get; set; } = default!;
+    private ElementReference _grip;
+    private bool _side, _bound;
+    public bool PanelOpen => _side;
+
+    private async Task TogglePanelAsync()
+    {
+        if (_side) ClosePanel();
+        else if (await PreparePanel())
+        {
+            _side = true;
+            RestorePointer();
+        }
+    }
+
+    public void ClosePanel()
+    {
+        _side = false;
+        RestorePointer();
+        StateHasChanged();
+    }
+
+    private void RestorePointer()
+    {
+        if (_lastTarget is { } pointer) _target = pointer with { Action = "move" };
+    }
     [Parameter] public Guid Project { get; set; }
     [Parameter] public Guid Chat { get; set; }
     [Parameter] public Guid Branch { get; set; }
@@ -50,9 +99,13 @@
 
     private void Toggle()
     {
-        _expanded = !_expanded;
-        if (_expanded && _lastTarget is { } pointer)
-            _target = pointer with { Action = "move" };
+        if (_side)
+        {
+            ClosePanel();
+            _expanded = true;
+        }
+        else _expanded = !_expanded;
+        if (_expanded) RestorePointer();
     }
     private Task? _poll;
     private bool _expanded, _live, _check = true, _wasRunning;
@@ -123,6 +176,7 @@
                     }
                     else if (frame == null || frame.Error != null || frame.Paused)
                     {
+                        _side = false;
                         _live = false;
                         _frame = _frameId = null;
                         _target = null;
@@ -146,7 +200,7 @@
                         _sequence = frame.Sequence;
                     }
                 }
-                await Task.Delay(_live && _expanded ? _delay : 650, _stop.Token);
+                await Task.Delay(_live && (_expanded || _side) ? _delay : 650, _stop.Token);
             }
         }
         catch (Exception error) when (error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
@@ -158,7 +212,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_live || !_expanded || _frame == null || _target == null) return;
+        if (_latest == null && _progress == null) { _bound = false; return; }
+        if (!_bound)
+        {
+            _bound = true;
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
+            await _module.InvokeVoidAsync("resizeCard", _grip);
+        }
+        if (!_live || !(_expanded || _side) || _frame == null || _target == null) return;
         var target = _target;
         _target = null;
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");

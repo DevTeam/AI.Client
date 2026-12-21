@@ -424,7 +424,7 @@
         <div class="composer-dock">
         @if (_selectedChat != null)
         {
-            <BrowserPanel @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
+            <BrowserPanel @ref="_browserCard" PreparePanel="PrepareBrowserPanelAsync" @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
                           Chat="_selectedChat.Id" Branch="GetSelectedRunBranchId()"
                           Running="@(GetSelectedRun()?.Status == ChatRunStatus.Generating)" />
         }
@@ -2151,6 +2151,8 @@ else if (_guideInvitation is { } guideInvitation)
     private readonly List<ChatReview> _reviews = [];
     private readonly Dictionary<Guid, IReadOnlyList<ChatReview>> _menuReviews = [];
     private bool _isReviewSubmenuOpen;
+    private BrowserPanel? _browserCard;
+    private Task<bool> PrepareBrowserPanelAsync() => CloseDrawersExceptAsync(Drawer.Browser);
     private bool _reviewWorkspaceOpen;
     private Guid? _reviewStartId, _openingReviewSourceId;
 
@@ -2393,7 +2395,7 @@ else if (_guideInvitation is { } guideInvitation)
         Notifications.ClearAll();
     }
 
-    private enum Drawer { Notifications, Permissions, GlobalSettings, ProjectSettings, BranchSettings, Archive, Review, Search, Widgets, FilePreview }
+    private enum Drawer { Browser, Notifications, Permissions, GlobalSettings, ProjectSettings, BranchSettings, Archive, Review, Search, Widgets, FilePreview }
 
     /// <summary>
     /// All right-hand drawers share one slot, so opening one closes the rest instead of stacking
@@ -2426,6 +2428,7 @@ else if (_guideInvitation is { } guideInvitation)
             await RequestCloseProjectSettingsAsync();
             if (_isProjectSettingsOpen) return false;
         }
+        if (keep != Drawer.Browser && _browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         if (keep != Drawer.Review && _reviewWorkspaceOpen) await CloseReviewAsync();
         if (keep != Drawer.FilePreview) CloseFilePreview();
         if (keep != Drawer.Search && _isSearchOpen) await CloseSearchPanelAsync();
@@ -6657,6 +6660,7 @@ else if (_guideInvitation is { } guideInvitation)
         else if (_branchSettingsId is not null) CloseBranchSettings();
         else if (_globalSection is not null) await RequestCloseGlobalSettingsAsync();
         else if (_isProjectSettingsOpen) await RequestCloseProjectSettingsAsync();
+        else if (_browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         else if (_reviewWorkspaceOpen) await CloseReviewAsync();
         else if (_previewPath is not null || _previewAsset is not null) CloseFilePreview();
         else if (_isSearchOpen) await CloseSearchPanelAsync();
@@ -6697,6 +6701,7 @@ else if (_guideInvitation is { } guideInvitation)
         {
             await RequestCloseProjectSettingsAsync();
         }
+        else if (_browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         else if (_reviewWorkspaceOpen)
         {
             await CloseReviewAsync();

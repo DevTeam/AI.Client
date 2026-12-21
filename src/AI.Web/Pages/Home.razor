@@ -426,7 +426,7 @@
         <div class="composer-dock">
         @if (_selectedChat != null)
         {
-            <BrowserPanel @ref="_browserCard" ExpandedTurns="_expandedBrowserTurns" TurnId="@BrowserTurnId()" PreparePanel="PrepareBrowserPanelAsync" @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
+            <BrowserPanel Prompt="@(GetSelectedRun()?.PendingPrompt)" @ref="_browserCard" ExpandedTurns="_expandedBrowserTurns" TurnId="@BrowserTurnId()" PreparePanel="PrepareBrowserPanelAsync" @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
                           Chat="_selectedChat.Id" Branch="GetSelectedRunBranchId()"
                           Running="@(GetSelectedRun()?.Status == ChatRunStatus.Generating)" />
         }

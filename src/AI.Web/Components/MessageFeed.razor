@@ -585,7 +585,7 @@
         {
             <div class="chat-model-setup"><GuideBanner HasModel="false" SetupOnly="true" OnStartGuide="@OnStartGuide" /></div>
         }
-        @if (SelectedRun is { PendingPrompt: { Presentation: "chat" } prompt } promptRun)
+        @if (SelectedRun is { PendingPrompt: { Presentation: "chat", BrowserControl: null } prompt } promptRun)
         {
             <UserPromptCard Prompt="prompt"
                             OnNavigateApp="@OnNavigateApp"

@@ -10912,6 +10912,16 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .browser-side { box-sizing: border-box; }
 .browser-side .browser-stage { flex: 1; display: grid; place-items: center; container-type: size; border-radius: 0; }
 .browser-side .browser-viewport { width: fit-content; }
+.browser-mark { display: inline-grid; position: relative; place-items: center; }
+.browser-mark:has(> span) { color: var(--color-warning); }
+.browser-mark > span { position: absolute; right: -.32rem; bottom: -.22rem; display: grid; background: var(--color-bg); border-radius: var(--radius-sm); }
+.browser-mark > span svg { width: .75rem; height: .75rem; }
+.browser-attention { border-left: 3px solid var(--color-warning); }
+.browser-attention .chat-card-title, .browser-control-error { color: var(--color-warning-text); }
+.browser-control-error { padding: .35rem var(--chat-card-inset); }
+.browser-side .browser-interactive { pointer-events: auto; }
+.browser-input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; resize: none; opacity: 0; cursor: default; }
+.browser-interactive .browser-viewport:focus-within { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .browser-side img { width: auto; max-width: 100cqw; max-height: 100cqh; }
 @media (min-width: 90rem) {
     .workspace-shell:has(.browser-side:not(.is-leaving)) { --browser-width: clamp(22rem, var(--browser-preferred, min(44vw, 64rem)), 100vw - 48rem); width: calc(100vw - var(--browser-width)); }

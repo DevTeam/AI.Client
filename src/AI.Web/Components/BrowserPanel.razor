@@ -1,19 +1,21 @@
+@using AI.Contracts.Runs
+@inject IChatRunsApi RunsApi
 @using AI.Contracts
 @using System.Net.Http.Json
 @inject HttpClient Http
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-@if (_latest != null || _progress != null)
+@if (_latest != null || _progress != null || Requested)
 {
-    var available = _live;
+    var available = _live || Requested;
     var expanded = available && _expanded;
-    <section class="chat-summary-card browser-card opens-upward @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
+    <section class="chat-summary-card browser-card opens-upward @(Requested ? "browser-attention" : null) @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
         <div class="chat-summary-top">
             <button class="chat-summary-toggle chat-card-header" type="button" disabled="@(!available)"
                     aria-expanded="@expanded" aria-controls="@_detailsId" @onclick="Toggle">
-                <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
-                <span class="chat-summary-title chat-card-title" aria-live="polite">Browser · @(_progress ?? Describe(_latest!))</span>
+                <span class="chat-summary-icon chat-card-mark" aria-hidden="true">@BrowserIcon</span>
+                <span class="chat-summary-title chat-card-title" aria-live="polite">Browser · @(Requested ? ControlLabel : _progress ?? Describe(_latest!))</span>
                 @if (available)
                 {
                     <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
@@ -22,10 +24,28 @@
             @if (available)
             {
                 <div class="chat-card-header-actions">
-                    <BrowserPanelToggle Visible="_side" Toggle="TogglePanelAsync" />
+                    @if (_returnPending)
+                    {
+                        <button class="secondary-action compact-action" disabled="@_busy" @onclick="DoneAsync">Finish</button>
+                    }
+                    else if (Requested && _lease == null)
+                    {
+                        <button class="icon-action" title="Decline request" aria-label="Decline request" disabled="@_busy"
+                                @onclick="DeclineAsync"><AppIcon Name="x" /></button>
+                        <button class="user-prompt-submit chat-card-action chat-card-action-primary" disabled="@_busy"
+                                @onclick="TakeAsync">Take control</button>
+                    }
+                    else
+                    {
+                        <BrowserPanelToggle Visible="_side" Toggle="TogglePanelAsync" />
+                    }
                 </div>
             }
         </div>
+        @if (Requested && _error != null)
+        {
+            <span class="browser-control-error" role="alert">@_error</span>
+        }
         <div class="chat-summary-details" id="@_detailsId" aria-hidden="@(!expanded)" inert="@(!expanded)">
             <div class="chat-summary-details-inner">
                 <div class="browser-grip" role="separator" aria-label="Resize browser" aria-orientation="horizontal"
@@ -43,16 +63,49 @@
             <div class="browser-splitter" @ref="_splitter" role="separator" tabindex="0" aria-orientation="vertical"
                  aria-label="Resize browser panel" title="Drag to resize · Double-click to reset"></div>
             <header class="review-workspace-header">
-                <AppIcon Name="globe" />
-                <div class="review-workspace-identity"><strong>@(_latest?.Site ?? "Browser")</strong></div>
-                <button class="icon-action review-close" type="button" title="Close browser preview" aria-label="Close browser preview"
+                @BrowserIcon
+                <div class="review-workspace-identity">
+                    <strong title="@_origin">@(_origin ?? _latest?.Site ?? "Browser")</strong>
+                    @if (Requested)
+                    {
+                        <span role="status">@(_error ?? ControlLabel)</span>
+                    }
+                </div>
+                @if (_lease != null)
+                {
+                    <button type="button" class="secondary-action compact-action" disabled="@_busy"
+                            title="Return control to the agent" @onclick="DoneAsync"><AppIcon Name="check" /> Done</button>
+                }
+                else if (Requested && !_returnPending)
+                {
+                    <button class="secondary-action compact-action" disabled="@_busy" @onclick="TakeAsync">Take control</button>
+                }
+                <button class="icon-action review-close" type="button" title="Collapse browser panel" aria-label="Collapse browser panel"
                         @onclick="ClosePanel"><AppIcon Name="drawer-close" /></button>
             </header>
-            @Viewport
+            @if (_lease != null && _frame != null)
+            {
+                <div class="browser-stage browser-interactive">
+                    <div class="browser-viewport" @key="_lease">
+                        <img src="@_frame" alt="Interactive browser page" draggable="false" />
+                        <textarea @ref="_input" class="browser-input" aria-label="Control the browser page"
+                                  autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off"></textarea>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @Viewport
+            }
         </section>
     }
 }
 @code {
+    private RenderFragment BrowserIcon => @<span class="browser-mark">
+        <AppIcon Name="globe" />
+        @if (Requested) { <span><AppIcon Name="lock" /></span> }
+    </span>;
+
     private RenderFragment Viewport => @<div class="browser-stage">
         @if (_frame == null)
         {
@@ -66,7 +119,7 @@
         {
             <div class="browser-viewport">
                 <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-                <div class="browser-pointer" aria-hidden="true"></div>
+                @if (!Requested) { <div class="browser-pointer" aria-hidden="true"></div> }
             </div>
         }
     </div>;
@@ -90,6 +143,7 @@
     public void ClosePanel()
     {
         _side = false;
+        ReleaseInput();
         RestorePointer();
         StateHasChanged();
     }
@@ -113,6 +167,108 @@
     private IJSObjectReference? _module;
     private BrowserActivity? _target, _lastTarget;
 
+    [Parameter] public UserPrompt? Prompt { get; set; }
+    private Guid? _lease, _request;
+    private bool _busy, _inputBound, _returnPending;
+    private string? _error, _origin;
+    private ElementReference _input;
+    private DotNetObjectReference<BrowserPanel>? _self;
+    private bool Requested => _request != null;
+    private string ControlLabel => _lease != null ? "You have control" : Prompt!.Questions[0].Text;
+
+    private async Task<BrowserResult> SendAsync(BrowserCommand command)
+    {
+        try
+        {
+            using var response = await Http.PostAsJsonAsync(Url, command);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<BrowserResult>() is { } result)
+                return result;
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+        return new("Connection lost. Check the page before retrying.");
+    }
+
+    private void ReleaseInput()
+    {
+        if (_lease is { } owner && !_returnPending)
+            _ = SendAsync(new("detach", Lease: owner, ControlId: _request));
+        _lease = null;
+        _inputBound = false;
+    }
+
+    private async Task TakeAsync()
+    {
+        if (_busy || _request is not { } request) return;
+        _busy = true;
+        try
+        {
+            if (!_side && !await PreparePanel()) return;
+            var result = await SendAsync(new("take", ControlId: request));
+            if (result.Lease is not { } owner)
+            {
+                _error = result.Error ?? "Control is unavailable.";
+                return;
+            }
+            if (_stop.IsCancellationRequested || request != _request)
+            {
+                await SendAsync(new("detach", Lease: owner, ControlId: request));
+                return;
+            }
+            _lease = owner;
+            _side = _live = true;
+            _splitterBound = _inputBound = false;
+            _error = _frame = _frameId = null;
+            _delay = 60;
+        }
+        finally { _busy = false; }
+    }
+
+    [JSInvokable]
+    public async Task<bool> BrowserInput(Guid owner, string action, double x, double y, string? text)
+    {
+        if (_lease != owner || _returnPending || !_side) return false;
+        var result = await SendAsync(new(action, x, y, text, owner, ControlId: _request));
+        if (_lease != owner) return false;
+        if (_error != result.Error)
+        {
+            _error = result.Error;
+            StateHasChanged();
+        }
+        _delay = 60;
+        return result.Error == null;
+    }
+
+    private Task DeclineAsync() => AnswerAsync(false);
+    private Task DoneAsync() => AnswerAsync(true);
+
+    private async Task AnswerAsync(bool done)
+    {
+        if (_busy || Prompt is not { BrowserControl: { } request } prompt) return;
+        _busy = true;
+        try
+        {
+            if (done && !_returnPending)
+            {
+                if (_lease == null) return;
+                if (_inputBound) await _module!.InvokeVoidAsync("flushInput", _input);
+                var result = await SendAsync(new("resume", Lease: _lease, ControlId: request));
+                if (result.Error != null) { _error = result.Error; return; }
+                _returnPending = true;
+                ReleaseInput();
+            }
+            var response = done
+                ? new UserPromptResponse(prompt.Id, UserPromptOutcome.Answered, [new("browser", [0], null)])
+                : new UserPromptResponse(prompt.Id, UserPromptOutcome.Declined, []);
+            if (!await RunsApi.AnswerPromptAsync(Project, Chat, Branch, response, CancellationToken.None))
+                _error = "This request has ended.";
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or JSException)
+        {
+            _error = "Connection interrupted. Check the page before continuing.";
+        }
+        finally { _busy = false; }
+    }
+
     private void Toggle()
     {
         _expanded = !_expanded;
@@ -133,6 +289,14 @@
 
     protected override void OnParametersSet()
     {
+        if (_request != Prompt?.BrowserControl)
+        {
+            ReleaseInput();
+            _request = Prompt?.BrowserControl;
+            _returnPending = false;
+            _error = null;
+            _check = true;
+        }
         if (Running != _wasRunning) _check = true;
         _wasRunning = Running;
     }
@@ -142,7 +306,7 @@
     private async Task<BrowserResult?> GetAsync(string action)
     {
         using var response = await Http.PostAsJsonAsync(Url, new BrowserCommand(action,
-            PreviousFrame: _frameId, AfterSequence: _sequence), _stop.Token);
+            Lease: _lease, PreviousFrame: _frameId, AfterSequence: _sequence, ControlId: _lease == null ? null : _request), _stop.Token);
         return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<BrowserResult>(_stop.Token) : null;
     }
 
@@ -151,9 +315,18 @@
         try
         {
             if (!await Http.GetFromJsonAsync<bool>("api/browser/available", _stop.Token)) return;
-            while (!_stop.IsCancellationRequested)
+            await PollAsync();
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task PollAsync()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            try
             {
-                if (!_live && (Running || _check))
+                if (!_live && (Running || _check || Requested))
                 {
                     _check = false;
                     if (await GetAsync("status") is { AgentSession: { } id, Paused: false })
@@ -171,7 +344,9 @@
                 }
                 if (_live)
                 {
+                    var owner = _lease;
                     var frame = await GetAsync("frame");
+                    if (_lease != owner || _returnPending) { await Task.Delay(120, _stop.Token); continue; }
                     var previous = _progress;
                     _progress = frame?.InProgress switch
                     {
@@ -185,8 +360,13 @@
                         _delay = 120;
                         if (previous != _progress) StateHasChanged();
                     }
-                    else if (frame == null || frame.Error != null || frame.Paused || frame.AgentSession != _session)
+                    else if (frame == null || frame.Error != null || (frame.Paused && _lease == null) || (frame.AgentSession != _session && _lease == null))
                     {
+                        if (_lease != null)
+                        {
+                            _error = "Control was lost. Take control again to check the page.";
+                            ReleaseInput();
+                        }
                         _side = false;
                         _live = false;
                         _latest = null;
@@ -197,6 +377,10 @@
                     }
                     else
                     {
+                        _session = frame.AgentSession;
+                        var origin = frame.Origins?.GetValueOrDefault(frame.ActiveTab ?? Guid.Empty);
+                        var changed = origin != _origin;
+                        _origin = origin;
                         if (frame.FrameId == "start") _frame = null;
                         else if (frame.Data != null) _frame = "data:image/jpeg;base64," + frame.Data;
                         _frameId = frame.FrameId;
@@ -210,23 +394,27 @@
                             }
                         }
                         _delay = frame.Data == null ? Math.Min(400, _delay * 2) : 60;
-                        if (previous != null || frame.Data != null || frame.Sequence != _sequence) StateHasChanged();
+                        if (changed || previous != null || frame.Data != null || frame.Sequence != _sequence) StateHasChanged();
                         _sequence = frame.Sequence;
                     }
                 }
                 await Task.Delay(_live && (_expanded || _side) ? _delay : 650, _stop.Token);
             }
-        }
-        catch (Exception error) when (error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
-        {
-            _live = false;
-            if (!_stop.IsCancellationRequested) StateHasChanged();
+            catch (Exception error) when (error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
+            {
+                if (_stop.IsCancellationRequested) return;
+                ReleaseInput();
+                _live = _side = false;
+                _error = "Connection lost. Take control again to continue.";
+                StateHasChanged();
+                await Task.Delay(1200, _stop.Token);
+            }
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_latest == null && _progress == null) { _bound = false; return; }
+        if (!Requested && _latest == null && _progress == null) { _bound = false; return; }
         if (!_bound)
         {
             _bound = true;
@@ -238,7 +426,13 @@
             _splitterBound = true;
             await _module!.InvokeVoidAsync("resizePanel", _splitter);
         }
-        if (!_live || !(_expanded || _side) || _frame == null || _target == null) return;
+        if (_side && _lease != null && _frame != null && !_inputBound)
+        {
+            _inputBound = true;
+            _self ??= DotNetObjectReference.Create(this);
+            await _module!.InvokeVoidAsync("attachInput", _input, _self, _lease);
+        }
+        if (Requested || !_live || !(_expanded || _side) || _frame == null || _target == null) return;
         var target = _target;
         _target = null;
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
@@ -264,6 +458,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        ReleaseInput();
+        _self?.Dispose();
         await _stop.CancelAsync();
         if (_poll != null) await _poll;
         if (_module != null) await _module.DisposeAsync();

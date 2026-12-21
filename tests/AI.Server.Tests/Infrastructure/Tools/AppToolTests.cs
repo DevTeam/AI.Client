@@ -2262,7 +2262,9 @@ public sealed partial class AppToolTests
         var result = await AppFixture.CallAsync(session, "browser_request_control", new { purpose = "verification" });
         var key = fixture.Broker.LastRequest!.BrowserControl!.Value;
         fixture.Broker.LastTimeout.ShouldBe(Timeout.InfiniteTimeSpan);
-        calls.Select(c => c.Action).ShouldBe(new[] { "requestControl", "finishControl" });
+        calls.Count.ShouldBe(2);
+        calls[0].Action.ShouldBe("requestControl");
+        calls[1].Action.ShouldBe("finishControl");
         calls.ShouldAllBe(c => c.ControlId == key);
         result.GetRawText().ShouldNotContain(key.ToString());
         fixture.Broker.Answer = _ => new UserPromptResponse(Guid.NewGuid(), UserPromptOutcome.Declined, []);

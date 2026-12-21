@@ -105,3 +105,54 @@ export function resizePanel(handle) {
             (event.key === "ArrowLeft" ? 32 : -32), true);
     });
 }
+
+// Keep input in page order even when a remote Host takes several frames to reply.
+export function attachInput(field, owner, lease) {
+    if (!field || field.flushBrowserInput) return;
+    let tail = Promise.resolve(), stopped = false;
+    const send = (action, x = 0, y = 0, text = null) => {
+        if (stopped) return;
+        tail = tail.then(async () => {
+            if (!field.isConnected) return;
+            await owner.invokeMethodAsync("BrowserInput", lease, action, x, y, text);
+        }).catch(() => { stopped = true; });
+    };
+    field.flushBrowserInput = () => tail;
+    const point = event => {
+        const rect = field.getBoundingClientRect();
+        return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
+    };
+    field.addEventListener("click", event => {
+        field.focus({ preventScroll: true });
+        send("click", ...point(event));
+    });
+    let lastScroll = 0;
+    field.addEventListener("wheel", event => {
+        event.preventDefault();
+        if (event.timeStamp - lastScroll < 45 || !event.deltaY) return;
+        lastScroll = event.timeStamp;
+        send("scroll", ...point(event), event.deltaY < 0 ? "up" : "down");
+    }, { passive: false });
+    const keys = new Set(["Backspace", "Delete", "Tab", "Enter", "Escape", "Home", "End",
+        "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+    field.addEventListener("keydown", event => {
+        event.stopPropagation();
+        if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key === "Escape") { event.preventDefault(); field.blur(); return; }
+        if (keys.has(event.key)) {
+            event.preventDefault();
+            send("key", 0, 0, event.key);
+        }
+    });
+    field.addEventListener("input", event => {
+        if (event.isComposing) return;
+        const text = field.value;
+        field.value = "";
+        if (text) send("text", 0, 0, text);
+        else if (event.inputType === "deleteContentBackward") send("key", 0, 0, "Backspace");
+    });
+}
+
+export async function flushInput(field) {
+    await field?.flushBrowserInput?.();
+}

@@ -59,13 +59,14 @@ public sealed class OpenAiCompatibleChatCompletionClient(
 
         var endpointKey = EndpointKey(request);
         var cacheKey = CacheKey(request, endpointKey);
+        var inputCharacters = InputCharacters(request);
         string body;
         while (true)
         {
             using var message = await CreateRequestAsync(request, false, false, cacheKey, cancellationToken);
             using var response = await SendAsync(message, request.CredentialProfileId,
-                policy.ResponseHeadersTimeoutFor(InputCharacters(request)), cancellationToken);
-            body = await ReadBodyAsync(response, cancellationToken);
+                policy.ResponseHeadersTimeoutFor(inputCharacters), cancellationToken);
+            body = await ReadBodyAsync(response, policy.FirstTokenTimeoutFor(inputCharacters), cancellationToken);
             if (response.IsSuccessStatusCode) break;
             if (cacheKey is null || !Refuses(response, body, "prompt_cache_key")) throw Failure(response, body);
             _withoutCacheKey[endpointKey] = true;
@@ -93,6 +94,8 @@ public sealed class OpenAiCompatibleChatCompletionClient(
         var endpointKey = EndpointKey(request);
         var askUsage = !_withoutStreamUsage.ContainsKey(endpointKey);
         var cacheKey = CacheKey(request, endpointKey);
+        var inputCharacters = InputCharacters(request);
+        var firstTokenTimeout = policy.FirstTokenTimeoutFor(inputCharacters);
         HttpResponseMessage response;
         // Each refused optional field is dropped once and the request sent again, so the loop ends
         // after at most one retry per field; a refusal about anything else fails at once.
@@ -100,9 +103,9 @@ public sealed class OpenAiCompatibleChatCompletionClient(
         {
             using var message = await CreateRequestAsync(request, true, askUsage, cacheKey, cancellationToken);
             response = await SendAsync(message, request.CredentialProfileId,
-                policy.ResponseHeadersTimeoutFor(InputCharacters(request)), cancellationToken);
+                policy.ResponseHeadersTimeoutFor(inputCharacters), cancellationToken);
             if (response.IsSuccessStatusCode) break;
-            var errorBody = await ReadBodyAsync(response, cancellationToken);
+            var errorBody = await ReadBodyAsync(response, firstTokenTimeout, cancellationToken);
             if (askUsage && Refuses(response, errorBody, "stream_options", "include_usage"))
             {
                 _withoutStreamUsage[endpointKey] = true;
@@ -123,12 +126,16 @@ public sealed class OpenAiCompatibleChatCompletionClient(
 
         using var _ = response;
 
-        var firstTokenTimeout = policy.FirstTokenTimeoutFor(InputCharacters(request));
         using var firstToken = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         firstToken.CancelAfter(firstTokenTimeout);
         var started = false;
         await using var stream = await ReadStreamAsync(response, firstTokenTimeout, firstToken.Token, cancellationToken);
-        await using var chunks = sseParser.ParseAsync(stream, firstToken.Token).GetAsyncEnumerator(firstToken.Token);
+        await using var chunks = sseParser.ParseAsync(stream, firstToken.Token, () =>
+        {
+            // The endpoint has answered with its first event, even if it yields no visible chunk.
+            started = true;
+            firstToken.CancelAfter(Timeout.InfiniteTimeSpan);
+        }).GetAsyncEnumerator(firstToken.Token);
         while (true)
         {
             ChatCompletionChunk chunk;
@@ -170,17 +177,17 @@ public sealed class OpenAiCompatibleChatCompletionClient(
         }
     }
 
-    private async Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> ReadBodyAsync(HttpResponseMessage response, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using var body = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        body.CancelAfter(policy.FirstTokenTimeout);
+        body.CancelAfter(timeout);
         try
         {
             return await response.Content.ReadAsStringAsync(body.Token);
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ChatFirstTokenTimeoutException(policy.FirstTokenTimeout, error);
+            throw new ChatFirstTokenTimeoutException(timeout, error);
         }
     }
 

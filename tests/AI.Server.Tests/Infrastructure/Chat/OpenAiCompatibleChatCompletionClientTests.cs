@@ -175,6 +175,51 @@ public class OpenAiCompatibleChatCompletionClientTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
+    public async Task ShouldKeepAStreamAliveWhileTheModelReasonsBeforeItsFirstText()
+    {
+        var pipe = new System.IO.Pipelines.Pipe();
+        var writing = Task.Run(async () =>
+        {
+            try
+            {
+                for (var step = 0; step < 20; step++)
+                {
+                    await Task.Delay(30, TestContext.Current.CancellationToken);
+                    await Write(pipe, """data: {"choices":[{"delta":{"reasoning_content":"..."}}]}""");
+                }
+                await Write(pipe, """data: {"choices":[{"delta":{"content":"Hello"}}]}""");
+                await Write(pipe, """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}""");
+                await Write(pipe, "data: [DONE]");
+            }
+            finally
+            {
+                await pipe.Writer.CompleteAsync();
+            }
+        }, TestContext.Current.CancellationToken);
+        _handler
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(pipe.Reader.AsStream())
+            });
+        var chunks = new List<string>();
+
+        await foreach (var chunk in CreateInstance(policy: new ChatTransportPolicy(
+                               firstTokenTimeout: TimeSpan.FromMilliseconds(200),
+                               streamIdleTimeout: TimeSpan.FromSeconds(5))).StreamAsync(
+                               new ChatCompletionRequest("https://llm.example/v1", "test-model", null, "Hi"),
+                               TestContext.Current.CancellationToken))
+        {
+            chunks.Add(chunk.Content);
+        }
+        await writing;
+
+        chunks.ShouldBe(["Hello", ""]);
+    }
+
+    [Fact]
     public async Task ShouldIncludeResponseBodyInErrorMessage()
     {
         _handler
@@ -277,7 +322,7 @@ public class OpenAiCompatibleChatCompletionClientTests
     private sealed class DelayedParser : IChatCompletionSseParser
     {
         public async IAsyncEnumerable<ChatCompletionChunk> ParseAsync(
-            Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken)
+            Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken, Action? onStarted = null)
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             yield break;
@@ -286,6 +331,9 @@ public class OpenAiCompatibleChatCompletionClientTests
 
     private static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string content) =>
         new(statusCode) { Content = new StringContent(content, Encoding.UTF8, "application/json") };
+
+    private static async Task Write(System.IO.Pipelines.Pipe pipe, string line) =>
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes(line + "\n\n"), TestContext.Current.CancellationToken);
     [Fact]
     [Trait("Category", "Slow")]
     public async Task ShouldFailWhenResponseHeadersDoNotArriveInTime()

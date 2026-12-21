@@ -29,10 +29,11 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
 
     public async IAsyncEnumerable<ChatCompletionChunk> ParseAsync(
         Stream stream,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        Action? onStarted = null)
     {
         using var reader = new StreamReader(stream);
-        var hasContent = false;
+        var started = false;
         var calls = new SortedDictionary<int, (StringBuilder Id, StringBuilder Name, StringBuilder Arguments)>();
         var contentIdleTimer = new Stopwatch();
         var toolNameAnnounced = false;
@@ -48,11 +49,11 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
             {
                 var readTimeout = finished
                     ? UsageWait - finishTimer.Elapsed
-                    : hasContent
+                    : started
                         ? policy.StreamIdleTimeout - contentIdleTimer.Elapsed
                         : Timeout.InfiniteTimeSpan;
                 if (finished && readTimeout <= TimeSpan.Zero) break;
-                if (hasContent && readTimeout <= TimeSpan.Zero) throw Stalled(calls.Count);
+                if (started && readTimeout <= TimeSpan.Zero) throw Stalled(calls.Count);
 
                 line = await reader.ReadLineAsync(cancellationToken).AsTask()
                     .WaitAsync(readTimeout, cancellationToken);
@@ -76,13 +77,23 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
             // Only answer text and tool calls used to count, so a model that wrote a sentence and
             // then thought before its tool call was cut off mid-thought, and the sentence was taken
             // for its whole answer.
-            if (hasContent) contentIdleTimer.Restart();
+            if (started) contentIdleTimer.Restart();
 
             var data = line[5..].TrimStart();
             if (data == "[DONE]")
             {
                 if (calls.Count > 0) throw new ChatStreamInterruptedException("Tool call stream has no completion marker.");
                 break;
+            }
+
+            // The endpoint has started answering, whatever shape its first event has: a reasoning
+            // delta or a role-only delta means the model is already working, so the caller's wait
+            // for the first event is over and the idle timeout takes over from here.
+            if (!started)
+            {
+                started = true;
+                contentIdleTimer.Restart();
+                onStarted?.Invoke();
             }
 
             using var document = JsonDocument.Parse(data);
@@ -125,8 +136,6 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
                     if (call.Arguments.Length > ToolCallLimits.ArgumentCharacters || call.Id.Length > 256 || call.Name.Length > 256)
                         throw new InvalidOperationException("Tool call exceeds size limits.");
                 }
-                hasContent = true;
-                contentIdleTimer.Restart();
                 // The name usually rides on the first delta; an endpoint that sends it later gets
                 // a second start carrying it, so the transcript can say which tool is coming.
                 var firstName = calls.Count > 0 && calls.First().Value.Name.Length > 0
@@ -143,8 +152,6 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
                 && contentElement.ValueKind == JsonValueKind.String
                 && contentElement.GetString() is { Length: > 0 } content)
             {
-                hasContent = true;
-                contentIdleTimer.Restart();
                 yield return new ChatCompletionChunk(content, model);
             }
             if (choice.TryGetProperty("finish_reason", out var finishReason)

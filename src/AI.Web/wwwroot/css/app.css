@@ -10877,13 +10877,14 @@ button.is-auto-pressed { filter: brightness(1.15); }
 .chat-questions-meta.is-open { color: var(--color-warning-text); }
 .chat-questions-meta.is-unresolved { color: var(--color-text-subtle); }
 
-.browser-stage { container-type: size; display: grid; place-items: center; background: var(--color-bg); pointer-events: none; overflow: hidden; }
-.browser-viewport { position: relative; width: fit-content; }
-.browser-viewport img { display: block; width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
+/* Let the frame set the height. Tall portrait pages scroll without shrinking the image. */
+.browser-card { --dock-details-max-height: 65dvh; }
+.browser-stage { border-radius: var(--chat-card-radius) var(--chat-card-radius) 0 0; background: var(--color-bg); pointer-events: none; overflow: hidden; }
+.browser-viewport { position: relative; width: 100%; }
+.browser-viewport img { display: block; width: 100%; height: auto; }
 .browser-pointer { position: absolute; inset: 0; isolation: isolate; }
 .ghost-cursor.browser-cursor { position: absolute; transition: left var(--duration-base) ease-out, top var(--duration-base) ease-out; }
 @media (prefers-reduced-motion: reduce) {
     .ghost-cursor.browser-cursor { transition: none; }
 }
-.browser-stage { height: var(--dock-details-max-height); border-radius: var(--chat-card-radius) var(--chat-card-radius) 0 0; }
 .browser-card .chat-summary-toggle:disabled { cursor: default; background: transparent; }

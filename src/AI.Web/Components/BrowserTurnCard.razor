@@ -1,10 +1,12 @@
 @using AI.Contracts
 @using System.Net.Http.Json
 @inject HttpClient Http
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
-<section class="chat-summary-card browser-card @(_expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser snapshot">
+<section class="chat-summary-card browser-card opens-upward @(_expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser snapshot">
     <div class="chat-summary-top">
-        <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @onclick="ToggleAsync">
+        <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @ref="_header" @onclick="ToggleAsync">
             <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
             <span class="chat-summary-title chat-card-title">Browser · Last screen</span>
             <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
@@ -31,11 +33,16 @@
     [Parameter] public Guid Chat { get; set; }
     [Parameter] public Guid Branch { get; set; }
     [Parameter] public Guid Reply { get; set; }
+    private ElementReference _header;
+    private IJSObjectReference? _summary;
+    private double? _top;
     private bool _expanded, _loading;
     private string? _image;
 
     private async Task ToggleAsync()
     {
+        _summary ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/chatSummary.js");
+        _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
         _expanded = !_expanded;
         if (!_expanded || _image != null || _loading) return;
         _loading = true;
@@ -44,9 +51,29 @@
             using var response = await Http.PostAsJsonAsync($"api/projects/{Project}/chats/{Chat}/browser/{Branch}",
                 new BrowserCommand("turnSnapshot", Text: Reply.ToString("N")));
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<BrowserResult>() is { Data: { } data })
-                _image = "data:image/jpeg;base64," + data;
+            {
+                var image = "data:image/jpeg;base64," + data;
+                await _summary.InvokeVoidAsync("decodeSnapshot", image);
+                _image = image;
+            }
         }
         catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+            if (_expanded) _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_top is not { } top || _summary == null) return;
+        _top = null;
+        await _summary.InvokeVoidAsync("restoreHeader", _header, top);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_summary != null) await _summary.DisposeAsync();
     }
 }

@@ -7,3 +7,10 @@ export function restoreHeader(header, top) {
     const scroller = header.closest(".workspace-messages");
     if (scroller) scroller.scrollTop += header.getBoundingClientRect().top - top;
 }
+
+// Resolve the intrinsic size before the summary restores its scroll position.
+export async function decodeSnapshot(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+}

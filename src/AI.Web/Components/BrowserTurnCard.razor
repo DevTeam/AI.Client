@@ -8,7 +8,7 @@
     <div class="chat-summary-top">
         <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @ref="_header" @onclick="ToggleAsync">
             <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
-            <span class="chat-summary-title chat-card-title">Browser · Last screen</span>
+            <span class="chat-summary-title chat-card-title">Browser@(string.IsNullOrWhiteSpace(Site) ? "" : $" · {Site}")</span>
             <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
         </button>
     </div>
@@ -32,6 +32,7 @@
     [Parameter] public Guid Project { get; set; }
     [Parameter] public Guid Chat { get; set; }
     [Parameter] public Guid Branch { get; set; }
+    [Parameter] public string? Site { get; set; }
     [Parameter] public Guid Reply { get; set; }
     private ElementReference _header;
     private IJSObjectReference? _summary;

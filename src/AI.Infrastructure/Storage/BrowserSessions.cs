@@ -245,28 +245,33 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         finally { pending = null; gate.Release(); }
     }
 
-    public async Task<bool> FinishTurnAsync(Guid project, Guid chat, Guid branch, Guid reply, DateTimeOffset started)
+    public async Task<(bool Used, string? Site)> FinishTurnAsync(Guid project, Guid chat, Guid branch, Guid reply, DateTimeOffset started)
     {
-        if (turns.IsEmpty) return false;
+        if (turns.IsEmpty) return (false, null);
         var path = BranchDirectory(project, chat, branch);
-        if (!turns.TryRemove(path, out var last) || last < started) return false;
+        if (!turns.TryRemove(path, out var last) || last < started) return (false, null);
 
+        string? site = null;
         await gate.WaitAsync();
         try
         {
-            if (!sessions.TryGetValue(path, out var session)) return true;
+            if (!sessions.TryGetValue(path, out var session)) return (true, site);
+            site = session.Activity.LastOrDefault()?.Site;
             session.AgentSession = null;
             session.Activity.Clear();
             session.Sequence = 0;
             session.LastAction = null;
-            if (session.Paused || session.HasInput || session.Worker.HasExited) return true;
+            if (session.Paused || session.HasInput || session.Worker.HasExited) return (true, site);
 
             // Capture through the same isolated redaction path as explicit evidence.
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
             await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new BrowserCommand("evidence")).AsMemory(), timeout.Token);
             var line = await session.Worker.StandardOutput.ReadLineAsync(timeout.Token);
-            if (line == null || JsonSerializer.Deserialize<BrowserResult>(line) is not
-                { Error: null, Data: { Length: > 0 and < 2000000 } image }) return true;
+            var result = line == null ? null : JsonSerializer.Deserialize<BrowserResult>(line);
+            if (result?.ActiveTab is { } active)
+                site = Uri.TryCreate(result.Origins?.GetValueOrDefault(active), UriKind.Absolute, out var uri) ? uri.Host : null;
+            if (result is not
+                { Error: null, Data: { Length: > 0 and < 2000000 } image }) return (true, site);
             var directory = Directory.CreateDirectory(Path.Combine(path, "turns"));
             var file = Path.Combine(directory.FullName, reply.ToString("N") + ".jpg");
             await File.WriteAllBytesAsync(file + ".tmp", Convert.FromBase64String(image));
@@ -280,7 +285,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             Trace.TraceWarning("Browser turn snapshot unavailable for {0}.", reply);
         }
         finally { gate.Release(); }
-        return true;
+        return (true, site);
     }
     public void Dispose()
     {

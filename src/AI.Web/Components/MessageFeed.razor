@@ -212,7 +212,7 @@
                 {
                     @if (receipt.BrowserBranchId is { } browserBranch)
                     {
-                        <BrowserTurnCard @key="receipt.Id" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="browserBranch" Reply="receipt.Id" />
+                        <BrowserTurnCard @key="receipt.Id" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="browserBranch" Reply="receipt.Id" Site="@receipt.BrowserSite" />
                     }
                     @if (receipt.WorkspaceChanges is { IsEmpty: false } collapsedChanges)
                     {
@@ -489,7 +489,7 @@
                     @if (message.BrowserBranchId is { } historyBranch)
                     {
                         var historyKey = (message.Id, "browser-turn");
-                        <BrowserTurnCard @key="historyKey" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="historyBranch" Reply="message.Id" />
+                        <BrowserTurnCard @key="historyKey" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="historyBranch" Reply="message.Id" Site="@message.BrowserSite" />
                     }
                     @if (message.WorkspaceChanges is { IsEmpty: false } messageChanges)
                     {

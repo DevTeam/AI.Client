@@ -16,8 +16,10 @@ public sealed class ChatMessage(
     bool allowEmptyAfterResourceRemoval = false,
     ChatMessageDelivery delivery = ChatMessageDelivery.Turn,
     ChatMessageSender? sender = null,
-    Guid? browserBranchId = null)
+    Guid? browserBranchId = null,
+    string? browserSite = null)
 {
+    public string? BrowserSite { get; } = browserSite;
     public Guid? BrowserBranchId { get; } = browserBranchId;
     public ChatMessageId Id { get; } = id;
 

@@ -22,7 +22,8 @@ public sealed record ChatMessageView(
     Plans.ChatPlan? Plan = null,
     // The person's reply to an ask_user result, read on the server like the plan; null otherwise.
     Tools.AskUserAnswer? UserAnswer = null,
-    Guid? BrowserBranchId = null)
+    Guid? BrowserBranchId = null,
+    string? BrowserSite = null)
 {
     /// <summary>Whether this message opens a turn; see docs/34-asides-and-team-messages.md.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

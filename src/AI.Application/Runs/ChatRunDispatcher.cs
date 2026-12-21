@@ -790,7 +790,7 @@ public sealed class ChatRunDispatcher(
                     if (connectionObservation != 0 && !token.IsCancellationRequested)
                         assistant.Record(connection, connectionObservation, runtime.State.ProjectId, runtime.State.ChatId, null);
                 }
-                var usedBrowser = await browsers.FinishTurnAsync(runtime.State.ProjectId, runtime.State.ChatId,
+                var (usedBrowser, browserSite) = await browsers.FinishTurnAsync(runtime.State.ProjectId, runtime.State.ChatId,
                     runtime.State.BranchId, ReplyId(queued.Id), browserStarted);
                 var suggestTitle = false;
                 var suggestBranchTitle = false;
@@ -812,7 +812,7 @@ public sealed class ChatRunDispatcher(
                             new AppendChatMessageRequest(replyId, runtime.ToolHead ?? queued.Id, "Assistant", runtime.State.StreamingContent, chat.Revision,
                                 BranchId: runtime.State.BranchId,
                                 WorkspaceChanges: workspaceChanges.IsEmpty ? null : workspaceChanges,
-                                BrowserBranchId: usedBrowser ? runtime.State.BranchId : null),
+                                BrowserBranchId: usedBrowser ? runtime.State.BranchId : null, BrowserSite: browserSite),
                             RetainedMessageIds(chat.Id), token)
                             ?? throw new InvalidOperationException("Response conflict.");
                         TrackMessage(runtime, baseRevision, chat, replyId);

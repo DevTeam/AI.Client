@@ -117,7 +117,10 @@ export function attachInput(field, owner, lease) {
             await owner.invokeMethodAsync("BrowserInput", lease, action, x, y, text);
         }).catch(() => { stopped = true; });
     };
-    field.flushBrowserInput = () => tail;
+    field.flushBrowserInput = () => {
+        field.blur();
+        return tail;
+    };
     const point = event => {
         const rect = field.getBoundingClientRect();
         return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];

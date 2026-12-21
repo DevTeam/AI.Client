@@ -81,7 +81,7 @@
                     <button class="secondary-action compact-action" disabled="@_busy" @onclick="TakeAsync">Take control</button>
                 }
                 <button class="icon-action review-close" type="button" title="Collapse browser panel" aria-label="Collapse browser panel"
-                        @onclick="ClosePanel"><AppIcon Name="drawer-close" /></button>
+                        disabled="@_busy" @onclick="CollapseAsync"><AppIcon Name="drawer-close" /></button>
             </header>
             @if (_lease != null && _frame != null)
             {
@@ -131,13 +131,29 @@
 
     private async Task TogglePanelAsync()
     {
-        if (_side) ClosePanel();
+        if (_side) await CollapseAsync();
         else if (await PreparePanel())
         {
             _splitterBound = false;
             _side = true;
             RestorePointer();
         }
+    }
+
+    private async Task CollapseAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            if (_inputBound) await _module!.InvokeVoidAsync("flushInput", _input);
+            ClosePanel();
+        }
+        catch (JSException)
+        {
+            _error = "Check the last input before continuing.";
+        }
+        finally { _busy = false; }
     }
 
     public void ClosePanel()

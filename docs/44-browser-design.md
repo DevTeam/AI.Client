@@ -73,12 +73,41 @@ The built-in fetch reader preserves adjacent table cell boundaries and ordinary 
 - On Windows run `./build/BrowserSmoke.ps1` after building AI.Host. This uses a disposable
   profile and loopback fixture. Public network checks are opt-in via -Internet.
 
+## Manual handoff in an interactive turn
+
+`browser_request_control` uses the same pending prompt, attention status and notification
+path as `ask_user`. Navigate to the destination first. Supported purposes are
+`authentication`, `verification`, `private_input` and `user_action`. The Host supplies
+the prompt text. Never request passwords, security codes or personal data in chat.
+
+1. The browser card shows a warning globe with a lock and **Take control**, even when
+   collapsed. The user may decline with the close icon. Declining closes the worker.
+2. **Take control** opens the resizable browser panel. Its header shows the observed
+   origin without a path, query or fragment. Verify the site before entering any data.
+   Click a field to direct keyboard input to the page. Escape releases keyboard focus.
+   Input goes through the Host to its WebView. Use a trusted Host and transport.
+3. Collapsing detaches the input owner and leaves the agent waiting. Take control again
+   to reconnect. A disconnected owner can hold the lease for up to 30 seconds. A worker
+   that has exited may lose form state. Recheck the page and never replay a submission
+   automatically. A stale handoff cannot claim a new request.
+4. **Done** returns control. The tool waits for an explicit return and the prompt answer.
+   The next agent interaction requires a fresh inspection. The tool result contains no
+   typed input or lease. No separate private browsing mode is provided. The signed-in
+   page becomes available to the agent and cookies remain in this branch profile.
+   Existing snapshot restrictions after typing remain in force.
+
+The Windows smoke test exercises exclusive ownership, detach and reattach, password
+field input with synthetic text, return, inspection enforcement, rejection of stale
+requests and cancellation. The fixture agent header only applies on loopback in the
+BrowserSmoke environment.
+
 ## Agent surface
 
-When the Host browser is available, all nine tools appear in the App MCP catalog, tool search and permission settings. They default to Allow on the built-in App server only. Explicit Host rules still apply. Invocation requires an interactive chat and uses its branch identity. The browser card accompanies ordinary tool rows. Compact call labels omit typed values, URL paths and query strings.
+When the Host browser is available, all ten tools appear in the App MCP catalog, tool search and permission settings. They default to Allow on the built-in App server only. Explicit Host rules still apply. Invocation requires an interactive chat and uses its branch identity. The browser card accompanies ordinary tool rows. Compact call labels omit typed values, URL paths and query strings.
 
 | Tool | Contract |
 |---|---|
+| browser_request_control | Wait for explicit manual interaction and return through the current chat. |
 | browser_tabs | List, create, select and close within the current session. |
 | browser_navigate | Navigate, back, forward, reload or stop. Return final safe origin, state and epoch. |
 | browser_inspect | Return bounded role, accessible name, state, visible bounds and opaque element references. Support scoped refresh and diffs. |

@@ -1,6 +1,7 @@
 namespace AI.Application.Tests.Tools;
 
 using AI.Contracts.Tools;
+using AI.Contracts.Settings;
 using Shouldly;
 using System.Text.Json;
 using Xunit;
@@ -9,6 +10,40 @@ public sealed class AppToolPresentationTests
 {
     // The adapter set, codec and fallback the containers really produce.
     private readonly ToolsComposition _tools = new();
+
+    [Theory]
+    [InlineData("browser_tabs")]
+    [InlineData("browser_navigate")]
+    [InlineData("browser_inspect")]
+    [InlineData("browser_act")]
+    [InlineData("browser_read")]
+    [InlineData("browser_wait")]
+    [InlineData("browser_screenshot")]
+    [InlineData("browser_diagnostics")]
+    [InlineData("browser_viewport")]
+    public void BrowserDefaultsApplyOnlyToKnownAppTools(string name)
+    {
+        var defaults = new ToolDefaultDecision();
+        defaults.GetDecision(AppMcpServer.Id, name).ShouldBe("Allow");
+        defaults.GetDecision(Guid.NewGuid(), name).ShouldBe("Ask");
+        defaults.GetDecision(AppMcpServer.Id, "browser_unknown").ShouldBe("Ask");
+    }
+
+    [Fact]
+    public void BrowserRowsShowActionsWithoutInputOrPageContent()
+    {
+        var visit = _tools.Presentations.DescribeCall("mcp_app__browser_navigate",
+            """{"text":"https://example.org/private?q=secret"}""");
+        visit.Title.ShouldBe("Visit page");
+        visit.Detail.ShouldBe("example.org");
+        var fill = _tools.Presentations.DescribeCall("mcp_app__browser_act", """{"action":"fill","text":"secret"}""");
+        fill.Title.ShouldBe("Fill field");
+        fill.Detail.ShouldBeNull();
+        fill.Safety.ShouldBe(ToolSafety.Mutating);
+        _tools.Presentations.DescribeCall("mcp_app__browser_read", null).Safety.ShouldBe(ToolSafety.ReadOnly);
+        _tools.Presentations.DescribeResult("mcp_app__browser_read", null, Structured("""{"data":"secret"}"""))
+            .Summary.ShouldBe("Completed");
+    }
 
     [Fact]
     public void ShouldDescribeSingleLaunchAndPartialCollectionWithoutClaimingCompletion()

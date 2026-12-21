@@ -43,6 +43,8 @@ Keep a versioned browser journal under the chat storage lifecycle, indexed by ch
 
 ## Agent surface
 
+When the Host browser is available, all nine tools appear in the App MCP catalog, tool search and permission settings. They default to Allow on the built-in App server only. Explicit Host rules still apply. Invocation requires an interactive chat and uses its branch identity. The browser card accompanies ordinary tool rows. Compact call labels omit typed values, URL paths and query strings.
+
 | Tool | Contract |
 |---|---|
 | browser_tabs | List, create, select and close within the current session. |

@@ -176,7 +176,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="gtk-browser-") as directory:
         logfile = pathlib.Path(directory) / "host.log"
         with logfile.open("w") as output:
-            environment = dict(os.environ, AI_BROWSER_TEST_PORT=str(site.server_port))
+            environment = dict(os.environ, DOTNET_ENVIRONMENT="BrowserSmoke", AI_BROWSER_TEST_PORT=str(site.server_port))
             environment.pop("AI_BROWSER_ENABLED", None)
             environment.pop("AI_BROWSER_PUBLIC_WEB", None)
             if "--disabled" in sys.argv:

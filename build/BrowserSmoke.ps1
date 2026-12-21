@@ -35,7 +35,7 @@ $env:AI_BROWSER_ENABLED = $null
 $launch = "--data-dir `"$root`""
 if ([IO.Path]::GetFileNameWithoutExtension($Executable) -ne "AI.Desktop") { $launch += " --urls http://127.0.0.1:0 --serve-web" }
 if ($AttachDesktop) { $launch += " --public-web --no-tray" }
-$server = Start-Process -FilePath $Executable -ArgumentList $launch -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
+$server = Start-Process -Environment @{ DOTNET_ENVIRONMENT = "BrowserSmoke" } -FilePath $Executable -ArgumentList $launch -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root/output.log" -RedirectStandardError "$root/error.log"
 try {
     for ($i=0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 200

@@ -6,9 +6,9 @@ public sealed record BrowserResult(string? Error = null, string? Data = null, Gu
     double X = 0, double Y = 0, bool Paused = false, Guid[]? Tabs = null, Guid? ActiveTab = null,
     Dictionary<Guid, string>? Viewports = null, Dictionary<Guid, string>? Origins = null,
     string? FrameId = null, string? LastAction = null, long Sequence = 0, BrowserCapabilities? Capabilities = null,
-    Guid? AgentSession = null, BrowserActivity[]? Activity = null);
+    Guid? AgentSession = null, BrowserActivity[]? Activity = null, string? InProgress = null);
 
-public sealed record BrowserActivity(long Sequence, DateTimeOffset At, bool Agent, string Action, bool Failed);
+public sealed record BrowserActivity(long Sequence, DateTimeOffset At, bool Agent, string Action, bool Failed, string? Site = null, double? X = null, double? Y = null);
 
 public sealed record BrowserCapabilities(string Engine, bool DomOnly, bool Navigation, bool Viewports,
     bool Evidence, bool Drag, bool Keys);

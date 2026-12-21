@@ -10,6 +10,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
 {
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim gate = new(1);
+    // Worker commands are serialized. A viewer can still see a slow navigation while the gate is held.
+    private sealed record Pending(string Path, Guid Project, Guid Session, string Action);
+    private volatile Pending? pending;
     private int developmentPort;
     private int[] hostPorts = [];
 
@@ -33,6 +36,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         if (!Available)
             return new("Browser requires an enabled Host browser and Windows WebView2 or Linux WebKitGTK 4.1 with X11 or WPE WebKit 2.0 with Wayland.");
         var path = BranchDirectory(project, chat, branch);
+        if (!agent && command.Action is "status" or "frame" && pending is { } operation &&
+            operation.Path == path && operation.Project == project)
+            return new(AgentSession: operation.Session, InProgress: operation.Action);
         if (OperatingSystem.IsWindows() && path.Length > 185) return new("Browser profile path too long. Use a shorter Host data directory.");
         await gate.WaitAsync(token);
         try
@@ -54,6 +60,13 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             }
             var paused = Path.Combine(path, "paused");
             var journal = Path.Combine(path, "journal.json");
+            if (command.Action == "activity")
+            {
+                if (!File.Exists(journal)) return new();
+                var history = JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token)) ?? [];
+                return new(Activity: history.Where(entry => entry.Agent)
+                    .Select((entry, i) => new BrowserActivity(i + 1, entry.At, true, entry.Action, false, entry.Site)).ToArray());
+            }
             if (agent && File.Exists(paused)) return new("Paused for manual control.", Paused: true);
             if (!agent && command.Action is "snapshots" or "snapshot")
             {
@@ -126,7 +139,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the fixture to reset.");
             if (command.Action is "text" or "fill") session.HasInput = true;
-            session.Last = DateTime.UtcNow;
+            if (command.Action != "frame" || session.Lease != null) session.Last = DateTime.UtcNow;
             if (command.Action == "detach" && !agent && session.Lease != null)
             {
                 session.Lease = null;
@@ -149,6 +162,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             }
             else
             {
+                if (agent)
+                {
+                    session.AgentSession ??= Guid.NewGuid();
+                    pending = new(path, project, session.AgentSession.Value, command.Action);
+                }
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(command).AsMemory(), deadline.Token);
@@ -157,14 +175,17 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
 
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
                 session.Capabilities ??= result.Capabilities;
-                if (agent) session.AgentSession ??= Guid.NewGuid();
+
+                var origin = result.Origins?.GetValueOrDefault(result.ActiveTab ?? Guid.Empty);
+                var site = Uri.TryCreate(origin, UriKind.Absolute, out var uri) ? uri.Host : null;
+                var pointer = result.Error == null && command.Action is "click" or "drag" or "fill" or "select" or "scroll";
+                if (pointer)
+                    (session.X, session.Y) = command.Reference == null && command.Action != "drag" ? (command.X, command.Y) : (result.X, result.Y);
                 if (command.Action is "open" or "tabs" or "inspect" or "read" or "diagnostics" or "evidence" or
                     "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or
                     "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
-                    session.Record(agent, command.Action, result.Error != null);
+                    session.Record(agent, command.Action, result.Error != null, site, pointer);
                 if (result.Error == null && agent && command.Action == "inspect") session.NeedsInspection = false;
-                if (result.Error == null && command.Action is "click" or "drag" or "fill" or "select")
-                    (session.X, session.Y) = command.Reference == null && command.Action != "drag" ? (command.X, command.Y) : (result.X, result.Y);
                 if (command.Action == "evidence" && result.Data is { Length: > 0 and < 2000000 } data)
                 {
                     var directory = Directory.CreateDirectory(Path.Combine(path, "evidence"));
@@ -173,9 +194,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     var id = Guid.NewGuid().ToString("N");
                     await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"),
                         Convert.FromBase64String(data), token);
-                    return new(Data: id);
+                    result = result with { Data = id };
                 }
-                if (command.Action == "evidence") return new("Evidence unavailable.");
+                else if (command.Action == "evidence") return new("Evidence unavailable.");
                 if (result.Error == null && result.Tabs != null && result.ActiveTab is { } active &&
                     command.Action is "open" or "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward")
                 {
@@ -185,13 +206,13 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     File.Move(saved + ".tmp", saved, true);
                 }
                 if (result.Error == null && (agent || command.Action is not ("click" or "text" or "key" or "fill" or "select" or "drag" or "scroll")) &&
-                    command.Action is "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                    command.Action is "inspect" or "read" or "tabs" or "diagnostics" or "evidence" or "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];
                     entries.Add(new Entry(DateTimeOffset.UtcNow, header.Branches?.FirstOrDefault(b => b.Id == branch)?.HeadMessageId,
                         agent, command.Action, result.ActiveTab?.ToString("N") ?? "fixture",
-                        result.Tabs != null && result.ActiveTab is { } current ? new TabState(result.Tabs, current, result.Viewports, result.Origins) : null));
+                        result.Tabs != null && result.ActiveTab is { } current ? new TabState(result.Tabs, current, result.Viewports, result.Origins) : null, site));
                     await File.WriteAllTextAsync(journal + ".tmp", JsonSerializer.Serialize(entries.TakeLast(256)), token);
                     File.Move(journal + ".tmp", journal, true);
                 }
@@ -210,7 +231,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (sessions.Remove(path, out var failed)) failed.Dispose();
             return new("Browser interrupted. Action outcome unknown. Reopen without replaying actions.");
         }
-        finally { gate.Release(); }
+        finally { pending = null; gate.Release(); }
     }
 
     public void Dispose()
@@ -241,7 +262,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
             }
         }
-        finally { gate.Release(); }
+        finally { pending = null; gate.Release(); }
     }
 
     private string BranchDirectory(Guid project, Guid chat, Guid branch)
@@ -292,7 +313,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     private sealed record TabState(Guid[] Tabs, Guid Active, Dictionary<Guid, string>? Viewports,
         Dictionary<Guid, string>? Origins = null);
 
-    private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab, TabState? State = null);
+    private sealed record Entry(DateTimeOffset At, Guid? Head, bool Agent, string Action, string Tab, TabState? State = null, string? Site = null);
 
     private sealed class Session(Process worker) : IDisposable
     {
@@ -306,10 +327,10 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public Guid? AgentSession { get; set; }
         public Queue<BrowserActivity> Activity { get; } = new();
 
-        public void Record(bool agent, string action, bool failed = false)
+        public void Record(bool agent, string action, bool failed = false, string? site = null, bool pointer = false)
         {
             LastAction = (agent ? "Agent" : "User") + " · " + action;
-            Activity.Enqueue(new(++Sequence, DateTimeOffset.UtcNow, agent, action, failed));
+            Activity.Enqueue(new(++Sequence, DateTimeOffset.UtcNow, agent, action, failed, site, pointer ? X : null, pointer ? Y : null));
             if (Activity.Count > 256) Activity.Dequeue();
         }
 

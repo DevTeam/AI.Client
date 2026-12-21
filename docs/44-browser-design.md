@@ -49,6 +49,17 @@ actual image input for visual judgments. `web-google-search` uses the public Goo
 without an API key. It stops at access challenges and verifies findings at source URLs.
 The built-in fetch reader preserves adjacent table cell boundaries and ordinary unquoted links.
 
+| Skill | Icon | Use when |
+|---|---|---|
+| web-sign-in | lock | The user needs to sign in or verify access in the branch browser. |
+| web-form-fill | clipboard-check | Prepare a form and distinguish review from authorized submission. |
+| web-offers-compare | tag | Compare product variants, prices, availability and seller links. |
+| web-research | file-search | Check claims across independent sources and explain discrepancies. |
+
+Use web-google-search for discovery, web-research for synthesis and web-offers-compare
+for shopping questions. Use the current interactive chat for manual handoff. Never put
+credentials in skill parameters.
+
 ### Current MCP behavior
 
 - Each browser tool declares its own arguments. Policy resolution recognizes the original

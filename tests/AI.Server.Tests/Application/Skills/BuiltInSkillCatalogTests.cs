@@ -9,6 +9,29 @@ public class BuiltInSkillCatalogTests
 {
     private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "app", "team", "web"];
 
+    [Theory]
+    [InlineData("web-sign-in", "lock")]
+    [InlineData("web-form-fill", "clipboard-check")]
+    [InlineData("web-offers-compare", "tag")]
+    [InlineData("web-research", "file-search")]
+    [InlineData("web-google-search", "search")]
+    [InlineData("qa-browser-page-inspect", "eye")]
+    [InlineData("qa-browser-scenario-run", "workflow")]
+    [InlineData("qa-design-review", "palette")]
+    public void BrowserPlaybooksSupportInteractiveHandoff(string id, string icon)
+    {
+        var skill = new BuiltInSkillCatalog().GetById(id).ShouldNotBeNull();
+        skill.Icon.ShouldBe(icon);
+        var tools = skill.AllowedTools.ShouldNotBeNull();
+        tools.ShouldContain("browser_request_control");
+        tools.ShouldContain("browser_inspect");
+        tools.ShouldNotContain("process_run");
+        var body = SkillMarkdown.Body(skill.Content);
+        body.ShouldContain("browser_request_control");
+        body.ShouldContain("browser_inspect first");
+        body.ShouldContain("Never collect credentials");
+    }
+
     // An abbreviation keeps its official spelling in the name; the one list lives in SkillNames.
     [Fact]
     public void ShouldFollowTheSkillNamingSystem()

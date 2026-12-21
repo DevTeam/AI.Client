@@ -1,4 +1,4 @@
-param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop, [switch]$Internet)
+param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop, [switch]$Internet, [switch]$LongTurn)
 $ErrorActionPreference = "Stop"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $root
@@ -211,6 +211,18 @@ try {
             if (($result.activity.action -join ",") -ne "open,inspect") { throw "Missing activity" }
             $next = Invoke-FixturePost $path @{action="frame";afterSequence=$result.sequence}
             if ($next.activity) { throw "Repeated activity" }
+            if ($LongTurn) {
+                # Only frame requests for longer than the two-minute worker idle timeout.
+                $elapsed = [Diagnostics.Stopwatch]::StartNew()
+                while ($elapsed.Elapsed.TotalSeconds -lt 125) {
+                    Start-Sleep -Seconds 5
+                    $next = Invoke-FixturePost $path @{action="frame";afterSequence=$result.sequence;previousFrame=$next.frameId}
+                    if ($next.error -or !$next.frameId -or $next.activeTab -ne $result.activeTab -or $next.sequence -ne $result.sequence) {
+                        throw "Live browser lost during a long turn at $($elapsed.Elapsed): $($next.error)"
+                    }
+                }
+                Write-Output "Long turn stream OK ($($elapsed.Elapsed))"
+            }
             Write-Output "Activity stream OK"
         }
         if ($action -eq "inspect") { $inspection = $result.data }

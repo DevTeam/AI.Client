@@ -166,7 +166,9 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the browser to reset.");
             if (command.Action is "text" or "fill") session.HasInput = true;
-            if (command.Action != "frame" || session.Lease != null) session.Last = DateTime.UtcNow;
+            // A viewer still needs the worker while the agent is busy with other tools.
+            // Status probes return above and do not keep an unwatched session alive.
+            session.Last = DateTime.UtcNow;
             if (command.Action == "detach" && !agent && session.Lease != null)
             {
                 session.Lease = null;

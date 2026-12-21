@@ -208,14 +208,21 @@
                         </div>
                     }
                 }
-                else if (entry.ChangesMessage is { WorkspaceChanges: { IsEmpty: false } collapsedChanges })
+                else if (entry.ChangesMessage is { } receipt)
                 {
-                    var changesKey = (entry.ChangesMessage.Id, "workspace-changes-collapsed");
-                    <WorkspaceChanges @key="changesKey" Changes="@collapsedChanges" SourceMessageId="@entry.ChangesMessage.Id"
-                                      ExpandUpward="true"
-                                      ProjectId="@SelectedChat.ProjectId" ChatId="@SelectedChat.Id"
-                                      Review="@(DiffReviews?.GetValueOrDefault(entry.ChangesMessage.Id))"
-                                      OnReview="OnReviewChanges" OnReviewChanged="OnDiffReviewChanged" />
+                    @if (receipt.BrowserBranchId is { } browserBranch)
+                    {
+                        <BrowserTurnCard @key="receipt.Id" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="browserBranch" Reply="receipt.Id" />
+                    }
+                    @if (receipt.WorkspaceChanges is { IsEmpty: false } collapsedChanges)
+                    {
+                        var changesKey = (entry.ChangesMessage.Id, "workspace-changes-collapsed");
+                        <WorkspaceChanges @key="changesKey" Changes="@collapsedChanges" SourceMessageId="@entry.ChangesMessage.Id"
+                                          ExpandUpward="true"
+                                          ProjectId="@SelectedChat.ProjectId" ChatId="@SelectedChat.Id"
+                                          Review="@(DiffReviews?.GetValueOrDefault(entry.ChangesMessage.Id))"
+                                          OnReview="OnReviewChanges" OnReviewChanged="OnDiffReviewChanged" />
+                    }
                 }
                 else if (entry.AnswerMessage is { UserAnswer: { } userAnswer } answerMessage)
                 {
@@ -478,6 +485,11 @@
                             <WorkspaceChanges @key="snapshotKey" Changes="@snapshot.Changes" Label="@ResourcePresenter.Label(diff)" InitiallyExpanded="true"
                                               ProjectId="@SelectedChat.ProjectId" ChatId="@SelectedChat.Id" />
                         }
+                    }
+                    @if (message.BrowserBranchId is { } historyBranch)
+                    {
+                        var historyKey = (message.Id, "browser-turn");
+                        <BrowserTurnCard @key="historyKey" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="historyBranch" Reply="message.Id" />
                     }
                     @if (message.WorkspaceChanges is { IsEmpty: false } messageChanges)
                     {
@@ -1693,14 +1705,14 @@
             // segment, never below it.
             entries.AddRange(segment.Items.Skip(visibleCount)
                 .SelectMany(ChatFeed.MessagesOf)
-                .Where(message => message.WorkspaceChanges is { IsEmpty: false })
+                .Where(message => message.WorkspaceChanges is { IsEmpty: false } || message.BrowserBranchId != null)
                 .Select(message => new RenderedFeedEntry(ChangesMessage: message)));
         }
         else
         {
             // The steps are folded, not their durable workspace receipts.
             entries.AddRange(segment.Messages
-                .Where(message => message.WorkspaceChanges is { IsEmpty: false })
+                .Where(message => message.WorkspaceChanges is { IsEmpty: false } || message.BrowserBranchId != null)
                 .Select(message => new RenderedFeedEntry(ChangesMessage: message)));
         }
 

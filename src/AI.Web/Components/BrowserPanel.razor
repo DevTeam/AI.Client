@@ -134,11 +134,6 @@
         try
         {
             if (!await Http.GetFromJsonAsync<bool>("api/browser/available", _stop.Token)) return;
-            if ((await GetAsync("activity"))?.Activity is { Length: > 0 } saved)
-            {
-                _latest = saved[^1];
-                StateHasChanged();
-            }
             while (!_stop.IsCancellationRequested)
             {
                 if (!_live && (Running || _check))
@@ -173,10 +168,12 @@
                         _delay = 120;
                         if (previous != _progress) StateHasChanged();
                     }
-                    else if (frame == null || frame.Error != null || frame.Paused)
+                    else if (frame == null || frame.Error != null || frame.Paused || frame.AgentSession != _session)
                     {
                         _side = false;
                         _live = false;
+                        _latest = null;
+                        _session = null;
                         _frame = _frameId = null;
                         _target = null;
                         StateHasChanged();

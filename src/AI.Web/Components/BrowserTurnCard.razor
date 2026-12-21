@@ -1,0 +1,52 @@
+@using AI.Contracts
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<section class="chat-summary-card browser-card @(_expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser snapshot">
+    <div class="chat-summary-top">
+        <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @onclick="ToggleAsync">
+            <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
+            <span class="chat-summary-title chat-card-title">Browser · Last screen</span>
+            <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
+        </button>
+    </div>
+    <div class="chat-summary-details" aria-hidden="@(!_expanded)" inert="@(!_expanded)">
+        <div class="chat-summary-details-inner">
+            @if (_image != null)
+            {
+                <div class="browser-stage">
+                    <div class="browser-viewport"><img src="@_image" alt="Browser at the end of this turn" /></div>
+                </div>
+            }
+            else if (_expanded)
+            {
+                <p role="status">@(_loading ? "Loading snapshot…" : "No snapshot available for this turn.")</p>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter] public Guid Project { get; set; }
+    [Parameter] public Guid Chat { get; set; }
+    [Parameter] public Guid Branch { get; set; }
+    [Parameter] public Guid Reply { get; set; }
+    private bool _expanded, _loading;
+    private string? _image;
+
+    private async Task ToggleAsync()
+    {
+        _expanded = !_expanded;
+        if (!_expanded || _image != null || _loading) return;
+        _loading = true;
+        try
+        {
+            using var response = await Http.PostAsJsonAsync($"api/projects/{Project}/chats/{Chat}/browser/{Branch}",
+                new BrowserCommand("turnSnapshot", Text: Reply.ToString("N")));
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<BrowserResult>() is { Data: { } data })
+                _image = "data:image/jpeg;base64," + data;
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+        finally { _loading = false; }
+    }
+}

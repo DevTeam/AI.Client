@@ -135,7 +135,7 @@ public sealed class BackgroundAssistantNoiseTests
         try
         {
             session.Assistant.ObserveRun(null, Completed(new WorkspaceChangeSet(
-                [new FileChange(@"C:\repo\Program.cs", FileChangeKind.Modified, 1, 1)], 1, 1)), session.Chat());
+                [new FileChange(ChangedPath("Program.cs"), FileChangeKind.Modified, 1, 1)], 1, 1)), session.Chat());
             session.Assistant.ReportUserActivity(new UserActivityReport(Guid.NewGuid(), 1, true));
             await Task.Delay(1_500, TestContext.Current.CancellationToken);
 
@@ -269,8 +269,12 @@ public sealed class BackgroundAssistantNoiseTests
     private static ChatRunSnapshot Generating() =>
         new(ProjectId, ChatId, ChatId, ChatRunStatus.Generating, string.Empty, [], false, null, 0);
 
+    // The Host keeps changed paths that are absolute on the running platform, so the fixture must
+    // be built the way the platform spells one: C:\repo\... on Windows, /repo/... on Unix.
+    private static string ChangedPath(string name) => Path.Combine(Path.GetTempPath(), "repo", name);
+
     private static WorkspaceChangeSet Changes(int files) =>
-        new(Enumerable.Range(0, files).Select(index => new FileChange($@"C:\repo\File{index}.cs", FileChangeKind.Modified, 1, 1)).ToArray(),
+        new(Enumerable.Range(0, files).Select(index => new FileChange(ChangedPath($"File{index}.cs"), FileChangeKind.Modified, 1, 1)).ToArray(),
             files, files);
 
     private static ChatRunSnapshot Completed(WorkspaceChangeSet? changes = null, Guid? headMessageId = null) =>

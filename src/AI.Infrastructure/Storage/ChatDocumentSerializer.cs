@@ -33,7 +33,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             message.CreatedAt,
             message.IsIncomplete, message.ToolCalls, message.ToolCallId,
             ToDocument(message.WorkspaceChanges), ResourceReferences.ToContract(message.Resources),
-            message.Delivery, message.Sender is { } sender ? new SenderDocument(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null)).ToArray(),
+            message.Delivery, message.Sender is { } sender ? new SenderDocument(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId)).ToArray(),
         chat.Branches.Select(branch => new BranchDocument(branch.Id, branch.HeadMessageId?.Value, branch.Title,
             branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision,
             branch.Member is { } member ? new MemberDocument(member.Name, member.Role, member.Color) : null,
@@ -139,7 +139,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         message.IsIncomplete, message.ToolCalls, message.ToolCallId,
         ToDomain(message.WorkspaceChanges), ResourceReferences.ToDomain(message.Resources),
         allowEmptyAfterResourceRemoval: true, message.Delivery,
-        message.Sender is { } sender ? new ChatMessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null);
+        message.Sender is { } sender ? new ChatMessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId);
 
     public StoredChatSummary DeserializeSummary(string json)
     {
@@ -313,7 +313,9 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         ChatMessageDelivery Delivery = ChatMessageDelivery.Turn,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        SenderDocument? Sender = null);
+        SenderDocument? Sender = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        Guid? BrowserBranchId = null);
 
     private sealed record SenderDocument(Guid ChatId, Guid BranchId,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Intent = null,

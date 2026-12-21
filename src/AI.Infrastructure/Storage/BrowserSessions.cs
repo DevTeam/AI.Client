@@ -9,6 +9,7 @@ using System.Text.Json;
 public sealed class BrowserSessions(IUserStorageLocation storage, IChatService chats) : IBrowserSessions, IDisposable
 {
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> turns = new();
     private readonly SemaphoreSlim gate = new(1);
     // Worker commands are serialized. A viewer can still see a slow navigation while the gate is held.
     private sealed record Pending(string Path, Guid Project, Guid Session, string Action);
@@ -53,6 +54,15 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     sessions.Remove(pair.Key);
                     pair.Value.Dispose();
                 }
+            if (!agent && command.Action == "turnSnapshot")
+            {
+                if (!Guid.TryParse(command.Text, out var reply)) return new("Invalid reply.");
+                var message = await chats.GetReviewSourceAsync(project, chat, reply, token);
+                if (message?.BrowserBranchId != branch) return new("Snapshot unavailable.");
+                var file = Path.Combine(path, "turns", reply.ToString("N") + ".jpg");
+                if (!File.Exists(file) || new FileInfo(file).Length > 1500000) return new("Snapshot unavailable.");
+                return new(Data: Convert.ToBase64String(await File.ReadAllBytesAsync(file, token)));
+            }
             if (command.Action == "status")
             {
                 if (!sessions.TryGetValue(path, out var live) || live.Lease != null) return new();
@@ -164,6 +174,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             {
                 if (agent)
                 {
+                    turns[path] = DateTimeOffset.UtcNow;
                     session.AgentSession ??= Guid.NewGuid();
                     pending = new(path, project, session.AgentSession.Value, command.Action);
                 }
@@ -219,7 +230,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return result with
                 {
                     X = session.X, Y = session.Y, Paused = session.Paused,
-                    LastAction = session.LastAction, Sequence = session.Sequence,
+                    AgentSession = session.AgentSession, LastAction = session.LastAction, Sequence = session.Sequence,
                     Activity = command.Action == "frame" && session.Sequence > command.AfterSequence
                         ? session.Activity.Where(item => item.Sequence > command.AfterSequence).ToArray() : null
                 };
@@ -234,6 +245,43 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         finally { pending = null; gate.Release(); }
     }
 
+    public async Task<bool> FinishTurnAsync(Guid project, Guid chat, Guid branch, Guid reply, DateTimeOffset started)
+    {
+        if (turns.IsEmpty) return false;
+        var path = BranchDirectory(project, chat, branch);
+        if (!turns.TryRemove(path, out var last) || last < started) return false;
+
+        await gate.WaitAsync();
+        try
+        {
+            if (!sessions.TryGetValue(path, out var session)) return true;
+            session.AgentSession = null;
+            session.Activity.Clear();
+            session.Sequence = 0;
+            session.LastAction = null;
+            if (session.Paused || session.HasInput || session.Worker.HasExited) return true;
+
+            // Capture through the same isolated redaction path as explicit evidence.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+            await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new BrowserCommand("evidence")).AsMemory(), timeout.Token);
+            var line = await session.Worker.StandardOutput.ReadLineAsync(timeout.Token);
+            if (line == null || JsonSerializer.Deserialize<BrowserResult>(line) is not
+                { Error: null, Data: { Length: > 0 and < 2000000 } image }) return true;
+            var directory = Directory.CreateDirectory(Path.Combine(path, "turns"));
+            var file = Path.Combine(directory.FullName, reply.ToString("N") + ".jpg");
+            await File.WriteAllBytesAsync(file + ".tmp", Convert.FromBase64String(image));
+            File.Move(file + ".tmp", file, true);
+        }
+        catch (Exception error) when (error is IOException or OperationCanceledException or JsonException or
+            UnauthorizedAccessException or FormatException or InvalidOperationException)
+        {
+            // Never consume an outstanding capture reply as the next command result.
+            if (sessions.Remove(path, out var failed)) failed.Dispose();
+            Trace.TraceWarning("Browser turn snapshot unavailable for {0}.", reply);
+        }
+        finally { gate.Release(); }
+        return true;
+    }
     public void Dispose()
     {
         foreach (var session in sessions.Values) session.Dispose();
@@ -246,6 +294,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         await gate.WaitAsync();
         try
         {
+            turns.TryRemove(path, out _);
             if (sessions.Remove(path, out var session)) session.Dispose();
             // WebView2 can retain file handles briefly after the worker exits.
             for (var attempt = 0; Directory.Exists(path); attempt++)
@@ -334,7 +383,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (Activity.Count > 256) Activity.Dequeue();
         }
 
-        public string? LastAction { get; private set; }
+        public string? LastAction { get; set; }
         public long Sequence { get; set; }
         public double X { get; set; }
         public double Y { get; set; }

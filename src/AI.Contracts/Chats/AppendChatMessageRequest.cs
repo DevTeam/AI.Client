@@ -18,4 +18,5 @@ public sealed record AppendChatMessageRequest(
     MessageSender? Sender = null,
     string? BranchTitle = null,
     TeamMember? BranchMember = null,
-    BranchSettings? BranchSettings = null);
+    BranchSettings? BranchSettings = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] Guid? BrowserBranchId = null);

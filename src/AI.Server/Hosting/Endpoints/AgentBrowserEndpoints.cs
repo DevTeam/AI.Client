@@ -15,7 +15,7 @@ public sealed class AgentBrowserEndpoints : IEndpointModule
         routes.MapPost("/api/projects/{project:guid}/chats/{chat:guid}/browser/{branch:guid}",
             (Guid project, Guid chat, Guid branch, BrowserCommand command, IBrowserSessions sessions,
                 IHostEnvironment environment, HttpContext context, CancellationToken token) =>
-                command.Action is "status" or "frame" or "activity" ||
+                command.Action is "status" or "frame" or "activity" or "turnSnapshot" ||
                 (environment.IsEnvironment("BrowserSmoke") && context.Connection.RemoteIpAddress is { } address &&
                     System.Net.IPAddress.IsLoopback(address)) ?
                 sessions.ExecuteAsync(project, chat, branch, command, false, token)

@@ -15,8 +15,10 @@ public sealed class ChatMessage(
     IReadOnlyList<AI.Domain.Resources.ChatResource>? resources = null,
     bool allowEmptyAfterResourceRemoval = false,
     ChatMessageDelivery delivery = ChatMessageDelivery.Turn,
-    ChatMessageSender? sender = null)
+    ChatMessageSender? sender = null,
+    Guid? browserBranchId = null)
 {
+    public Guid? BrowserBranchId { get; } = browserBranchId;
     public ChatMessageId Id { get; } = id;
 
     public ChatMessageId? ParentId { get; } = parentId;

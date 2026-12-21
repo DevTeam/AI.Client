@@ -49,7 +49,7 @@
         <value>hình;ảnh;chụp màn hình</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>web;internet;trang;url;http;tải</value>
+        <value>trình duyệt;web;internet;trang;url;http;tải</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>chạy;thực thi;lệnh;biên dịch;kiểm thử;script</value>

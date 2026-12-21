@@ -1757,8 +1757,10 @@
             _toolPolicies.RemoveAll(item => item.ServerId == server.Id && !identities.Contains((item.Name, item.SchemaHash)));
             foreach (var tool in tools)
             {
-                var previous = _toolPolicies.SingleOrDefault(item => item.ServerId == tool.ServerId
-                    && item.Name == tool.Name && item.SchemaHash == tool.SchemaHash);
+                var previous = _toolPolicies.Where(item => item.ServerId == tool.ServerId
+                    && item.Name == tool.Name && AppMcpServer.MatchesPolicy(tool.ServerId, tool.Name, item.SchemaHash, tool.SchemaHash))
+                    .OrderByDescending(item => item.SchemaHash == tool.SchemaHash).FirstOrDefault();
+                if (previous != null) previous.SchemaHash = tool.SchemaHash;
                 _toolPolicies.RemoveAll(item => item.ServerId == tool.ServerId && item.Name == tool.Name);
                 _toolPolicies.Add(previous ?? McpToolPolicyEditor.From(tool, ToolDefaults.GetDecision(tool.ServerId, tool.Name)));
             }

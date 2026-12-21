@@ -49,7 +49,7 @@
         <value>画像;写真;スクリーンショット</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>ウェブ;インターネット;サイト;ページ;url;http;ダウンロード</value>
+        <value>ブラウザ;ウェブ;インターネット;サイト;ページ;url;http;ダウンロード</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>実行;起動;コマンド;ビルド;テスト;スクリプト;コンパイル</value>

@@ -159,6 +159,10 @@
         return (_project?.ToolPolicies ?? []).Select(item => View(item, "Project", true, GlobalFallback(item))).ToArray();
     }
 
+    private string CurrentHash(Guid server, string name, string hash) =>
+        server == AppMcpServer.Id ? _builtInTools.FirstOrDefault(tool => tool.ServerId == server && tool.Name == name
+            && AppMcpServer.MatchesPolicy(server, name, hash, tool.SchemaHash))?.SchemaHash ?? hash : hash;
+
     private IReadOnlyList<ViewPolicy> BuildEffective()
     {
         var policies = new Dictionary<(Guid, string, string), ViewPolicy>();
@@ -171,14 +175,14 @@
                 tool.ServerId, tool.Name, tool.SchemaHash, ToolDefaults.GetDecision(tool.ServerId, tool.Name),
                 server.Name, "Default", false, null);
         }
-        foreach (var item in _global?.ToolPolicies ?? []) policies[(item.ServerId, item.Name, item.SchemaHash)] =
+        foreach (var item in (_global?.ToolPolicies ?? []).OrderBy(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash))) policies[(item.ServerId, item.Name, CurrentHash(item.ServerId, item.Name, item.SchemaHash))] =
             new ViewPolicy(item.ServerId, item.Name, item.SchemaHash, item.Decision, ServerName(item.ServerId), "Global", false, null);
-        foreach (var item in _project?.ToolPolicies ?? []) policies[(item.ServerId, item.Name, item.SchemaHash)] = View(item, "Project", Scope == "Project", GlobalFallback(item));
-        if (Scope is "Chat" or "Branch") foreach (var item in _chat?.ToolPolicies ?? []) policies[(item.ServerId, item.Name, item.SchemaHash)] = View(item, "Chat", Scope == "Chat", ProjectFallback(item));
+        foreach (var item in (_project?.ToolPolicies ?? []).OrderBy(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash))) policies[(item.ServerId, item.Name, CurrentHash(item.ServerId, item.Name, item.SchemaHash))] = View(item, "Project", Scope == "Project", GlobalFallback(item));
+        if (Scope is "Chat" or "Branch") foreach (var item in (_chat?.ToolPolicies ?? []).OrderBy(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash))) policies[(item.ServerId, item.Name, CurrentHash(item.ServerId, item.Name, item.SchemaHash))] = View(item, "Chat", Scope == "Chat", ProjectFallback(item));
         if (Scope == "Branch")
             foreach (var branch in BranchLineage().Reverse())
-                foreach (var item in branch.Settings?.ToolPolicies ?? [])
-                    policies[(item.ServerId, item.Name, item.SchemaHash)] = View(item,
+                foreach (var item in (branch.Settings?.ToolPolicies ?? []).OrderBy(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash)))
+                    policies[(item.ServerId, item.Name, CurrentHash(item.ServerId, item.Name, item.SchemaHash))] = View(item,
                         branch.Id == BranchId ? "Branch" : branch.Title, branch.Id == BranchId, BranchFallback(item));
         return policies.Values.OrderBy(item => item.ServerName, StringComparer.Ordinal)
             .ThenBy(item => item.Name, StringComparer.Ordinal).ToArray();
@@ -187,9 +191,9 @@
     private ViewPolicy View(ToolPolicySettings item, string source, bool canReset, string? fallback) =>
         new(item.ServerId, item.Name, item.SchemaHash, item.Decision, ServerName(item.ServerId), source, canReset, fallback);
     private string ServerName(Guid id) => _global?.McpServers.SingleOrDefault(item => item.Id == id)?.Name ?? "MCP server";
-    private string? GlobalFallback(ToolPolicySettings item) => _global?.ToolPolicies.SingleOrDefault(policy => Same(policy, item))?.Decision
+    private string? GlobalFallback(ToolPolicySettings item) => _global?.ToolPolicies.OrderByDescending(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash)).FirstOrDefault(policy => Same(policy, item))?.Decision
         ?? ToolDefaults.GetDecision(item.ServerId, item.Name);
-    private string? ProjectFallback(ToolPolicySettings item) => _project?.ToolPolicies.SingleOrDefault(policy => Same(policy, item))?.Decision ?? GlobalFallback(item);
+    private string? ProjectFallback(ToolPolicySettings item) => _project?.ToolPolicies.OrderByDescending(p => p.SchemaHash == CurrentHash(p.ServerId, p.Name, p.SchemaHash)).FirstOrDefault(policy => Same(policy, item))?.Decision ?? GlobalFallback(item);
     private ChatBranchView? CurrentBranch => _chat?.Branches?.FirstOrDefault(branch => branch.Id == BranchId);
     private IEnumerable<ChatBranchView> BranchLineage()
     {
@@ -205,8 +209,8 @@
     private string? BranchFallback(ToolPolicySettings item) => BranchLineage().Skip(1)
         .SelectMany(branch => branch.Settings?.ToolPolicies ?? []).FirstOrDefault(policy => Same(policy, item))?.Decision
         ?? _chat?.ToolPolicies?.FirstOrDefault(policy => Same(policy, item))?.Decision ?? ProjectFallback(item);
-    private static bool Same(McpToolPolicySettings left, ToolPolicySettings right) => left.ServerId == right.ServerId && left.Name == right.Name && left.SchemaHash == right.SchemaHash;
-    private static bool Same(ToolPolicySettings left, ToolPolicySettings right) => left.ServerId == right.ServerId && left.Name == right.Name && left.SchemaHash == right.SchemaHash;
+    private bool Same(McpToolPolicySettings left, ToolPolicySettings right) => left.ServerId == right.ServerId && left.Name == right.Name && CurrentHash(left.ServerId, left.Name, left.SchemaHash) == CurrentHash(right.ServerId, right.Name, right.SchemaHash);
+    private bool Same(ToolPolicySettings left, ToolPolicySettings right) => left.ServerId == right.ServerId && left.Name == right.Name && CurrentHash(left.ServerId, left.Name, left.SchemaHash) == CurrentHash(right.ServerId, right.Name, right.SchemaHash);
 
     /// <summary>A branch has no command rules of its own; it shows and resets its chat's.</summary>
     private string RuleScope => Scope == "Branch" ? CommandRule.Chat : Scope;

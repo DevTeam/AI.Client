@@ -161,7 +161,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             if (command.Lease != session.Lease) return new("Control changed.", Paused: session.Paused);
             if (session.Paused && session.Lease == null && command.Action is not ("open" or "close"))
                 return new("Paused. Take control to continue.", Paused: true);
-            if (!agent && session.Lease == null && command.Action is "click" or "drag" or "fill" or "select" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+            if (!agent && session.Lease == null && command.Action is "click" or "drag" or "fill" or "select" or "text" or "resume" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "stop" or "reload" or "key" or "scroll" or "viewport")
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the browser to reset.");
@@ -211,7 +211,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     (session.X, session.Y) = command.Reference == null && command.Action != "drag" ? (command.X, command.Y) : (result.X, result.Y);
                 if (command.Action is "open" or "tabs" or "inspect" or "read" or "diagnostics" or "evidence" or
                     "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or
-                    "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                    "navigate" or "back" or "forward" or "stop" or "reload" or "key" or "scroll" or "viewport")
                     session.Record(agent, command.Action, result.Error != null, site, pointer);
                 if (result.Error == null && agent && command.Action == "inspect") session.NeedsInspection = false;
                 if (command.Action == "evidence" && result.Data is { Length: > 0 and < 2000000 } data)
@@ -220,16 +220,16 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     if (directory.EnumerateFiles("*.jpg").Take(20).Count() >= 20)
                         return new("Snapshot limit reached.");
                     var id = Guid.NewGuid().ToString("N");
-                    await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"),
-                        Convert.FromBase64String(data), token);
+                    var bytes = Convert.FromBase64String(data);
+                    await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"), bytes, token);
                     if (agent)
                     {
                         if (!pendingShots.TryGetValue(path, out var shots)) pendingShots[path] = shots = [];
                         shots.Add((DateTimeOffset.UtcNow, Guid.ParseExact(id, "N")));
                     }
-                    result = result with { Data = id };
+                    result = result with { Data = id, Snapshot = agent && command.IncludeImage ? bytes : null };
                 }
-                else if (command.Action == "evidence") return new("Evidence unavailable.");
+                else if (command.Action == "evidence") return new(result.Error ?? "Evidence unavailable.");
                 if (result.Error == null && result.Tabs != null && result.ActiveTab is { } active &&
                     command.Action is "open" or "selectTab" or "newTab" or "closeTab" or "viewport" or "navigate" or "back" or "forward")
                 {
@@ -239,7 +239,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     File.Move(saved + ".tmp", saved, true);
                 }
                 if (result.Error == null && (agent || command.Action is not ("click" or "text" or "key" or "fill" or "select" or "drag" or "scroll")) &&
-                    command.Action is "inspect" or "read" or "tabs" or "diagnostics" or "evidence" or "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "reload" or "key" or "scroll" or "viewport")
+                    command.Action is "inspect" or "read" or "tabs" or "diagnostics" or "evidence" or "open" or "click" or "drag" or "fill" or "select" or "text" or "selectTab" or "newTab" or "closeTab" or "navigate" or "back" or "forward" or "stop" or "reload" or "key" or "scroll" or "viewport")
                 {
                     var entries = File.Exists(journal)
                         ? JsonSerializer.Deserialize<List<Entry>>(await File.ReadAllTextAsync(journal, token))! : [];

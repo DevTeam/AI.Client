@@ -49,7 +49,7 @@
         <value>이미지;사진;그림;스크린샷</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>웹;인터넷;사이트;페이지;url;http;다운로드</value>
+        <value>브라우저;웹;인터넷;사이트;페이지;url;http;다운로드</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>실행;명령;빌드;테스트;스크립트;컴파일</value>

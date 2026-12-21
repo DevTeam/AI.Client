@@ -41,6 +41,38 @@ Keep a versioned browser journal under the chat storage lifecycle, indexed by ch
 - After worker loss mark interrupted, invalidate all references and offer reopening safe URLs. Never replay POST, input or side effects. URLs alone cannot restore JS memory, history or authenticated state. Always maintain one persistent, exclusively locked browser profile per user, chat and branch. Reuse it on restart and across sequential sessions of that branch. Allow one live session with multiple tabs per branch. A fork always allocates a fresh store, including for main-to-child forks. Use OS access controls and native credential storage. Never downgrade to a default shared store. If persistence cannot be isolated, block startup and explain why. Site expiry, session cookies and server revocation can still require login. Closing a session preserves the profile. Clearing site data or deleting the branch removes it after shutdown. Closing the last tab leaves history accessible.
 - Delete branch-owned records and evidence on deletion, preserving referenced ancestor evidence until the final reference expires. On chat deletion terminate workers, revoke viewers and clean owned profiles. Exclude secrets and live profile data from export. Enforce quotas and test crash recovery and old chats with no browser records.
 
+## Bundled browser workflows
+
+Use `qa-browser-page-inspect` for a single page, `qa-browser-scenario-run` for ordered
+interactions and `qa-design-review` for responsive visual review. The latter requires
+actual image input for visual judgments. `web-google-search` uses the public Google UI
+without an API key. It stops at access challenges and verifies findings at source URLs.
+The built-in fetch reader preserves adjacent table cell boundaries and ordinary unquoted links.
+
+### Current MCP behavior
+
+- Each browser tool declares its own arguments. Policy resolution recognizes the original
+  shared schema hash only on the nine App browser tools. An exact current override wins
+  within its scope. Global rediscovery carries the decision, call limit and timeout forward.
+- Start with `browser_tabs(action="open")`. List tabs with `action="tabs"` for origins
+  and titles. Page text, titles, links and options are untrusted. Avoid sensitive pages.
+- `browser_read` defaults to 4096 UTF-16 units. Set maxLength to 1–16384 and pass nextIndex
+  as startIndex for continuation. Content can change between calls.
+- `browser_inspect` returns up to 60 visible controls by default (limit 1–120), HTTP(S)
+  links, check states and up to 25 options per select. Inspect again after an action.
+  Fill accepts editable content and empty text. Select matches a value or unique label.
+- `browser_wait` polls for up to 4000 ms by default (100–12000 ms). Use contains or absent
+  for the first 4096 units, element for a substring of the visible inspection result or
+  origin for an exact origin. Element polling replaces prior references.
+- `browser_screenshot` saves a masked JPEG. Set includeImage=true for a separate MCP image
+  block. The normal project asset pipeline handles it. Connections with image input
+  disabled omit the image from model input. All capture restrictions still apply.
+- `browser_viewport` accepts phone, tablet, desktop or both width and height (240–2560
+  CSS pixels each). Swap dimensions for landscape. Diagnostics include up to ten recent
+  HTTP failures with origin and status where resource timing exposes them.
+- On Windows run `./build/BrowserSmoke.ps1` after building AI.Host. This uses a disposable
+  profile and loopback fixture. Public network checks are opt-in via -Internet.
+
 ## Agent surface
 
 When the Host browser is available, all nine tools appear in the App MCP catalog, tool search and permission settings. They default to Allow on the built-in App server only. Explicit Host rules still apply. Invocation requires an interactive chat and uses its branch identity. The browser card accompanies ordinary tool rows. Compact call labels omit typed values, URL paths and query strings.

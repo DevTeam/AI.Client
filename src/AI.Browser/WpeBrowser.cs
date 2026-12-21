@@ -50,10 +50,7 @@ internal static class WpeBrowser
         switch (command.Action)
         {
             case "viewport":
-                (window.Width, window.Height) = command.Text switch
-                {
-                    "phone" => (390, 844), "tablet" => (768, 1024), _ => (1280, 720)
-                };
+                (window.Width, window.Height) = ElementScripts.Size(command.Text)!.Value;
                 break;
             case "scroll":
                 window.MouseWheel(point, new Vector(0, command.Text == "up" ? 1 : -1));

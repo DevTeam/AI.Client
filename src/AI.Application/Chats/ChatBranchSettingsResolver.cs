@@ -1,5 +1,6 @@
 namespace AI.Application.Chats;
 
+using AI.Contracts.Settings;
 using AI.Contracts.Chats;
 using AI.Contracts.Projects;
 
@@ -38,12 +39,15 @@ public sealed class ChatBranchSettingsResolver : IChatBranchSettingsResolver
     public ToolPolicySettings? ToolPolicy(ChatDetails chat, Guid branchId, Guid serverId, string name, string schemaHash) =>
         BranchToolPolicies(chat, branchId, serverId, name, schemaHash) is { Count: > 0 } policies
             ? policies[0]
-            : chat.ToolPolicies?.FirstOrDefault(policy => policy.ServerId == serverId && policy.Name == name
-                && policy.SchemaHash == schemaHash);
+            : chat.ToolPolicies?.Where(policy => policy.ServerId == serverId && policy.Name == name
+                && AppMcpServer.MatchesPolicy(serverId, name, policy.SchemaHash, schemaHash))
+                .OrderByDescending(policy => policy.SchemaHash == schemaHash).FirstOrDefault();
 
     public IReadOnlyList<ToolPolicySettings> BranchToolPolicies(ChatDetails chat, Guid branchId, Guid serverId, string name, string schemaHash) =>
-        Lineage(chat, branchId).SelectMany(branch => branch.Settings?.ToolPolicies ?? [])
-            .Where(policy => policy.ServerId == serverId && policy.Name == name && policy.SchemaHash == schemaHash)
+        Lineage(chat, branchId).SelectMany(branch => (branch.Settings?.ToolPolicies ?? [])
+            .Where(policy => policy.ServerId == serverId && policy.Name == name
+                && AppMcpServer.MatchesPolicy(serverId, name, policy.SchemaHash, schemaHash))
+            .OrderByDescending(policy => policy.SchemaHash == schemaHash).Take(1))
             .ToArray();
 
     public EffectiveBranchSettings Effective(ChatDetails chat, Guid branchId)

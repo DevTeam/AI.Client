@@ -49,7 +49,7 @@
         <value>image;photo;capture;dessin</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>web;internet;site;page;url;http;télécharg</value>
+        <value>navigateur;web;internet;site;page;url;http;télécharg</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>exécut;execut;lance;commande;compil;test;script</value>

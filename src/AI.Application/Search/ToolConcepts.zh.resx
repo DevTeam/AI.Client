@@ -49,7 +49,7 @@
         <value>图片;圖片;图像;圖像;照片;截图;截圖</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>网页;網頁;网站;網站;互联网;网络;網路;链接;連結;url;http;下载;下載</value>
+        <value>浏览器;网页;網頁;网站;網站;互联网;网络;網路;链接;連結;url;http;下载;下載</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>运行;運行;执行;執行;启动;命令;构建;编译;編譯;测试;測試;脚本;腳本</value>

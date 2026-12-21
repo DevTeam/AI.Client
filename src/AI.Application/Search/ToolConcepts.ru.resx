@@ -49,7 +49,7 @@
         <value>изображ;картинк;фото;скриншот;снимок экрана;рисун</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>сайт;интернет;ссылк;страниц;url;http;скача;веб</value>
+        <value>браузер;скриншот;клик;нажм;сайт;интернет;ссылк;страниц;url;http;скача;веб</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>запуст;выполн;команд;сборк;собер;тест;скрипт;скомпил</value>

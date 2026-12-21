@@ -106,6 +106,8 @@ try {
             if ($navigation.error) { throw $navigation.error }
             Start-Sleep -Milliseconds 500
             $page = Invoke-FixturePost $path @{action="read";lease=$lease}
+            $chunk = Invoke-FixturePost $path @{action="read";lease=$lease;startIndex=1;maxLength=5}
+            if ($chunk.nextIndex -ne 6 -or $chunk.data -ne $page.data.Substring(1,5)) { throw "Read pagination failed" }
             if ($trap.Pending() -or $page.data -notmatch "fresh empty blocked") { throw "Network isolation failed $($page.data)" }
             if (!(Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/redirect"}).error -or $trap.Pending()) { throw "Redirect escaped" }
             $again = Invoke-FixturePost $path @{action="navigate";lease=$lease;text="$site/private?token=synthetic#discard"}
@@ -134,7 +136,7 @@ try {
             Write-Output "Network and external snapshot OK"
             $null = Invoke-FixturePost $path @{action="newTab";lease=$lease}
             $second = Invoke-FixturePost $path @{action="tabs";lease=$lease}
-            foreach ($size in "phone","tablet","desktop") {
+            foreach ($size in "phone","tablet","844x390","desktop") {
                 $dimensions = Invoke-FixturePost $path @{action="viewport";lease=$lease;text=$size}
                 if ($dimensions.error -or !$dimensions.data) { throw "Resize failed" }
                 Write-Output "$size $($dimensions.data)"

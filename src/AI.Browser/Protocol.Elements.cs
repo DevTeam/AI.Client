@@ -34,10 +34,10 @@ internal sealed partial class Protocol
         return new(Data: data);
     }
 
-    public async Task<BrowserResult> InspectAsync()
+    public async Task<BrowserResult> InspectAsync(int limit)
     {
         snapshotContext = await CreateWorldAsync();
-        var data = await EvaluateAsync(ElementScripts.Inspect, snapshotContext.Value);
+        var data = await EvaluateAsync(ElementScripts.Inspect(limit), snapshotContext.Value);
         return data == null ? new("Inspection failed.") : new(Data: data);
     }
 

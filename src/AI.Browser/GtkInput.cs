@@ -92,12 +92,8 @@ internal static partial class GtkProbe
             }
             if (command.Action == "viewport")
             {
-                var size = command.Text switch
-                {
-                    "phone" => new Allocation(0, 0, 390, 844),
-                    "tablet" => new Allocation(0, 0, 768, 1024),
-                    _ => new Allocation(0, 0, 1280, 720)
-                };
+                var dimensions = ElementScripts.Size(command.Text)!.Value;
+                var size = new Allocation(0, 0, dimensions.Width, dimensions.Height);
                 Allocate(view, in size);
             }
             else if (command.Action == "text") Edit(view, "InsertText", command.Text!);

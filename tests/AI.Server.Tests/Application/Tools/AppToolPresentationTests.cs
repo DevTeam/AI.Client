@@ -24,6 +24,10 @@ public sealed class AppToolPresentationTests
     public void BrowserDefaultsApplyOnlyToKnownAppTools(string name)
     {
         var defaults = new ToolDefaultDecision();
+        const string original = "83eee4f310786c134078204d53769a5b1bc4d90761fd3579d04d8dcf28585b80";
+        AppMcpServer.MatchesPolicy(AppMcpServer.Id, name, original, "updated").ShouldBeTrue();
+        AppMcpServer.MatchesPolicy(AppMcpServer.Id, name, "other", "updated").ShouldBeFalse();
+        AppMcpServer.MatchesPolicy(Guid.NewGuid(), name, original, "updated").ShouldBeFalse();
         defaults.GetDecision(AppMcpServer.Id, name).ShouldBe("Allow");
         defaults.GetDecision(Guid.NewGuid(), name).ShouldBe("Ask");
         defaults.GetDecision(AppMcpServer.Id, "browser_unknown").ShouldBe("Ask");

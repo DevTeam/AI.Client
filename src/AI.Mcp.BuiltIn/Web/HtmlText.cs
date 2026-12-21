@@ -30,6 +30,7 @@ public sealed partial class HtmlText : IHtmlText
         text = Pre().Replace(text, "\n```\n");
         text = ListItem().Replace(text, "\n- ");
         text = Break().Replace(text, "\n");
+        text = CellBoundary().Replace(text, " | ");
         text = Block().Replace(text, "\n\n");
         text = Tag().Replace(text, "");
         text = WebUtility.HtmlDecode(text);
@@ -53,7 +54,7 @@ public sealed partial class HtmlText : IHtmlText
     [GeneratedRegex(@"</h[1-6]\s*>", RegexOptions.IgnoreCase, 2000)]
     private static partial Regex HeadingEnd();
 
-    [GeneratedRegex(@"<a\b[^>]*?href\s*=\s*[""'](?<href>[^""'<>\s]{1,2048})[""'][^>]*>(?<text>.*?)</a\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline, 2000)]
+    [GeneratedRegex(@"<a\b[^>]*?\shref\s*=\s*(?:[""'](?<href>[^""'<>\s]{1,2048})[""']|(?<href>[^""'<>\s`]{1,2048})(?=[\s>]))[^>]*>(?<text>.*?)</a\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline, 2000)]
     private static partial Regex Anchor();
 
     [GeneratedRegex(@"</?(?:strong|b)\s*>", RegexOptions.IgnoreCase, 2000)]
@@ -73,6 +74,9 @@ public sealed partial class HtmlText : IHtmlText
 
     [GeneratedRegex(@"<br\b[^>]*/?>|<hr\b[^>]*/?>", RegexOptions.IgnoreCase, 2000)]
     private static partial Regex Break();
+
+    [GeneratedRegex(@"</t[dh]\s*>\s*(?=<t[dh]\b)", RegexOptions.IgnoreCase, 2000)]
+    private static partial Regex CellBoundary();
 
     [GeneratedRegex(@"</(?:p|div|section|tr|ul|ol|li|table|blockquote|figure|header|footer|nav|aside)\s*>", RegexOptions.IgnoreCase, 2000)]
     private static partial Regex Block();

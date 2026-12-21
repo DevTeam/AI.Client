@@ -49,7 +49,7 @@
         <value>صورة;صور;لقطة شاشة</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>ويب;إنترنت;انترنت;موقع;صفحة;رابط;url;http;تنزيل</value>
+        <value>متصفح;ويب;إنترنت;انترنت;موقع;صفحة;رابط;url;http;تنزيل</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>شغّل;شغل;تشغيل;نفّذ;نفذ;تنفيذ;بناء;اختبار;سكربت</value>

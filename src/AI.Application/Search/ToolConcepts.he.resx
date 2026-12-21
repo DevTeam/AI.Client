@@ -49,7 +49,7 @@
         <value>תמונה;תמונות;צילום מסך</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>אינטרנט;אתר;קישור;url;http;הורד</value>
+        <value>דפדפן;אינטרנט;אתר;קישור;url;http;הורד</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>הרץ;הפעל;בצע;פקודה;בנה;בדיקה;סקריפט;קמפל</value>

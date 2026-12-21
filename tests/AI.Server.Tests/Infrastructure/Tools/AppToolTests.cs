@@ -2255,6 +2255,8 @@ public sealed partial class AppToolTests
         disabled.Tools.ShouldNotContain(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal));
         fixture.Browser.SetupGet(b => b.Available).Returns(true);
         await using var unattended = await fixture.OpenAsync(interactive: false);
+        unattended.Tools.Where(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal))
+            .Select(t => t.SchemaHash).Distinct().Count().ShouldBeGreaterThanOrEqualTo(8);
         unattended.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
         var denied = await AppFixture.CallAsync(unattended, "browser_tabs", new { action = "open" }, expectError: true);
         denied.GetProperty("error").GetString().ShouldBe("Browser tools require an interactive chat.");
@@ -2268,6 +2270,18 @@ public sealed partial class AppToolTests
         var response = await AppFixture.CallAsync(session, "browser_act", new { action = "click", reference = "target" });
         response.GetProperty("data").GetString().ShouldBe("dispatched");
         response.GetRawText().ShouldNotContain(lease.ToString());
+        fixture.Browser.Setup(b => b.ExecuteAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId,
+                It.Is<AI.Contracts.BrowserCommand>(c => c.Action == "evidence" && c.IncludeImage),
+                true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AI.Contracts.BrowserResult(Data: "saved", Snapshot: [255, 216, 255, 217]));
+        var screenshot = session.Tools.Single(item => item.OriginalName == "browser_screenshot");
+        var image = await session.CallAsync(screenshot, """{"includeImage":true}""", null, TestContext.Current.CancellationToken);
+        image.IsError.ShouldBeFalse();
+        var block = image.Content.Single(item => item.Kind == ToolContentKind.Image);
+        block.Data.ShouldBeNull();
+        block.AssetId.ShouldNotBeNullOrWhiteSpace();
+        block.MimeType.ShouldBe("image/jpeg");
+        image.StructuredContent!.Value.GetRawText().ShouldNotContain("/9j/");
         fixture.Browser.VerifyAll();
     }
 

@@ -20,9 +20,8 @@ internal static class GtkBrowser
                 var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                     System.Text.Encoding.ASCII.GetBytes(data)));
                 return new(Data: command.PreviousFrame == digest ? null : data, FrameId: digest);
-            case "read": return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
             case "inspect":
-                return new(Data: await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Inspect));
+                return new(Data: await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Inspect(command.Limit)));
             case "click" or "fill" or "select" when command.Reference is { Length: > 0 and < 100 } && command.Text?.Length is null or <= 1024:
                 var json = await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), ElementScripts.Act(command));
                 if (json is null or "null") return new("Stale, covered or unsupported element. Inspect again.");
@@ -33,7 +32,7 @@ internal static class GtkBrowser
                 (command.Action != "drag" || command.EndX is >= 0 and <= 1 && command.EndY is >= 0 and <= 1):
                 await InputAsync(view, command);
                 return new(Data: "WebKit input dispatched.", X: command.EndX ?? command.X, Y: command.EndY ?? command.Y);
-            case "viewport" when command.Text is "desktop" or "tablet" or "phone":
+            case "viewport" when ElementScripts.Size(command.Text) != null:
                 await InputAsync(view, command);
                 await Task.Delay(150);
                 return new(Data: await view.InvokeScript("JSON.stringify([innerWidth,innerHeight])"));

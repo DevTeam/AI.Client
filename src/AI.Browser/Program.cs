@@ -213,15 +213,27 @@ internal sealed partial class Program : Application
         public bool External { get; set; }
     }
 
-    private static async Task<AI.Contracts.BrowserResult> NavigateAsync(Tab tab, Uri address, BrowserNetwork network)
+    private static async Task<AI.Contracts.BrowserResult> NavigateAsync(Tab tab, Uri? address, BrowserNetwork network, string? action = null)
     {
         var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Completed(object? sender, WebViewNavigationCompletedEventArgs args) => finished.TrySetResult(args.IsSuccess);
         tab.View.NavigationCompleted += Completed;
         try
         {
-            tab.External = true;
-            tab.View.Navigate(address);
+            if (address != null)
+            {
+                tab.External = true;
+                tab.View.Navigate(address);
+            }
+            else if (action == "reload" && tab.Protocol != null)
+                await tab.Protocol.Call("Page.reload");
+            else
+                await tab.View.InvokeScript(action switch
+                {
+                    "back" => "history.back()",
+                    "forward" => "history.forward()",
+                    _ => "location.reload()"
+                });
             if (await finished.Task.WaitAsync(TimeSpan.FromSeconds(8)) && network.Allows(tab.View.Source))
                 return new(Data: tab.View.Source!.GetLeftPart(UriPartial.Authority));
             return new("Navigation failed or was blocked.");
@@ -357,8 +369,12 @@ internal sealed partial class Program : Application
                     }
                     result = await NavigateAsync(tabs[active], url, network);
                     break;
-                case "back" or "forward":
-                    await tabs[active].View.InvokeScript(command.Action == "back" ? "history.back()" : "history.forward()");
+                case "stop":
+                    if (tabs[active].Protocol is { } engine) await engine.Call("Page.stopLoading");
+                    else await tabs[active].View.InvokeScript("window.stop()");
+                    break;
+                case "back" or "forward" or "reload":
+                    result = await NavigateAsync(tabs[active], null, network, command.Action);
                     break;
                 case "diagnostics" when tabs[active].External && tabs[active].Protocol != null:
                     result = await tabs[active].Protocol!.DiagnosticsAsync();
@@ -366,14 +382,23 @@ internal sealed partial class Program : Application
                 case "evidence":
                     result = await CaptureEvidenceAsync(tabs[active]);
                     break;
-                case "reload" when tabs[active].Protocol != null:
-                    await tabs[active].Protocol!.Call("Page.reload");
-                    break;
                 default:
                     var tab = tabs[active];
                     result = await DispatchAsync(tab.View, tab.Protocol, command);
                     if (command.Action == "viewport" && result.Error == null) sizes[active] = command.Text!;
                     break;
+            }
+            if (command.Action == "tabs")
+            {
+                var titles = new Dictionary<Guid, string>();
+                foreach (var (id, tab) in tabs.Where(pair => network.Allows(pair.Value.View.Source)))
+                {
+                    const string script = "document.title.slice(0,160)";
+                    var title = tab.Protocol != null ? await tab.Protocol.EvaluatePageAsync(script)
+                        : await GtkProbe.EvaluateAsync(GtkProbe.Handle(tab.View), script);
+                    if (title != null && JsonSerializer.Deserialize<string>(title) is { } text) titles[id] = text;
+                }
+                result = result with { Titles = titles };
             }
             await Console.Out.WriteLineAsync(JsonSerializer.Serialize(result with { Tabs = [.. tabs.Keys], ActiveTab = active, Viewports = sizes,
                 Capabilities = command.Action == "open" ? capabilities : null,
@@ -429,6 +454,17 @@ internal sealed partial class Program : Application
     private static async Task<AI.Contracts.BrowserResult> DispatchAsync(NativeWebView view, Protocol? protocol,
         AI.Contracts.BrowserCommand command)
     {
+        if (command.Action == "read")
+        {
+            var start = Math.Max(0, command.StartIndex);
+            var length = Math.Clamp(command.MaxLength, 1, 16384);
+            var script = $"document.body.innerText.slice({start},{(long)start + length + 1})";
+            var raw = protocol != null ? await protocol.EvaluatePageAsync(script)
+                : await GtkProbe.EvaluateAsync(GtkProbe.Handle(view), script);
+            if (raw == null || JsonSerializer.Deserialize<string>(raw) is not { } page)
+                return new("Page text unavailable.");
+            return page.Length <= length ? new(Data: page) : new(Data: page[..length], NextIndex: start + length);
+        }
         if (protocol == null) return await GtkBrowser.DispatchAsync(view, command);
         switch (command.Action)
         {
@@ -443,20 +479,15 @@ internal sealed partial class Program : Application
                         System.Text.Encoding.ASCII.GetBytes(data)));
                     return new(Data: digest == command.PreviousFrame ? null : data, FrameId: digest);
                 }
-            case "viewport" when command.Text is "phone" or "tablet" or "desktop":
-                var (width, height) = command.Text switch
-                {
-                    "phone" => (390, 844),
-                    "tablet" => (768, 1024),
-                    _ => (1280, 720)
-                };
+            case "viewport" when ElementScripts.Size(command.Text) != null:
+                var (width, height) = ElementScripts.Size(command.Text)!.Value;
                 await protocol.Call("Emulation.setDeviceMetricsOverride",
                     JsonSerializer.Serialize(new { width, height, deviceScaleFactor = 1, mobile = false }));
                 return new(Data: await view.InvokeScript("[innerWidth,innerHeight]"));
             case "key":
                 var code = command.Text switch
                 {
-                    "Backspace" => 8, "Tab" => 9, "Enter" => 13, "Home" => 36, "End" => 35,
+                    "Escape" => 27, "Backspace" => 8, "Tab" => 9, "Enter" => 13, "Home" => 36, "End" => 35,
                     "ArrowLeft" => 37, "ArrowUp" => 38, "ArrowRight" => 39, "ArrowDown" => 40, "Delete" => 46,
                     _ => 0
                 };
@@ -518,9 +549,7 @@ internal sealed partial class Program : Application
             case "diagnostics":
                 return new(Data: await view.InvokeScript("({coverage:'fixture script only',...window.failures})"));
             case "inspect":
-                return await protocol.InspectAsync();
-            case "read":
-                return new(Data: await view.InvokeScript("document.body.innerText.slice(0,4096)"));
+                return await protocol.InspectAsync(command.Limit);
             default:
                 return new("Unsupported browser command.");
         }

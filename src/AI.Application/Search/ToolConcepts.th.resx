@@ -49,7 +49,7 @@
         <value>รูป;ภาพ;ภาพหน้าจอ</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>เว็บ;อินเทอร์เน็ต;ไซต์;หน้าเว็บ;ลิงก์;url;http;ดาวน์โหลด</value>
+        <value>เบราว์เซอร์;เว็บ;อินเทอร์เน็ต;ไซต์;หน้าเว็บ;ลิงก์;url;http;ดาวน์โหลด</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>รัน;เรียกใช้;ดำเนินการ;คำสั่ง;บิลด์;ทดสอบ;สคริปต์;คอมไพล์</value>

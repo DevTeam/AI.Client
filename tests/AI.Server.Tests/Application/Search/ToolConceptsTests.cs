@@ -58,6 +58,8 @@ public sealed class ToolConceptsTests
     public void ShouldGiveConceptsOnlyToBuiltInAndApplicationTools()
     {
         _concepts.ServedBy(Tool(ToolRef.BuiltInPrefix + "list_directory", "list_directory")).ShouldContain("Directory");
+        _concepts.Find("браузер").ShouldContain("Web");
+        _concepts.ServedBy(Tool(ToolRef.AppPrefix + "browser_screenshot", "browser_screenshot")).ShouldContain("Image");
         _concepts.ServedBy(Tool(ToolRef.AppPrefix + "app_theme", "app_theme")).ShouldBe(["Theme"]);
         _concepts.ServedBy(Tool("mcp_github__list_directory", "list_directory")).ShouldBeEmpty();
     }

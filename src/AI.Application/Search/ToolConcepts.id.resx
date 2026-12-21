@@ -49,7 +49,7 @@
         <value>gambar;foto;tangkapan layar</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>web;internet;situs;halaman;url;http;unduh</value>
+        <value>peramban;web;internet;situs;halaman;url;http;unduh</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>jalankan;eksekusi;perintah;build;kompilasi;tes;uji;skrip</value>

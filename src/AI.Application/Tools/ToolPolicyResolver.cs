@@ -85,13 +85,16 @@ public sealed class ToolPolicyResolver(IProjectService projects, IChatService ch
     {
         var server = global.McpServers.SingleOrDefault(item => item.Id == serverId);
         var binding = project.McpServers.SingleOrDefault(item => item.Id == serverId);
-        var projectPolicy = project.ToolPolicies.SingleOrDefault(item => item.ServerId == serverId
-            && item.Name == name && item.SchemaHash == schemaHash);
+        var projectPolicy = project.ToolPolicies.Where(item => item.ServerId == serverId
+            && item.Name == name && AppMcpServer.MatchesPolicy(serverId, name, item.SchemaHash, schemaHash))
+            .OrderByDescending(item => item.SchemaHash == schemaHash).FirstOrDefault();
         var branchPolicies = branchSettings.BranchToolPolicies(chat, branchId, serverId, name, schemaHash);
-        var chatPolicy = chat.ToolPolicies?.SingleOrDefault(item => item.ServerId == serverId
-            && item.Name == name && item.SchemaHash == schemaHash);
-        var globalPolicy = global.ToolPolicies.SingleOrDefault(item => item.ServerId == serverId
-            && item.Name == name && item.SchemaHash == schemaHash);
+        var chatPolicy = chat.ToolPolicies?.Where(item => item.ServerId == serverId
+            && item.Name == name && AppMcpServer.MatchesPolicy(serverId, name, item.SchemaHash, schemaHash))
+            .OrderByDescending(item => item.SchemaHash == schemaHash).FirstOrDefault();
+        var globalPolicy = global.ToolPolicies.Where(item => item.ServerId == serverId
+            && item.Name == name && AppMcpServer.MatchesPolicy(serverId, name, item.SchemaHash, schemaHash))
+            .OrderByDescending(item => item.SchemaHash == schemaHash).FirstOrDefault();
         var policyDecision = (branchPolicies.Count > 0 ? branchPolicies[0].Decision : null)
             ?? chatPolicy?.Decision ?? projectPolicy?.Decision ?? globalPolicy?.Decision
             ?? defaults.GetDecision(serverId, name);

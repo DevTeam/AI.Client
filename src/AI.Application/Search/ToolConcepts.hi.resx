@@ -49,7 +49,7 @@
         <value>छवि;चित्र;तस्वीर;फोटो;स्क्रीनशॉट</value>
     </data>
     <data name="Web" xml:space="preserve">
-        <value>वेब;इंटरनेट;साइट;पेज;पृष्ठ;url;http;डाउनलोड</value>
+        <value>ब्राउज़र;वेब;इंटरनेट;साइट;पेज;पृष्ठ;url;http;डाउनलोड</value>
     </data>
     <data name="Run" xml:space="preserve">
         <value>चला;निष्पादित;कमांड;बिल्ड;टेस्ट;परीक्षण;स्क्रिप्ट</value>

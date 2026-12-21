@@ -14,6 +14,8 @@ Skill conventions:
   skill, instructions, code, git, devops, qa, debug, doc, disk, mermaid, svg, settings, mcp, team;
   start a new domain only for a new area. The action
   is a verb: create, rename, compact, fork, add, remove, review, save, edit, implement, fix, run.
+  The id also follows the Agent Skills name rule: 1 to 64 lowercase letters, digits and hyphens,
+  with no hyphen at either end and no two in a row, so a digit may come first (`1c-tools`).
 - `name` is the id in words with the first letter capitalized: `project-directory-add` becomes
   "Project directory add". An abbreviation keeps its official spelling: `qa-plan` becomes "QA plan",
   `svg-create` becomes "SVG create", `devops-ci-fix` becomes "DevOps CI fix", `mcp-import`

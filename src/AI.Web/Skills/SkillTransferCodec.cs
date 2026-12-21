@@ -14,7 +14,6 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
     private const int MaxLength = 48_000;
     private const int MaxNameLength = 120;
     private const int MaxDescriptionLength = 1_000;
-    private const int MaxIdLength = 64;
     private const string Fence = "---";
     private const string DefaultParameters = """{"type":"object","properties":{},"additionalProperties":false}""";
     private const string SkillFile = "SKILL.md";
@@ -304,11 +303,6 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
         else lines.Insert(1, $"{key}: {value}");
     }
 
-    /// <summary>The Host's id rule: lowercase letters, digits and hyphens, starting with a letter.</summary>
-    private static bool IsId(string text) =>
-        text.Length is >= 1 and <= MaxIdLength && text[0] is >= 'a' and <= 'z' && text[^1] != '-'
-        && text.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
-
     /// <summary>
     /// A YAML scalar as one line: block scalars (<c>description: &gt;</c> and indented lines) are
     /// joined, and quotes the Host would keep as part of the text are taken off.
@@ -440,9 +434,9 @@ public sealed class SkillTransferCodec : ISkillTransferCodec
             // Agent Skills written for other clients name the skill and stop there; what this app
             // needs besides is filled in, and the note asks for a look before it is saved.
             var added = new List<string>(4);
-            if (!IsId(id))
+            if (!SkillNames.IsSlug(id))
             {
-                Skip(label, "Its name must be lowercase letters, digits and hyphens, starting with a letter.");
+                Skip(label, "Its name must be lowercase letters, digits and hyphens, with no hyphen at either end or two in a row.");
                 return;
             }
 

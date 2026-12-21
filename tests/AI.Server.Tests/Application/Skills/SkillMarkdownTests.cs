@@ -130,12 +130,17 @@ public class SkillMarkdownTests
     }
 
     [Fact]
-    public void ShouldAllowDigitFirstAliasesWithoutChangingIdSyntax()
+    public void ShouldAllowDigitFirstAliasesAndIds()
     {
         SkillMarkdown.Parse(Playbook.Replace("kind: playbook\n", "kind: playbook\naliases: 1c-code 1c 1c#\n"), "User")
             .Aliases.ShouldBe(["1c-code", "1c", "1c#"]);
-        Should.Throw<ArgumentException>(() =>
-            SkillMarkdown.Parse(Playbook.Replace("name: project-describe-short", "name: 1c-code"), "User"));
+        // The Agent Skills name rule allows a digit first, so an id such as "1c-code" is kept as it is.
+        var digitFirst = SkillMarkdown.Parse(Playbook.Replace("name: project-describe-short", "name: 1c-code"), "User");
+        digitFirst.Id.ShouldBe("1c-code");
+        digitFirst.Name.ShouldBe("1C code");
+        var titled = SkillMarkdown.Parse(Playbook.Replace("name: project-describe-short", "name: 1C code"), "User");
+        titled.Id.ShouldBe("1c-code");
+        titled.Name.ShouldBe("1C code");
     }
 
     [Fact]
@@ -169,6 +174,7 @@ public class SkillMarkdownTests
     [InlineData("[\"c##\"]")]
     [InlineData("[\"c#script\"]")]
     [InlineData("[\"1c-\"]")]
+    [InlineData("[\"a--b\"]")]
     [InlineData("[\"1C\"]")]
     public void ShouldRejectInvalidAliases(string aliases) =>
         Should.Throw<ArgumentException>(() =>

@@ -46,13 +46,13 @@ public static class SkillMarkdown
         // client may name itself with a readable title there, and the id is made from that title.
         var declaredName = Field("name") ?? throw new ArgumentException("SKILL.md needs name.");
         var id = SkillNames.IdFromName(declaredName);
-        if (!IsCommand(id))
-            throw new ArgumentException("Skill name must be lowercase letters, digits and hyphens, starting with a letter.");
+        if (!SkillNames.IsSlug(id))
+            throw new ArgumentException("Skill name must be lowercase letters, digits and hyphens, with no hyphen at either end or two in a row.");
         var name = SkillNames.IsSlug(declaredName) ? SkillNames.Title(id) : declaredName;
         var aliases = ListItems(Field("aliases")).ToArray();
         if (aliases.Length > 8 || aliases.Any(alias => !IsAlias(alias) || alias == id)
             || aliases.Distinct(StringComparer.Ordinal).Count() != aliases.Length)
-            throw new ArgumentException("Skill aliases are up to 8 distinct commands spelled like an id, which may also start with a digit and end in #, and different from it.");
+            throw new ArgumentException("Skill aliases are up to 8 distinct commands spelled like an id, which may also end in #, and different from it.");
         var icon = Field("icon");
         if (icon is not null && !SkillIcons.IsValid(icon))
             throw new ArgumentException($"Skill icon must be one of: {string.Join(", ", SkillIcons.Names)}; "
@@ -185,14 +185,10 @@ public static class SkillMarkdown
     private static bool IsToolName(string name) => name.Length is >= 1 and <= 64
         && name.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '-');
 
-    // An alias is only ever compared as text, so unlike an id it may start with a digit, as "1c-code" does.
+    // An alias is only ever compared as text, so it may also end in '#', as "c#" does.
     private static bool IsAlias(string text) =>
-        IsCommand(text, true) || text.Length is >= 2 and <= 64 && text[^1] == '#' && IsCommand(text[..^1], true);
-
-    private static bool IsCommand(string text, bool digitFirst = false) =>
-        text.Length is >= 1 and <= 64 && (text[0] is >= 'a' and <= 'z' || digitFirst && text[0] is >= '0' and <= '9')
-        && text[^1] != '-'
-        && text.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+        SkillNames.IsSlug(text)
+        || text.Length is >= 2 and <= 64 && text[^1] == '#' && SkillNames.IsSlug(text[..^1]);
 
     private static JsonElement Schema(string text, string field)
     {

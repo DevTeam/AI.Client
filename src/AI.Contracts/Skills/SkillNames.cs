@@ -43,12 +43,15 @@ public static class SkillNames
         }
 
         var slug = builder.ToString().Trim('-');
-        // An id starts with a letter, so a title such as "1C code" gets one in front of its slug.
-        if (slug.Length > 0 && slug[0] is not (>= 'a' and <= 'z')) slug = "skill-" + slug;
+        // The Agent Skills format allows a name to start with a digit, so "1C code" is "1c-code".
         return slug.Length <= 64 ? slug : slug[..64].TrimEnd('-');
     }
 
-    /// <summary>Whether a value is the one form the format allows for a name: lowercase words joined by single hyphens.</summary>
+    /// <summary>
+    /// Whether a value is a skill name in the Agent Skills form: 1 to 64 lowercase letters, digits
+    /// and hyphens, with no hyphen at either end and no two in a row. A digit may come first, as
+    /// "1c-code" does.
+    /// </summary>
     public static bool IsSlug(string name) => name.Length is >= 1 and <= 64
         && name[0] != '-' && name[^1] != '-'
         && !name.Contains("--", StringComparison.Ordinal)

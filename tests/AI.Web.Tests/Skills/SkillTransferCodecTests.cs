@@ -128,6 +128,17 @@ public class SkillTransferCodecTests
         skill.Description.ShouldBe("Helps with 'git' history.");
     }
 
+    [Fact]
+    public void ShouldImportASkillWhoseNameStartsWithADigit()
+    {
+        var parsed = _codec.Parse("---\nname: 1c-tools\ndescription: Work with a 1C infobase.\n---\nBody");
+
+        var item = parsed.Skills.Single();
+        item.Settings.Id.ShouldBe("1c-tools");
+        item.Settings.Name.ShouldBe("1C tools");
+        item.Settings.Content.ShouldStartWith("---\nname: 1c-tools\n");
+    }
+
     [Theory]
     [InlineData("---\nname: x\n---\nBody", "It has no description")]
     [InlineData("---\nname: ...\ndescription: d\nparameters: {}\n---\nBody", "Its name must be")]

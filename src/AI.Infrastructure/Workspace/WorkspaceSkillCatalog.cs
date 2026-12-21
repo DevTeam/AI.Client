@@ -176,9 +176,7 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
         string? Field(string key) => header.Children.TryGetValue(new YamlScalarNode(key), out var value)
             ? value is YamlScalarNode scalar ? scalar.Value : throw new ArgumentException($"'{key}' must be a scalar.")
             : null;
-        if (Field("name") != name || name.Length is < 1 or > 64 || name[0] == '-' || name[^1] == '-'
-            || name.Contains("--", StringComparison.Ordinal)
-            || name.Any(character => character is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '-')))
+        if (Field("name") != name || !SkillNames.IsSlug(name))
             throw new ArgumentException("Skill name must match its directory and follow the Agent Skills naming rules.");
         var description = Field("description")?.ReplaceLineEndings(" ").Trim();
         if (string.IsNullOrEmpty(description) || description.Length > 1024)

@@ -82,14 +82,17 @@ Frontmatter requires `name` (up to 120 characters) and `description` (up to 1024
 limit, so it can list the phrasings routing matches), and both are enough: a document written for
 another client loads as it is. The id is made from the name (`JIRA issue review`
 → `jira-issue-review`), and a name that is already an id is the id itself: the Agent Skills format
-has no id field, so `name` is the one the file declares. `parameters` falls back to the `arguments`
+has no id field, so `name` is the one the file declares. An id follows the Agent Skills name rule:
+1 to 64 lowercase letters, digits and hyphens, with no hyphen at either end and no two in a row,
+and a digit may come first (`1c-tools`, `1c-code`). A readable title kept for another client is
+longer than that limit, so only the id made from it is held to the rule. `parameters` falls back to the `arguments`
 string; and a document that
 declares tools without a `kind` is the playbook the calling model follows. Optional
 `summary` (up to 120 characters) is the one line the brief catalog shows instead of cutting the
 description: declare it when the description opens with context that reads poorly as a purpose. A
 skill without one is shown by the first clause of its description, or by its first words when no
 clause ends early, never mid-word. Optional `aliases` is a space-separated list of up to 8 short commands spelled like an id, except that an alias
-may also start with a digit (`1c-code`) or end in `#` (`c#`), for example `aliases: compact` or `aliases: c# cs csharp`: typing one in full after `/` puts the skill first in the list. A JSON array is still
+may also end in `#` (`c#`), for example `aliases: compact` or `aliases: c# cs csharp`: typing one in full after `/` puts the skill first in the list. A JSON array is still
 read, so a skill saved before the list became plain text keeps working. A row found
 by an alias (in full, by its start, or by its letters in order, so `/coma` still finds it) leads with
 the best matching `/alias`, highlighted, and names the skill after it; the chip keeps the name. Also,
@@ -152,7 +155,10 @@ The selected skill's Copy action copies its SKILL.md.
   `project`, `memory`, `skill`, `instructions`, `code`, `git`, `devops`, `qa`, `debug`, `doc`,
   `disk`, `mermaid`, `svg`, `settings`, `mcp` and `team`; a new area gets a new domain. The
   action is a verb: create, rename, compact, fork, add, remove, review, save, edit, suggest,
-  implement, fix, run, commit.
+  implement, fix, run, commit. Every id also follows the Agent Skills name rule — 1 to 64
+  lowercase letters, digits and hyphens, with no hyphen at either end and no two in a row — so a
+  User or Project skill may start with a digit (`1c-tools`); the `<domain>-...` form is the
+  convention for bundled skills, whose first segment is checked against the domain list.
 - `name` is the id in words with the first letter capitalized (`project-directory-add` →
   "Project directory add"), so the `/` list groups skills by domain. An abbreviation keeps its
   official spelling: `qa-plan` → "QA plan", `devops-ci-create` → "DevOps CI create",

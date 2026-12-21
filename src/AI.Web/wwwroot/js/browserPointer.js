@@ -1,6 +1,13 @@
 import { createCursor, pressCursor } from "./navigationCue.js";
 
-export function show(layer, x, y, click) {
+export function show(grip, x, y, click) {
+    const card = grip?.closest(".browser-card");
+    if (!card) return;
+    draw(card.querySelector(".browser-pointer"), x, y, click);
+    draw(card.nextElementSibling?.matches(".browser-side") && card.nextElementSibling.querySelector(".browser-pointer"), x, y, click);
+}
+
+function draw(layer, x, y, click) {
     if (!layer?.isConnected) return;
     if (x == null || y == null) {
         layer.replaceChildren();
@@ -51,5 +58,50 @@ export function resizeCard(grip) {
         if (!Object.hasOwn(sizes, event.key)) return;
         event.preventDefault();
         apply(sizes[event.key], true);
+    });
+}
+
+export function resizePanel(handle) {
+    const panel = handle?.closest(".browser-side");
+    const shell = panel?.closest(".workspace-shell");
+    if (!shell || handle.dataset.bound) return;
+    handle.dataset.bound = "true";
+    const key = "ai-client.browser-panel-width.v1";
+    let drag = null;
+    function apply(width, save = false) {
+        if (width) shell.style.setProperty("--browser-preferred", width + "px");
+        else shell.style.removeProperty("--browser-preferred");
+        const actual = Math.round(panel.getBoundingClientRect().width);
+        handle.setAttribute("aria-valuenow", Math.round(100 * actual / innerWidth));
+        handle.setAttribute("aria-valuetext", actual + " pixels");
+        if (save) {
+            try {
+                if (width) localStorage.setItem(key, String(actual));
+                else localStorage.removeItem(key);
+            } catch { }
+        }
+    }
+    let saved;
+    try { saved = Number(localStorage.getItem(key)); } catch { }
+    apply(saved);
+    handle.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || drag) return;
+        handle.setPointerCapture(event.pointerId);
+        drag = { id: event.pointerId, x: event.clientX, width: panel.getBoundingClientRect().width };
+    });
+    handle.addEventListener("pointermove", event => {
+        if (drag?.id !== event.pointerId) return;
+        apply(Math.max(1, drag.width + drag.x - event.clientX));
+    });
+    handle.addEventListener("lostpointercapture", () => {
+        drag = null;
+        apply(panel.getBoundingClientRect().width, true);
+    });
+    handle.addEventListener("dblclick", () => apply(null, true));
+    handle.addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Enter"].includes(event.key)) return;
+        event.preventDefault();
+        apply(event.key === "Enter" ? null : panel.getBoundingClientRect().width +
+            (event.key === "ArrowLeft" ? 32 : -32), true);
     });
 }

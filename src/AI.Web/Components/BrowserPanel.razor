@@ -7,7 +7,7 @@
 @if (_latest != null || _progress != null)
 {
     var available = _live && _frame != null;
-    var expanded = available && _expanded && !_side;
+    var expanded = available && _expanded;
     <section class="chat-summary-card browser-card opens-upward @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
         <div class="chat-summary-top">
             <button class="chat-summary-toggle chat-card-header" type="button" disabled="@(!available)"
@@ -31,7 +31,7 @@
             <div class="chat-summary-details-inner">
                 <div class="browser-grip" role="separator" aria-label="Resize browser" aria-orientation="horizontal"
                      title="Drag to resize · Double-click to reset" tabindex="0" @ref="_grip"></div>
-                @if (available && !_side)
+                @if (available)
                 {
                     @Viewport
                 }
@@ -41,6 +41,8 @@
     @if (available && _side)
     {
         <section class="review-workspace browser-side" aria-label="Browser preview">
+            <div class="browser-splitter" @ref="_splitter" role="separator" tabindex="0" aria-orientation="vertical"
+                 aria-label="Resize browser panel" title="Drag to resize · Double-click to reset"></div>
             <header class="review-workspace-header">
                 <AppIcon Name="globe" />
                 <div class="review-workspace-identity"><strong>@(_latest?.Site ?? "Browser")</strong></div>
@@ -55,7 +57,7 @@
     private RenderFragment Viewport => @<div class="browser-stage">
         <div class="browser-viewport">
             <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-            <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
+            <div class="browser-pointer" aria-hidden="true"></div>
         </div>
     </div>;
 
@@ -69,6 +71,7 @@
         if (_side) ClosePanel();
         else if (await PreparePanel())
         {
+            _splitterBound = false;
             _side = true;
             RestorePointer();
         }
@@ -93,18 +96,14 @@
     private readonly CancellationTokenSource _stop = new();
     private readonly string _detailsId = $"browser-{Guid.NewGuid():N}";
     private BrowserActivity? _latest;
-    private ElementReference _pointer;
+    private ElementReference _splitter;
+    private bool _splitterBound;
     private IJSObjectReference? _module;
     private BrowserActivity? _target, _lastTarget;
 
     private void Toggle()
     {
-        if (_side)
-        {
-            ClosePanel();
-            _expanded = true;
-        }
-        else _expanded = !_expanded;
+        _expanded = !_expanded;
         if (_expanded) RestorePointer();
     }
     private Task? _poll;
@@ -219,11 +218,16 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
             await _module.InvokeVoidAsync("resizeCard", _grip);
         }
+        if (_side && !_splitterBound && _frame != null)
+        {
+            _splitterBound = true;
+            await _module!.InvokeVoidAsync("resizePanel", _splitter);
+        }
         if (!_live || !(_expanded || _side) || _frame == null || _target == null) return;
         var target = _target;
         _target = null;
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
-        await _module.InvokeVoidAsync("show", _pointer, target.X, target.Y, target.Action == "click");
+        await _module.InvokeVoidAsync("show", _grip, target.X, target.Y, target.Action == "click");
     }
 
     private static string Describe(BrowserActivity step)

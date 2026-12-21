@@ -10904,3 +10904,18 @@ button.is-auto-pressed { filter: brightness(1.15); }
     .browser-side { width: var(--browser-width); box-shadow: none; }
 }
 .browser-history .browser-viewport img { max-height: 50dvh; object-fit: contain; }
+.browser-start {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    aspect-ratio: 16 / 9;
+    max-height: calc(var(--browser-height, 50dvh) - .75rem);
+    background: radial-gradient(ellipse at center, var(--color-accent-bg), var(--color-bg) 75%);
+    color: var(--color-text-strong);
+    font-size: var(--font-size-xl);
+}
+.browser-side .browser-start { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+.browser-start img { width: 3rem; height: 3rem; }
+.browser-start span { color: var(--color-accent-text); font-size: var(--font-size-lg); }

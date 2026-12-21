@@ -6,7 +6,7 @@
 
 @if (_latest != null || _progress != null)
 {
-    var available = _live && _frame != null;
+    var available = _live;
     var expanded = available && _expanded;
     <section class="chat-summary-card browser-card opens-upward @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
         <div class="chat-summary-top">
@@ -55,10 +55,21 @@
 }
 @code {
     private RenderFragment Viewport => @<div class="browser-stage">
-        <div class="browser-viewport">
-            <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-            <div class="browser-pointer" aria-hidden="true"></div>
-        </div>
+        @if (_frame == null)
+        {
+            <div class="browser-start" role="status">
+                <img src="app-icon.svg" alt="" draggable="false" />
+                <strong>AI.Client</strong>
+                <span>@(_progress == null ? "Waiting for a page…" : "Starting the browser…")</span>
+            </div>
+        }
+        else
+        {
+            <div class="browser-viewport">
+                <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
+                <div class="browser-pointer" aria-hidden="true"></div>
+            </div>
+        }
     </div>;
 
     [Parameter, EditorRequired] public Func<Task<bool>> PreparePanel { get; set; } = default!;
@@ -180,7 +191,8 @@
                     }
                     else
                     {
-                        if (frame.Data != null) _frame = "data:image/jpeg;base64," + frame.Data;
+                        if (frame.FrameId == "start") _frame = null;
+                        else if (frame.Data != null) _frame = "data:image/jpeg;base64," + frame.Data;
                         _frameId = frame.FrameId;
                         if (frame.Activity != null)
                         {
@@ -215,7 +227,7 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
             await _module.InvokeVoidAsync("resizeCard", _grip);
         }
-        if (_side && !_splitterBound && _frame != null)
+        if (_side && !_splitterBound && _live)
         {
             _splitterBound = true;
             await _module!.InvokeVoidAsync("resizePanel", _splitter);

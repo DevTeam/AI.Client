@@ -8,20 +8,23 @@
 {
     <section class="chat-summary-card browser-card @(_expanded ? "is-expanded" : "")" aria-label="Browser activity">
         <div class="browser-heading">
-            <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @onclick="() => _expanded = !_expanded">
+            <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @onclick="Toggle">
                 <span class="chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
                 <span class="chat-card-title" aria-live="polite">Browser · @(_progress ?? Describe(_events[0]))</span>
-                <AppIcon Name="chevron-down" />
+                <AppIcon Name="@(_expanded ? "chevron-up" : "chevron-down")" />
             </button>
-            @if (_live)
-            {
-                <button type="button" class="chat-card-action" aria-pressed="@_show" @onclick="() => _show = !_show">
-                    <AppIcon Name="panel-right" />@(_show ? "Hide" : "Watch")
-                </button>
-            }
         </div>
         @if (_expanded)
         {
+            @if (_live && _frame != null)
+            {
+                <div class="browser-stage">
+                    <div class="browser-viewport">
+                        <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
+                        <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
+                    </div>
+                </div>
+            }
             <ol class="browser-steps">
                 @foreach (var step in _events)
                 {
@@ -31,16 +34,6 @@
         }
     </section>
 }
-@if (_live && _show && _frame != null)
-{
-    <aside class="browser-stage" aria-label="Live browser view">
-        <div class="browser-viewport">
-            <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-            <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
-        </div>
-    </aside>
-}
-
 @code {
     [Parameter] public Guid Project { get; set; }
     [Parameter] public Guid Chat { get; set; }
@@ -51,9 +44,16 @@
     private readonly List<BrowserActivity> _events = [];
     private ElementReference _pointer;
     private IJSObjectReference? _module;
-    private BrowserActivity? _target;
+    private BrowserActivity? _target, _lastTarget;
+
+    private void Toggle()
+    {
+        _expanded = !_expanded;
+        if (_expanded && _lastTarget is { } pointer)
+            _target = pointer with { Action = "move" };
+    }
     private Task? _poll;
-    private bool _expanded, _live, _show = true, _check = true, _wasRunning;
+    private bool _expanded, _live, _check = true, _wasRunning;
     private string? _frame, _frameId, _progress;
     private Guid? _session;
     private long _sequence;
@@ -97,7 +97,7 @@
                             _sequence = 0;
                             _events.Clear();
                             _expanded = false;
-                            _show = true;
+                            _lastTarget = null;
                             _session = id;
                         }
                         _live = true;
@@ -136,7 +136,7 @@
                             {
                                 _events.Insert(0, item);
                                 if (item.X != null || item.Action is "navigate" or "newTab" or "selectTab" or "closeTab" or "reload")
-                                    _target = item;
+                                    _target = _lastTarget = item;
                             }
                             if (_events.Count > 256) _events.RemoveRange(256, _events.Count - 256);
                         }
@@ -145,7 +145,7 @@
                         _sequence = frame.Sequence;
                     }
                 }
-                await Task.Delay(_live && _show ? _delay : 650, _stop.Token);
+                await Task.Delay(_live && _expanded ? _delay : 650, _stop.Token);
             }
         }
         catch (Exception error) when (error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
@@ -157,7 +157,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_live || !_show || _frame == null || _target == null) return;
+        if (!_live || !_expanded || _frame == null || _target == null) return;
         var target = _target;
         _target = null;
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");

@@ -83,7 +83,7 @@ dotnet run --project src/AI.Host --no-launch-profile -- --serve-web --urls http:
 
 Use a fresh, short data directory. Open `http://127.0.0.1:5099/`, select a chat and ask the agent to browse. For Desktop, start AI.Desktop with the same Host configuration.
 
-- A browser card above the composer shows the current action and expands to show earlier actions. The live view opens beside the chat on wide screens and inline below the card on narrow screens. Hide and Watch affect only this viewer.
+- A browser card above the composer shows the current action and expands to show earlier actions. Expand the card to watch the live page above the action history. Collapsing the card hides the view without interrupting the agent.
 - The display is read-only. The cursor uses the application navigation cue. Observing frames does not extend the worker lifetime. The worker exits after two minutes without commands.
 - The regular viewer API accepts only status, activity and frame requests. The smoke harness sets DOTNET_ENVIRONMENT=BrowserSmoke on its isolated server to allow loopback fixture control. Never use this environment for normal sessions.
 - The activity card omits input, URL paths and query strings. The branch journal retains up to 256 entries. Selected snapshots are capped at 20 per branch. Page content can contain secrets. No video is stored.

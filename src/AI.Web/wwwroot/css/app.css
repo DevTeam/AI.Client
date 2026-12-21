@@ -10891,12 +10891,5 @@ button.is-auto-pressed { filter: brightness(1.15); }
 @media (prefers-reduced-motion: reduce) {
     .ghost-cursor.browser-cursor { transition: none; }
 }
-@media (min-width: 80rem) {
-    .workspace-shell:has(.browser-stage) { --browser-width: min(42vw, 54rem); width: calc(100vw - var(--browser-width)); }
-    .browser-stage { position: fixed; inset: 0 0 0 auto; width: var(--browser-width); border-left: 1px solid var(--color-border); }
-    :root:has(.permissions-drawer:not(.is-leaving)) .browser-stage { display: none; }
-    :root:has(.permissions-drawer:not(.is-leaving)) .workspace-shell:has(.browser-stage) { width: calc(100vw - var(--drawer-dock-width)); }
-}
-@media (width < 80rem) {
-    .browser-stage { height: min(25vh, 15rem); margin: 0 auto var(--chat-card-spacing); max-width: var(--chat-content-max-width); border-radius: var(--chat-card-radius); }
-}
+.browser-stage { height: min(36dvh, 24rem); margin-bottom: .6rem; }
+.browser-stage + .browser-steps { max-height: min(10dvh, 5rem); }

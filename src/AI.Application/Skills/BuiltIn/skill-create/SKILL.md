@@ -11,7 +11,7 @@ metadata:
 
 Skill conventions:
 - `id` is `<domain>-<action>[-<object>]` in lowercase kebab case. Domains: chat, project, memory,
-  skill, instructions, code, git, devops, qa, debug, doc, disk, mermaid, svg, settings, mcp, team;
+  skill, instructions, code, git, devops, qa, web, debug, doc, disk, mermaid, svg, settings, mcp, app, team;
   start a new domain only for a new area. The action
   is a verb: create, rename, compact, fork, add, remove, review, save, edit, implement, fix, run.
   The id also follows the Agent Skills name rule: 1 to 64 lowercase letters, digits and hyphens,

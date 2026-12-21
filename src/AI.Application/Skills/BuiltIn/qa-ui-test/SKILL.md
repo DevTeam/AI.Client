@@ -44,6 +44,8 @@ redact credentials, personal data and sensitive request/response content.
 3. Read relevant requirements, source/contracts, existing tests, fixtures and prior results.
    Record `git status --porcelain=v1 -uall` where applicable and preserve all existing work.
    Distinguish historical source from the local checkout and record the evidence's actual revision.
+   For a live web target, use `run_skill` with qa-browser-scenario-run in the interactive
+   chat. Keep sign-in and verification in the browser. Never ask for a password in chat.
    Use `tool_search` to discover permitted browser/API/testing tools when needed, or the existing
    project runner via `process_run`. Do not assume a browser, external account or framework exists.
    Missing tools/access is a blocked check, not a passed check.

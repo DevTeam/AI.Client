@@ -4,34 +4,35 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-@if (_events.Count > 0 || _progress != null)
+@if (_latest != null || _progress != null)
 {
-    <section class="chat-summary-card browser-card @(_expanded ? "is-expanded" : "")" aria-label="Browser activity">
-        <div class="browser-heading">
-            <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @onclick="Toggle">
-                <span class="chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
-                <span class="chat-card-title" aria-live="polite">Browser · @(_progress ?? Describe(_events[0]))</span>
-                <AppIcon Name="@(_expanded ? "chevron-up" : "chevron-down")" />
+    var available = _live && _frame != null;
+    var expanded = available && _expanded;
+    <section class="chat-summary-card browser-card opens-upward @(expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser activity">
+        <div class="chat-summary-top">
+            <button class="chat-summary-toggle chat-card-header" type="button" disabled="@(!available)"
+                    aria-expanded="@expanded" aria-controls="@_detailsId" @onclick="Toggle">
+                <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
+                <span class="chat-summary-title chat-card-title" aria-live="polite">Browser · @(_progress ?? Describe(_latest!))</span>
+                @if (available)
+                {
+                    <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
+                }
             </button>
         </div>
-        @if (_expanded)
-        {
-            @if (_live && _frame != null)
-            {
-                <div class="browser-stage">
-                    <div class="browser-viewport">
-                        <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
-                        <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
-                    </div>
-                </div>
-            }
-            <ol class="browser-steps">
-                @foreach (var step in _events)
+        <div class="chat-summary-details" id="@_detailsId" aria-hidden="@(!expanded)" inert="@(!expanded)">
+            <div class="chat-summary-details-inner">
+                @if (available)
                 {
-                    <li><time>@step.At.ToLocalTime().ToString("HH:mm:ss")</time> @Describe(step)</li>
+                    <div class="browser-stage">
+                        <div class="browser-viewport">
+                            <img src="@_frame" alt="Page viewed by the assistant" draggable="false" />
+                            <div class="browser-pointer" @ref="_pointer" aria-hidden="true"></div>
+                        </div>
+                    </div>
                 }
-            </ol>
-        }
+            </div>
+        </div>
     </section>
 }
 @code {
@@ -41,7 +42,8 @@
     [Parameter] public bool Running { get; set; }
 
     private readonly CancellationTokenSource _stop = new();
-    private readonly List<BrowserActivity> _events = [];
+    private readonly string _detailsId = $"browser-{Guid.NewGuid():N}";
+    private BrowserActivity? _latest;
     private ElementReference _pointer;
     private IJSObjectReference? _module;
     private BrowserActivity? _target, _lastTarget;
@@ -82,7 +84,7 @@
             if (!await Http.GetFromJsonAsync<bool>("api/browser/available", _stop.Token)) return;
             if ((await GetAsync("activity"))?.Activity is { Length: > 0 } saved)
             {
-                _events.AddRange(saved.Reverse());
+                _latest = saved[^1];
                 StateHasChanged();
             }
             while (!_stop.IsCancellationRequested)
@@ -95,7 +97,7 @@
                         if (id != _session)
                         {
                             _sequence = 0;
-                            _events.Clear();
+                            _latest = null;
                             _expanded = false;
                             _lastTarget = null;
                             _session = id;
@@ -134,11 +136,10 @@
                         {
                             foreach (var item in frame.Activity.Where(item => item.Agent))
                             {
-                                _events.Insert(0, item);
+                                _latest = item;
                                 if (item.X != null || item.Action is "navigate" or "newTab" or "selectTab" or "closeTab" or "reload")
                                     _target = _lastTarget = item;
                             }
-                            if (_events.Count > 256) _events.RemoveRange(256, _events.Count - 256);
                         }
                         _delay = frame.Data == null ? Math.Min(400, _delay * 2) : 60;
                         if (previous != null || frame.Data != null || frame.Sequence != _sequence) StateHasChanged();

@@ -1,12 +1,12 @@
 namespace AI.Contracts;
 
 public sealed record BrowserCommand(string Action, double X = 0, double Y = 0, string? Text = null, Guid? Lease = null, Guid? TargetTab = null, string? Reference = null,
-    double? EndX = null, double? EndY = null, string? PreviousFrame = null, long AfterSequence = 0);
+    double? EndX = null, double? EndY = null, string? PreviousFrame = null, long AfterSequence = 0, int? SnapshotIndex = null);
 public sealed record BrowserResult(string? Error = null, string? Data = null, Guid? Lease = null,
     double X = 0, double Y = 0, bool Paused = false, Guid[]? Tabs = null, Guid? ActiveTab = null,
     Dictionary<Guid, string>? Viewports = null, Dictionary<Guid, string>? Origins = null,
     string? FrameId = null, string? LastAction = null, long Sequence = 0, BrowserCapabilities? Capabilities = null,
-    Guid? AgentSession = null, BrowserActivity[]? Activity = null, string? InProgress = null);
+    Guid? AgentSession = null, BrowserActivity[]? Activity = null, string? InProgress = null, int SnapshotCount = 0);
 
 public sealed record BrowserActivity(long Sequence, DateTimeOffset At, bool Agent, string Action, bool Failed, string? Site = null, double? X = null, double? Y = null);
 

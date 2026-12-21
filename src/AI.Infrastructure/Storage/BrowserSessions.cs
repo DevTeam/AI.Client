@@ -10,6 +10,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
 {
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> turns = new();
+    private readonly Dictionary<string, List<(DateTimeOffset At, Guid Id)>> pendingShots = new();
     private readonly SemaphoreSlim gate = new(1);
     // Worker commands are serialized. A viewer can still see a slow navigation while the gate is held.
     private sealed record Pending(string Path, Guid Project, Guid Session, string Action);
@@ -59,9 +60,24 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (!Guid.TryParse(command.Text, out var reply)) return new("Invalid reply.");
                 var message = await chats.GetReviewSourceAsync(project, chat, reply, token);
                 if (message?.BrowserBranchId != branch) return new("Snapshot unavailable.");
-                var file = Path.Combine(path, "turns", reply.ToString("N") + ".jpg");
-                if (!File.Exists(file) || new FileInfo(file).Length > 1500000) return new("Snapshot unavailable.");
-                return new(Data: Convert.ToBase64String(await File.ReadAllBytesAsync(file, token)));
+                var prefix = Path.Combine(path, "turns", reply.ToString("N"));
+                var files = new List<string>();
+                if (File.Exists(prefix + ".json"))
+                {
+                    var ids = JsonSerializer.Deserialize<Guid[]>(await File.ReadAllTextAsync(prefix + ".json", token));
+                    foreach (var id in ids ?? [])
+                    {
+                        var file = Path.Combine(path, "evidence", id.ToString("N") + ".jpg");
+                        if (File.Exists(file)) files.Add(file);
+                    }
+                }
+                // Older turns have only the final frame.
+                if (File.Exists(prefix + ".jpg")) files.Add(prefix + ".jpg");
+                var index = command.SnapshotIndex ?? files.Count - 1;
+                if ((uint)index >= files.Count || new FileInfo(files[index]).Length > 1500000)
+                    return new("Snapshot unavailable.");
+                return new(Data: Convert.ToBase64String(await File.ReadAllBytesAsync(files[index], token)),
+                    SnapshotCount: files.Count);
             }
             if (command.Action == "status")
             {
@@ -205,6 +221,11 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                     var id = Guid.NewGuid().ToString("N");
                     await File.WriteAllBytesAsync(Path.Combine(directory.FullName, id + ".jpg"),
                         Convert.FromBase64String(data), token);
+                    if (agent)
+                    {
+                        if (!pendingShots.TryGetValue(path, out var shots)) pendingShots[path] = shots = [];
+                        shots.Add((DateTimeOffset.UtcNow, Guid.ParseExact(id, "N")));
+                    }
                     result = result with { Data = id };
                 }
                 else if (command.Action == "evidence") return new("Evidence unavailable.");
@@ -255,6 +276,18 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         await gate.WaitAsync();
         try
         {
+            // Keep only references to evidence saved during this turn, even if its worker has exited.
+            if (pendingShots.Remove(path, out var shots))
+            {
+                var ids = shots.Where(item => item.At >= started).Select(item => item.Id).ToArray();
+                if (ids.Length != 0)
+                {
+                    var folder = Directory.CreateDirectory(Path.Combine(path, "turns"));
+                    var manifest = Path.Combine(folder.FullName, reply.ToString("N") + ".json");
+                    await File.WriteAllTextAsync(manifest + ".tmp", JsonSerializer.Serialize(ids));
+                    File.Move(manifest + ".tmp", manifest, true);
+                }
+            }
             if (!sessions.TryGetValue(path, out var session)) return (true, site);
             site = session.Activity.LastOrDefault()?.Site;
             session.AgentSession = null;
@@ -300,6 +333,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         try
         {
             turns.TryRemove(path, out _);
+            pendingShots.Remove(path);
             if (sessions.Remove(path, out var session)) session.Dispose();
             // WebView2 can retain file handles briefly after the worker exits.
             for (var attempt = 0; Directory.Exists(path); attempt++)

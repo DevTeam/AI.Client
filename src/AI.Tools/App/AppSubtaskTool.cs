@@ -96,12 +96,15 @@ public sealed class AppSubtaskTool(
         private Task<CallToolResult> RunAsync(
             [MinLength(1)] string task,
             [Description("Conditions the worker must verify before reporting completion.")] [MaxLength(32)] string[]? acceptanceCriteria = null,
-            Guid? connectionId = null, CancellationToken cancellationToken = default) =>
-            tool.StartAsync(run, task, acceptanceCriteria, connectionId, cancellationToken);
+            Guid? connectionId = null,
+            [Description("Task lifetime in seconds including queue time. Defaults to one day. Use subtask_stop to cancel earlier.")]
+            [Range(1, ISubtaskRuns.MaxTimeoutSeconds)] int timeoutSeconds = ISubtaskRuns.DefaultTimeoutSeconds,
+            CancellationToken cancellationToken = default) =>
+            tool.StartAsync(run, task, acceptanceCriteria, connectionId, timeoutSeconds, cancellationToken);
     }
 
     private async Task<CallToolResult> StartAsync(ToolRunContext run, string task, string[]? acceptanceCriteria,
-        Guid? connectionId, CancellationToken cancellationToken)
+        Guid? connectionId, int timeoutSeconds, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(task)) return Failed("Provide one nonempty task.");
         if (!SubtaskNesting.CanDelegate(run.SubtaskDepth, await settings.LoadAsync(cancellationToken)))
@@ -116,7 +119,7 @@ public sealed class AppSubtaskTool(
                 var completed = await RunOneAsync(run, run.ProjectId, run.ChatId, endpoint.Template,
                     endpoint.Name, task, prompt, activity, stopping);
                 return new SubtaskCompletion(completed.Outcome, completed.Transcript);
-            });
+            }, timeoutSeconds);
             return reply.Reply(snapshot, false);
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)

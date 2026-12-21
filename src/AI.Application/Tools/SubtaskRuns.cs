@@ -24,8 +24,11 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
     public int NextConnection(ToolRunContext owner) => Interlocked.Increment(ref Get(owner).Connection) - 1;
 
     public SubtaskSnapshot Start(ToolRunContext owner, string task,
-        Func<Action<string>, CancellationToken, Task<SubtaskCompletion>> execute)
+        Func<Action<string>, CancellationToken, Task<SubtaskCompletion>> execute,
+        int timeoutSeconds = ISubtaskRuns.DefaultTimeoutSeconds)
     {
+        if (timeoutSeconds is < 1 or > ISubtaskRuns.MaxTimeoutSeconds)
+            throw new ArgumentOutOfRangeException(nameof(timeoutSeconds));
         var scope = Get(owner);
         lock (scope.Gate)
         {
@@ -40,22 +43,25 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
             while (scope.Jobs.ContainsKey(id));
             var job = new Job(id, task, scope.Cancellation.Token);
             scope.Jobs.Add(job.Id, job);
-            job.Work = Task.Run(() => ExecuteAsync(job, owner.IsSubtask, execute), CancellationToken.None);
+            job.Work = Task.Run(() => ExecuteAsync(job, owner.IsSubtask, execute, timeoutSeconds), CancellationToken.None);
             return Snapshot(job, false);
         }
     }
 
     private async Task ExecuteAsync(Job job, bool nested,
-        Func<Action<string>, CancellationToken, Task<SubtaskCompletion>> execute)
+        Func<Action<string>, CancellationToken, Task<SubtaskCompletion>> execute, int timeoutSeconds)
     {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(job.Cancellation.Token, deadline.Token);
         var entered = false;
         try
         {
-            entered = nested ? await _slots.WaitAsync(0, job.Cancellation.Token)
-                : await EnterAsync(job.Cancellation.Token);
+            entered = nested ? await _slots.WaitAsync(0, stopping.Token)
+                : await EnterAsync(stopping.Token);
             if (!entered) throw new InvalidOperationException("No execution slot is available for nested work. Continue directly.");
             lock (job.Gate) job.Status = "running";
-            var completion = await execute(activity => { lock (job.Gate) job.Activity = activity; }, job.Cancellation.Token);
+            var completion = await execute(activity => { lock (job.Gate) job.Activity = activity; }, stopping.Token);
+            deadline.Token.ThrowIfCancellationRequested();
             lock (job.Gate)
             {
                 job.Completion = completion;
@@ -69,7 +75,9 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
             lock (job.Gate)
             {
                 var cancelled = job.Cancellation.IsCancellationRequested;
-                var message = cancelled ? "The subtask was cancelled." : error.Message;
+                var message = cancelled ? "The subtask was cancelled."
+                    : deadline.IsCancellationRequested ? $"The subtask timed out after {timeoutSeconds} s."
+                    : error.Message;
                 job.Status = cancelled ? "cancelled" : "failed";
                 job.Activity = null;
                 job.Completion = new(new(job.Task, "", "", 0, 0, 0, false, message, [], [], [message]), []);

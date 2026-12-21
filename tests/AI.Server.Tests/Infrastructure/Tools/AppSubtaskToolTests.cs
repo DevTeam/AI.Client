@@ -113,6 +113,27 @@ public sealed class AppSubtaskToolTests
     }
 
     [Fact]
+    public async Task ModelCanOverrideTaskLifetimeIndependentlyOfWaitTimeout()
+    {
+        await using var fixture = await SubtaskFixture.CreateAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Completion.HoldAnswerUntil(gate.Task);
+        fixture.Completion.Answer(Evidence);
+        await using var session = await fixture.OpenAsync();
+        var schema = session.Tools.Single(tool => tool.OriginalName == "spawn_subtask").ModelDefinition.InputSchema
+            .GetProperty("properties").GetProperty("timeoutSeconds");
+        schema.GetProperty("default").GetInt32().ShouldBe(86_400);
+        schema.GetProperty("minimum").GetInt32().ShouldBe(1);
+        var launch = await CallAsync(session, "spawn_subtask", new { task = "Short", timeoutSeconds = 1 },
+            TestContext.Current.CancellationToken);
+        launch.IsError.ShouldBeFalse(launch.ModelContent);
+        var id = launch.StructuredContent!.Value.GetProperty("taskId").GetString()!;
+        var result = await WaitAsync(session, id);
+        result.StructuredContent!.Value.GetProperty("tasks")[0].GetProperty("status").GetString().ShouldBe("failed");
+        Outcome(result).GetProperty("error").GetString().ShouldBe("The subtask timed out after 1 s.");
+    }
+
+    [Fact]
     public async Task CancelledWaitLeavesWorkAliveAndStopCancelsOnlyTheNamedTask()
     {
         await using var fixture = await SubtaskFixture.CreateAsync();

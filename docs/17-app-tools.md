@@ -124,7 +124,7 @@ Every message `app_runs Submit` writes carries its sender, the chat and branch o
 
 ### Subtask lifecycle
 
-`spawn_subtask(task, acceptanceCriteria?, connectionId?)` starts one bounded assignment and
+`spawn_subtask(task, acceptanceCriteria?, connectionId?, timeoutSeconds=86400)` starts one bounded assignment and
 returns `{taskId, task, status}` immediately. Status is `queued` or `running`; completion later
 becomes `completed`, `failed` or `cancelled`. Put essential context, the absolute workspace,
 owned paths and restrictions in `task`. The Host binds the current project, chat and branch;
@@ -132,6 +132,11 @@ the model does not supply those ids. Several scalar launches overlap even when t
 run sequentially. There is no batch-launch API or `sharedInstructions` parameter.
 
 Keep each `taskId`, do independent work, then call
+The model can override the one-day lifetime at launch with a positive whole number of seconds
+(up to 4,294,967). Queue time counts. Expiry requests cancellation and reports a failed task
+with a timeout error. The parent can stop work earlier with `subtask_stop`. Parent cancellation
+and the worker step budget still apply. Waiting has its own separate limit.
+
 `subtask_wait(taskIds, mode="any", waitTimeoutMs=180000)`. `any` returns as soon as at least one
 selected task is terminal; `all` waits for every selected task. A zero timeout takes an immediate
 snapshot. The default and maximum are three minutes, capped by the effective tool policy.

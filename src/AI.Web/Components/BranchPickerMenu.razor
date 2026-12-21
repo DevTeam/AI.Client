@@ -56,6 +56,7 @@
             {
                 <button type="button" class="branch-picker-more" @onclick="() => _expanded = !_expanded">
                     @(hiddenRuns > 0 ? $"Show all {runTotal} runs" : "Show fewer")
+                    <AppIcon Name="@(hiddenRuns > 0 ? "chevron-down" : "chevron-up")" Class="branch-picker-more-chevron" />
                 </button>
             }
         }

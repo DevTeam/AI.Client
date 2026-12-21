@@ -4207,6 +4207,9 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 }
 
 .branch-picker-menu .branch-picker-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     justify-self: start;
     margin: 0.15rem 0 0.1rem;
     padding: 0.3rem 0.6rem;
@@ -4217,6 +4220,7 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 }
 
 .branch-picker-menu .branch-picker-more:hover { text-decoration: underline; }
+.branch-picker-more-chevron { flex: none; width: 0.8rem; height: 0.8rem; }
 /* The sidebar folds a scheduled chat's runs the way the branch picker groups them. */
 .branch-runs-group .branch-link { color: var(--color-text-secondary); }
 .branch-runs-chevron { flex: none; width: 0.8rem; height: 0.8rem; transition: transform var(--duration-base) ease; }
@@ -4230,6 +4234,7 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .branch-runs-new.run-status-failed { color: var(--color-danger-text); }
 .branch-runs-new.run-status-interrupted { color: var(--color-text-faint); }
 .branch-runs-more .nav-item-label { color: var(--color-accent-text); font-size: var(--font-size-sm); }
+.branch-runs-more .branch-runs-more-chevron { flex: none; width: 0.8rem; height: 0.8rem; color: var(--color-accent-text); }
 
 .branch-picker-empty { padding: 0.6rem; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 

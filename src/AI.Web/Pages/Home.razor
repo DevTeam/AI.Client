@@ -148,7 +148,7 @@
                                 }
                                 @if (CanShowFewerRecentChats)
                                 {
-                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="recent-chat-list" aria-label="Show fewer recent chats" @onclick="ShowFewerRecentChatsAsync"><span class="nav-item-label">Show less</span></button>
+                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="recent-chat-list" aria-label="Show fewer recent chats" @onclick="ShowFewerRecentChatsAsync"><span class="nav-item-label">Show less</span><AppIcon Name="chevron-up" Class="recent-chat-pager-chevron" /></button>
                                 }
                             </div>
                         }
@@ -266,7 +266,7 @@
                                 }
                                 @if (CanShowFewerSoonChats)
                                 {
-                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="soon-chat-list" aria-label="Show fewer upcoming chats" @onclick="ShowFewerSoonChatsAsync"><span class="nav-item-label">Show less</span></button>
+                                    <button class="workspace-nav-item chat-list-less" type="button" aria-controls="soon-chat-list" aria-label="Show fewer upcoming chats" @onclick="ShowFewerSoonChatsAsync"><span class="nav-item-label">Show less</span><AppIcon Name="chevron-up" Class="recent-chat-pager-chevron" /></button>
                                 }
                             </div>
                         }
@@ -1804,11 +1804,11 @@ else if (_guideInvitation is { } guideInvitation)
                     <div class="chat-list-pager">
                         @if (hiddenChatCount > 0)
                         {
-                            <button class="workspace-nav-item chat-list-more" type="button" @onclick="() => ShowMoreChats(project.Id, visibleChatCount)" aria-label="@GetShowMoreChatsLabel(hiddenChatCount, hiddenChatAttention)"><span class="nav-item-label">Show @hiddenChatCount more</span>@if (hiddenChatAttention > 0) { <span class="chat-list-more-attention" title="@GetHiddenAttentionTitle(hiddenChatAttention)" aria-hidden="true">@FormatBranchCount(hiddenChatAttention)</span> }</button>
+                            <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" @onclick="() => ShowMoreChats(project.Id, visibleChatCount)" aria-label="@GetShowMoreChatsLabel(hiddenChatCount, hiddenChatAttention)"><AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">Show @hiddenChatCount more</span>@if (hiddenChatAttention > 0) { <span class="chat-list-more-attention" title="@GetHiddenAttentionTitle(hiddenChatAttention)" aria-hidden="true">@FormatBranchCount(hiddenChatAttention)</span> }</button>
                         }
                         @if (pageCount > ChatPageSize)
                         {
-                            <button class="workspace-nav-item chat-list-less" type="button" @onclick="() => ShowFewerChats(project.Id)" aria-label="Show fewer chats"><span class="nav-item-label">Less</span></button>
+                            <button class="workspace-nav-item chat-list-less" type="button" @onclick="() => ShowFewerChats(project.Id)" aria-label="Show fewer chats"><span class="nav-item-label">Less</span><AppIcon Name="chevron-up" Class="recent-chat-pager-chevron" /></button>
                         }
                     </div>
                 }
@@ -1954,6 +1954,7 @@ else if (_guideInvitation is { } guideInvitation)
                 <span class="branch-tree-line" aria-hidden="true"></span>
                 <button class="workspace-nav-item chat-link branch-link" type="button" data-stays-in-drawer @onclick="() => _runsGroupShowAll = !_runsGroupShowAll">
                     <span class="nav-item-label">@(_runsGroupShowAll ? "Show fewer" : $"Show all {runRows.Length} runs")</span>
+                    <AppIcon Name="@(_runsGroupShowAll ? "chevron-up" : "chevron-down")" Class="branch-runs-more-chevron" />
                 </button>
             </div>
         }

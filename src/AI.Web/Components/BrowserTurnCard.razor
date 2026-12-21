@@ -29,10 +29,8 @@ else
                 <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
             </button>
             <div class="chat-card-header-actions">
-                <button class="icon-action" type="button" title="Open browser in side panel" aria-label="Open browser in side panel"
-                        @onclick="() => Open.InvokeAsync(new Preview(Project, Chat, Branch, Reply, Site, _image == null ? null : _index))">
-                    <AppIcon Name="panel-right" />
-                </button>
+                <BrowserPanelToggle Visible="@(PreviewReply == Reply)"
+                                    Toggle="() => Open.InvokeAsync(new Preview(Project, Chat, Branch, Reply, Site, _image == null ? null : _index))" />
             </div>
         </div>
         <div class="chat-summary-details" aria-hidden="@(!_expanded)" inert="@(!_expanded)">
@@ -50,6 +48,7 @@ else
 @code {
     public sealed record Preview(Guid Project, Guid Chat, Guid Branch, Guid Reply, string? Site, int? Index);
 
+    [CascadingParameter(Name = "BrowserPreviewReply")] public Guid? PreviewReply { get; set; }
     [Parameter] public bool Panel { get; set; }
     [Parameter] public int? InitialIndex { get; set; }
     [Parameter] public EventCallback<Preview> Open { get; set; }

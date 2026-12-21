@@ -22,8 +22,7 @@
             @if (available)
             {
                 <div class="chat-card-header-actions">
-                    <button class="icon-action" type="button" title="Open browser in side panel" aria-label="Open browser in side panel"
-                            aria-pressed="@_side" @onclick="TogglePanelAsync"><AppIcon Name="panel-right" /></button>
+                    <BrowserPanelToggle Visible="_side" Toggle="TogglePanelAsync" />
                 </div>
             }
         </div>

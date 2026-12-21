@@ -356,6 +356,7 @@
                 </button>
             }
         </header>
+        <CascadingValue Name="BrowserPreviewReply" Value="@(_browserHistory?.Reply)">
         <MessageFeed @ref="_messageFeed" ExpandedBrowserTurns="_expandedBrowserTurns" OnBrowserPreview="OpenBrowserHistoryAsync"
             HasSelectedProject="@(_selectedProject is not null)"
             SelectedProjectName="@_selectedProject?.Name"
@@ -421,6 +422,7 @@
             OnRebaseRun="RebaseQueueAsync"
             OnDiscardRun="DiscardCommandAsync">
         </MessageFeed>
+        </CascadingValue>
         <div class="composer-dock">
         @if (_selectedChat != null)
         {
@@ -2159,6 +2161,11 @@ else if (_guideInvitation is { } guideInvitation)
     private BrowserTurnCard.Preview? _browserHistory;
     private async Task OpenBrowserHistoryAsync(BrowserTurnCard.Preview preview)
     {
+        if (_browserHistory?.Reply == preview.Reply)
+        {
+            _browserHistory = null;
+            return;
+        }
         if (await CloseDrawersExceptAsync(Drawer.BrowserHistory)) _browserHistory = preview;
     }
 

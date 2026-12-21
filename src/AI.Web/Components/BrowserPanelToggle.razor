@@ -1,0 +1,11 @@
+<button class="icon-action" type="button" title="@Label" aria-label="@Label" aria-pressed="@(Visible ? "true" : "false")"
+        @onclick="Toggle">
+    <AppIcon Name="@(Visible ? "drawer-close" : "panel-right")" />
+</button>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback Toggle { get; set; }
+
+    private string Label => Visible ? "Hide browser side panel" : "Open browser in side panel";
+}

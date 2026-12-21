@@ -4,31 +4,85 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<section class="chat-summary-card browser-card opens-upward @(_expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser snapshot">
-    <div class="chat-summary-top">
-        <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @ref="_header" @onclick="ToggleAsync">
-            <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
-            <span class="chat-summary-title chat-card-title">Browser@(string.IsNullOrWhiteSpace(Site) ? "" : $" · {Site}")</span>
-            <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
-        </button>
-    </div>
-    <div class="chat-summary-details" aria-hidden="@(!_expanded)" inert="@(!_expanded)">
-        <div class="chat-summary-details-inner">
-            @if (_image != null)
-            {
-                <div class="browser-stage">
-                    <div class="browser-viewport"><img src="@_image" alt="Browser at the end of this turn" /></div>
-                </div>
-            }
-            else if (_expanded)
-            {
-                <p role="status">@(_loading ? "Loading snapshot…" : "No snapshot available for this turn.")</p>
-            }
+@if (Panel)
+{
+    <section class="review-workspace browser-side" aria-label="Browser snapshots">
+        <div class="browser-splitter" @ref="_splitter" role="separator" tabindex="0" aria-orientation="vertical"
+             aria-label="Resize browser panel" title="Drag to resize · Double-click to reset"></div>
+        <header class="review-workspace-header">
+            <AppIcon Name="globe" />
+            <div class="review-workspace-identity"><strong>@(Site ?? "Browser")</strong></div>
+            @Navigation
+            <button class="icon-action review-close" type="button" title="Close browser preview" aria-label="Close browser preview"
+                    @onclick="Close"><AppIcon Name="drawer-close" /></button>
+        </header>
+        @Screen
+    </section>
+}
+else
+{
+    <section class="chat-summary-card browser-card browser-history opens-upward @(_expanded ? "is-expanded" : "is-collapsed")" aria-label="Browser snapshot">
+        <div class="chat-summary-top">
+            <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @ref="_header" @onclick="ToggleAsync">
+                <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
+                <span class="chat-summary-title chat-card-title">Browser · Saved a snapshot@(string.IsNullOrWhiteSpace(Site) ? "" : $" · {Site}")</span>
+                <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
+            </button>
+            <div class="chat-card-header-actions">
+                <button class="icon-action" type="button" title="Open browser in side panel" aria-label="Open browser in side panel"
+                        @onclick="() => Open.InvokeAsync(new Preview(Project, Chat, Branch, Reply, Site, _image == null ? null : _index))">
+                    <AppIcon Name="panel-right" />
+                </button>
+            </div>
         </div>
-    </div>
-</section>
+        <div class="chat-summary-details" aria-hidden="@(!_expanded)" inert="@(!_expanded)">
+            <div class="chat-summary-details-inner">
+                @Screen
+                @if (_expanded && _count > 1)
+                {
+                    <div class="chat-card-header-actions">@Navigation</div>
+                }
+            </div>
+        </div>
+    </section>
+}
 
 @code {
+    public sealed record Preview(Guid Project, Guid Chat, Guid Branch, Guid Reply, string? Site, int? Index);
+
+    [Parameter] public bool Panel { get; set; }
+    [Parameter] public int? InitialIndex { get; set; }
+    [Parameter] public EventCallback<Preview> Open { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private int _index, _count;
+    private ElementReference _splitter;
+    private IJSObjectReference? _resize;
+
+    private RenderFragment Navigation => @<text>
+        @if (_count > 1)
+        {
+            <button type="button" class="icon-action" aria-label="Previous snapshot" title="Previous snapshot"
+                    disabled="@(_loading || _index == 0)" @onclick="() => LoadAsync(_index - 1)"><AppIcon Name="chevron-left" /></button>
+            <span aria-live="polite">@(_index + 1) / @_count</span>
+            <button type="button" class="icon-action" aria-label="Next snapshot" title="Next snapshot"
+                    disabled="@(_loading || _index + 1 >= _count)" @onclick="() => LoadAsync(_index + 1)"><AppIcon Name="chevron-right" /></button>
+        }
+    </text>;
+
+    private RenderFragment Screen => @<text>
+        @if (_image != null)
+        {
+            <div class="browser-stage">
+                <div class="browser-viewport"><img src="@_image" alt="Browser snapshot" /></div>
+            </div>
+        }
+        else if (Panel || _expanded)
+        {
+            <p role="status">@(_loading ? "Loading snapshot…" : "No snapshot available for this turn.")</p>
+        }
+    </text>;
+
+    protected override Task OnInitializedAsync() => Panel ? LoadAsync(InitialIndex) : Task.CompletedTask;
     [Parameter] public Guid Project { get; set; }
     [Parameter] public Guid Chat { get; set; }
     [Parameter] public Guid Branch { get; set; }
@@ -46,28 +100,41 @@
         _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
         _expanded = !_expanded;
         if (!_expanded || _image != null || _loading) return;
+        await LoadAsync(null);
+    }
+
+    private async Task LoadAsync(int? index)
+    {
+        if (_loading) return;
         _loading = true;
         try
         {
             using var response = await Http.PostAsJsonAsync($"api/projects/{Project}/chats/{Chat}/browser/{Branch}",
-                new BrowserCommand("turnSnapshot", Text: Reply.ToString("N")));
-            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<BrowserResult>() is { Data: { } data })
+                new BrowserCommand("turnSnapshot", Text: Reply.ToString("N"), SnapshotIndex: index));
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<BrowserResult>() is { Data: { } data } result)
             {
                 var image = "data:image/jpeg;base64," + data;
-                await _summary.InvokeVoidAsync("decodeSnapshot", image);
+                if (_summary != null) await _summary.InvokeVoidAsync("decodeSnapshot", image);
+                _count = Math.Max(1, result.SnapshotCount);
+                _index = index ?? _count - 1;
                 _image = image;
             }
         }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or JSException) { }
         finally
         {
             _loading = false;
-            if (_expanded) _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
+            if (_expanded && _summary != null) _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Panel && firstRender)
+        {
+            _resize = await JS.InvokeAsync<IJSObjectReference>("import", "./js/browserPointer.js");
+            await _resize.InvokeVoidAsync("resizePanel", _splitter);
+        }
         if (_top is not { } top || _summary == null) return;
         _top = null;
         await _summary.InvokeVoidAsync("restoreHeader", _header, top);
@@ -75,6 +142,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        if (_resize != null) await _resize.DisposeAsync();
         if (_summary != null) await _summary.DisposeAsync();
     }
 }

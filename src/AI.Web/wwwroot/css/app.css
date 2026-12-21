@@ -10903,3 +10903,4 @@ button.is-auto-pressed { filter: brightness(1.15); }
     .workspace-shell:has(.browser-side:not(.is-leaving)) { --browser-width: clamp(22rem, var(--browser-preferred, min(44vw, 64rem)), 100vw - 48rem); width: calc(100vw - var(--browser-width)); }
     .browser-side { width: var(--browser-width); box-shadow: none; }
 }
+.browser-history .browser-viewport img { max-height: 50dvh; object-fit: contain; }

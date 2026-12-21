@@ -356,7 +356,7 @@
                 </button>
             }
         </header>
-        <MessageFeed @ref="_messageFeed"
+        <MessageFeed @ref="_messageFeed" OnBrowserPreview="OpenBrowserHistoryAsync"
             HasSelectedProject="@(_selectedProject is not null)"
             SelectedProjectName="@_selectedProject?.Name"
             OnOpenProjectMenu="OpenProjectMenuAtAsync"
@@ -1387,6 +1387,11 @@
                                Subtitle="Add a workspace reference to the chat"
                                Selected="OnResourcePickedAsync" Cancelled="CloseResourcePicker" />
     }
+    @if (_browserHistory is { } preview && preview.Chat == _selectedChat?.Id)
+    {
+        <BrowserTurnCard @key="preview" Panel="true" Project="preview.Project" Chat="preview.Chat" Branch="preview.Branch"
+                         Reply="preview.Reply" Site="@preview.Site" InitialIndex="preview.Index" Close="() => _browserHistory = null" />
+    }
     @if (_reviewWorkspaceOpen && _selectedProject is not null && _selectedChat is not null)
     {
         <ReviewWorkspace @key="_reviewPanelKey" ProjectId="@_selectedProject.Id" Chat="@_selectedChat"
@@ -2151,6 +2156,12 @@ else if (_guideInvitation is { } guideInvitation)
     private readonly List<ChatReview> _reviews = [];
     private readonly Dictionary<Guid, IReadOnlyList<ChatReview>> _menuReviews = [];
     private bool _isReviewSubmenuOpen;
+    private BrowserTurnCard.Preview? _browserHistory;
+    private async Task OpenBrowserHistoryAsync(BrowserTurnCard.Preview preview)
+    {
+        if (await CloseDrawersExceptAsync(Drawer.BrowserHistory)) _browserHistory = preview;
+    }
+
     private BrowserPanel? _browserCard;
     private Task<bool> PrepareBrowserPanelAsync() => CloseDrawersExceptAsync(Drawer.Browser);
     private bool _reviewWorkspaceOpen;
@@ -2395,7 +2406,7 @@ else if (_guideInvitation is { } guideInvitation)
         Notifications.ClearAll();
     }
 
-    private enum Drawer { Browser, Notifications, Permissions, GlobalSettings, ProjectSettings, BranchSettings, Archive, Review, Search, Widgets, FilePreview }
+    private enum Drawer { BrowserHistory, Browser, Notifications, Permissions, GlobalSettings, ProjectSettings, BranchSettings, Archive, Review, Search, Widgets, FilePreview }
 
     /// <summary>
     /// All right-hand drawers share one slot, so opening one closes the rest instead of stacking
@@ -2428,6 +2439,7 @@ else if (_guideInvitation is { } guideInvitation)
             await RequestCloseProjectSettingsAsync();
             if (_isProjectSettingsOpen) return false;
         }
+        if (keep != Drawer.BrowserHistory) _browserHistory = null;
         if (keep != Drawer.Browser && _browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         if (keep != Drawer.Review && _reviewWorkspaceOpen) await CloseReviewAsync();
         if (keep != Drawer.FilePreview) CloseFilePreview();
@@ -6660,6 +6672,7 @@ else if (_guideInvitation is { } guideInvitation)
         else if (_branchSettingsId is not null) CloseBranchSettings();
         else if (_globalSection is not null) await RequestCloseGlobalSettingsAsync();
         else if (_isProjectSettingsOpen) await RequestCloseProjectSettingsAsync();
+        else if (_browserHistory != null) _browserHistory = null;
         else if (_browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         else if (_reviewWorkspaceOpen) await CloseReviewAsync();
         else if (_previewPath is not null || _previewAsset is not null) CloseFilePreview();
@@ -6701,6 +6714,7 @@ else if (_guideInvitation is { } guideInvitation)
         {
             await RequestCloseProjectSettingsAsync();
         }
+        else if (_browserHistory != null) _browserHistory = null;
         else if (_browserCard?.PanelOpen == true) _browserCard.ClosePanel();
         else if (_reviewWorkspaceOpen)
         {

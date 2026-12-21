@@ -49,6 +49,52 @@ public sealed class RowColorRuleTests
         }
     }
 
+    /// <summary>
+    /// A Recents row names its project after the title, and a coloured project paints that name too.
+    /// The name is text on a row that can be hovered or open, so its mix must hold the same ratio
+    /// on the sidebar, a hovered row and an open row, under every accent, not only at rest.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void AColouredProjectNameInRecentsShouldStayReadableOnEveryRowState(string theme, string[] blocks)
+    {
+        var palette = Palette(blocks);
+        var percentage = Percentage(
+            @"\.nav-item-project\[style\*=""--row-color""\] \{\s*color: color-mix\(in srgb, var\(--row-color\) (\d+)%, var\(--color-text-strong\)\);",
+            "the Recents project name rule");
+        var isLight = theme is "light" or "lightgray";
+        var backgrounds = new List<((double R, double G, double B) Color, string Name)>
+        {
+            (palette["--color-bg-sunken"], "the sidebar"),
+            (palette["--color-fill-hover"], "a hovered row"),
+            (palette["--color-accent-bg-hover"], "the open row"),
+            (palette["--color-accent-bg-active"], "the open row under the pointer"),
+        };
+        // An accent other than blue tints the open row with the accent's own swatch.
+        foreach (var (swatchName, swatch) in Swatches())
+        {
+            var hover = isLight ? Mix(swatch, 0.15, palette["--color-bg"]) : Mix(swatch, 0.24, palette["--color-bg"]);
+            var active = isLight ? Mix(swatch, 0.21, palette["--color-bg"]) : Mix(swatch, 0.32, palette["--color-bg"]);
+            backgrounds.Add((hover, $"the open row with the {swatchName} accent"));
+            backgrounds.Add((active, $"the open row under the pointer with the {swatchName} accent"));
+        }
+
+        foreach (var (name, swatch) in Swatches())
+        {
+            var ink = Mix(swatch, percentage, palette["--color-text-strong"]);
+            foreach (var (background, where) in backgrounds)
+            {
+                var ratio = Contrast(ink, background);
+                ratio.ShouldBeGreaterThanOrEqualTo(MinimumContrast,
+                    $"{theme}: the {name} project name on {where} measures {ratio:0.00}:1; the name mixes too much of the swatch for a row that can be hovered or open");
+            }
+
+            // Still unlike the quiet default name, or the colour would not read as one.
+            Contrast(ink, palette["--color-text-faint"]).ShouldBeGreaterThan(1.5,
+                $"{theme}: the {name} project name is too close to the unpainted name to read as a colour");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Themes))]
     public void AColouredProjectTileShouldKeepItsLetterReadable(string theme, string[] blocks)
@@ -105,7 +151,7 @@ public sealed class RowColorRuleTests
             found.ShouldBeGreaterThan(0, $"the theme block '{header.Trim()}' of app.css was not found");
         }
 
-        foreach (var required in new[] { "--color-bg-sunken", "--color-fill-strong", "--color-text-strong" })
+        foreach (var required in new[] { "--color-bg-sunken", "--color-fill-strong", "--color-text-strong", "--color-fill-hover", "--color-accent-bg-hover", "--color-accent-bg-active", "--color-bg", "--color-text-faint" })
             palette.ShouldContainKey(required, $"the theme does not declare {required}, so the row rules cannot be measured");
         return palette;
     }

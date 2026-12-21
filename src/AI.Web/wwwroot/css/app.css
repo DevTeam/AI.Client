@@ -1494,6 +1494,15 @@ body {
     white-space: nowrap;
 }
 
+/* A project named on a Recents row wears its colour on the name too. The name is text beside the
+   title, not a mark, and the row it sits on can be hovered or open, so it takes less of the swatch
+   than the tile and the icon do: 40% mixed with --color-text-strong keeps every swatch above 4.5:1
+   on the sidebar, on a hovered row and on an open row, in both theme families and with any accent.
+   A project without a colour writes no --row-color, so this rule leaves the quiet default. */
+.nav-item-project[style*="--row-color"] {
+    color: color-mix(in srgb, var(--row-color) 40%, var(--color-text-strong));
+}
+
 .nav-item-project ~ .chat-branch-count,
 .nav-item-project ~ .nav-notice-dot { margin-left: 0.35rem; }
 .nav-notice-dot.is-action { background: var(--color-warning); }

@@ -2255,7 +2255,9 @@ public sealed partial class AppToolTests
         disabled.Tools.ShouldNotContain(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal));
         fixture.Browser.SetupGet(b => b.Available).Returns(true);
         await using var unattended = await fixture.OpenAsync(interactive: false);
-        unattended.Tools.ShouldNotContain(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal));
+        unattended.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
+        var denied = await AppFixture.CallAsync(unattended, "browser_tabs", new { action = "open" }, expectError: true);
+        denied.GetProperty("error").GetString().ShouldContain("interactive chat");
         await using var session = await fixture.OpenAsync();
         session.Tools.Count(t => t.OriginalName.StartsWith("browser_", StringComparison.Ordinal)).ShouldBe(9);
         var lease = Guid.NewGuid();

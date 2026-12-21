@@ -8,7 +8,7 @@ using ModelContextProtocol.Server;
 
 public abstract class BrowserTool(IBrowserSessions sessions, string name, string description) : IAppTool
 {
-    public bool IsAvailable(ToolRunContext run) => sessions.Available && run.Interactive;
+    public bool IsAvailable(ToolRunContext run) => sessions.Available;
 
     public McpServerTool Create(ToolRunContext run, IAppToolReply reply)
     {
@@ -16,6 +16,9 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
             string? action = null, double x = 0, double y = 0, string? text = null, string? reference = null,
             double? endX = null, double? endY = null)
         {
+            if (!run.Interactive)
+                return reply.Reply(new { error = "Browser tools require an interactive chat." }, true);
+
             var command = name switch
             {
                 "browser_tabs" when action is null or "open" => new BrowserCommand("open"),

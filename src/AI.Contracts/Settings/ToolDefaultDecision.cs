@@ -16,6 +16,9 @@ public sealed class ToolDefaultDecision : IToolDefaultDecision
         if (serverId == DefaultMcpServer.Id && name is CommandRule.ProcessRunSandboxed or "cs_run")
             return "Allow";
 
+        if (serverId == AppMcpServer.Id && AppMcpServer.BrowserTools.Contains(name))
+            return "Allow";
+
         // Delegation counts as reading here: a worker inherits the caller's grants and approval mode,
         // cannot ask for approval itself, and its result is only a report the caller still has to use.
         if (serverId == AppMcpServer.Id && name is

@@ -7,6 +7,12 @@ namespace AI.Contracts.Settings;
 /// </summary>
 public static class AppMcpServer
 {
+    internal static IReadOnlySet<string> BrowserTools { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "browser_tabs", "browser_navigate", "browser_inspect", "browser_act", "browser_read",
+        "browser_wait", "browser_screenshot", "browser_diagnostics", "browser_viewport"
+    };
+
     public static readonly Guid Id = new("9f3d6c41-5a2e-4d0b-93f7-2c8a6e1b4d55");
 
     /// <summary>Transport name reserved for servers the Host hosts itself.</summary>

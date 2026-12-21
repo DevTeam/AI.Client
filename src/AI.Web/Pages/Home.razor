@@ -356,7 +356,7 @@
                 </button>
             }
         </header>
-        <MessageFeed @ref="_messageFeed" OnBrowserPreview="OpenBrowserHistoryAsync"
+        <MessageFeed @ref="_messageFeed" ExpandedBrowserTurns="_expandedBrowserTurns" OnBrowserPreview="OpenBrowserHistoryAsync"
             HasSelectedProject="@(_selectedProject is not null)"
             SelectedProjectName="@_selectedProject?.Name"
             OnOpenProjectMenu="OpenProjectMenuAtAsync"
@@ -424,7 +424,7 @@
         <div class="composer-dock">
         @if (_selectedChat != null)
         {
-            <BrowserPanel @ref="_browserCard" PreparePanel="PrepareBrowserPanelAsync" @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
+            <BrowserPanel @ref="_browserCard" ExpandedTurns="_expandedBrowserTurns" TurnId="@BrowserTurnId()" PreparePanel="PrepareBrowserPanelAsync" @key="(_selectedChat.Id, GetSelectedRunBranchId())" Project="_selectedChat.ProjectId"
                           Chat="_selectedChat.Id" Branch="GetSelectedRunBranchId()"
                           Running="@(GetSelectedRun()?.Status == ChatRunStatus.Generating)" />
         }
@@ -2160,6 +2160,13 @@ else if (_guideInvitation is { } guideInvitation)
     private async Task OpenBrowserHistoryAsync(BrowserTurnCard.Preview preview)
     {
         if (await CloseDrawersExceptAsync(Drawer.BrowserHistory)) _browserHistory = preview;
+    }
+
+    private readonly HashSet<(Guid Branch, Guid Turn)> _expandedBrowserTurns = [];
+    private Guid? BrowserTurnId()
+    {
+        var run = GetSelectedRun();
+        return run?.ActiveMessageId ?? run?.Queue.FirstOrDefault(item => item.Stage == QueuedMessageStage.UserCommitted)?.Id;
     }
 
     private BrowserPanel? _browserCard;

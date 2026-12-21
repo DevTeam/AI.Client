@@ -82,7 +82,14 @@ else
         }
     </text>;
 
-    protected override Task OnInitializedAsync() => Panel ? LoadAsync(InitialIndex) : Task.CompletedTask;
+    protected override Task OnInitializedAsync()
+    {
+        _expanded = !Panel && TurnId is { } turn && ExpandedTurns?.Contains((Branch, turn)) == true;
+        return Panel || _expanded ? LoadAsync(InitialIndex) : Task.CompletedTask;
+    }
+
+    [Parameter] public Guid? TurnId { get; set; }
+    [Parameter] public HashSet<(Guid Branch, Guid Turn)>? ExpandedTurns { get; set; }
     [Parameter] public Guid Project { get; set; }
     [Parameter] public Guid Chat { get; set; }
     [Parameter] public Guid Branch { get; set; }
@@ -99,6 +106,11 @@ else
         _summary ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/chatSummary.js");
         _top = await _summary.InvokeAsync<double?>("captureHeader", _header);
         _expanded = !_expanded;
+        if (TurnId is { } turn && ExpandedTurns != null)
+        {
+            if (_expanded) ExpandedTurns.Add((Branch, turn));
+            else ExpandedTurns.Remove((Branch, turn));
+        }
         if (!_expanded || _image != null || _loading) return;
         await LoadAsync(null);
     }

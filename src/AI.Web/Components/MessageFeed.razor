@@ -212,7 +212,7 @@
                 {
                     @if (receipt.BrowserBranchId is { } browserBranch)
                     {
-                        <BrowserTurnCard Open="OnBrowserPreview" @key="receipt.Id" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="browserBranch" Reply="receipt.Id" Site="@receipt.BrowserSite" />
+                        <BrowserTurnCard ExpandedTurns="ExpandedBrowserTurns" TurnId="@(feedTurn.Key as Guid?)" Open="OnBrowserPreview" @key="receipt.Id" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="browserBranch" Reply="receipt.Id" Site="@receipt.BrowserSite" />
                     }
                     @if (receipt.WorkspaceChanges is { IsEmpty: false } collapsedChanges)
                     {
@@ -489,7 +489,7 @@
                     @if (message.BrowserBranchId is { } historyBranch)
                     {
                         var historyKey = (message.Id, "browser-turn");
-                        <BrowserTurnCard Open="OnBrowserPreview" @key="historyKey" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="historyBranch" Reply="message.Id" Site="@message.BrowserSite" />
+                        <BrowserTurnCard ExpandedTurns="ExpandedBrowserTurns" TurnId="@(feedTurn.Key as Guid?)" Open="OnBrowserPreview" @key="historyKey" Project="SelectedChat.ProjectId" Chat="SelectedChat.Id" Branch="historyBranch" Reply="message.Id" Site="@message.BrowserSite" />
                     }
                     @if (message.WorkspaceChanges is { IsEmpty: false } messageChanges)
                     {
@@ -704,6 +704,7 @@
     /// </summary>
     [Parameter] public Func<Guid, ChatRunSnapshot?>? GetRunForBranch { get; set; }
     [Parameter] public EventCallback<string> OnCopyMessage { get; set; }
+    [Parameter] public HashSet<(Guid Branch, Guid Turn)>? ExpandedBrowserTurns { get; set; }
     [Parameter] public EventCallback<BrowserTurnCard.Preview> OnBrowserPreview { get; set; }
     [Parameter] public EventCallback<Guid> OnReviewChanges { get; set; }
     [Parameter] public EventCallback<ChatReview> OnDiffReviewChanged { get; set; }

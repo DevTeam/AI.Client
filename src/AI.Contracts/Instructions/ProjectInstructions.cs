@@ -10,10 +10,10 @@ public sealed record ProjectInstructions(
     bool IncludeWorkspaceFiles,
     long Revision,
     DateTimeOffset? UpdatedAt,
-    bool IncludeWorkspaceSkills = true);
+    bool IncludeWorkspaceSkills = true, IReadOnlyList<string>? DisabledWorkspaceSkills = null);
 
 public sealed record UpdateProjectInstructionsRequest(string Text, bool IncludeWorkspaceFiles, long Revision,
-    bool? IncludeWorkspaceSkills = null);
+    bool? IncludeWorkspaceSkills = null, IReadOnlyList<string>? DisabledWorkspaceSkills = null);
 
 /// <summary>The standing part of the system prompt, layer by layer, as the next run will send it.</summary>
 public sealed record ModelContextPreview(IReadOnlyList<ModelContextLayer> Layers, long TotalTokens,

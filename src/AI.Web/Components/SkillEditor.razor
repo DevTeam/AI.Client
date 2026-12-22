@@ -25,8 +25,37 @@
             @foreach (var source in Sources)
             {
                 var group = Group(source).Where(IsShown).ToArray();
-                if (group.Length == 0) continue;
-                <div class="memory-group-label">@source</div>
+                @if (source == "Workspace" && (_loaded || _refreshing) && string.IsNullOrWhiteSpace(_filter))
+                {
+                    <div class="memory-group-label">Workspace (@group.Length)</div>
+                    @if (_workspace?.RootDirectory is { } root)
+                    {
+                        <span class="settings-row-hint skill-file-path">@root</span>
+                    }
+                    <button class="compact-action" type="button" disabled="@_refreshing" @onclick="RefreshWorkspaceAsync">Refresh workspace skills</button>
+                    @if (_refreshing || group.Length == 0 || _workspaceError is not null)
+                    {
+                        <p class="settings-note" role="status">@(_refreshing ? "Looking for workspace skills…" :
+                            _workspaceError ?? _workspace?.UnavailableReason ?? "No valid SKILL.md files found in .agents/skills, .claude/skills or .github/skills.")</p>
+                    }
+                    @if (_workspace?.Diagnostics is { Count: > 0 } issues)
+                    {
+                        <details class="settings-disclosure">
+                            <summary class="settings-row">Discovery issues (@issues.Count)</summary>
+                            @foreach (var issue in issues)
+                            {
+                                <div class="settings-row is-stacked">
+                                    <span class="settings-row-label skill-file-path">@issue.Path</span>
+                                    <span class="settings-row-hint skill-file-path">@issue.Message</span>
+                                </div>
+                            }
+                        </details>
+                    }
+                }
+                else if (group.Length > 0)
+                {
+                    <div class="memory-group-label">@source (@group.Length)</div>
+                }
                 @foreach (var item in group)
                 {
                     <div class="settings-list-item @(item.Key == _selectedKey ? "selected" : string.Empty) @(item.Enabled ? string.Empty : "memory-disabled")">
@@ -48,24 +77,6 @@
                 }
             }
         </nav>
-        @if (ProjectId is not null)
-        {
-            <details class="settings-disclosure">
-                <summary class="settings-row">Workspace discovery</summary>
-                <button class="compact-action" type="button" @onclick="RefreshWorkspaceAsync">Refresh workspace skills</button>
-                @if (_diagnostics is { Count: 0 })
-                {
-                    <p class="settings-note" role="status">No discovery issues found.</p>
-                }
-                @foreach (var diagnostic in _diagnostics ?? [])
-                {
-                    <div class="settings-row is-stacked">
-                        <span class="settings-row-label skill-file-path">@diagnostic.Path</span>
-                        <span class="settings-row-hint skill-file-path">@diagnostic.Message</span>
-                    </div>
-                }
-            </details>
-        }
         <button class="icon-action settings-list-add" type="button" title="Add skill" aria-label="Add skill" disabled="@(!_loaded)" @onclick="Add"><AppIcon Name="plus" /></button>
     </div>
     @if (Selected is { } selected)
@@ -97,7 +108,14 @@
                 {
                     <div class="settings-row">
                         <span class="settings-row-text"><span class="settings-row-label">Enabled</span><span class="settings-row-hint">@(stored?.Workspace is null ? selected.Source : "From the working copy")</span></span>
-                        <span class="settings-row-value skill-state">@(selected.Enabled ? "On" : "Off")</span>
+                        @if (stored?.Workspace is not null)
+                        {
+                            <input class="settings-switch" type="checkbox" role="switch" aria-label="Enabled in this project" @bind="selected.Enabled" @bind:after="() => Changed.InvokeAsync()" />
+                        }
+                        else
+                        {
+                            <span class="settings-row-value skill-state">@(selected.Enabled ? "On" : "Off")</span>
+                        }
                     </div>
                 }
                 else
@@ -263,7 +281,9 @@
     private IJSObjectReference? _transferModule;
     private readonly List<SkillDefinition> _removed = [];
     private IReadOnlyList<SkillRunRecord> _runs = [];
-    private IReadOnlyList<WorkspaceSkillDiagnostic>? _diagnostics;
+    private WorkspaceSkills? _workspace;
+    private bool _refreshing;
+    private string? _workspaceError;
     private Guid? _selectedKey;
     private bool _loaded;
     private string? _error;
@@ -288,12 +308,13 @@
     {
         try
         {
-            var skills = await SkillApi.ListAsync(ProjectId, CancellationToken.None);
+            var skills = ProjectId is { } id
+                ? await SkillApi.ListStoredAsync(id, CancellationToken.None)
+                : await SkillApi.ListAsync(null, CancellationToken.None);
             foreach (var skill in skills.Where(skill => skill.Source == "Built-in"))
                 _builtIns.Add(skill.Id, skill);
-            _items.AddRange(skills.Where(skill => skill.Source == Scope || skill.Source == "Built-in"
-                || ProjectId is not null && (skill.Source == "Workspace" || skill.Source == "User" && _builtIns.ContainsKey(skill.Id)))
-                .Select(skill => new Item(skill, Scope)));
+            _items.AddRange(skills.Select(skill => new Item(skill, Scope)));
+            if (ProjectId is not null) await RefreshWorkspaceAsync();
             _selectedKey = Sources.SelectMany(Group).FirstOrDefault()?.Key;
             _loaded = true;
             await SelectLinkedSkillAsync();
@@ -314,13 +335,20 @@
     {
         if (!_loaded) return true;
         _items.RemoveAll(item => item.Stored is null && item.IsUntouched);
-        if (_removed.Count == 0 && !_items.Any(item => item.IsDirty)) return true;
+        var toggles = _items.Where(item => item.Stored?.Workspace is not null && item.Enabled != item.Stored.Enabled).ToArray();
+        if (toggles.Length == 0 && _removed.Count == 0 && !_items.Any(item => item.IsDirty)) return true;
         var removedCount = _removed.Count;
         var savedCount = _items.Count(item => item.IsDirty);
         _error = null;
         Item? failed = null;
         try
         {
+            if (toggles.Length > 0 && ProjectId is { } projectId)
+            {
+                await SkillApi.SetWorkspaceEnabledAsync(projectId,
+                    toggles.ToDictionary(item => item.Stored!.InvocationId, item => item.Enabled), CancellationToken.None);
+                foreach (var item in toggles) item.Stored = item.Stored! with { Enabled = item.Enabled };
+            }
             foreach (var skill in _removed.ToArray())
             {
                 await SkillApi.DeleteAsync(skill, CancellationToken.None);
@@ -503,24 +531,33 @@
 
     private async Task RefreshWorkspaceAsync()
     {
-        if (ProjectId is not { } projectId) return;
+        if (ProjectId is not { } projectId || _refreshing) return;
+        _refreshing = true;
+        _workspaceError = null;
         try
         {
             var current = Selected?.Stored?.Workspace?.Path;
-            // One walk over the project's directories answers with both the skills and their
-            // discovery issues; asking for the two separately walked them twice.
+            // Read the skills and diagnostics in one walk of the selected directory.
             var discovered = await SkillApi.DiscoverWorkspaceAsync(projectId, CancellationToken.None);
-            _diagnostics = discovered.Diagnostics;
+            var pending = _items.Where(item => item.Stored?.Workspace is not null && item.Enabled != item.Stored.Enabled)
+                .ToDictionary(item => item.Stored!.InvocationId, item => item.Enabled);
+            _workspace = discovered;
             _items.RemoveAll(item => item.Source == "Workspace");
-            _items.AddRange(discovered.Skills.Select(skill => new Item(skill, Scope)));
+            foreach (var skill in discovered.Skills)
+                _items.Add(new Item(skill, Scope) { Enabled = pending.GetValueOrDefault(skill.InvocationId, skill.Enabled) });
             if (current is not null)
                 _selectedKey = _items.FirstOrDefault(item => item.Stored?.Workspace?.Path == current)?.Key
                     ?? Shown.FirstOrDefault()?.Key;
         }
         catch (HttpRequestException)
         {
-            _error = "Workspace skills could not be refreshed.";
+            _workspaceError = "Workspace skills could not be refreshed.";
         }
+        finally
+        {
+            _refreshing = false;
+        }
+        if (_loaded) await Changed.InvokeAsync();
     }
 
     private static string Summary(Item item)

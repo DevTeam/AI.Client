@@ -4,6 +4,7 @@ using AI.Contracts.Skills;
 
 public interface ISkillApi
 {
+    Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid projectId, CancellationToken cancellationToken);
     Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -19,6 +20,7 @@ public interface ISkillApi
     /// The project's workspace skills and the issues their discovery found, from one walk over the
     /// project's directories.
     /// </summary>
+    Task SetWorkspaceEnabledAsync(Guid projectId, IReadOnlyDictionary<string, bool> changes, CancellationToken token);
     Task<WorkspaceSkills> DiscoverWorkspaceAsync(Guid projectId, CancellationToken cancellationToken);
     Task<SkillDefinition?> ResolveAsync(string id, Guid? projectId, CancellationToken cancellationToken);
     Task<IReadOnlyList<SkillRunRecord>> ListRunsAsync(CancellationToken cancellationToken);

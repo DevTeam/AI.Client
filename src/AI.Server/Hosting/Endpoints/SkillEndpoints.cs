@@ -12,9 +12,10 @@ public sealed class SkillEndpoints : IEndpointModule
     public void Map(IEndpointRouteBuilder routes)
     {
         // The composer can show stored skills and workspace roots while deeper discovery runs.
-        routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, bool? rootsOnly, ISkillCatalog catalog, CancellationToken token) =>
+        routes.MapGet("/api/skills", async (Guid? projectId, bool? brief, bool? rootsOnly, bool? storedOnly, ISkillCatalog catalog, CancellationToken token) =>
         {
-            var skills = rootsOnly == true
+            var skills = storedOnly == true ? await catalog.ListStoredAsync(projectId, token)
+                : rootsOnly == true
                 ? await catalog.ListForPathsAsync(projectId, [], token)
                 : await catalog.ListAsync(projectId, token);
             return Results.Ok(brief == true

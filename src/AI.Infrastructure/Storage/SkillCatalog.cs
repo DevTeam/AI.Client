@@ -41,17 +41,21 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
     private async Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, IReadOnlyList<string>? targetPaths,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<SkillDefinition> stored;
+        var stored = await ListStoredAsync(projectId, cancellationToken);
+        if (projectId is not { } current || workspace is null) return stored;
+        var found = await workspace.DiscoverAsync(current, cancellationToken, targetPaths);
+        return [.. stored, .. found.Skills];
+    }
+
+    public async Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid? projectId, CancellationToken cancellationToken)
+    {
         using (await _gate.EnterAsync(cancellationToken))
         {
             var user = await LoadScopeAsync("User", null, cancellationToken);
             var project = projectId is { } id
                 ? await LoadScopeAsync("Project", id, cancellationToken) : [];
-            stored = [.. builtIns.List(), .. user, .. project];
+            return [.. builtIns.List(), .. user, .. project];
         }
-        if (projectId is not { } current || workspace is null) return stored;
-        var found = await workspace.DiscoverAsync(current, cancellationToken, targetPaths);
-        return [.. stored, .. found.Skills];
     }
 
     public async Task<SkillDefinition?> GetByIdAsync(string id, Guid? projectId, CancellationToken cancellationToken)

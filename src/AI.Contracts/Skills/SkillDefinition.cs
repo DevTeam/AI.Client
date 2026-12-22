@@ -38,7 +38,8 @@ public sealed record WorkspaceSkillSource(string Name, string Path, string Scope
 
 public sealed record WorkspaceSkillDiagnostic(string Path, string Message);
 
-public sealed record WorkspaceSkills(IReadOnlyList<SkillDefinition> Skills, IReadOnlyList<WorkspaceSkillDiagnostic> Diagnostics);
+public sealed record WorkspaceSkills(IReadOnlyList<SkillDefinition> Skills, IReadOnlyList<WorkspaceSkillDiagnostic> Diagnostics,
+    string? RootDirectory = null, string? UnavailableReason = null);
 
 public sealed record SkillTrigger(string Event, string When, int IdleSeconds, bool CancelWhenInactive = false,
     int InactivityGraceSeconds = 0)

@@ -5,11 +5,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AI.Contracts.Skills;
 
-public sealed class SkillApi(HttpClient http) : ISkillApi
+public sealed class SkillApi(HttpClient http, AI.Web.Memory.IMemoryApi memory) : ISkillApi
 {
     public async Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
             projectId is { } id ? $"api/skills?projectId={id}" : "api/skills", cancellationToken) ?? [];
+
+    public async Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
+            $"api/skills?projectId={projectId}&storedOnly=true", cancellationToken) ?? [];
 
     public async Task<IReadOnlyList<SkillDefinition>> ListBriefAsync(Guid? projectId, CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
@@ -18,6 +22,19 @@ public sealed class SkillApi(HttpClient http) : ISkillApi
     public async Task<IReadOnlyList<SkillDefinition>> ListRootBriefAsync(Guid projectId, CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<IReadOnlyList<SkillDefinition>>(
             $"api/skills?projectId={projectId}&brief=true&rootsOnly=true", cancellationToken) ?? [];
+
+    public async Task SetWorkspaceEnabledAsync(Guid projectId, IReadOnlyDictionary<string, bool> changes, CancellationToken token)
+    {
+        var settings = await memory.GetInstructionsAsync(projectId, token);
+        var disabled = new HashSet<string>(settings.DisabledWorkspaceSkills ?? [], StringComparer.Ordinal);
+        foreach (var (id, enabled) in changes)
+        {
+            if (enabled) disabled.Remove(id);
+            else disabled.Add(id);
+        }
+        await memory.UpdateInstructionsAsync(projectId, new(settings.Text, settings.IncludeWorkspaceFiles,
+            settings.Revision, DisabledWorkspaceSkills: disabled.Order(StringComparer.Ordinal).ToArray()), token);
+    }
 
     public async Task<WorkspaceSkills> DiscoverWorkspaceAsync(Guid projectId, CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<WorkspaceSkills>($"api/projects/{projectId}/workspace-skills", cancellationToken)

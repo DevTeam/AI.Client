@@ -10,7 +10,7 @@ public interface IProjectInstructionsRepository
 
     /// <summary>Saves unless the stored revision differs; returns the stored document either way.</summary>
     Task<(bool Saved, ProjectInstructions Current)> SaveAsync(Guid projectId, string text, bool includeWorkspaceFiles,
-        long expectedRevision, DateTimeOffset updatedAt, CancellationToken cancellationToken, bool? includeWorkspaceSkills = null);
+        long expectedRevision, DateTimeOffset updatedAt, CancellationToken cancellationToken, bool? includeWorkspaceSkills = null, IReadOnlyList<string>? disabledWorkspaceSkills = null);
 
     Task DeleteProjectAsync(Guid projectId, CancellationToken cancellationToken);
 }

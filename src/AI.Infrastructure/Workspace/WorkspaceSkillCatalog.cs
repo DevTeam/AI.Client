@@ -40,11 +40,16 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
         string? qualifiedScope, CancellationToken cancellationToken)
     {
         var project = await projects.GetAsync(projectId, cancellationToken);
-        if (project is null || !(await settings.GetAsync(projectId, cancellationToken)).IncludeWorkspaceSkills)
-            return new([], []);
-        var comparer = paths.IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-        if (project.GetContextDirectory() is not { Recursive: true } context) return new([], []);
+        if (project?.GetContextDirectory() is not { } context)
+            return new([], [], null, "No project directory is configured.");
         var root = Path.TrimEndingDirectorySeparator(context.CanonicalRoot);
+        var instructions = await settings.GetAsync(projectId, cancellationToken);
+        if (!instructions.IncludeWorkspaceSkills)
+            return new([], [], root, "Workspace skills are disabled in Project instructions.");
+        if (!context.Recursive)
+            return new([], [], root, "Workspace skills require recursive directory access.");
+        var disabled = instructions.DisabledWorkspaceSkills?.ToHashSet(StringComparer.Ordinal);
+        var comparer = paths.IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         var roots = project.DirectoryGrants.Where(grant => grant.Recursive)
             .Select(grant => Path.TrimEndingDirectorySeparator(grant.CanonicalRoot)).ToArray();
         var found = new List<SkillDefinition>();
@@ -117,6 +122,7 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
                                 stablePrefix,
                                 comparer, cancellationToken);
                             if (skill is null) continue;
+                            if (disabled?.Contains(skill.InvocationId) == true) skill = skill with { Enabled = false };
                             if (names.Add(entry.Name)) found.Add(skill);
                             else diagnostics.Add(new(file, "A skill with this name was already loaded in this directory."));
                         }
@@ -142,7 +148,7 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
                 diagnostics.Add(new(directory, error.Message));
             }
         }
-        return new(found, diagnostics);
+        return new(found, diagnostics, root);
     }
 
     private async Task<SkillDefinition?> ReadAsync(Guid projectId, string name, string path, string scope, string root,

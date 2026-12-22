@@ -105,6 +105,23 @@ public sealed class SkillsEndpointTests
             active = await http.GetFromJsonAsync<SkillDefinition>($"api/skills/resolve?projectId={project.Id}&id={builtIn.Id}", token);
             active!.Source.ShouldBe(builtIn.Source);
             active.Description.ShouldBe(builtIn.Description);
+
+            discovered.RootDirectory.ShouldBe(root);
+            var stored = await http.GetFromJsonAsync<SkillDefinition[]>($"api/skills?projectId={project.Id}&storedOnly=true", token);
+            stored!.ShouldNotContain(skill => skill.Workspace != null);
+            var instructions = $"api/projects/{project.Id}/instructions";
+            var disabled = new AI.Contracts.Instructions.UpdateProjectInstructionsRequest("", true, 0,
+                DisabledWorkspaceSkills: [discovered.Skills[0].InvocationId]);
+            using var updated = await http.PutAsJsonAsync(instructions, disabled, token);
+            updated.EnsureSuccessStatusCode();
+            var after = await http.GetFromJsonAsync<WorkspaceSkills>($"api/projects/{project.Id}/workspace-skills", token);
+            after!.Skills[0].CanInvoke(true).ShouldBeFalse();
+            after.Skills[0].CanInvoke(false).ShouldBeFalse();
+            after.Skills[1].Enabled.ShouldBeTrue();
+            using var restored = await http.PutAsJsonAsync(instructions, disabled with { Revision = 1, DisabledWorkspaceSkills = [] }, token);
+            restored.EnsureSuccessStatusCode();
+            after = await http.GetFromJsonAsync<WorkspaceSkills>($"api/projects/{project.Id}/workspace-skills", token);
+            after!.Skills[0].Enabled.ShouldBeTrue();
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }

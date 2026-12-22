@@ -6,6 +6,8 @@ public interface ISkillCatalog
 {
     IReadOnlyList<SkillDefinition> List();
     SkillDefinition? GetById(string id);
+    Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid? projectId, CancellationToken cancellationToken) =>
+        ListAsync(projectId, cancellationToken);
     Task<IReadOnlyList<SkillDefinition>> ListAsync(Guid? projectId, CancellationToken cancellationToken);
     Task<IReadOnlyList<SkillDefinition>> ListForPathsAsync(Guid? projectId, IReadOnlyList<string> paths,
         CancellationToken cancellationToken) => ListAsync(projectId, cancellationToken);

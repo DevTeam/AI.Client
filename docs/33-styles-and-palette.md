@@ -126,7 +126,7 @@ A theme is stored as `CustomTheme` in the same place as the other client prefere
 | The glint under a reply that has just landed: a gesture of completion, not a mark to clear | `--color-accent` (its hairline: a 30% `color-mix` of it) |
 | Unseen results: unread dots, counts, history markers | `--color-unread` (always blue, independent of the accent) |
 | The application's own blue: the startup progress bar | `--color-brand` (always blue, independent of the accent) |
-| A run in progress: the ring dot, the outlined branch count, the dashed history marker | `--color-generating` (neutral grey in every theme; the shape, not the colour, sets it apart) |
+| A run in progress: the ring dot, the dashed underline below the branch count, the dashed history marker | `--color-generating` (neutral grey in every theme; the shape, not the colour, sets it apart) |
 | Status icons and dots | `--color-danger`, `--color-warning`, `--color-success` |
 | Status words | `--color-danger-text`, `--color-warning-text`, `--color-success-text` |
 | Status tints and borders | `--color-danger-bg*`, `--color-danger-border*`, `--color-success-border` |

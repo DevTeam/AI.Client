@@ -837,7 +837,7 @@ body {
     border-bottom: 1px solid var(--color-border-subtle);
 }
 
-/* The pin mark says why the row is up there; it sits where the branch count sits on a chat row. */
+/* The pin mark says why the row is up there. */
 .project-pin-mark {
     display: inline-flex;
     flex: none;
@@ -1333,8 +1333,6 @@ body {
     color: var(--color-text-secondary);
 }
 
-/* Same badge shape as the per-chat branch count, so "something below the fold wants you" is
-   said in the vocabulary the rows already use. */
 .chat-list-more-attention {
     display: grid;
     min-width: 0.9rem;
@@ -1475,8 +1473,7 @@ body {
 }
 
 .nav-notice-dot.is-error { background: var(--color-danger); }
-/* After the branch count, which already took the free space. */
-.chat-branch-count ~ .nav-notice-dot { margin-left: 0.35rem; }
+
 
 /* The project a Recents row belongs to, after its title: quiet, and the first to give way when
    the row is narrow, so the title still reads. The shrink factor is what makes it first: with
@@ -1503,7 +1500,6 @@ body {
     color: color-mix(in srgb, var(--row-color) 40%, var(--color-text-strong));
 }
 
-.nav-item-project ~ .chat-branch-count,
 .nav-item-project ~ .nav-notice-dot { margin-left: 0.35rem; }
 .nav-notice-dot.is-action { background: var(--color-warning); }
 
@@ -2541,13 +2537,6 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
     transition: color var(--duration-fast) ease, opacity var(--duration-fast) ease;
 }
 
-/* The chat's icon wrapper; the branch count used to overlay its corner and now follows the title. */
-.chat-icon-with-branch-count {
-    position: relative;
-    display: inline-flex;
-    flex: 0 0 auto;
-}
-
 /* The project tile, chat, teammate and branch keep their own mark while a run's state sits
    above its top corner. The ring separates the dot from the mark in every theme. */
 .run-status-icon { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1rem; height: 1rem; }
@@ -2571,30 +2560,33 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 .branch-picker-row.selected .run-status-icon > .status-dot { box-shadow: 0 0 0 2px var(--color-accent-bg-hover); }
 .branch-picker-row.selected.is-highlighted .run-status-icon > .status-dot { box-shadow: 0 0 0 2px var(--color-accent-bg-active); }
 
-/* How many branches the chat has, after its title: a chip coloured by the most urgent branch status. */
+/* Keep the icon slot in flow and use the row padding for the second line. */
+.chat-icon-with-branch-count:has(> .chat-branch-count) {
+    top: -0.3rem;
+}
+
+.chat-icon-with-branch-count:has(> .chat-branch-count) > .status-dot {
+    top: 0;
+}
+
 .chat-branch-count {
+    position: absolute;
+    top: 100%;
     display: inline-flex;
-    flex: none;
     align-items: center;
-    gap: 0.15rem;
-    margin-left: auto;
-    padding: 0.05rem 0.3rem 0.05rem 0.25rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-fill);
-    color: var(--color-text-faint);
+    gap: 0.05rem;
+    color: var(--color-text-muted);
     font-size: var(--font-size-2xs);
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
 }
 
-.chat-link > .chat-branch-count > .app-icon { width: 0.65rem; height: 0.65rem; color: inherit; }
-.chat-branch-count:is(.run-status-unread, .run-status-attention, .run-status-failed) { background: color-mix(in srgb, currentColor 14%, transparent); }
-
-.chat-branch-count.run-status-generating { box-shadow: inset 0 0 0 1px currentColor; color: var(--color-generating); }
+.chat-branch-count > .app-icon { width: 0.6rem; height: 0.6rem; color: inherit; }
+.chat-branch-count.run-status-generating { border-bottom: 1px dashed var(--color-generating); }
 .chat-branch-count.run-status-unread { color: var(--color-unread); }
-.chat-branch-count.run-status-attention { color: var(--color-warning); }
-.chat-branch-count.run-status-failed { color: var(--color-danger); }
+.chat-branch-count.run-status-attention { color: var(--color-warning-text); }
+.chat-branch-count.run-status-failed { color: var(--color-danger-text); }
 .chat-branch-count.run-status-interrupted { color: var(--color-text-faint); }
 
 .workspace-conversation {

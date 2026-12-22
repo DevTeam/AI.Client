@@ -149,8 +149,9 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                 ModelInstructionLifetime.Run, Required: true));
         if (subtask)
             instructions.Upsert(run, new ModelInstruction("run.subtask",
-                "You are a focused background worker. Execute the assigned task directly with the tools already offered. "
-                + "Do not plan, search for additional tools, inspect unrelated application state, or repeat successful reads and checks. "
+                "You are a focused background worker. Execute the assigned task directly. "
+                + "If a required tool is missing, use tool_search when offered and follow its invocation instructions. "
+                + "Do not plan, inspect unrelated application state, or repeat successful reads and checks. "
                 + (SubtaskNesting.CanDelegate(subtaskDepth, global)
                     ? "Delegate again only when the assigned work is itself independently divisible; retain each taskId, continue independent work and collect every result with subtask_wait before answering. "
                     : "Do not delegate: spawn_subtask refuses work from a subtask at this depth, so do the work yourself or report what is left as unresolved. ")
@@ -366,7 +367,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             if (session is not null)
             {
                 var candidates = session.Tools.Where(tool => kindPolicy.AllowsTool(tool.ServerId, tool.OriginalName))
-                    .Where(tool => !subtask || tool.ServerId != AppMcpServer.Id || tool.OriginalName is "spawn_subtask" or "subtask_wait" or "subtask_stop").ToArray();
+                    .Where(tool => !subtask || tool.ServerId != AppMcpServer.Id || tool.OriginalName is
+                        "tool_search" or "call_tool" or "spawn_subtask" or "subtask_wait" or "subtask_stop").ToArray();
                 var resolved = await policies.ResolveAsync(projectId, chatId, branchId, candidates, token);
                 for (var index = 0; index < candidates.Length; index++)
                     if (resolved[index].Decision != "Deny") permitted.Add(candidates[index]);

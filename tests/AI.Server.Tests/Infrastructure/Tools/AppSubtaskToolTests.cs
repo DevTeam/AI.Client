@@ -43,6 +43,24 @@ public sealed class AppSubtaskToolTests
     private static JsonElement Outcome(ToolCallResult result, int index = 0) =>
         result.StructuredContent!.Value.GetProperty("tasks")[index].GetProperty("result");
 
+    [Theory]
+    [InlineData(400_000, true)]
+    [InlineData(32_000, false)]
+    public async Task WorkerCanDiscoverPermittedToolsWithoutReceivingUnrelatedAppTools(int window, bool deferred)
+    {
+        await using var fixture = await SubtaskFixture.CreateAsync();
+        await fixture.EnableWorkerToolsAsync(window);
+        fixture.Completion.Answer(Evidence);
+        await using var session = await fixture.OpenAsync();
+        var id = await SpawnAsync(session, "Find the required external tool");
+        Outcome(await WaitAsync(session, id)).GetProperty("completed").GetBoolean().ShouldBeTrue();
+        var names = fixture.Completion.Requests.ShouldHaveSingleItem().Tools!.Select(tool => tool.Name).ToArray();
+        names.ShouldContain("mcp_app__tool_search");
+        names.Contains("mcp_app__call_tool").ShouldBe(deferred);
+        names.ShouldNotContain("mcp_app__app_read");
+        names.ShouldNotContain("mcp_app__ask_user");
+    }
+
     [Fact]
     public async Task ForkedSkillReturnsOnlyTheChildOutcome()
     {
@@ -314,6 +332,22 @@ public sealed class AppSubtaskToolTests
         public Guid OffConnectionId { get; } = Guid.NewGuid();
         public int FileCount => _fileSystem.Files.Count;
 
+        private readonly Mock<IToolSessionFactory> _workerTools = new();
+
+        public async Task EnableWorkerToolsAsync(int window)
+        {
+            _workerTools.Setup(factory => factory.OpenAsync(It.IsAny<IReadOnlyList<ToolDirectoryGrant>>(),
+                    It.IsAny<IReadOnlySet<Guid>>(), It.IsAny<ToolRunContext>(), It.IsAny<CancellationToken>()))
+                .Returns((IReadOnlyList<ToolDirectoryGrant> grants, IReadOnlySet<Guid> _, ToolRunContext run, CancellationToken token)
+                    => Sessions.OpenAsync(grants, run, token));
+            var settings = await Settings.LoadAsync(CancellationToken.None);
+            await Settings.SaveAsync(settings with
+            {
+                McpServers = [AppMcpServer.Settings],
+                Connections = settings.Connections.Select(item => item with { ContextWindowTokens = window }).ToArray()
+            }, CancellationToken.None);
+        }
+
         private SubtaskFixture()
         {
             // No tool servers: a subtask that needs none is enough to prove the plumbing, and it
@@ -322,7 +356,7 @@ public sealed class AppSubtaskToolTests
                 options: new ServerOptions("data", null, true),
                 fileSystem: _fileSystem,
                 completion: Completion,
-                tools: Mock.Of<IToolSessionFactory>());
+                tools: _workerTools.Object);
         }
 
         public static async Task<SubtaskFixture> CreateAsync(bool withConnection = true)

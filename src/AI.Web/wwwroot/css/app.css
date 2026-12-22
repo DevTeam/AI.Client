@@ -1475,12 +1475,10 @@ body {
 .nav-notice-dot.is-error { background: var(--color-danger); }
 
 
-/* The project a Recents row belongs to, after its title: quiet, and the first to give way when
-   the row is narrow, so the title still reads. The shrink factor is what makes it first: with
-   the title's own factor of one, the two were cut in proportion and neither could be read. */
+/* Let the project shrink first in Recents, keeping room for a prefix and an ellipsis. */
 .nav-item-project {
     flex: 0 50 auto;
-    min-width: 0;
+    min-width: min(8ch + 0.5rem, 45%);
     max-width: 45%;
     margin-left: auto;
     padding-left: 0.5rem;

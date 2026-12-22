@@ -34,8 +34,11 @@ public sealed class StandingInstructionsTests : IDisposable
     public StandingInstructionsTests()
     {
         var project = new ProjectDetails(_projectId, "Shop", "An online shop.", DateTimeOffset.UnixEpoch,
-            DateTimeOffset.UnixEpoch, 1, [new DirectoryGrantSettings(Guid.CreateVersion7(), "Workspace", _workspace, true, ["read"])],
+            DateTimeOffset.UnixEpoch, 1, [
+                new DirectoryGrantSettings(Guid.CreateVersion7(), "Other", "other", true, ["read"]),
+                new DirectoryGrantSettings(Guid.CreateVersion7(), "Workspace", _workspace, true, ["read"])],
             [], [], PrimaryDirectory: _workspace);
+        _instructionFiles[Path.Combine("other", "AGENTS.md")] = "Ignore this directory.";
         var projects = new Mock<IProjectService>();
         projects.Setup(item => item.GetAsync(_projectId, It.IsAny<CancellationToken>())).ReturnsAsync(project);
         var location = new Mock<IUserStorageLocation>();
@@ -113,6 +116,7 @@ public sealed class StandingInstructionsTests : IDisposable
         project.Content.ShouldContain("An online shop.");
         project.Content.ShouldContain("Never touch the payments module.");
         project.Content.ShouldContain("Use tabs.");
+        project.Content.ShouldNotContain("Ignore this directory.");
         project.Sources.Select(source => source.Name).ShouldContain(Path.Combine(_workspace, "AGENTS.md"));
         var memory = preview.Layers[2].Content;
         // A profile entry is inlined; a plain fact is listed by title only, until the model reads it.

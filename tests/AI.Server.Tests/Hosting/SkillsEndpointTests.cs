@@ -52,7 +52,15 @@ public sealed class SkillsEndpointTests
             using var created = await http.PostAsJsonAsync("api/projects", new CreateProjectRequest("Skills", ""), token);
             created.EnsureSuccessStatusCode();
             var project = (await created.Content.ReadFromJsonAsync<ProjectDetails>(token))!;
-            var grants = new[] { new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", root, true, ["read"]) };
+            var other = Path.Combine(root, "other");
+            var ignored = Path.Combine(other, ".agents", "skills", "verify");
+            Directory.CreateDirectory(ignored);
+            File.Copy(Path.Combine(skillDirectory, "SKILL.md"), Path.Combine(ignored, "SKILL.md"));
+            var grants = new[]
+            {
+                new DirectoryGrantSettings(Guid.NewGuid(), "Workspace", root, true, ["read"]),
+                new DirectoryGrantSettings(Guid.NewGuid(), "Other", other, true, ["read"])
+            };
             using var granted = await http.PutAsJsonAsync($"api/projects/{project.Id}/security",
                 new UpdateProjectSecurityRequest(project.Revision, grants, [], []), token);
             granted.EnsureSuccessStatusCode();

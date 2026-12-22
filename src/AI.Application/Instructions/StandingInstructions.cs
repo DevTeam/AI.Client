@@ -225,7 +225,7 @@ public sealed class StandingInstructions(
                 ? "\nNo primary directory is selected. Clarify the target if the task is ambiguous."
                 : "\nStart exploration, resolve relative paths and run commands in the primary directory unless the task specifies another location. Other directories are supporting resources.");
         if (await ProjectLayerAsync(project.Id, project.Name, project.Description, workspace,
-                project.DirectoryGrants.Select(grant => grant.CanonicalRoot).ToArray(), skillTargetPaths ?? [],
+                project.GetContextDirectory() is { } context ? [context.CanonicalRoot] : [], skillTargetPaths ?? [],
                 cancellationToken) is { } projectLayer)
             layers.Add(projectLayer);
         if (await MemoryLayerAsync(projectId, appToolsAvailable, cancellationToken) is { } memoryLayer)

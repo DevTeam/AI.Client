@@ -43,115 +43,110 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
         if (project is null || !(await settings.GetAsync(projectId, cancellationToken)).IncludeWorkspaceSkills)
             return new([], []);
         var comparer = paths.IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        if (project.GetContextDirectory() is not { Recursive: true } context) return new([], []);
+        var root = Path.TrimEndingDirectorySeparator(context.CanonicalRoot);
         var roots = project.DirectoryGrants.Where(grant => grant.Recursive)
-            .Select(grant => Path.TrimEndingDirectorySeparator(grant.CanonicalRoot)).Distinct(comparer)
-            .OrderByDescending(root => comparer.Equals(root, project.IdeWorkspaceRoot))
-            .ThenBy(root => root, comparer).ToArray();
+            .Select(grant => Path.TrimEndingDirectorySeparator(grant.CanonicalRoot)).ToArray();
         var found = new List<SkillDefinition>();
         var diagnostics = new List<WorkspaceSkillDiagnostic>();
         var seen = new HashSet<string>(comparer);
-        foreach (var root in roots)
+        var rootPrefix = $"@root-{RootKey(root)}/";
+        var pending = new Queue<string>();
+        if (qualifiedScope is not null)
         {
-            var primary = comparer.Equals(root, roots[0]);
-            var rootPrefix = $"@root-{RootKey(root)}/";
-            var pending = new Queue<string>();
-            if (qualifiedScope is not null)
+            var isRootQualified = qualifiedScope.StartsWith("@root-", StringComparison.Ordinal);
+            if (isRootQualified && !qualifiedScope.StartsWith(rootPrefix, StringComparison.Ordinal))
+                return new([], []);
+            var relative = isRootQualified ? qualifiedScope[rootPrefix.Length..] : qualifiedScope;
+            if (relative == "@root") pending.Enqueue(root);
+            else
             {
-                var isRootQualified = qualifiedScope.StartsWith("@root-", StringComparison.Ordinal);
-                if (isRootQualified ? !qualifiedScope.StartsWith(rootPrefix, StringComparison.Ordinal) : !primary)
+                string target;
+                try { target = Path.GetFullPath(Uri.UnescapeDataString(relative), root); }
+                catch (ArgumentException) { return new([], []); }
+                if (IsBelow(root, target)) pending.Enqueue(target);
+            }
+        }
+        else pending.Enqueue(root);
+        if (qualifiedScope is null && targetPaths is not null)
+        {
+            foreach (var path in targetPaths)
+            {
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                string target;
+                try { target = Path.GetFullPath(path, root); }
+                catch (ArgumentException) { continue; }
+                for (string? directory = target; directory is not null && IsBelow(root, directory);
+                     directory = Path.GetDirectoryName(directory))
+                    pending.Enqueue(directory);
+            }
+        }
+        while (pending.TryDequeue(out var directory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (roots.Any(other => !comparer.Equals(root, other) && IsBelow(root, other)
+                && (comparer.Equals(other, directory) || IsBelow(other, directory)))) continue;
+            if (!seen.Add(directory)) continue;
+            if (targetPaths is null && seen.Count > MaxBrowsedDirectories)
+            {
+                diagnostics.Add(new(root, "Workspace browsing reached its directory limit. Search with a target path for deeper skills."));
+                break;
+            }
+            try
+            {
+                if (!comparer.Equals(directory, await files.ResolveLinkTargetAsync(directory, cancellationToken)))
                     continue;
-                var relative = isRootQualified ? qualifiedScope[rootPrefix.Length..] : qualifiedScope;
-                if (relative == "@root") pending.Enqueue(root);
-                else
+                var relative = Path.GetRelativePath(root, directory).Replace('\\', '/');
+                var atRoot = relative == ".";
+                var prefix = atRoot ? "@root" : string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
+                if (!atRoot && !prefix.Contains('/')) prefix = "./" + prefix;
+                var stablePrefix = rootPrefix + prefix;
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var location in Locations)
                 {
-                    string target;
-                    try { target = Path.GetFullPath(Uri.UnescapeDataString(relative), root); }
-                    catch (ArgumentException) { continue; }
-                    if (IsBelow(root, target)) pending.Enqueue(target);
-                }
-            }
-            else pending.Enqueue(root);
-            if (qualifiedScope is null && targetPaths is not null)
-            {
-                foreach (var path in targetPaths)
-                {
-                    if (string.IsNullOrWhiteSpace(path)) continue;
-                    string target;
-                    try { target = Path.GetFullPath(path, root); }
-                    catch (ArgumentException) { continue; }
-                    for (string? directory = target; directory is not null && IsBelow(root, directory);
-                         directory = Path.GetDirectoryName(directory))
-                        pending.Enqueue(directory);
-                }
-            }
-            while (pending.TryDequeue(out var directory))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (roots.Any(other => !comparer.Equals(root, other) && IsBelow(root, other)
-                    && (comparer.Equals(other, directory) || IsBelow(other, directory)))) continue;
-                if (!seen.Add(directory)) continue;
-                if (targetPaths is null && seen.Count > MaxBrowsedDirectories)
-                {
-                    diagnostics.Add(new(root, "Workspace browsing reached its directory limit. Search with a target path for deeper skills."));
-                    break;
-                }
-                try
-                {
-                    if (!comparer.Equals(directory, await files.ResolveLinkTargetAsync(directory, cancellationToken)))
+                    var skillRoot = Path.Combine(directory, location, "skills");
+                    if (!comparer.Equals(skillRoot, await files.ResolveLinkTargetAsync(skillRoot, cancellationToken)))
                         continue;
-                    var relative = Path.GetRelativePath(root, directory).Replace('\\', '/');
-                    var atRoot = relative == ".";
-                    var prefix = atRoot ? "@root" : string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
-                    if (!atRoot && !prefix.Contains('/')) prefix = "./" + prefix;
-                    var stablePrefix = rootPrefix + prefix;
-                    if (!primary) prefix = stablePrefix;
-                    var names = new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var location in Locations)
+                    foreach (var entry in await files.ListEntriesAsync(skillRoot, Enumeration, cancellationToken))
                     {
-                        var skillRoot = Path.Combine(directory, location, "skills");
-                        if (!comparer.Equals(skillRoot, await files.ResolveLinkTargetAsync(skillRoot, cancellationToken)))
-                            continue;
-                        foreach (var entry in await files.ListEntriesAsync(skillRoot, Enumeration, cancellationToken))
+                        if (!entry.IsDirectory) continue;
+                        var file = Path.Combine(entry.Path, "SKILL.md");
+                        try
                         {
-                            if (!entry.IsDirectory) continue;
-                            var file = Path.Combine(entry.Path, "SKILL.md");
-                            try
-                            {
-                                var skill = await ReadAsync(projectId, entry.Name, file, directory, root, atRoot, primary, prefix,
-                                    stablePrefix,
-                                    comparer, cancellationToken);
-                                if (skill is null) continue;
-                                if (names.Add(entry.Name)) found.Add(skill);
-                                else diagnostics.Add(new(file, "A skill with this name was already loaded in this directory."));
-                            }
-                            catch (Exception error) when (error is ArgumentException or FormatException or YamlException
-                                or IOException or UnauthorizedAccessException)
-                            {
-                                diagnostics.Add(new(file, error.Message));
-                            }
+                            var skill = await ReadAsync(projectId, entry.Name, file, directory, root, atRoot, prefix,
+                                stablePrefix,
+                                comparer, cancellationToken);
+                            if (skill is null) continue;
+                            if (names.Add(entry.Name)) found.Add(skill);
+                            else diagnostics.Add(new(file, "A skill with this name was already loaded in this directory."));
+                        }
+                        catch (Exception error) when (error is ArgumentException or FormatException or YamlException
+                            or IOException or UnauthorizedAccessException)
+                        {
+                            diagnostics.Add(new(file, error.Message));
                         }
                     }
-                    if (targetPaths is not null) continue;
-                    foreach (var entry in (await files.ListEntriesAsync(directory, Enumeration, cancellationToken))
-                                 .OrderBy(entry => entry.Name, comparer))
-                    {
-                        if (entry.IsDirectory && !Locations.Contains(entry.Name, comparer)
-                            && (comparer.Equals(entry.Name, "packages")
-                                || !WorkspaceInstructionFileReader.SkippedDirectories.Contains(entry.Name)))
-                            pending.Enqueue(entry.Path);
-                    }
                 }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                if (targetPaths is not null) continue;
+                foreach (var entry in (await files.ListEntriesAsync(directory, Enumeration, cancellationToken))
+                             .OrderBy(entry => entry.Name, comparer))
                 {
-                    diagnostics.Add(new(directory, error.Message));
+                    if (entry.IsDirectory && !Locations.Contains(entry.Name, comparer)
+                        && (comparer.Equals(entry.Name, "packages")
+                            || !WorkspaceInstructionFileReader.SkippedDirectories.Contains(entry.Name)))
+                        pending.Enqueue(entry.Path);
                 }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                diagnostics.Add(new(directory, error.Message));
             }
         }
         return new(found, diagnostics);
     }
 
     private async Task<SkillDefinition?> ReadAsync(Guid projectId, string name, string path, string scope, string root,
-        bool atRoot, bool primary, string prefix, string stablePrefix, StringComparer comparer, CancellationToken token)
+        bool atRoot, string prefix, string stablePrefix, StringComparer comparer, CancellationToken token)
     {
         if (!comparer.Equals(path, await files.ResolveLinkTargetAsync(path, token)))
             throw new ArgumentException("Linked skill files are outside workspace skill discovery.");
@@ -185,7 +180,7 @@ public sealed class WorkspaceSkillCatalog(IProjectService projects, IProjectInst
         if (context is not (null or "inline" or "fork"))
             throw new ArgumentException("Skill context must be inline or fork.");
         return new SkillDefinition($"{prefix}:{name}", name, description, "Workspace", content, true, Parameters,
-            ProjectId: projectId, Kind: SkillKinds.Playbook, Aliases: atRoot && primary ? [name] : null,
+            ProjectId: projectId, Kind: SkillKinds.Playbook, Aliases: atRoot ? [name] : null,
             UserInvocable: Field("user-invocable") is not { } user || bool.Parse(user),
             DisableModelInvocation: Field("disable-model-invocation") is { } model && bool.Parse(model),
             ArgumentHint: Field("argument-hint"), Fork: context == "fork",

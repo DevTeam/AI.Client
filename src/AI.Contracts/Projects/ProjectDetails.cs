@@ -13,4 +13,9 @@ public sealed record ProjectDetails(
     Guid? ConnectionId = null,
     string? IdeWorkspaceRoot = null,
     string? PrimaryDirectory = null,
-    string? Color = null);
+    string? Color = null)
+{
+    public DirectoryGrantSettings? GetContextDirectory() =>
+        DirectoryGrants.FirstOrDefault(grant => grant.CanonicalRoot == PrimaryDirectory)
+        ?? (DirectoryGrants.Count == 0 ? null : DirectoryGrants[0]);
+}

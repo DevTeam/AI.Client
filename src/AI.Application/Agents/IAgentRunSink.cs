@@ -57,6 +57,9 @@ public interface IAgentRunSink
     /// </summary>
     Task StalledAsync(string report, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    /// <summary>Whether this turn still owes its lead a report before the final answer.</summary>
+    Task<bool> NeedsTeamReportAsync(CancellationToken token) => Task.FromResult(false);
+
     /// <summary>
     /// Cancelled once a message is waiting to join the turn, so a wait in flight ends and the message is
     /// read now rather than when the wait runs out.

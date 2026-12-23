@@ -109,6 +109,12 @@ The same search is available as `GET /api/chats/search` and as the search string
 
 ### app_runs
 
+For a report to the immediate team lead, use `{"operation":"Submit","target":"Lead","mode":"Send","intent":"Done","content":"Verified the build."}`.
+Omit all address IDs. The host resolves the parent of the sending teammate, including in a nested team.
+Lead supports Send and Aside. An unavailable lead or a mixed address fails without sending.
+For any other destination use the default target Explicit with projectId, chatId and optional branchId.
+Intent never changes the destination.
+
 The `wait` flag:
 
 - `false` — returns control immediately after accepting the message;

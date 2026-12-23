@@ -131,6 +131,7 @@ internal sealed class Composition
                 OpenAiCompatibleConnectionModelsResolver, ConnectionImageProbe, ChatContext, ModelMessageHeader, TeamStatusBrief,
                 LocalUserDirectory, LocalUserResolver, UserScopeMiddleware>()
             // The adapters behind ADR-014's ports, in a call of their own for the same reason.
+            .Transient<MessageTargetResolver, TeamCompletionPolicy>()
             .Transient<DirectoryBlobStore, JsonScheduleDocumentRepository, FileExtensionMediaTypes, PublishedHostFile, AssistantReviewAnswer>()
             // Tools, their policies and the skills and schedules that drive them. Kept as a second
             // call because the generator declares a limited number of type parameters per overload.

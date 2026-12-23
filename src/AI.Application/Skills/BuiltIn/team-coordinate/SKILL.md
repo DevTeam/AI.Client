@@ -131,6 +131,9 @@ without replaying completed coordination or reloading helper instructions alread
    or as a new turn once you have ended yours. End the turn when you are waiting, and their
    messages wake you. A teammate whose
    turn stopped for lack of progress reports it here as a `blocker` on its own.
+   A missing-report blocker means the teammate ended its turn without reporting. Inspect its branch
+   and verify the deliverable before proceeding. Report to your own lead with Submit, target Lead,
+   omitting projectId, chatId and branchId.
 6. Answer with the new event, decision or next action. Show a short status table built from the
    Team status (teammate as "Name · Role", state, last report, open question) when the team state
    changed materially or the person asks for it; do not reproduce an unchanged table every turn.

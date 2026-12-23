@@ -10,6 +10,8 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using System.Text.Json;
 
+public enum MessageTarget { Explicit, Lead }
+
 public enum RunOperation
 {
     /// <summary>Put a message into a chat and let it run. Needs 'content'.</summary>
@@ -88,7 +90,8 @@ public enum MessageIntent
 }
 
 [McpServerToolType]
-public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes, IAppToolReply reply) : IAppTool
+public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes, IAppToolReply reply,
+    IMessageTargetResolver targets) : IAppTool
 {
     /// <summary>Anything longer than this belongs in the chat, not in a wait inside one tool call.</summary>
     private const int MaxWaitMs = 3_600_000;
@@ -108,6 +111,7 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
                               + "its queue. SendQueuedNow interrupts the branch and starts the prepared messageId. Discard drops the current "
                               + "command and continues the pending queue. ClearAll stops and empties the branch including the active command. "
                               + "These three operations target another branch and preview unless dryRun is false. ClearQueue removes pending messages only. "
+                              + "For Submit to your immediate team lead use target Lead and omit projectId, chatId and branchId. Otherwise supply projectId and chatId. "
                               + "'branchId' defaults to the chat's main branch, whose id equals the chat's. With 'wait' false the "
                               + "call returns as soon as the message is accepted and the answer is read later with 'app_read'; with 'wait' "
                               + "true it returns when that run stops, or reports the run's current status if 'waitTimeoutMs' runs out first. "
@@ -128,8 +132,9 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             UseStructuredContent = true, OutputSchemaType = typeof(AppWriteResult))]
         private Task<CallToolResult> RunsAsync(
             RunOperation operation,
-            Guid projectId,
-            Guid chatId,
+            Guid? projectId = null,
+            Guid? chatId = null,
+            MessageTarget target = MessageTarget.Explicit,
             Guid? operationId = null,
             Guid? branchId = null,
             string? content = null,
@@ -147,15 +152,16 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             bool wait = false,
             int waitTimeoutMs = 60_000,
             CancellationToken cancellationToken = default) =>
-            tool.RunsAsync(run, operation, projectId, chatId, operationId, branchId, content, mode, intent, title, memberName, role, branchSettings, parentMessageId,
+            tool.RunsAsync(run, operation, target, projectId, chatId, operationId, branchId, content, mode, intent, title, memberName, role, branchSettings, parentMessageId,
                 messageId, resources, position, dryRun, wait, waitTimeoutMs, cancellationToken);
     }
 
     private Task<CallToolResult> RunsAsync(
         ToolRunContext run,
         RunOperation operation,
-        Guid projectId,
-        Guid chatId,
+        MessageTarget target,
+        Guid? requestedProject,
+        Guid? requestedChat,
         Guid? requestedOperationId,
         Guid? branchId,
         string? content,
@@ -178,37 +184,45 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
         // chat end up with the same "fresh" ids. The application assigns it unless a call is being
         // repeated, and the result hands it back.
         var operationId = requestedOperationId ?? Guid.CreateVersion7();
-        // The main branch carries the chat's own id, so an omitted branch means "the chat itself".
-        var branch = branchId ?? chatId;
-        // A run outside any chat (a subtask) has no branch to answer to, so its messages carry no sender.
-        var sender = run.ChatId == Guid.Empty ? null
-            : new ChatMessageSender(run.ChatId, run.BranchId, intent?.ToString().ToLowerInvariant(), run.ProjectId);
-        return writes.RunAsync(operation.ToString(), operationId, builder => operation switch
+        return writes.RunAsync(operation.ToString(), operationId, async builder =>
         {
-            RunOperation.SendQueuedNow or RunOperation.Discard or RunOperation.ClearAll =>
-                InterruptAsync(builder, run, operation, projectId, chatId, branch, operationId, messageId, dryRun ?? true, cancellationToken),
-            _ when dryRun == true => throw new ArgumentException("This operation does not support dryRun."),
-            RunOperation.Submit => SubmitAsync(builder, projectId, chatId, branch, operationId, content, resources, mode,
-                sender, title, memberName, role, branchSettings, parentMessageId, wait, waitTimeoutMs, cancellationToken),
-            RunOperation.Stop => CommandAsync(builder, projectId, chatId, "Stopped the run.",
-                () => runs().StopAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.UpdateQueued => CommandAsync(builder, projectId, chatId, "Updated the queued message.",
-                () => runs().UpdateQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)),
-                    new UpdateQueuedMessageRequest(operationId, content, position), cancellationToken)),
-            RunOperation.RemoveQueued => CommandAsync(builder, projectId, chatId, "Removed the queued message.",
-                () => runs().RemoveQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)), cancellationToken, operationId)),
-            RunOperation.ClearQueue => CommandAsync(builder, projectId, chatId, "Cleared the queue.",
-                () => runs().ClearAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.Resume => CommandAsync(builder, projectId, chatId, "Resumed the run.",
-                () => runs().ResumeAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.SkipFailed => CommandAsync(builder, projectId, chatId, "Skipped the failed message.",
-                () => runs().SkipFailedAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.Rebase => CommandAsync(builder, projectId, chatId, "Rebased the queue on the branch head.",
-                () => runs().RebaseAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            RunOperation.MarkRead => CommandAsync(builder, projectId, chatId, "Marked the chat read.",
-                () => runs().MarkReadAsync(projectId, chatId, branch, cancellationToken, operationId)),
-            _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
+            var (projectId, chatId, branch) = await targets.ResolveAsync(run, operation, mode, target,
+                requestedProject, requestedChat, branchId, cancellationToken);
+            return await ExecuteAsync(builder, projectId, chatId, branch);
         });
+
+        Task<AppWriteResult> ExecuteAsync(AppWriteBuilder builder, Guid projectId, Guid chatId, Guid branch)
+        {
+            // A run outside any chat (a subtask) has no branch to answer to, so its messages carry no sender.
+            var sender = run.ChatId == Guid.Empty ? null
+                : new ChatMessageSender(run.ChatId, run.BranchId, intent?.ToString().ToLowerInvariant(), run.ProjectId);
+            return operation switch
+            {
+                RunOperation.SendQueuedNow or RunOperation.Discard or RunOperation.ClearAll =>
+                    InterruptAsync(builder, run, operation, projectId, chatId, branch, operationId, messageId, dryRun ?? true, cancellationToken),
+                _ when dryRun == true => throw new ArgumentException("This operation does not support dryRun."),
+                RunOperation.Submit => SubmitAsync(builder, projectId, chatId, branch, operationId, content, resources, mode,
+                    sender, title, memberName, role, branchSettings, parentMessageId, wait, waitTimeoutMs, cancellationToken),
+                RunOperation.Stop => CommandAsync(builder, projectId, chatId, "Stopped the run.",
+                    () => runs().StopAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                RunOperation.UpdateQueued => CommandAsync(builder, projectId, chatId, "Updated the queued message.",
+                    () => runs().UpdateQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)),
+                        new UpdateQueuedMessageRequest(operationId, content, position), cancellationToken)),
+                RunOperation.RemoveQueued => CommandAsync(builder, projectId, chatId, "Removed the queued message.",
+                    () => runs().RemoveQueuedAsync(projectId, chatId, branch, Required(messageId, nameof(messageId)), cancellationToken, operationId)),
+                RunOperation.ClearQueue => CommandAsync(builder, projectId, chatId, "Cleared the queue.",
+                    () => runs().ClearAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                RunOperation.Resume => CommandAsync(builder, projectId, chatId, "Resumed the run.",
+                    () => runs().ResumeAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                RunOperation.SkipFailed => CommandAsync(builder, projectId, chatId, "Skipped the failed message.",
+                    () => runs().SkipFailedAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                RunOperation.Rebase => CommandAsync(builder, projectId, chatId, "Rebased the queue on the branch head.",
+                    () => runs().RebaseAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                RunOperation.MarkRead => CommandAsync(builder, projectId, chatId, "Marked the chat read.",
+                    () => runs().MarkReadAsync(projectId, chatId, branch, cancellationToken, operationId)),
+                _ => throw new ArgumentException("Unknown operation.", nameof(operation)),
+            };
+        }
     }
 
     private async Task<AppWriteResult> InterruptAsync(AppWriteBuilder builder, ToolRunContext run, RunOperation operation,

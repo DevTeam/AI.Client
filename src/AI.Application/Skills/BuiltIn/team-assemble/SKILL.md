@@ -219,7 +219,7 @@ sender, `intent` says what it is, and mode Aside adds information without starti
    send arrives here as messages.
 
 Protocol to put in the charter:
-- Teammates write to this lead branch with `app_runs` with `operation` `Submit`, `branchId` = the lead branch id recorded in their brief.
+- Teammates write to this lead branch with `app_runs` with `operation` `Submit`, `target` `Lead`. Omit `projectId`, `chatId` and `branchId` for this target.
 - `status` goes as an Aside: it costs the lead nothing until its next step. `question`, `blocker`
   and `done` go as ordinary messages and wake the lead. No acknowledgements, no thanks.
 - Every message is self-contained: what, why, and what is needed back.

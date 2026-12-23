@@ -793,8 +793,14 @@ public sealed partial class ChatExecutionTests
         await Fork(bo, "Bo", "Tests");
         // A second teammate with the same name is refused while the lead can still pick another.
         await Should.ThrowAsync<ArgumentException>(() => Fork(Guid.NewGuid(), "ada", "Frontend"));
-        (await fixture.NextCallAsync()).Answer.SetResult("Backend done.");
-        (await fixture.NextCallAsync()).Answer.SetResult("Tests done.");
+        var backend = await fixture.NextCallAsync();
+        var tests = await fixture.NextCallAsync();
+        foreach (var id in new[] { ada, bo })
+            await fixture.Dispatcher.SubmitFromRunAsync(fixture.ProjectId, fixture.ChatId,
+                new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Completed."),
+                new AI.Domain.Chats.ChatMessageSender(fixture.ChatId, id, "done"), CancellationToken.None);
+        backend.Answer.SetResult("Backend done.");
+        tests.Answer.SetResult("Tests done.");
         await fixture.WaitAsync(run => run.BranchId == bo && run.Status == ChatRunStatus.Completed);
 
         var branches = (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Branches!;
@@ -892,18 +898,17 @@ public sealed partial class ChatExecutionTests
             new SubmitChatMessageRequest(ada, ada, "You are Ada.", ChatSubmitMode.Fork, fixture.ChatId,
                 MessageParentMode.Explicit, head, BranchMember: new TeamMember("Ada", "Backend")),
             new AI.Domain.Chats.ChatMessageSender(fixture.ChatId, fixture.ChatId, "decision"), CancellationToken.None);
-        (await fixture.NextCallAsync()).Answer.SetResult("Working on it.");
-        await fixture.WaitAsync(run => run.BranchId == ada && run.Status == ChatRunStatus.Completed);
-
+        var member = await fixture.NextCallAsync();
         var question = Guid.NewGuid();
         await fixture.Dispatcher.SubmitFromRunAsync(fixture.ProjectId, fixture.ChatId,
             new SubmitChatMessageRequest(question, question, "Which port?"),
             new AI.Domain.Chats.ChatMessageSender(fixture.ChatId, ada, "question"), CancellationToken.None);
-
         var lead = await fixture.NextCallAsync();
+        member.Answer.SetResult("Working on it.");
+        await fixture.WaitAsync(run => run.BranchId == ada && run.Status == ChatRunStatus.Completed);
         // The lead is handed the team's state instead of reading branches to rebuild it.
         lead.Request.ContextMessages!.ShouldContain(message => message.ForModel.Contains(
-            $"- Ada · Backend (branchId {ada}): idle; latest report question: \"Which port?\"; "
+            $"- Ada · Backend (branchId {ada}): working; latest report question: \"Which port?\"; "
             + "waiting for your answer to its question: \"Which port?\"", StringComparison.Ordinal));
         lead.Answer.SetResult("Port 8080.");
         await fixture.WaitAsync(run => run.BranchId == fixture.ChatId && run.Status == ChatRunStatus.Completed);
@@ -920,7 +925,7 @@ public sealed partial class ChatExecutionTests
         fixture.Completion.Calls.Reader.TryRead(out _).ShouldBeFalse();
         chat.Branches!.Where(branch => branch.Member is not null).Select(branch => branch.Title)
             .ShouldBe(["Ada · Backend", "Bo · Tests"]);
-        var roster = new ChatTeamRosterCalculator().Calculate(chat, [], chat.Id);
+        var roster = new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat, [], chat.Id);
         roster.Task!.Text.ShouldStartWith("Add a CSV export of orders");
         roster.Charter.ShouldNotBeNull();
         roster.Done.ShouldBe(1);
@@ -928,6 +933,36 @@ public sealed partial class ChatExecutionTests
         // The lead's branch ends on Bo's open question; each teammate's on its own reply.
         chat.Messages.Single(message => message.Id == chat.Branches!.Single(branch => branch.Id == chat.Id).HeadMessageId)
             .Sender!.Intent.ShouldBe("question");
+    }
+
+    [Fact]
+    public async Task MissingReportShouldPromptOnceThenWakeTheLeadWithoutForwardingTheDraft()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: false, SuggestReplies: false));
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Team charter"));
+        (await fixture.NextCallAsync()).Answer.SetResult("Forking the team.");
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
+        var head = (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Messages[^1].Id;
+        var bo = Guid.NewGuid();
+        await fixture.Dispatcher.SubmitFromRunAsync(fixture.ProjectId, fixture.ChatId,
+            new SubmitChatMessageRequest(bo, bo, "Verify the build.", ChatSubmitMode.Fork, fixture.ChatId,
+                MessageParentMode.Explicit, head, BranchMember: new TeamMember("Bo", "Tests")),
+            new AI.Domain.Chats.ChatMessageSender(fixture.ChatId, fixture.ChatId, "decision"), CancellationToken.None);
+        (await fixture.NextCallAsync()).Answer.SetResult("Private draft.");
+        var retry = await fixture.NextCallAsync();
+        retry.Request.ContextMessages!.ShouldContain(item => item.ForModel.Contains("target Lead"));
+        retry.Answer.SetResult("Private result.");
+        var lead = await fixture.NextCallAsync();
+        var report = lead.Request.ContextMessages!.Last(item => item.Role == "user" && !item.IsContextSummary);
+        report.ForModel.ShouldContain("(blocker)");
+        report.ForModel.ShouldContain("without a completion report");
+        report.ForModel.ShouldNotContain("Private");
+        var saved = (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!;
+        saved.Messages.Single(item => item.Id == saved.Branches!.Single(branch => branch.Id == bo).HeadMessageId)
+            .Content.ShouldBe("Private result.");
+        lead.Answer.SetResult("Checking the build.");
+        await fixture.WaitAsync(run => run.BranchId == fixture.ChatId && run.Status == ChatRunStatus.Completed);
     }
 
     [Fact]

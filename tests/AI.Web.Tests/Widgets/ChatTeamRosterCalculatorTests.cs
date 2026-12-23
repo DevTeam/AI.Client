@@ -46,7 +46,7 @@ public sealed class ChatTeamRosterCalculatorTests
     {
         var (chat, ada, bo, task, charter) = Team();
 
-        var roster = new ChatTeamRosterCalculator().Calculate(chat,
+        var roster = new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat,
             [Run(chat, ada, ChatRunStatus.Completed), Run(chat, bo, ChatRunStatus.Failed), Run(chat, chat.Id, ChatRunStatus.Generating)], ada);
 
         roster.Task!.MessageId.ShouldBe(task);
@@ -87,7 +87,7 @@ public sealed class ChatTeamRosterCalculatorTests
                     Member: new TeamMember("Cleo", "Research", "violet"))]
         };
 
-        var roster = new ChatTeamRosterCalculator().Calculate(chat, [], childBrief.Id);
+        var roster = new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat, [], childBrief.Id);
 
         roster.Members.Select(member => member.BranchId).ShouldBe([ada, childBrief.Id]);
         roster.Members[0].IsLead.ShouldBeTrue();
@@ -102,7 +102,7 @@ public sealed class ChatTeamRosterCalculatorTests
         roster.Parent.ShouldBe(new ChatTeamParent(chat.Id, "the main branch"));
 
         // Seen from the top team, Ada is a teammate who leads a team of one.
-        var top = new ChatTeamRosterCalculator().Calculate(chat, [], chat.Id);
+        var top = new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat, [], chat.Id);
         top.Parent.ShouldBeNull();
         top.Members.Single(member => member.BranchId == ada).SubTeam.ShouldBe(1);
         top.Members[0].Name.ShouldBe("Lead");
@@ -120,7 +120,7 @@ public sealed class ChatTeamRosterCalculatorTests
             Branches = [.. chat.Branches!.Select(branch => branch.Id == bo ? branch with { HeadMessageId = answer.Id } : branch)]
         };
 
-        var roster = new ChatTeamRosterCalculator().Calculate(chat, [], chat.Id);
+        var roster = new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat, [], chat.Id);
 
         roster.Members.Single(member => member.Name == "Bo").Open.ShouldBeNull();
         roster.Members[0].IsCurrent.ShouldBeTrue();
@@ -132,6 +132,6 @@ public sealed class ChatTeamRosterCalculatorTests
         var chatId = Guid.NewGuid();
         var chat = new ChatDetails(chatId, Guid.NewGuid(), "Plain", T0, T0, 1, null, [], [new ChatBranchView(chatId, null, "Plain")]);
 
-        new ChatTeamRosterCalculator().Calculate(chat, [], null).IsTeam.ShouldBeFalse();
+        new ChatTeamRosterCalculator(new TeamAssignmentPolicy()).Calculate(chat, [], null).IsTeam.ShouldBeFalse();
     }
 }

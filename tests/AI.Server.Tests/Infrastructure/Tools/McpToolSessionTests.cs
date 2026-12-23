@@ -26,6 +26,48 @@ using Xunit;
 [Trait("Category", "Integration")]
 public sealed class McpToolSessionTests
 {
+    [Fact]
+    public async Task LeadShouldResolveTheImmediateParentWithoutChangingExplicitAddresses()
+    {
+        var project = Guid.NewGuid();
+        var chat = Guid.NewGuid();
+        var parent = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        var chats = new Mock<IChatService>();
+        chats.Setup(item => item.GetAsync(project, chat, It.IsAny<CancellationToken>())).ReturnsAsync(
+            new ChatDetails(chat, project, "Nested", default, default, 1, null, [],
+                [new ChatBranchView(chat, null, "Main"), new ChatBranchView(parent, null, "Lead", chat),
+                 new ChatBranchView(member, member, "Bo", parent, member, Member: new TeamMember("Bo", "Tests"))]));
+        var dispatcher = new Mock<IChatRunDispatcher>();
+        dispatcher.Setup(item => item.SubmitFromRunAsync(It.IsAny<Guid>(), It.IsAny<Guid>(),
+                It.IsAny<SubmitChatMessageRequest>(), It.IsAny<AI.Domain.Chats.ChatMessageSender>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid p, Guid c, SubmitChatMessageRequest request, AI.Domain.Chats.ChatMessageSender sender, CancellationToken _) =>
+                Task.FromResult(new ChatRunSnapshot(p, c, request.BranchId!.Value, ChatRunStatus.Generating, "", [], false, null, 1)));
+        var users = new AmbientUserContext();
+        using var scope = users.Enter(UserId.Local);
+        var reply = new AppToolReply();
+        var writes = new AppWrites(new AppOperationLog(), Mock.Of<IAppDataChangeSignal>(), reply);
+        var factory = Factory(new AppRunsTool(() => dispatcher.Object, writes, reply,
+            new MessageTargetResolver(chats.Object, new TeamAssignmentPolicy())), reply, users);
+        await using var session = await factory.OpenAsync([], new ToolRunContext(project, chat, member, true), token);
+        var tool = session.Tools.Single();
+        async Task<ToolCallResult> Send(object args) =>
+            await session.CallAsync(tool, JsonSerializer.Serialize(args), null, token);
+        var relative = new { operation = "Submit", target = "Lead", intent = "Done", content = "Verified", operationId = Guid.NewGuid() };
+        (await Send(relative)).StructuredContent!.Value.GetProperty("branchId").GetGuid().ShouldBe(parent);
+        (await Send(relative)).StructuredContent!.Value.GetProperty("replayed").GetBoolean().ShouldBeTrue();
+        (await Send(new { operation = "Submit", target = "Lead", branchId = member, content = "Ambiguous" })).IsError.ShouldBeTrue();
+        foreach (var address in new[] { (project, chat, member), (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()) })
+        {
+            var sent = await Send(new { operation = "Submit", intent = "Done", content = "Verified",
+                projectId = address.Item1, chatId = address.Item2, branchId = address.Item3 });
+            sent.StructuredContent!.Value.GetProperty("branchId").GetGuid().ShouldBe(address.Item3);
+            sent.StructuredContent.Value.GetProperty("chatId").GetGuid().ShouldBe(address.Item2);
+        }
+        dispatcher.Invocations.Count.ShouldBe(3);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(true, true)]
@@ -126,7 +168,8 @@ public sealed class McpToolSessionTests
         using var scope = users.Enter(UserId.Local);
         var reply = new AppToolReply();
         var writes = new AppWrites(new AppOperationLog(), Mock.Of<IAppDataChangeSignal>(), reply);
-        var factory = Factory(new AppRunsTool(() => dispatcher.Object, writes, reply), reply, users);
+        var factory = Factory(new AppRunsTool(() => dispatcher.Object, writes, reply,
+            new MessageTargetResolver(Mock.Of<IChatService>(), new TeamAssignmentPolicy())), reply, users);
         var token = TestContext.Current.CancellationToken;
         await using var session = await factory.OpenAsync([], ToolRunContext.None, token);
         var tool = session.Tools.Single();

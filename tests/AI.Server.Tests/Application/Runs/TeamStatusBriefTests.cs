@@ -30,12 +30,37 @@ public sealed class TeamStatusBriefTests
     }
 
     [Fact]
+    public void ANewAssignmentNeedsItsOwnReportOnTheLeadBranch()
+    {
+        var (chat, ada, bo) = Team();
+        var policy = new TeamAssignmentPolicy();
+        var completion = new TeamCompletionPolicy(policy);
+        completion.NeedsReport(chat, ada, ada, null).ShouldBeFalse();
+        completion.NeedsReport(chat, bo, bo, null).ShouldBeFalse();
+        var phase = new ChatMessageView(Guid.NewGuid(), ada, "User", "Next phase", T0.AddSeconds(5),
+            Sender: new MessageSender(chat.Id, chat.Id, "decision"));
+        var self = new ChatMessageView(Guid.NewGuid(), phase.Id, "User", "Sent to self", T0.AddSeconds(6),
+            Sender: new MessageSender(chat.Id, ada, "done"), Delivery: MessageDelivery.InTurn);
+        chat = chat with
+        {
+            Messages = [.. chat.Messages, phase, self],
+            Branches = chat.Branches!.Select(item => item.Id == ada ? item with { HeadMessageId = self.Id } : item).ToArray()
+        };
+        new ChatTeamRosterCalculator(policy).Calculate(chat, [], chat.Id).Done.ShouldBe(0);
+        completion.NeedsReport(chat, ada, phase.Id, null).ShouldBeTrue();
+        var queued = new QueuedChatMessage(Guid.NewGuid(), "Ready", T0.AddSeconds(7), Sender: self.Sender);
+        var lead = new ChatRunSnapshot(chat.ProjectId, chat.Id, chat.Id, ChatRunStatus.Generating, "", [queued], false, null, 1);
+        completion.NeedsReport(chat, ada, phase.Id, lead).ShouldBeFalse();
+        completion.NeedsReport(chat, ada, phase.Id, lead with { Queue = [queued with { IsAside = true }] }).ShouldBeTrue();
+    }
+
+    [Fact]
     public void TheLeadShouldReadEveryTeammatesStateLatestReportAndOpenQuestion()
     {
         var (chat, ada, bo) = Team();
         var runs = new[] { new ChatRunSnapshot(chat.ProjectId, chat.Id, bo, ChatRunStatus.Generating, "", [], false, null, 1) };
 
-        var status = new TeamStatusBrief(new ChatTeamRosterCalculator()).Describe(chat, chat.Id, runs)!;
+        var status = new TeamStatusBrief(new ChatTeamRosterCalculator(new TeamAssignmentPolicy())).Describe(chat, chat.Id, runs)!;
 
         status.ShouldStartWith("Team status as this turn starts, from the application (1 of 2 done, 1 waiting for you).");
         status.ShouldContain($"- Ada · Backend (branchId {ada}): done; latest report done: \"Endpoint ready\"");
@@ -49,7 +74,7 @@ public sealed class TeamStatusBriefTests
         var (chat, ada, _) = Team();
         var plainId = Guid.NewGuid();
         var plain = new ChatDetails(plainId, Guid.NewGuid(), "Plain", T0, T0, 1, null, [], [new ChatBranchView(plainId, null, "Plain")]);
-        var brief = new TeamStatusBrief(new ChatTeamRosterCalculator());
+        var brief = new TeamStatusBrief(new ChatTeamRosterCalculator(new TeamAssignmentPolicy()));
 
         brief.Describe(chat, ada, []).ShouldBeNull();
         brief.Describe(plain, plainId, []).ShouldBeNull();

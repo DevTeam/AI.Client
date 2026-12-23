@@ -40,6 +40,7 @@ public sealed class ChatRunDispatcher(
     IToolAutoApprover autoApprover, ITokenUsageMeter usageMeter, ITokenUsageAggregator usageAggregator,
     IHistoryCheckpointService historyCheckpoints, IConnectionChoice connectionChoice,
     Func<IChatKindPolicyRegistry> kindPolicies, IModelMessageHeader headers, ITeamStatusBrief teamStatus,
+    ITeamAssignmentPolicy assignments, ITeamCompletionPolicy completionPolicy,
     IChatTemporaryDirectory temporaryDirectory, IChatBranchSettingsResolver branchSettings,
     IChatScheduleStore scheduleStore, ICommandRuleService commandRules, IUserContext users, IUserScope userScope,
     IChatRunSnapshotProjector snapshots, IChatRunRecovery recovery, IBackgroundAssistant assistant)
@@ -456,23 +457,30 @@ public sealed class ChatRunDispatcher(
         return taken;
     }
 
-    /// <summary>
-    /// A teammate whose turn stopped — for lack of progress, or failed — tells the lead, who would
-    /// otherwise learn of it only by looking, and a team waits on a lead that does not look. A
-    /// teammate's branch is one that a team message from its parent lead started
-    /// (docs/34-asides-and-team-messages.md); any other branch keeps the report to itself.
-    /// </summary>
+    private async Task<bool> NeedsTeamReportAsync(Runtime runtime, Guid turnId, CancellationToken token)
+    {
+        var (projectId, chatId, branchId) = (runtime.State.ProjectId, runtime.State.ChatId, runtime.State.BranchId);
+        if (branchId == chatId) return false;
+        using var lease = await synchronization.EnterAsync(chatId, token);
+        var chat = await chats.GetAsync(projectId, chatId, token);
+        return chat is not null && NeedsTeamReport(chat, branchId, turnId);
+    }
+
+    // Read the two branch heads and the receiving queue under the same chat lock.
+    private bool NeedsTeamReport(ChatDetails chat, Guid branchId, Guid turnId)
+    {
+        if (branchId == chat.Id || assignments.Lead(chat, branchId) is not { } leadId) return false;
+        TryGetOwnRuntime(new RunKey(chat.ProjectId, chat.Id, leadId), out var lead);
+        return completionPolicy.NeedsReport(chat, branchId, turnId, lead?.Snapshot);
+    }
+
+    /// <summary>Wake the immediate lead when a teammate failed, stalled or omitted its report.</summary>
     private async Task ReportToLeadAsync(Runtime runtime, string report, CancellationToken token)
     {
         var (projectId, chatId, branchId) = (runtime.State.ProjectId, runtime.State.ChatId, runtime.State.BranchId);
         if (branchId == chatId) return;
         var chat = await chats.GetAsync(projectId, chatId, token);
-        var root = chat?.Branches?.SingleOrDefault(branch => branch.Id == branchId)?.RootMessageId is { } rootId
-            ? chat.Messages.SingleOrDefault(message => message.Id == rootId)
-            : null;
-        var leadId = chat?.Branches?.SingleOrDefault(branch => branch.Id == branchId)?.ParentBranchId;
-        if (leadId is null || root?.Sender is not { Intent.Length: > 0 } brief
-            || brief.ChatId != chatId || brief.BranchId != leadId) return;
+        if (chat is null || assignments.Lead(chat, branchId) is not { } leadId) return;
         var id = ids.Create();
         // The teammate's own answer is the report either way; a lead that cannot be told now is
         // no reason to fail the turn that is telling it.
@@ -780,7 +788,7 @@ public sealed class ChatRunDispatcher(
                         workspaceChanges = await agent.RunAsync(new AgentRunRequest(runtime.State.ProjectId, runtime.State.ChatId,
                                 runtime.State.BranchId, request, Interactive: queued.Interactive,
                                 OverlayPromptsAllowed: queued.Interactive),
-                            new RunSink(this, runtime), token);
+                            new RunSink(this, runtime, queued.Id), token);
                     }
                     catch (HttpRequestException error) when (connectionObservation != 0 && !token.IsCancellationRequested)
                     {
@@ -795,6 +803,7 @@ public sealed class ChatRunDispatcher(
                 var suggestTitle = false;
                 var suggestBranchTitle = false;
                 Guid? answeredHead = null;
+                bool missingReport;
                 using (await synchronization.EnterAsync(runtime.State.ChatId, token))
                 {
                     token.ThrowIfCancellationRequested();
@@ -834,6 +843,7 @@ public sealed class ChatRunDispatcher(
                     chat = await chatMutations.PruneMessagesCoreAsync(chat.ProjectId, chat.Id,
                         RetainedMessageIds(chat.Id), token) ?? chat;
                     await SaveAsync(runtime, chat, token);
+                    missingReport = NeedsTeamReport(chat, runtime.State.BranchId, queued.Id);
                     // Still unnamed after the answer means naming from the first message failed or
                     // is still running; one more try then also sees the answer.
                     suggestTitle = IsFirstTurnOfUnnamedChat(runtime, chat);
@@ -845,6 +855,10 @@ public sealed class ChatRunDispatcher(
                     if (runtime.State.Queue.Count == 0 && asides.Count == 0 && kindPolicies().Resolve(new ChatKind(chat.Kind)).Behavior.SuggestReplies)
                         answeredHead = chat.Branches?.SingleOrDefault(branch => branch.Id == runtime.State.BranchId)?.HeadMessageId;
                 }
+                // The lead must be able to inspect the saved answer when this wakes it.
+                if (missingReport)
+                    await ReportToLeadAsync(runtime,
+                        "The teammate ended its turn without a completion report. Check the assignment before proceeding.", token);
                 if (suggestTitle || suggestBranchTitle || answeredHead is not null)
                 {
                     var automation = (await settings.LoadAsync(token)).ChatAutomation ?? new ChatAutomationSettings();
@@ -1786,8 +1800,11 @@ public sealed class ChatRunDispatcher(
     }
 
     /// <summary>What a turn of a queued run reports, applied to that run's state and published.</summary>
-    private sealed class RunSink(ChatRunDispatcher owner, Runtime runtime) : IAgentRunSink
+    private sealed class RunSink(ChatRunDispatcher owner, Runtime runtime, Guid turnId) : IAgentRunSink
     {
+        public Task<bool> NeedsTeamReportAsync(CancellationToken token) =>
+            owner.NeedsTeamReportAsync(runtime, turnId, token);
+
         public Task PersistAsync(ChatCompletionMessage message, CancellationToken cancellationToken) =>
             owner.PersistToolMessageAsync(runtime, message, cancellationToken);
 

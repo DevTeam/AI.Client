@@ -107,7 +107,7 @@ part that is yours. Team messages are described in docs/34-asides-and-team-messa
    the sole exception to the teammate prohibition on cherry-picking. Do not report `Done` to the
    parent until every child is done, their changes are integrated and the combined deliverable is
    checked. Report your own ordered branch commits, not the child commits that were cherry-picked.
-4. Write to the lead with `app_runs` with `operation` `Submit`, `branchId` = the parent branch id, no `operationId` (the application assigns it),
+4. Write to the lead with `app_runs` with `operation` `Submit`, `target` `Lead`. Omit `projectId`, `chatId`, `branchId` and `operationId`. Use
    `wait` false:
    - progress worth knowing: mode Aside, intent `Status`, at most once per phase;
    - something only the lead or the user can settle: mode Send, intent `Question`; then carry on
@@ -125,7 +125,7 @@ part that is yours. Team messages are described in docs/34-asides-and-team-messa
    text or private reasoning. Include a file path, message id or commit hash when it lets the lead
    verify or act without asking you to repeat the context.
 5. When the deliverable meets its definition of done, check it once more against the charter's
-   contracts, then send intent `Done` (mode Send) with what changed (paths), how it was verified,
+   contracts, then send intent `Done` (target `Lead`, mode Send) with what changed (paths), how it was verified,
    and anything left open. In worktree mode include the worktree path, branch, base commit, ordered
    commit hashes and clean/dirty status so the lead can integrate the exact result. Do not call
    the result done while assigned changes remain uncommitted.

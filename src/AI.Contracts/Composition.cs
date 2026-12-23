@@ -26,6 +26,6 @@ internal sealed class Composition
                 AppSubtaskPresentationAdapter, AppSkillPresentationAdapter, AskUserPresentationAdapter,
                 AppNavigatePresentationAdapter, AppThemePresentationAdapter, AppPlanPresentationAdapter>()
             .Transient<ToolPresentations, ToolResultModelProjector, ToolResultCodec, ConnectionContextLimitsResolver, ToolDefaultDecision, UnifiedDiff,
-                Chats.ChatTeamRosterCalculator, Schedules.ScheduleCalendar, Schedules.ScheduleDescriptions, Runs.UserPromptInputs,
+                Chats.TeamAssignmentPolicy, Chats.ChatTeamRosterCalculator, Schedules.ScheduleCalendar, Schedules.ScheduleDescriptions, Runs.UserPromptInputs,
                 GenericToolPresentationAdapter>();
 }

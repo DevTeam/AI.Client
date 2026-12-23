@@ -99,7 +99,7 @@ public interface IChatTeamRosterCalculator
     ChatTeamRoster Calculate(ChatDetails? chat, IReadOnlyList<ChatRunSnapshot> runs, Guid? selectedBranchId);
 }
 
-public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
+public sealed class ChatTeamRosterCalculator(ITeamAssignmentPolicy assignments) : IChatTeamRosterCalculator
 {
     private const int MaxLine = 160;
 
@@ -115,7 +115,7 @@ public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
         var teammates = branches.Where(branch => branch.ParentBranchId == leadId && branch.Member is not null).ToArray();
         if (teammates.Length == 0) return ChatTeamRoster.Empty;
         var leadBranch = branches.SingleOrDefault(branch => branch.Id == leadId);
-        var chain = Chain(byId, leadBranch?.HeadMessageId);
+        var chain = assignments.Chain(byId, leadBranch?.HeadMessageId);
         // A nested lead's own messages start at its branch's root, the brief its own lead sent; what
         // came before belongs to the team above.
         var nested = leadId != chat.Id;
@@ -128,7 +128,7 @@ public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
         var charter = main.LastOrDefault(message => message.Role == "User" && FirstLine(message.Content)
             .StartsWith("Team charter", StringComparison.OrdinalIgnoreCase));
         var reports = main
-            .Where(message => message.Sender is { } sender && sender.ChatId == chat.Id && sender.BranchId != leadId)
+            .Where(message => message.Sender is { } sender && sender.ChatId == chat.Id && (sender.ProjectId ?? chat.ProjectId) == chat.ProjectId && sender.BranchId != leadId)
             .GroupBy(message => message.Sender!.BranchId)
             .ToDictionary(group => group.Key, group => group.OrderBy(message => message.CreatedAt).ToArray());
 
@@ -146,7 +146,9 @@ public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
             var sent = reports.GetValueOrDefault(branch.Id) ?? [];
             var last = sent.Length == 0 ? null : Report(sent[^1]);
             // What the lead last sent into this branch: an answer, a decision, or the brief itself.
-            var fromLead = Chain(byId, branch.HeadMessageId)
+            var history = assignments.Chain(byId, branch.HeadMessageId);
+            var assignment = assignments.Latest(chat, branch, history);
+            var fromLead = history
                 .Where(message => message.Sender is { } sender && sender.ChatId == chat.Id && sender.BranchId == leadId)
                 .Select(message => message.CreatedAt)
                 .DefaultIfEmpty(DateTimeOffset.MinValue)
@@ -154,7 +156,7 @@ public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
             var asked = sent.LastOrDefault(message => message.Sender!.Intent is "question" or "blocker");
             var open = asked is not null && asked.CreatedAt > fromLead ? Report(asked) : null;
             members.Add(new ChatTeamMember(branch.Id, branch.Member!.Name, branch.Member.Role, branch.Member, false,
-                current == branch.Id, State(Run(runs, branch.Id), last), last, sent.Length, open,
+                current == branch.Id, State(Run(runs, branch.Id), last?.At < assignment?.CreatedAt ? null : last), last, sent.Length, open,
                 branches.Count(item => item.ParentBranchId == branch.Id && item.Member is not null)));
         }
 
@@ -197,16 +199,5 @@ public sealed class ChatTeamRosterCalculator : IChatTeamRosterCalculator
             return line.Length <= MaxLine ? line : line[..(MaxLine - 1)] + "…";
         }
         return string.Empty;
-    }
-
-    private static List<ChatMessageView> Chain(Dictionary<Guid, ChatMessageView> byId, Guid? head)
-    {
-        var chain = new List<ChatMessageView>();
-        var visited = new HashSet<Guid>();
-        for (var cursor = head; cursor is { } id && visited.Add(id) && byId.TryGetValue(id, out var message);
-             cursor = message.ParentId)
-            chain.Add(message);
-        chain.Reverse();
-        return chain;
     }
 }

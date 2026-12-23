@@ -52,7 +52,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
             sink.ActivityAsync, sink.TransportAsync, sink.ApproveAsync, cancellationToken, request.Interactive,
             request.ParentBranchId, sink.DraftAsync, sink.ContextUsageAsync, sink.DraftToolCallAsync,
             request.OverlayPromptsAllowed, sink.TakeAsidesAsync, sink.StalledAsync, () => sink.JoinSignal,
-            request.MaxModelSteps, request.SubtaskDepth);
+            request.MaxModelSteps, request.SubtaskDepth, sink.NeedsTeamReportAsync);
 
     private async Task<WorkspaceChangeSet> RunCoreAsync(Guid projectId, Guid chatId, Guid branchId, ChatCompletionRequest request,
         Func<ChatCompletionMessage, CancellationToken, Task> persist,
@@ -71,7 +71,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         Func<string, CancellationToken, Task>? stalledReport = null,
         Func<CancellationToken>? joinSignal = null,
         int? maxModelSteps = null,
-        int subtaskDepth = 0)
+        int subtaskDepth = 0,
+        Func<CancellationToken, Task<bool>>? needsTeamReport = null)
     {
         // One key per chat, not per branch: a turn, its checkpoints and the subtasks it starts share a
         // prefix only as far as the provider's cache is routed to one place for all of them.
@@ -253,6 +254,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         var modelSteps = 0;
         int? delegationStart = null;
         var criteriaAsked = false;
+        var reportAsked = false;
         var observedResults = new HashSet<(string Name, string Arguments, string Result)>();
         // The first call of each read this turn, by what it returned: a read repeated with the same
         // result is sent as a pointer to the first, not as a second copy of the same file.
@@ -712,6 +714,18 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     continuedAnswer.Clear();
                     await Draft(null);
                     instructions.Upsert(run, answerGate);
+                    continue;
+                }
+                if (!reportAsked && !stalled && needsTeamReport is not null && await needsTeamReport(token))
+                {
+                    reportAsked = true;
+                    continuedAnswer.Clear();
+                    await Draft(null);
+                    instructions.Upsert(run, new ModelInstruction("team.report",
+                        "Your lead has no report for this assignment. Use app_runs Submit with target Lead, mode Send, "
+                        + "omitting projectId, chatId and branchId. Send Done with verified results if finished, "
+                        + "or Question or Blocker if you need help. Do not claim unfinished work is done.",
+                        970, ModelInstructionLifetime.Request));
                     continue;
                 }
                 var finalText = continuedAnswer.ToString() + content;

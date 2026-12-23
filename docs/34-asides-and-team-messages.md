@@ -97,7 +97,15 @@ and the HTTP API never accepts one from a client. An optional **intent** says wh
 
 `app_runs` Submit accepts `mode: Aside` and `intent`. A teammate reports `status` as an aside, which
 costs the lead nothing until its next step or turn, and sends `question`, `blocker` and `done` as
-ordinary messages that wake the lead.
+ordinary messages that wake the lead. Use `target: Lead` without address IDs for either mode.
+An explicit address can still point to any accessible branch, including the sender itself.
+
+A named teammate answering its brief or a new decision, question or answer from its lead gets
+one private reminder before finishing without a report. A Done, Question or Blocker sent to
+the lead during that assignment counts, including a Send still queued there. An unrelated
+turn does not trigger this check. If the second answer still lacks a report, the host sends
+a generic blocker through the existing failure notification path. It does not forward the draft
+or infer success. The roster keeps historical reports but a new assignment invalidates an older Done.
 
 A message another branch's run sends as an ordinary message (`question`, `answer`, `blocker`,
 `done`) **joins a turn in flight**: while the receiving branch has a command in flight, the turn

@@ -21,6 +21,29 @@ public sealed class RowColorRuleTests
         .ReadAllText(Path.Combine(RepositoryRoot(), "src", "AI.Web", "wwwroot", "css", "app.css"))
         .Replace("\r\n", "\n");
 
+    [Fact]
+    public void AllAccentConsumersShouldAgreeWithTheCatalog()
+    {
+        var names = AI.Contracts.Themes.AppThemeState.Accents;
+        names.Count.ShouldBe(16);
+        Swatches().Select(item => item.Item1).Order().ShouldBe(names.Order());
+        AI.Web.Components.SwatchPicker.Swatches.ShouldBe(names);
+        Enum.GetNames<AI.Web.Settings.AccentColor>().Select(name => name.ToLowerInvariant()).Order().ShouldBe(names.Order());
+        var src = Path.Combine(RepositoryRoot(), "src");
+        var script = File.ReadAllText(Path.Combine(src, "AI.Web", "wwwroot", "js", "theme.js"));
+        var json = Regex.Match(script, @"const accents = (\[.*?\]);").Groups[1].Value;
+        System.Text.Json.JsonSerializer.Deserialize<string[]>(json)!.ShouldBe(names);
+        File.ReadAllText(Path.Combine(src, "AI.Application", "Skills", "BuiltIn", "settings-create-theme", "SKILL.md"))
+            .ShouldContain(string.Join(", ", names));
+        foreach (var name in names)
+        {
+            var swatch = $"var(--accent-swatch-{name})";
+            new AI.Contracts.Chats.TeamMember("Ada", "Tests", name).Swatch.ShouldBe(swatch);
+            if (name != "blue")
+                Stylesheet.ShouldContain($":root[data-accent=\"{name}\"] {{ --accent-swatch: {swatch}; }}");
+        }
+    }
+
     /// <summary>Every theme, as the blocks that decide its palette, from the base to the last override.</summary>
     public static TheoryData<string, string[]> Themes => new()
     {
@@ -30,6 +53,25 @@ public sealed class RowColorRuleTests
         { "light", [":root[data-theme-family=\"light\"] {"] },
         { "lightgray", [":root[data-theme-family=\"light\"] {", ":root[data-theme=\"lightgray\"] {"] },
     };
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void AccentFillsShouldKeepTheirTextReadable(string theme, string[] blocks)
+    {
+        var palette = Palette(blocks);
+        var family = theme is "light" or "lightgray" ? "[data-theme-family=\"light\"]" : "";
+        var header = $":root{family}[data-accent]:not([data-accent=\"blue\"]) {{";
+        var share = Percentage(Regex.Escape(header) +
+            @"[^}]*--color-accent-fill: color-mix\(in srgb, var\(--accent-swatch\) (\d+)%, #000000\);",
+            "accent fill");
+
+        foreach (var (name, swatch) in Swatches())
+        {
+            var fill = name == "blue" ? palette["--color-accent-fill"] : Mix(swatch, share, (0, 0, 0));
+            Contrast(fill, palette["--color-on-accent"]).ShouldBeGreaterThanOrEqualTo(MinimumContrast,
+                $"{theme}: text on the {name} accent fill");
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Themes))]

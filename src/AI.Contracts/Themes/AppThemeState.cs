@@ -19,7 +19,7 @@ public sealed record AppThemeState(string Effect, string Preset, string Accent, 
     public static readonly IReadOnlyList<string> Presets = ["system", "light", "dark", "darkblue", "gray", "lightgray"];
 
     /// <summary>The accents Settings offers, as <see cref="AppThemeRequest.Accent"/> spells them.</summary>
-    public static readonly IReadOnlyList<string> Accents = ["blue", "teal", "green", "amber", "orange", "pink", "purple", "indigo"];
+    public static readonly IReadOnlyList<string> Accents = AI.Shared.AccentCatalog.Names;
 }
 
 /// <summary>

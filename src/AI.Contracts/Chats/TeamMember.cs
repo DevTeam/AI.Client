@@ -14,6 +14,6 @@ public sealed record TeamMember(string Name, string Role, string? Color = null)
     /// colour that is not one of the accent swatches, so nothing else ever reaches a style.
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string? Swatch => Color is "teal" or "amber" or "purple" or "green" or "pink" or "orange" or "indigo" or "blue"
+    public string? Swatch => Color is not null && AI.Shared.AccentCatalog.Coordinates.ContainsKey(Color)
         ? $"var(--accent-swatch-{Color})" : null;
 }

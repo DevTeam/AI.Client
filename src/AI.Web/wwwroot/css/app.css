@@ -368,7 +368,7 @@
     --color-accent-bg: #eaf2fd;
     --color-accent-bg-hover: #dce9fa;
     --color-accent-bg-active: #cddff6;
-    --color-accent-fill: #2a78d0;
+    --color-accent-fill: #2976cd;
     --color-on-accent: #ffffff;
     --color-unread: #2a78d0;
     --color-brand: #2a78d0;
@@ -429,6 +429,14 @@
    derives the --color-accent-* tokens from it, once for the dark family and once for the light
    one. The swatches are also what the Settings picker paints. */
 :root {
+    --accent-swatch-sky: #217caa;
+    --accent-swatch-cyan: #008199;
+    --accent-swatch-mint: #00866c;
+    --accent-swatch-lime: #628100;
+    --accent-swatch-yellow: #927300;
+    --accent-swatch-coral: #c64e37;
+    --accent-swatch-rose: #ce355e;
+    --accent-swatch-fuchsia: #b235bf;
     --accent-swatch-blue: #2a78d0;
     --accent-swatch-teal: #0b7d89;
     --accent-swatch-green: #178760;
@@ -471,6 +479,14 @@
 :root[data-accent="orange"] { --accent-swatch: var(--accent-swatch-orange); }
 :root[data-accent="pink"] { --accent-swatch: var(--accent-swatch-pink); }
 :root[data-accent="purple"] { --accent-swatch: var(--accent-swatch-purple); }
+:root[data-accent="sky"] { --accent-swatch: var(--accent-swatch-sky); }
+:root[data-accent="cyan"] { --accent-swatch: var(--accent-swatch-cyan); }
+:root[data-accent="mint"] { --accent-swatch: var(--accent-swatch-mint); }
+:root[data-accent="lime"] { --accent-swatch: var(--accent-swatch-lime); }
+:root[data-accent="yellow"] { --accent-swatch: var(--accent-swatch-yellow); }
+:root[data-accent="coral"] { --accent-swatch: var(--accent-swatch-coral); }
+:root[data-accent="rose"] { --accent-swatch: var(--accent-swatch-rose); }
+:root[data-accent="fuchsia"] { --accent-swatch: var(--accent-swatch-fuchsia); }
 :root[data-accent="indigo"] { --accent-swatch: var(--accent-swatch-indigo); }
 
 :root[data-accent]:not([data-accent="blue"]) {
@@ -490,7 +506,7 @@
     --color-accent-bg: color-mix(in srgb, var(--accent-swatch) 9%, var(--color-bg));
     --color-accent-bg-hover: color-mix(in srgb, var(--accent-swatch) 15%, var(--color-bg));
     --color-accent-bg-active: color-mix(in srgb, var(--accent-swatch) 21%, var(--color-bg));
-    --color-accent-fill: var(--accent-swatch);
+    --color-accent-fill: color-mix(in srgb, var(--accent-swatch) 98%, #000000);
 }
 
 /* Elevation. Every floating thing takes one of these shadows by role instead of its own blur and
@@ -795,7 +811,7 @@ body {
 }
 
 .project-nav-row.selected .project-monogram[style*="--row-color"] {
-    background: color-mix(in srgb, var(--row-color) 80%, var(--color-fill-strong));
+    background: color-mix(in srgb, var(--row-color) 76%, var(--color-fill-strong));
     color: var(--color-text-strong);
 }
 
@@ -1893,18 +1909,23 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 .theme-option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .theme-option:has(> input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 /* Accent picker: a row of swatches; the chosen one carries a white square, as a checkmark would. */
-.accent-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.accent-options { display: grid; grid-template-columns: repeat(8, 1.3rem); justify-content: flex-end; gap: 0.4rem; }
 .accent-option { position: relative; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: var(--radius-md); background: var(--swatch); cursor: pointer; }
 .accent-option:hover { box-shadow: 0 0 0 2px var(--color-border-stronger); }
-.accent-option.selected::after { content: ""; width: 0.5rem; height: 0.5rem; border-radius: var(--radius-2xs); background: var(--color-on-accent); }
+.accent-option.selected { box-shadow: 0 0 0 2px var(--color-text-strong); }
+.accent-option.selected::after,
+.swatch-option.selected:not(.is-none)::after {
+    content: "";
+    width: 0.25rem;
+    height: 0.5rem;
+    border: solid var(--color-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-10%) rotate(45deg);
+}
 .accent-option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .accent-option:has(> input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
 
-/* The colour row of a sidebar context menu: the label over one even row of swatches that fills the
-   menu's width. The swatches are a grid of equal tracks rather than flex items, so nine of them fit
-   one line of a 14rem menu and nothing wraps into a second, ragged line under the label. The swatch is
-   a component custom property, as on the accent picker; the chosen one carries a ring rather than a
-   checkmark, which a square this small has no room for. */
+/* Four swatches per row, with a separate reset beside the palette. */
 .menu-color-row {
     display: grid;
     gap: 0.3rem;
@@ -1915,9 +1936,10 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 
 .swatch-picker {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(4, 1.15rem) 1.15rem;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.45rem;
+    justify-content: space-between;
 }
 
 .swatch-option {
@@ -1942,8 +1964,10 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 .swatch-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* "No colour": the menu's own surface under a border, so it reads as an empty slot beside the
-   swatches instead of as a ninth colour. */
+   swatches instead of as another colour. */
 .swatch-option.is-none {
+    grid-area: 1 / 5 / span 4 / 6;
+    align-self: start;
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface-raised);
     color: var(--color-text-muted);

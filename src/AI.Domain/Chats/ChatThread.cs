@@ -437,8 +437,7 @@ public sealed class ChatThread
                 ? requested.Color
                 : null;
         var color = reserved
-            ?? ChatBranchMember.Colors.FirstOrDefault(item => members.All(member => member.Color != item))
-            ?? ChatBranchMember.Colors[members.Length % ChatBranchMember.Colors.Count];
+            ?? ChatBranchMember.Next(members.Select(member => member.Color));
         return new ChatBranchMember(name, role, color);
     }
 

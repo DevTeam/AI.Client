@@ -121,7 +121,7 @@ public class ChatThreadTests
     }
 
     [Fact]
-    public void ShouldGiveATeammateWithoutAReservedColourTheFirstSwatchNobodyWears()
+    public void ShouldGiveATeammateWithoutAReservedColourTheMostDistinctFreeSwatch()
     {
         var chat = CreateChat();
         var root = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Team charter", _now);
@@ -134,7 +134,7 @@ public class ChatThreadTests
         chat.AddMessage(new ChatMessage(new ChatMessageId(bo), root.Id, ChatMessageRole.User, "You are Bo.", _now),
             _now, bo, chat.Id.Value, branchMember: new ChatBranchMember("Bo", "Tests", string.Empty));
 
-        chat.Branches.Single(branch => branch.Id == bo).Member!.Color.ShouldBe("teal");
+        chat.Branches.Single(branch => branch.Id == bo).Member!.Color.ShouldBe("indigo");
     }
 
     [Fact]
@@ -341,11 +341,31 @@ public class ChatThreadTests
     {
         var chat = CreateChat();
 
-        // Only the eight swatches the palette has can reach a style, so another colour is refused
+        // Only the swatches the palette has can reach a style, so another colour is refused
         // rather than stored and dropped later.
         Should.Throw<AI.Domain.Common.DomainException>(() => chat.SetColor("#ff0000", _now));
         Should.Throw<AI.Domain.Common.DomainException>(() => chat.SetBranchColor(chat.Id.Value, "scarlet", _now));
         chat.Color.ShouldBeNull();
+    }
+
+    [Fact]
+    public void TeamShouldUseEveryAccentBeforeRepeating()
+    {
+        var names = AI.Contracts.Themes.AppThemeState.Accents;
+        ChatBranchMember.Colors.ShouldBe(names);
+        var worn = new List<string>();
+        foreach (var _ in names)
+        {
+            var next = ChatBranchMember.Next(worn);
+            names.ShouldContain(next);
+            worn.ShouldNotContain(next);
+            ChatBranchMember.Next(worn.AsEnumerable().Reverse()).ShouldBe(next);
+            worn.Add(next);
+        }
+
+        worn[0].ShouldBe("teal");
+        worn[1].ShouldBe("pink");
+        names.ShouldContain(ChatBranchMember.Next(worn));
     }
 
     private ChatThread CreateChat() => new(

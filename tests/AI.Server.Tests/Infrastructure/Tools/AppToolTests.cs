@@ -773,25 +773,29 @@ public sealed partial class AppToolTests
         (await fixture.Projects.ListAsync(CancellationToken.None)).Select(item => item.Id).ShouldBe(ids);
     }
 
-    [Fact]
-    public async Task ProjectsChatsAndBranchesCanBePaintedInAnAccentSwatch()
+    public static IEnumerable<object[]> Accents =>
+        AI.Contracts.Themes.AppThemeState.Accents.Select(name => new object[] { name });
+
+    [Theory]
+    [MemberData(nameof(Accents))]
+    public async Task ProjectsChatsAndBranchesCanBePaintedInAnAccentSwatch(string accent)
     {
         await using var fixture = await AppFixture.CreateAsync();
         await using var session = await fixture.OpenAsync();
 
         var paint = await AppFixture.CallAsync(session, "app_projects", new
         {
-            operation = "Color", projectId = fixture.ProjectId, color = "Teal", revision = 1, operationId = Guid.NewGuid()
+            operation = "Color", projectId = fixture.ProjectId, color = accent.ToUpperInvariant(), revision = 1, operationId = Guid.NewGuid()
         });
-        paint.GetProperty("effect").GetString().ShouldBe("Painted the project Test teal.");
-        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe("teal");
+        paint.GetProperty("effect").GetString().ShouldBe($"Painted the project Test {accent}.");
+        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe(accent);
 
         await AppFixture.CallAsync(session, "app_chats", new
         {
-            operation = "Color", projectId = fixture.ProjectId, chatId = fixture.ChatId, color = "amber",
+            operation = "Color", projectId = fixture.ProjectId, chatId = fixture.ChatId, color = accent,
             operationId = Guid.NewGuid()
         });
-        (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Color.ShouldBe("amber");
+        (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Color.ShouldBe(accent);
 
         // A colour outside the palette is refused rather than stored and dropped when drawn, and the
         // refusal says nothing was changed.
@@ -800,7 +804,7 @@ public sealed partial class AppToolTests
             operation = "Color", projectId = fixture.ProjectId, color = "scarlet", revision = 2, operationId = Guid.NewGuid()
         }, expectError: true);
         refused.GetProperty("error").GetString()!.ShouldContain("accent swatch");
-        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe("teal");
+        (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBe(accent);
 
         // Null takes the colour off, and a colour is only how a row is drawn.
         await AppFixture.CallAsync(session, "app_projects", new
@@ -810,8 +814,9 @@ public sealed partial class AppToolTests
         (await fixture.Projects.GetAsync(fixture.ProjectId, CancellationToken.None))!.Color.ShouldBeNull();
     }
 
-    [Fact]
-    public async Task ABranchKeepsAnAccentSwatchOfItsOwn()
+    [Theory]
+    [MemberData(nameof(Accents))]
+    public async Task ABranchKeepsAnAccentSwatchOfItsOwn(string accent)
     {
         await using var fixture = await AppFixture.CreateAsync();
         var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
@@ -831,13 +836,13 @@ public sealed partial class AppToolTests
         var painted = await AppFixture.CallAsync(session, "app_chats", new
         {
             operation = "ColorBranch", projectId = fixture.ProjectId, chatId = fixture.ChatId, branchId,
-            color = "pink", operationId = Guid.NewGuid()
+            color = accent, operationId = Guid.NewGuid()
         });
 
-        painted.GetProperty("effect").GetString()!.ShouldContain("pink");
+        painted.GetProperty("effect").GetString()!.ShouldContain(accent);
         var stored = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
         stored!.Color.ShouldBe("indigo");
-        stored.Branches!.Single(branch => branch.Id == branchId).Color.ShouldBe("pink");
+        stored.Branches!.Single(branch => branch.Id == branchId).Color.ShouldBe(accent);
         // A branch never takes its chat's colour: the main branch stays an ordinary branch icon.
         stored.Branches!.Single(branch => branch.Id == fixture.ChatId).Color.ShouldBeNull();
     }

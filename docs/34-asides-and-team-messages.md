@@ -257,8 +257,9 @@ Every teammate has one identity, `Name · Role` ("Ada · Backend"), stored on it
   "Name · Role" by the server. The name is unique in the chat (case-insensitive) and is refused at
   submission, while the lead can still pick another. Names come in order from a fixed list in
   `team-assemble` (Ada, Bo, Cleo, …), so the model does not invent them.
-- The chat gives each teammate the first accent swatch no other teammate wears (teal, amber,
-  purple, green, pink, orange, indigo, then blue). The colour is chosen where the fork is accepted
+- The chat gives each teammate a distinct accent starting with teal. Subsequent choices maximise
+  the minimum distance in the OKLab a/b plane to the colours already in use. After all sixteen
+  have been assigned, colours repeat in palette order. The colour is chosen where the fork is accepted
   (`ChatBranchMember.Next`) and travels with the queued command, and the domain keeps it as long as
   it is still free: every fork runs in a branch of its own, so the branches reach the chat in
   whatever order those runs commit, and a colour taken from that order would hand the same team

@@ -1,7 +1,7 @@
 namespace AI.Domain.Common;
 
 /// <summary>
-/// The accent swatches a person may paint something in: the same eight hues Settings offers as the
+/// The accent swatches a person may paint something in: the same hues Settings offers as the
 /// accent colour of the application. The name is what is stored and what every place that draws the
 /// colour hands to the stylesheet as <c>var(--accent-swatch-&lt;name&gt;)</c>; anything else is
 /// refused, so a stored document can never paint a colour the palette does not have.
@@ -9,7 +9,7 @@ namespace AI.Domain.Common;
 public static class AccentSwatch
 {
     public static readonly IReadOnlyList<string> All =
-        ["blue", "teal", "green", "amber", "orange", "pink", "purple", "indigo"];
+        AI.Shared.AccentCatalog.Names;
 
     /// <summary>The swatch a person asked for, in the palette's spelling, or null to take the colour off.</summary>
     /// <exception cref="DomainException">The colour is not one of <see cref="All"/>.</exception>

@@ -2,4 +2,7 @@
   <ItemGroup>
     <PackageReference Include="Pure.DI" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../AccentCatalog.cs" Link="AccentCatalog.cs" />
+  </ItemGroup>
 </Project>

@@ -103,7 +103,7 @@ public sealed class AppChatsTool(IChatService chats, Func<IChatRunDispatcher> ru
                               + "asked for it. Branch tool policies belong to app_security SetBranchToolPolicy. Schedules are per branch "
                               + "and never inherited (app_schedule). "
                               + "Color and ColorBranch paint the chat or one branch in an accent swatch of the appearance settings — "
-                              + "blue, teal, green, amber, orange, pink, purple or indigo, in any letter case — or take the colour off "
+                              + "" + string.Join(", ", AI.Contracts.Themes.AppThemeState.Accents) + ", in any letter case — or take the colour off "
                               + "when 'color' is null. A branch keeps a colour of its own and never takes its chat's. The colour only "
                               + "changes how the row is drawn; change it when the user asks."
             });

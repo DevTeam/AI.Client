@@ -21,7 +21,7 @@
 @code {
     /// <summary>The swatches in the order they are offered: the order Settings lists them in.</summary>
     public static readonly IReadOnlyList<string> Swatches =
-        ["blue", "teal", "green", "amber", "orange", "pink", "purple", "indigo"];
+        AI.Contracts.Themes.AppThemeState.Accents;
 
     /// <summary>The colour the row wears now, or null when it has none.</summary>
     [Parameter]

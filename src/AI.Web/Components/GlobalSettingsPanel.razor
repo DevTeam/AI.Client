@@ -80,10 +80,11 @@
                             <div @attributes="@(ControlHints.Attributes("settings.appearance.accent"))" class="settings-row" role="radiogroup" aria-labelledby="settings-accent">
                                 <span class="settings-row-label" id="settings-accent">Accent</span>
                                 <span class="accent-options">
-                                    @foreach (var accent in Enum.GetValues<AccentColor>())
+                                    @foreach (var key in AI.Contracts.Themes.AppThemeState.Accents)
                                     {
+                                        var accent = Enum.Parse<AccentColor>(key, true);
                                         var name = accent.ToString();
-                                        <label class="accent-option @(_accent == accent ? "selected" : string.Empty)" style="--swatch: var(--accent-swatch-@name.ToLowerInvariant())" title="@name"><input type="radio" name="accent" aria-label="@name" checked="@(_accent == accent)" @onchange="() => SetAccentAsync(accent)" /></label>
+                                        <label class="accent-option @(_accent == accent ? "selected" : string.Empty)" data-preview-accent="@key" style="--swatch: var(--accent-swatch-@key)" title="@name"><input type="radio" name="accent" aria-label="@name" checked="@(_accent == accent)" @onchange="() => SetAccentAsync(accent)" /></label>
                                     }
                                 </span>
                             </div>

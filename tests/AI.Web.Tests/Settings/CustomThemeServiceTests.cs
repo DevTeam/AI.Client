@@ -267,6 +267,23 @@ public sealed class CustomThemeServiceTests
     }
 
     [Fact]
+    public async Task EveryAccentShouldSurviveReloadForPresetsAndSavedThemes()
+    {
+        foreach (var name in AI.Contracts.Themes.AppThemeState.Accents)
+        {
+            var accent = Enum.Parse<AccentColor>(name, true);
+            var (theme, js) = NewService();
+            await theme.SetAccentAsync(accent);
+            var saved = await theme.SaveCustomThemeAsync(null, "Forest", new CustomThemeSeeds("#142019"));
+            saved.Accent.ShouldBe(name);
+            var restored = new ThemeService(new ClientSettingsService(js), js);
+            (await restored.GetPresetAccentAsync()).ShouldBe(accent);
+            await restored.SetActiveCustomThemeAsync(saved.Id);
+            LastAccent(js).ShouldBe(name);
+        }
+    }
+
+    [Fact]
     public async Task ShouldKeepThePresetsAccentApartFromAThemesOwn()
     {
         var (theme, js) = NewService();

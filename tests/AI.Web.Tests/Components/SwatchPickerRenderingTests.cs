@@ -10,7 +10,7 @@ using Shouldly;
 using Xunit;
 
 /// <summary>
-/// The colour row of a project's, a chat's and a branch's menu: the eight accent swatches Settings
+/// The colour row of a project's, a chat's and a branch's menu: the available accent swatches Settings
 /// offers plus one entry that takes the colour off. Only a known swatch reaches the style, so a
 /// stored document can never paint a colour the palette does not have.
 /// </summary>
@@ -25,9 +25,11 @@ public sealed class SwatchPickerRenderingTests
                 new Dictionary<string, object?> { [nameof(SwatchPicker.Color)] = color }))).ToHtmlString());
     }
 
+    public static IEnumerable<object[]> Accents =>
+        AI.Contracts.Themes.AppThemeState.Accents.Select(name => new object[] { name });
+
     [Theory]
-    [InlineData("teal")]
-    [InlineData("indigo")]
+    [MemberData(nameof(Accents))]
     public async Task ShouldMarkTheCurrentSwatchAndOfferEveryOtherOne(string color)
     {
         var html = await RenderAsync(color);

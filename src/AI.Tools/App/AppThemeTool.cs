@@ -46,8 +46,7 @@ public sealed class AppThemeTool(IAppNavigationSignal navigation) : IAppTool
                               + "before suggesting Save. Save stores the preview (plus any seeds given) and switches to it: with themeId it "
                               + "overwrites that saved theme (pass the preview's baseThemeId to improve an existing theme), without it a "
                               + "new theme is added. Activate switches to a saved theme (themeId) or a preset (system, light, dark, darkblue, "
-                              + "gray, lightgray). Save and Activate take an optional accent (blue, teal, green, amber, orange, pink, purple, "
-                              + "indigo); a saved theme keeps its own accent and brings it back when switched to, while the presets share one. Status colours are not part of a theme. Discard drops the preview. "
+                              + "gray, lightgray). Save and Activate take an optional accent (" + string.Join(", ", AI.Contracts.Themes.AppThemeState.Accents) + "); a saved theme keeps its own accent and brings it back when switched to, while the presets share one. Status colours are not part of a theme. Discard drops the preview. "
                               + "Save and Activate change the person's settings: do them only after the person agreed."
             });
 

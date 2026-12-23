@@ -13,5 +13,13 @@ public enum AccentColor
     Orange,
     Pink,
     Purple,
-    Indigo
+    Indigo,
+    Sky,
+    Cyan,
+    Mint,
+    Lime,
+    Yellow,
+    Coral,
+    Rose,
+    Fuchsia
 }

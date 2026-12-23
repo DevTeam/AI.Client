@@ -48,6 +48,19 @@ public sealed class ThemeChatRequestsTests
     }
 
     [Fact]
+    public async Task ShouldActivateEveryAccentFromChat()
+    {
+        var (requests, theme, _) = NewRequests();
+        foreach (var name in AppThemeState.Accents)
+        {
+            var state = await requests.HandleAsync(new AppThemeRequest(AppThemeRequest.Activate, Accent: name));
+            state.Error.ShouldBeNull();
+            state.Accent.ShouldBe(name);
+            (await theme.GetAccentAsync()).ToString().ToLowerInvariant().ShouldBe(name);
+        }
+    }
+
+    [Fact]
     public async Task ShouldPaintAPreviewWithoutSavingIt()
     {
         var (requests, theme, js) = NewRequests();

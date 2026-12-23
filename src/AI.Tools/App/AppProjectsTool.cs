@@ -62,8 +62,7 @@ public sealed class AppProjectsTool(IProjectService projects, IChatService chats
                           + "MCP server bindings and tool policies belong to 'app_security'. 'operationId' must be a fresh UUID per distinct change. "
                           + "Pin needs projectId and isPinned. Reorder needs projectIds, the complete ordered list from app_read Projects; "
                           + "pinned projects stay first in pin order. Only Delete supports dryRun. "
-                          + "Color paints the project in one of the accent swatches the appearance settings offer — blue, teal, green, "
-                          + "amber, orange, pink, purple or indigo, in any letter case — or takes the colour off when 'color' is null; "
+                          + "Color paints the project in one of the accent swatches the appearance settings offer — " + string.Join(", ", AI.Contracts.Themes.AppThemeState.Accents) + ", in any letter case — or takes the colour off when 'color' is null; "
                           + "it needs 'projectId' and 'revision' and changes only how the project is drawn."
         });
 

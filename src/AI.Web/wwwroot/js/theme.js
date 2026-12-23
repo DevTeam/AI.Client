@@ -138,10 +138,23 @@
     }
 
     // Must match AccentColor; anything else (an older or newer build's value) falls back to blue.
-    const accents = ["blue", "teal", "green", "amber", "orange", "pink", "purple", "indigo"];
+    const accents = ["blue", "sky", "cyan", "teal", "mint", "green", "lime", "yellow", "amber", "orange", "coral", "rose", "pink", "fuchsia", "purple", "indigo"];
+    let activeAccent;
     function applyAccent(value) {
-        document.documentElement.dataset.accent = accents.includes(value) ? value : "blue";
+        activeAccent = accents.includes(value) ? value : "blue";
+        document.documentElement.dataset.accent = activeAccent;
     }
+
+    // Preview only on devices with hover. A click can commit a new accent before pointerout.
+    document.addEventListener("pointerover", event => {
+        if (event.pointerType !== "mouse") return;
+        const option = event.target.closest?.("[data-preview-accent]");
+        if (!option || !accents.includes(option.dataset.previewAccent)) return;
+        document.documentElement.dataset.accent = option.dataset.previewAccent;
+        option.addEventListener("pointerleave", () => {
+            document.documentElement.dataset.accent = activeAccent;
+        }, { once: true });
+    });
 
     function applyCornerRoundness(value) {
         const percent = Number(value);

@@ -7,21 +7,23 @@ namespace AI.Domain.Chats;
 /// </summary>
 public sealed record ChatBranchMember(string Name, string Role, string Color)
 {
-    /// <summary>
-    /// The accent swatches a teammate is given, in the order they are handed out. Blue, the default
-    /// accent, comes last so the first teammates stand apart from the application's own accent.
-    /// </summary>
-    public static readonly IReadOnlyList<string> Colors = ["teal", "amber", "purple", "green", "pink", "orange", "indigo", "blue"];
+    public static readonly IReadOnlyList<string> Colors = Common.AccentSwatch.All;
 
-    /// <summary>
-    /// The colour a teammate accepted now is given: the first one none of the colours already worn
-    /// is, or past the last colour one that repeats. Called where the fork is accepted, so the
-    /// colour belongs to the submission rather than to the order the branches happen to be written
-    /// in — the domain keeps it as long as it is still free.
-    /// </summary>
-    public static string Next(IEnumerable<string> worn) =>
-        Colors.FirstOrDefault(item => !worn.Contains(item))
-        ?? Colors[worn.Count() % Colors.Count];
+    /// <summary>Maximise the distance to the nearest occupied hue. Keep the original
+    /// teal start and rotate through the palette once all colours are in use.</summary>
+    public static string Next(IEnumerable<string> worn)
+    {
+        var palette = AI.Shared.AccentCatalog.Coordinates;
+        var used = worn.Where(palette.ContainsKey).ToArray();
+        if (used.Length == 0) return "teal";
+        return Colors.Where(name => !used.Contains(name))
+            .MaxBy(name => used.Min(other =>
+            {
+                var (a, b) = palette[name];
+                var (x, y) = palette[other];
+                return (a - x) * (a - x) + (b - y) * (b - y);
+            })) ?? Colors[used.Length % Colors.Count];
+    }
 
     public string Label => $"{Name} · {Role}";
 }

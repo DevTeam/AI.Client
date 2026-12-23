@@ -11,6 +11,15 @@ public sealed class ToolDefaultDecision : IToolDefaultDecision
             or "zip_list" or "zip_read" or "trigger_wait" or "process_wait" or "process_stop")
             return "Allow";
 
+        // AI.Assist previews only prepare plans. Applying a plan writes files and session_load
+        // can execute project code through MSBuild, so both retain Ask.
+        if (serverId == DefaultMcpServer.Id && name is
+            "sessions_list" or "session_status" or "find_symbol" or "get_symbol" or "symbol_at" or "outline"
+            or "find_references" or "type_hierarchy" or "diagnostics" or "impact" or "resolve_at" or "check_code"
+            or "infer_type" or "members" or "data_flow" or "usings" or "call_graph" or "overrides"
+            or "rename_preview" or "format_preview" or "add_using_preview")
+            return "Allow";
+
         // Only the explicitly sandboxed runner and C# scripts are confined to session grants.
         // The default process_run uses the host account and retains the ordinary Ask policy.
         if (serverId == DefaultMcpServer.Id && name is CommandRule.ProcessRunSandboxed or "cs_run")

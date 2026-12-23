@@ -22,6 +22,27 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("zip_read")]
     [InlineData("trigger_wait")]
     [InlineData("process_wait")]
+    [InlineData("sessions_list")]
+    [InlineData("session_status")]
+    [InlineData("find_symbol")]
+    [InlineData("get_symbol")]
+    [InlineData("symbol_at")]
+    [InlineData("outline")]
+    [InlineData("find_references")]
+    [InlineData("type_hierarchy")]
+    [InlineData("diagnostics")]
+    [InlineData("impact")]
+    [InlineData("resolve_at")]
+    [InlineData("check_code")]
+    [InlineData("infer_type")]
+    [InlineData("members")]
+    [InlineData("data_flow")]
+    [InlineData("usings")]
+    [InlineData("call_graph")]
+    [InlineData("overrides")]
+    [InlineData("rename_preview")]
+    [InlineData("format_preview")]
+    [InlineData("add_using_preview")]
     public void BuiltInReadToolsRunWithoutApproval(string name) =>
         _defaults.GetDecision(DefaultMcpServer.Id, name).ShouldBe("Allow");
 
@@ -45,6 +66,8 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("delete_directory")]
     [InlineData("process_run")]
     [InlineData("fetch")]
+    [InlineData("session_load")]
+    [InlineData("apply_change")]
     public void BuiltInToolsWithSideEffectsOrNetworkAccessStillAsk(string name) =>
         _defaults.GetDecision(DefaultMcpServer.Id, name).ShouldBe("Ask");
 
@@ -59,6 +82,7 @@ public sealed class ToolDefaultDecisionTests
     public void UnknownAndExternalToolsStillAsk()
     {
         _defaults.GetDecision(DefaultMcpServer.Id, "new_tool").ShouldBe("Ask");
+        _defaults.GetDecision(Guid.NewGuid(), "rename_preview").ShouldBe("Ask");
         _defaults.GetDecision(Guid.NewGuid(), "read_text_file").ShouldBe("Ask");
         _defaults.GetDecision(Guid.NewGuid(), "cs_run").ShouldBe("Ask");
         _defaults.GetDecision(Guid.NewGuid(), "process_wait").ShouldBe("Ask");

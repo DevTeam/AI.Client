@@ -84,6 +84,10 @@ public sealed record ToolRunContext(Guid ProjectId, Guid ChatId, Guid BranchId, 
     /// Not interactive, because there is no conversation for an answer to return to.
     /// </summary>
     public static readonly ToolRunContext None = new(Guid.Empty, Guid.Empty, Guid.Empty, false);
+
+    /// <summary>List host tool declarations independently of project permissions.</summary>
+    public static readonly ToolRunContext Discovery = None with { IsDiscovery = true };
+    public bool IsDiscovery { get; private init; }
 }
 
 /// <summary>

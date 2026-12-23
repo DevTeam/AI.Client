@@ -134,7 +134,7 @@ public sealed class SettingsEndpoints : IEndpointModule
             // show first. Grants stay empty, so file system tools remain fail-closed here.
             await using var session = await factory.OpenAsync([],
                 new HashSet<Guid> { DefaultMcpServer.Id, AppMcpServer.Id },
-                ToolRunContext.None, timeout.Token);
+                ToolRunContext.Discovery, timeout.Token);
             return session.Tools.Select(tool => new McpToolInfo(tool.ServerId, tool.OriginalName, tool.ModelDefinition.Description, tool.SchemaHash)).ToArray();
         });
 
@@ -149,7 +149,7 @@ public sealed class SettingsEndpoints : IEndpointModule
             {
                 var id = request.Server.Id;
                 await using var session = id == DefaultMcpServer.Id || id == AppMcpServer.Id
-                    ? await factory.OpenAsync([], new HashSet<Guid> { id }, ToolRunContext.None, timeout.Token)
+                    ? await factory.OpenAsync([], new HashSet<Guid> { id }, ToolRunContext.Discovery, timeout.Token)
                     : await external.OpenAsync(request.Server, timeout.Token, request.Credential);
                 return Results.Ok(session.Tools.Select(tool => new McpToolInfo(
                     tool.ServerId, tool.OriginalName, tool.ModelDefinition.Description, tool.SchemaHash)).ToArray());

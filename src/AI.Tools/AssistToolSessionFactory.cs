@@ -19,6 +19,26 @@ public sealed class AssistToolSessionFactory(
     public async Task<IToolSession> OpenAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
         ToolRunContext run, CancellationToken cancellationToken)
     {
+        if (run.IsDiscovery)
+        {
+            // The CLI requires a root even for tools/list. Never expose the host working directory.
+            var directory = Directory.CreateTempSubdirectory("ai-assist-discovery-");
+            try
+            {
+                return await ConnectAsync([new(directory.FullName, true, ["read"])], true, cancellationToken);
+            }
+            finally
+            {
+                directory.Delete();
+            }
+        }
+
+        return await ConnectAsync(directoryGrants, false, cancellationToken);
+    }
+
+    private async Task<IToolSession> ConnectAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
+        bool discovery, CancellationToken cancellationToken)
+    {
         var assembly = Path.Combine(AppContext.BaseDirectory, "mcp", "assist", "AI.Assist.Cli.dll");
         List<string> arguments = [assembly, "mcp"];
         var editable = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -45,11 +65,18 @@ public sealed class AssistToolSessionFactory(
         try
         {
             var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
-            var descriptors = tools.Where(tool => editable.Count > 0 || tool.Name != "apply_change").Select(tool => tool.ProtocolTool).ToArray();
+            var descriptors = tools.Where(tool => discovery || editable.Count > 0 || tool.Name != "apply_change").Select(tool => tool.ProtocolTool).ToArray();
             foreach (var tool in descriptors.Where(tool => tool.Name == "session_load"))
             {
                 tool.Description = "Runs a design-time MSBuild evaluation that can execute project code outside the sandbox. " + tool.Description;
                 tool.Annotations = new() { ReadOnlyHint = false, OpenWorldHint = true };
+            }
+
+            if (discovery)
+            {
+                await client.DisposeAsync();
+                return new McpToolSession((_, _) => throw new InvalidOperationException("Discovery only lists tools."),
+                    () => ValueTask.CompletedTask, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
             }
 
             var session = new McpToolSession(client, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);

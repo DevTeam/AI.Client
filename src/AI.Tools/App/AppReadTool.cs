@@ -308,7 +308,7 @@ public sealed class AppReadTool(
                 try
                 {
                     await using var session = await toolSessions().OpenAsync([], new HashSet<Guid> { id },
-                        ToolRunContext.None, deadline.Token);
+                        ToolRunContext.Discovery, deadline.Token);
                     if (session.Tools.Count == 0)
                         throw new InvalidOperationException("The MCP server connected successfully but declared no tools.");
                     var declared = session.Tools.Where(tool => string.IsNullOrWhiteSpace(query)

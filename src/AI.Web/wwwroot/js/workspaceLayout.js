@@ -48,6 +48,9 @@ const collapseOvershoot = 70;
 const keyboardStep = 16;
 // A press that moves less than this is a click on the divider, not a drag.
 const dragSlop = 3;
+// A wider release threshold keeps the panels aligned through small pointer movements.
+const snapDistance = 6;
+const snapReleaseDistance = 10;
 const toggleDuration = 150;
 // A swipe has to travel this far, mostly sideways, to open or close a drawer.
 const swipeDistance = 60;
@@ -198,6 +201,7 @@ export function attach(workspace, callbacks, saved) {
         }
         if (state !== "open" && workspace.classList.contains("phone-right-open")) openDrawer(null);
         else describe();
+        refreshMeasures?.();
     });
     observer.observe(workspace, { attributes: true, attributeFilter: ["data-widgets", "data-widgets-reveal"] });
 
@@ -277,37 +281,131 @@ export function attach(workspace, callbacks, saved) {
     // counts only when neither press moved.
     const pressesDragged = { left: [false, false], right: [false, false] };
 
+    let cancelDrag = null;
+    let refreshMeasures = null;
+    const measures = document.createElement("div");
+    measures.className = "workspace-measures";
+    measures.setAttribute("aria-hidden", "true");
+    const makeMeasure = active => {
+        const line = document.createElement("div");
+        line.className = active ? "workspace-measure is-active" : "workspace-measure";
+        const label = document.createElement("span");
+        line.append(label);
+        return (left, width, percent, limit = "") => {
+            if (!width) {
+                line.remove();
+                return;
+            }
+            if (!line.parentNode) measures.append(line);
+            line.style.left = left + "px";
+            line.style.width = width + "px";
+            const share = percent ? ` · ${(100 * width / workspace.clientWidth).toFixed(1)}%` : "";
+            label.textContent = `${Math.round(width)} px${share}${limit}`;
+        };
+    };
+    const measurePanel = makeMeasure(true);
+    const measureChat = makeMeasure(false);
+    const measureOpposite = makeMeasure(true);
+
     // The right divider comes and goes with the project, so the dividers are found by delegation.
     listen(workspace, "pointerdown", event => {
         const separator = separatorOf(event);
-        if (!separator || event.button !== 0) return;
+        if (!separator || event.button !== 0 || cancelDrag) return;
         const side = separator.dataset.side;
         const minimum = minOf(side);
         separator.setPointerCapture(event.pointerId);
         const startX = event.clientX;
+        const startOpen = isOpen(side);
+        const startPreferred = preferredSide;
+        const initialWidth = workspace.style.getPropertyValue(panels[side].widthVar);
         // Hiding by drag passes the minimum on the way; the panel comes back at the width it had.
         const startWidth = widthOf(side);
         const startRenderedWidth = Math.round(renderedWidth(side));
         const max = maxOf(side);
+        const other = side === "left" ? "right" : "left";
+        let snapped = false;
         let dragged = false;
+        let percent = event.altKey;
+        let y = event.clientY;
+        const show = () => {
+            if (!dragged || !isShown(side) || !renderedWidth(side)) {
+                measures.remove();
+                return;
+            }
+            const bounds = workspace.getBoundingClientRect();
+            const left = isShown("left") ? renderedWidth("left") : 0;
+            const right = isShown("right") ? renderedWidth("right") : 0;
+            const width = side === "left" ? left : right;
+            const limit = width <= minimum ? " · Min" : width >= max ? " · Max" : "";
+            const aligned = snapped && left === right;
+            measurePanel(side === "left" ? bounds.left : bounds.right - right, width, percent, limit);
+            measureChat(bounds.left + left, bounds.width - left - right, percent, aligned ? " · Equal sides" : "");
+            measureOpposite(side === "left" ? bounds.right - right : bounds.left, aligned ? width : 0, percent);
+            measures.style.top = Math.min(bounds.bottom - 16, y < bounds.top + 48 ? y + 32 : y - 32) + "px";
+            if (!measures.isConnected) document.body.append(measures);
+            measures.classList.add("is-visible");
+        };
+        refreshMeasures = show;
         workspace.classList.add("is-resizing");
+        separator.classList.add("is-dragging");
         const move = moveEvent => {
+            if (moveEvent.pointerId !== event.pointerId) return;
             if (!dragged && Math.abs(moveEvent.clientX - startX) < dragSlop) return;
             dragged = true;
+            percent = moveEvent.altKey;
+            y = moveEvent.clientY;
             const bounds = workspace.getBoundingClientRect();
             const reach = side === "left" ? moveEvent.clientX - bounds.left : bounds.right - moveEvent.clientX;
             const open = reach >= minimum - collapseOvershoot;
             if (open) preferredSide = side;
             setOpen(side, open);
-            const width = Math.max(minimum, Math.min(max, reach));
-            storeWidth(side, open && Math.round(width) !== startRenderedWidth ? width : startWidth);
+            const target = isShown(other) ? renderedWidth(other) : 0;
+            snapped = target >= minimum && target <= max &&
+                Math.abs(reach - target) <= (snapped ? snapReleaseDistance : snapDistance);
+            const width = snapped ? target : Math.max(minimum, Math.min(max, reach));
+            storeWidth(side, open && (snapped || Math.round(width) !== startRenderedWidth) ? width : startWidth);
             describe();
+            show();
         };
-        const up = () => {
+        const key = e => {
+            if (e.key === "Escape" && e.type === "keydown") {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                cancelDrag();
+            } else if (e.key === "Alt") {
+                e.preventDefault();
+                percent = e.altKey;
+                show();
+            }
+        };
+        const up = e => {
+            if (e && e.pointerId !== event.pointerId) return;
             separator.removeEventListener("pointermove", move);
             separator.removeEventListener("pointerup", up);
             separator.removeEventListener("pointercancel", up);
+            separator.removeEventListener("lostpointercapture", up);
+            window.removeEventListener("keydown", key, true);
+            window.removeEventListener("keyup", key, true);
+            window.removeEventListener("blur", cancelDrag);
+            cancelDrag = refreshMeasures = null;
+            separator.classList.remove("is-dragging");
             workspace.classList.remove("is-resizing");
+            measures.classList.remove("is-visible");
+            if (measures.isConnected) {
+                // With reduced motion there is no transitionend event.
+                Promise.allSettled(measures.getAnimations().map(animation => animation.finished)).then(() => {
+                    if (!measures.classList.contains("is-visible")) measures.remove();
+                });
+            }
+            if (e?.type !== "pointerup") {
+                if (separator.hasPointerCapture(event.pointerId)) separator.releasePointerCapture(event.pointerId);
+                measures.remove();
+                preferredSide = startPreferred;
+                workspace.style.setProperty(panels[side].widthVar, initialWidth);
+                setOpen(side, startOpen);
+                describe();
+                return;
+            }
             pressesDragged[side] = [pressesDragged[side][1], dragged];
             // A click on the edge strip of a hidden panel brings it back at its last width.
             if (!dragged && !isOpen(side)) {
@@ -316,6 +414,11 @@ export function attach(workspace, callbacks, saved) {
             }
             save();
         };
+        cancelDrag = () => up();
+        window.addEventListener("keydown", key, true);
+        window.addEventListener("keyup", key, true);
+        window.addEventListener("blur", cancelDrag);
+        separator.addEventListener("lostpointercapture", up);
         separator.addEventListener("pointermove", move);
         separator.addEventListener("pointerup", up);
         separator.addEventListener("pointercancel", up);
@@ -562,6 +665,8 @@ export function attach(workspace, callbacks, saved) {
 
     return {
         dispose: () => {
+            cancelDrag?.();
+            measures.remove();
             clearTimeout(animation);
             clearTimeout(peekTimer);
             window.aiClientEclipseWatchPointer?.(false);

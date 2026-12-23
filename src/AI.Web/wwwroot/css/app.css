@@ -680,8 +680,49 @@ body {
 
 .workspace-resizer:hover::after { opacity: 1; transition-delay: 150ms; }
 .workspace-resizer:focus-visible::after,
-.workspace-shell.is-resizing .workspace-resizer::after { opacity: 1; transition-delay: 0ms; }
+.workspace-shell.is-resizing .workspace-resizer.is-dragging::after { opacity: 1; transition-delay: initial; }
 .workspace-shell.is-resizing { cursor: col-resize; user-select: none; }
+
+.workspace-measures {
+    position: fixed;
+    left: 0;
+    z-index: var(--z-drag);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-fast) ease var(--duration-base);
+}
+.workspace-measures.is-visible { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+    .workspace-measures { transition: none; }
+}
+.workspace-measure {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transform: translateY(-50%);
+    padding: 0 4px;
+    box-sizing: border-box;
+    color: var(--color-text-secondary);
+    background: repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 8px)
+        center / calc(100% - 16px) 1px no-repeat;
+}
+.workspace-measure.is-active { color: var(--color-accent-text); }
+.workspace-measure::before, .workspace-measure::after {
+    content: "";
+    border-block: 4px solid transparent;
+    border-right: 7px solid currentColor;
+}
+.workspace-measure::after { transform: rotate(180deg); }
+.workspace-measure > span {
+    padding: .2rem .5rem;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-sm);
+    font: 600 var(--font-size-sm) var(--font-mono);
+    white-space: nowrap;
+}
 
 /* A hidden sidebar leaves a strip at the window's edge; resting on it shows the divider to drag
    the sidebar back out. The longer delay keeps a pointer passing to the screen edge from lighting it. */

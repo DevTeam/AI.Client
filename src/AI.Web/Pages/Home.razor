@@ -1167,8 +1167,7 @@
             <button type="button" role="menuitem" @onclick="() => BeginProjectRenameAsync(_selectedProject!)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
             <button type="button" role="menuitem" @onclick="() => CopyReferenceAsync(_selectedProject!.Id)"><AppIcon Name="copy" /><span>Copy link</span></button>
             <div class="menu-color-row">
-                <span class="menu-color-label">Colour</span>
-                <SwatchPicker Color="_selectedProject!.Color" Label="Project colour" OnPick="color => SetProjectColorAsync(_selectedProject!, color)" />
+                <SwatchPicker Color="@_selectedProject!.Color" Label="Project colour" OnPick="color => SetProjectColorAsync(_selectedProject!, color)" />
             </div>
             <button type="button" role="menuitem" @onclick="OpenProjectSettings"><AppIcon Name="sliders" />Project settings</button>
             <button type="button" role="menuitem" @onclick='() => OpenGlobalSection("ProjectMemory")'>
@@ -1646,8 +1645,7 @@ else if (_guideInvitation is { } guideInvitation)
                         <span>@(chat.IsPinned ? "Unpin chat" : "Pin chat")</span>
                     </button>
                     <div class="menu-color-row">
-                        <span class="menu-color-label">Colour</span>
-                        <SwatchPicker Color="chat.Color" Label="Chat colour" OnPick="color => SetChatColorAsync(chat, color)" />
+                        <SwatchPicker Color="@chat.Color" Label="Chat colour" OnPick="color => SetChatColorAsync(chat, color)" />
                     </div>
                     @if (_menuReviews.TryGetValue(chat.Id, out var chatReviews) && chatReviews.Any(item => item.Kind == ChatReviewKind.Diff))
                     {
@@ -1882,8 +1880,7 @@ else if (_guideInvitation is { } guideInvitation)
                         <button type="button" role="menuitem" @onclick="() => BeginBranchRename(branch)"><AppIcon Name="edit" /><span>Rename</span><kbd class="menu-shortcut" aria-hidden="true">F2</kbd></button>
                         <button type="button" role="menuitem" @onclick="() => CopyReferenceAsync(chat.ProjectId, chat, branch)"><AppIcon Name="copy" /><span>Copy link</span></button>
                         <div class="menu-color-row">
-                            <span class="menu-color-label">Colour</span>
-                            <SwatchPicker Color="GetBranchColor(branch.RootId)" Label="Branch colour" OnPick="color => SetBranchColorAsync(branch, color)" />
+                            <SwatchPicker Color="@GetBranchColor(branch.RootId)" Label="Branch colour" OnPick="color => SetBranchColorAsync(branch, color)" />
                         </div>
                         @if (branch.Run is null && _selectedChat?.Branches?.Any(item => item.Id == branch.RootId && item.AutoTitlePending) == true)
                         {

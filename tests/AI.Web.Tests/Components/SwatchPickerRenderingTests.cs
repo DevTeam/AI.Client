@@ -31,6 +31,7 @@ public sealed class SwatchPickerRenderingTests
     public async Task ShouldMarkTheCurrentSwatchAndOfferEveryOtherOne(string color)
     {
         var html = await RenderAsync(color);
+        html.ShouldContain($"Colour: {char.ToUpperInvariant(color[0]) + color[1..]}");
 
         foreach (var swatch in SwatchPicker.Swatches)
         {
@@ -47,6 +48,7 @@ public sealed class SwatchPickerRenderingTests
     public async Task ShouldOfferTheEntryThatTakesTheColourOff()
     {
         var withoutColour = await RenderAsync(null);
+        withoutColour.ShouldContain("Colour: None");
         var withColour = await RenderAsync("blue");
 
         // A row without a colour has "No colour" pressed; a painted row leaves it unpressed so the

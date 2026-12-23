@@ -3,6 +3,7 @@
    swatch the person pressed — so the caller decides where the colour is stored and how the row is
    redrawn. Only a known swatch reaches the style, through a component custom property, as the
    teammate marks already do. *@
+<span class="menu-color-label">Colour: @(Color is null ? "None" : SwatchName(Color))</span>
 <div class="swatch-picker" role="group" aria-label="@Label">
     @foreach (var swatch in Swatches)
     {

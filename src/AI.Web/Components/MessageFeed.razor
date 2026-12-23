@@ -104,7 +104,8 @@
                         else
                         {
                             var options = GetBranchOptions(pickerMessage);
-                            <button @attributes="@(ControlHints.Attributes("chat.branches", picker.Folded ? "Branches start inside this turn · expand it to see where" : "Choose branch"))" class="branch-picker-trigger" type="button" aria-label="Choose branch" aria-expanded="@(MessageBranchMenuId == pickerMessage.Id ? "true" : "false")" @onclick="() => OnToggleBranchMenu.InvokeAsync(pickerMessage.Id)"><AppIcon Name="git-branch" /><span>Branch @GetActiveBranchPosition(options) of @options.Count</span></button>
+                            var branchRun = options.Select(GetOptionRun).OfType<ChatRunSnapshot>().MinBy(StatusPresentation.GetPriority);
+                            <button @attributes="@(ControlHints.Attributes("chat.branches", picker.Folded ? "Branches start inside this turn · expand it to see where" : "Choose branch"))" class="branch-picker-trigger" type="button" aria-label="@(branchRun is null || StatusPresentation.GetPriority(branchRun) == int.MaxValue ? "Choose branch" : $"Choose branch · {StatusPresentation.GetStatusTooltip(branchRun)}")" aria-expanded="@(MessageBranchMenuId == pickerMessage.Id ? "true" : "false")" @onclick="() => OnToggleBranchMenu.InvokeAsync(pickerMessage.Id)"><span class="run-status-icon"><AppIcon Name="git-branch" /><RunStatusIndicator Status="@StatusPresentation.GetStatusClass(branchRun)" /></span><span>Branch @GetActiveBranchPosition(options) of @options.Count</span></button>
                             @if (MessageBranchMenuId == pickerMessage.Id)
                             {
                                 <BranchPickerMenu @key="pickerMessage.Id" Items="@GetBranchPickerItems(options)"

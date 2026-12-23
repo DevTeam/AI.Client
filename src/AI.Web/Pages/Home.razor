@@ -1622,15 +1622,18 @@ else if (_guideInvitation is { } guideInvitation)
         var inList = surface != ChatListSurface.Project;
         var noticeClass = GetChatNoticeClass(chat.Id);
         // Keep the chat or team mark visible while the run status sits at its corner.
-        var chatStatus = GetRunStatusClass(GetRun(chat.Id, chat.Id));
-        <div @key="chat.Id" class="chat-nav-row @(IsOpenChatRow(chat, surface) ? "selected" : string.Empty)" data-chat-id="@(inList ? null : chat.Id.ToString())" data-recent-chat-id="@(surface == ChatListSurface.Recents ? chat.Id.ToString() : null)" data-pinned="@(inList ? null : chat.IsPinned ? "true" : "false")" title="@GetChatRowTitle(chat, surface)" @oncontextmenu="() => OnChatContextMenu(chat.Id, surface)" @oncontextmenu:preventDefault="true">
+        var chatRun = GetChatRunSummary(chat.Id);
+        var isTeam = _selectedChat is { } openChat && openChat.Id == chat.Id
+            ? openChat.IsTeamLead(chat.Id)
+            : chat.IsTeam;
+        <div @key="chat.Id" class="chat-nav-row @(IsOpenChatRow(chat, surface) ? "selected" : string.Empty)" data-chat-id="@(inList ? null : chat.Id.ToString())" data-recent-chat-id="@(surface == ChatListSurface.Recents ? chat.Id.ToString() : null)" data-pinned="@(inList ? null : chat.IsPinned ? "true" : "false")" title="@GetChatRowTitle(chat, surface, GetRunTitle(chatRun))" @oncontextmenu="() => OnChatContextMenu(chat.Id, surface)" @oncontextmenu:preventDefault="true">
             @if (_editingChatId == chat.Id && actionsHere)
             {
                 <input class="sidebar-inline-editor chat-link" @ref="_editingInput" value="@_editingTitle" @oninput="e => _editingTitle = e.Value?.ToString() ?? string.Empty" @onkeydown="e => HandleInlineEditKeyAsync(e, () => SaveChatTitleAsync(chat))" @onblur="() => SaveChatTitleAsync(chat)" aria-label="Chat name" />
             }
             else
             {
-                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon" style="@SwatchStyle(chat.Color)">@if (_selectedChat is { } openChat && openChat.Id == chat.Id && openChat.IsTeamLead(chat.Id)) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<span class="status-dot @chatStatus" aria-hidden="true"></span>@if (branchCount > 0) { <span class="chat-branch-count @GetChatBranchStatusClass(chat.Id)" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }</span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" style="@SwatchStyle(chatProject.Color)" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                <button @attributes="@(ControlHints.Attributes("chat", nativeTooltip: false))" class="workspace-nav-item chat-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" type="button" aria-keyshortcuts="@(inList ? "F2" : chat.IsPinned ? "Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+P F2")" @onkeydown="e => HandleChatRowKeyDownAsync(e, chat, surface)" @onclick="() => OpenChatRowAsync(chat, surface)" @ondblclick="() => BeginChatRename(chat, surface)"><span class="chat-icon-with-branch-count run-status-icon" style="@SwatchStyle(chat.Color)">@if (isTeam) { <MemberDot Lead="true" /> } else { <AppIcon Name="@GetChatIcon(chat)" /> }<RunStatusIndicator Status="@GetRunStatusClass(chatRun)" />@if (branchCount > 0) { <span class="chat-branch-count" title="@GetChatBranchCountTitle(chat, branchCount)" aria-hidden="true"><AppIcon Name="git-branch" />@FormatBranchCount(branchCount)</span> }</span><span class="nav-item-label">@chat.Title</span>@if (surface == ChatListSurface.Recents && _projects.FirstOrDefault(project => project.Id == chat.ProjectId) is { } chatProject) { <span class="nav-item-project" style="@SwatchStyle(chatProject.Color)" aria-hidden="true">@chatProject.Name</span> }@if (branchCount > 0) { <span class="visually-hidden">, @GetBranchCountTitle(branchCount)</span> }@if (noticeClass is not null) { <span class="nav-notice-dot @noticeClass" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
             }
             <button class="icon-action chat-row-action chat-menu-button @(_chatMenuId == chat.Id && actionsHere ? "menu-open" : string.Empty)" type="button" title="Chat menu" aria-label="Chat menu" @onclick="() => ToggleChatMenuAsync(chat, surface)"><AppIcon Name="more" /></button>
             @if (_chatMenuId == chat.Id && actionsHere)
@@ -1742,7 +1745,7 @@ else if (_guideInvitation is { } guideInvitation)
                         title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
                         @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
                 }
-                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(showTree ? isExpanded ? "true" : "false" : null)" aria-keyshortcuts="@(showTree ? "ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+ArrowUp Alt+ArrowDown Alt+P F2")" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project, showTree)" @onclick="() => HandleProjectItemClickAsync(project, showTree)"><span class="project-monogram" aria-hidden="true" style="@SwatchStyle(project.Color)">@GetProjectMonogram(project.Name)<span class="status-dot @GetProjectStatusClass(project.Id)"></span></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
+                <button @attributes="@(ControlHints.Attributes("project"))" class="workspace-nav-item project-link" type="button" aria-expanded="@(showTree ? isExpanded ? "true" : "false" : null)" aria-keyshortcuts="@(showTree ? "ArrowRight ArrowLeft Alt+ArrowUp Alt+ArrowDown Alt+P F2" : "Alt+ArrowUp Alt+ArrowDown Alt+P F2")" @onkeydown="e => HandleProjectItemKeyDownAsync(e, project, showTree)" @onclick="() => HandleProjectItemClickAsync(project, showTree)"><span class="project-monogram" aria-hidden="true" style="@SwatchStyle(project.Color)">@GetProjectMonogram(project.Name)<RunStatusIndicator Status="@GetProjectStatusClass(project.Id)" /></span><span class="nav-item-label">@project.Name</span>@if (project.IsPinned) { <span class="project-pin-mark" aria-hidden="true"><AppIcon Name="pin" /></span><span class="visually-hidden">, pinned</span> }</button>
             }
             @if (showTree)
             {
@@ -1871,7 +1874,7 @@ else if (_guideInvitation is { } guideInvitation)
                 }
                 else
                 {
-                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" data-reference-branch="@branch.RootId" data-reference-name="@(branch.RootId == chat.Id ? "Main branch" : branch.Title)" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon" style="@SwatchStyle(GetBranchColor(branch.RootId))">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<span class="status-dot @GetRunStatusClass(GetBranchRun(chat.Id, branch)) @(branch.Run is { } runOutcome ? $"is-{runOutcome.Status.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
+                    <button @attributes="@(ControlHints.Attributes("branch", nativeTooltip: false))" class="workspace-nav-item chat-link branch-link" draggable="true" data-reference-project="@chat.ProjectId" data-reference-chat="@chat.Id" data-reference-title="@chat.Title" data-reference-branch="@branch.RootId" data-reference-name="@(branch.RootId == chat.Id ? "Main branch" : branch.Title)" type="button" aria-keyshortcuts="F2" @onkeydown="e => HandleBranchRowKeyDown(e, branch)" @onclick="() => SelectBranchTreeItemAsync(branch)" @ondblclick="() => BeginBranchRename(branch)"><span class="run-status-icon" style="@SwatchStyle(GetBranchColor(branch.RootId))">@if (branch.Run is not null) { <AppIcon Name="branch-run" /> } else if (_selectedChat?.MemberOf(branch.RootId) is { Swatch: not null } member) { <MemberDot Member="@member" /> } else { <AppIcon Name="git-branch" /> }<RunStatusIndicator Status="@GetRunStatusClass(GetBranchRun(chat.Id, branch))" Outcome="@branch.Run?.Status.ToString()" /></span><span class="nav-item-label">@branch.Title</span>@if (GetBranchNoticeClass(chat.Id, branch.RootId) is { } branchNotice) { <span class="nav-notice-dot @branchNotice" aria-hidden="true"></span><span class="visually-hidden">, unread notification</span> }</button>
                 }
                 <button class="icon-action chat-row-action chat-menu-button @(_branchMenuId == branch.RootId ? "menu-open" : string.Empty)" type="button" title="Branch menu" aria-label="Branch menu" @onclick="() => ToggleBranchMenuAsync(branch.RootId)"><AppIcon Name="more" /></button>
                 @if (_branchMenuId == branch.RootId)
@@ -1992,7 +1995,7 @@ else if (_guideInvitation is { } guideInvitation)
     {
         var chatId = _selectedChat?.Id ?? Guid.Empty;
         return runRows.Where(item => IsUnseenRun(chatId, item))
-            .OrderBy(item => GetBranchRun(chatId, item) is { } run ? GetProjectRunPriority(run) : int.MaxValue).ToList();
+            .OrderBy(item => GetBranchRun(chatId, item) is { } run ? StatusPresentation.GetPriority(run) : int.MaxValue).ToList();
     }
 
     private readonly List<ProjectSummary> _projects = [];
@@ -5216,28 +5219,15 @@ else if (_guideInvitation is { } guideInvitation)
     private Guid? GetSelectedBranchId() => GetSelectedBranchItem()?.RootId;
 
     private Guid GetSelectedRunBranchId() => _selectedChat is null ? Guid.Empty : _selectedBranchId ?? _selectedChat.Id;
-    // Priority for picking the ONE run a collapsed project row represents when several of its
-    // chats disagree: an outright failure always wins, then anything else needing user action,
-    // then an unread completion, then an in-progress run — matching how urgently each state
-    // deserves the user's attention rather than e.g. insertion order.
-    private int GetProjectRunPriority(ChatRunSnapshot run) => run switch
-    {
-        { Status: ChatRunStatus.Failed } => 0,
-        _ when StatusPresentation.HasVisibleAttention(run) => 1,
-        { HasUnreadResponse: true } => 2,
-        { Status: ChatRunStatus.Generating } => 3,
-        _ => 4
-    };
     private ChatRunSnapshot? GetProjectRun(Guid projectId) => GetProjectRuns(projectId)
         .Where(IsVisibleRun)
-        .OrderBy(GetProjectRunPriority)
+        .OrderBy(StatusPresentation.GetPriority)
         .FirstOrDefault();
-    private ChatRunSnapshot? GetChatBranchRun(Guid chatId) => RunState.Runs.Values
-        .Where(run => run.ChatId == chatId && run.BranchId != chatId)
+    private ChatRunSnapshot? GetChatRunSummary(Guid chatId, bool alternativesOnly = false) => RunState.Runs.Values
+        .Where(run => run.ChatId == chatId && (!alternativesOnly || run.BranchId != chatId))
         .Where(IsVisibleRun)
-        .OrderBy(GetProjectRunPriority)
+        .OrderBy(StatusPresentation.GetPriority)
         .FirstOrDefault();
-    private string GetChatBranchStatusClass(Guid chatId) => GetRunStatusClass(GetChatBranchRun(chatId));
     private int GetBranchCount(ChatSummary chat)
     {
         var details = _selectedChat?.Id == chat.Id
@@ -5249,11 +5239,15 @@ else if (_guideInvitation is { } guideInvitation)
     private string GetChatBranchCountTitle(ChatSummary chat, int branchCount)
     {
         var countTitle = GetBranchCountTitle(branchCount);
-        return GetChatBranchRun(chat.Id) is { } run
+        return GetChatRunSummary(chat.Id, alternativesOnly: true) is { } run
             ? $"{countTitle} · {StatusPresentation.GetStatusTooltip(run)}"
             : countTitle;
     }
-    private string GetProjectRunTooltip(Guid projectId) { var runs = GetProjectRuns(projectId).ToArray(); return $"{runs.Count(item => item.Status == ChatRunStatus.Generating)} generating · {runs.Count(item => item.HasUnreadResponse)} unread · {runs.Count(item => item.Status == ChatRunStatus.Failed)} failed"; }
+    private string GetProjectRunTooltip(Guid projectId) =>
+        string.Join(" · ", GetProjectRuns(projectId).Where(IsVisibleRun)
+            .OrderBy(StatusPresentation.GetPriority)
+            .GroupBy(StatusPresentation.GetStatusTooltip)
+            .Select(group => $"{group.Count()} {group.Key}"));
     private IEnumerable<ChatRunSnapshot> GetProjectRuns(Guid projectId)
     {
         return RunState.Runs.Values.Where(run => run.ProjectId == projectId && run.ShowInMainRuns);

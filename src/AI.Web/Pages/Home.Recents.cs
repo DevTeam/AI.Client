@@ -136,9 +136,8 @@ public partial class Home
 
     // A row outside its project's list is the project's chat row without the project, so the
     // project is named here.
-    private string? GetChatRowTitle(ChatSummary chat, ChatListSurface surface)
+    private string? GetChatRowTitle(ChatSummary chat, ChatListSurface surface, string? runTitle)
     {
-        var runTitle = GetRunTitle(GetRun(chat.Id, chat.Id));
         if (surface is ChatListSurface.Project or ChatListSurface.OtherProject) return runTitle;
         var projectName = _projects.FirstOrDefault(project => project.Id == chat.ProjectId)?.Name;
         return runTitle is null ? projectName : $"{projectName} · {runTitle}";

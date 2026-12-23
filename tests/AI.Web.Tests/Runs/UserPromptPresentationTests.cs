@@ -21,6 +21,19 @@ public sealed class UserPromptPresentationTests
         [new UserPromptQuestion("scope", "How far?", null, [], false, true)], 900);
 
     [Fact]
+    public void ActiveWorkShouldOutrankUnreadCompletionsButYieldToAttentionAndFailure()
+    {
+        var running = Run(null);
+        var unread = running with { Status = ChatRunStatus.Completed, HasUnreadResponse = true };
+        var waiting = Run(Prompt());
+        var failed = unread with { Status = ChatRunStatus.Failed };
+
+        _status.GetPriority(failed).ShouldBeLessThan(_status.GetPriority(waiting));
+        _status.GetPriority(waiting).ShouldBeLessThan(_status.GetPriority(running));
+        _status.GetPriority(running).ShouldBeLessThan(_status.GetPriority(unread));
+    }
+
+    [Fact]
     public void ChatWaitingForAnAnswerShouldAskForAttention()
     {
         var waiting = Run(Prompt());

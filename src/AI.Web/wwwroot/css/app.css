@@ -820,19 +820,7 @@ body {
     color: color-mix(in srgb, var(--row-color) 70%, var(--color-text-strong));
 }
 
-.project-monogram > .status-dot {
-    position: absolute;
-    z-index: 3;
-    top: -0.18rem;
-    right: -0.18rem;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-width: 0;
-    box-shadow: 0 0 0 2px var(--color-bg-sunken);
-    pointer-events: none;
-}
-
-/* The hollow "nothing to report" dot is for rows that have no other mark; the tile is that mark. */
+.project-monogram > .status-dot { z-index: 3; }
 .project-monogram > .status-dot:not([class*="run-status-"]) { display: none; }
 
 .project-nav-row .nav-item-label { color: var(--color-text-secondary); }
@@ -2563,6 +2551,7 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
    above its top corner. The ring separates the dot from the mark in every theme. */
 .run-status-icon { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1rem; height: 1rem; }
 .run-status-icon > .app-icon { color: var(--color-text-disabled); }
+.project-monogram > .status-dot,
 .run-status-icon > .status-dot {
     position: absolute;
     top: -0.2rem;
@@ -2605,11 +2594,6 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 }
 
 .chat-branch-count > .app-icon { width: 0.6rem; height: 0.6rem; color: inherit; }
-.chat-branch-count.run-status-generating { border-bottom: 1px dashed var(--color-generating); }
-.chat-branch-count.run-status-unread { color: var(--color-unread); }
-.chat-branch-count.run-status-attention { color: var(--color-warning-text); }
-.chat-branch-count.run-status-failed { color: var(--color-danger-text); }
-.chat-branch-count.run-status-interrupted { color: var(--color-text-faint); }
 
 .workspace-conversation {
     --chat-content-inset: max(2rem, calc((100% - var(--chat-content-max-width)) / 2));
@@ -4285,13 +4269,21 @@ button.message-origin-sender:hover, button.message-origin-sender:focus-visible {
 .status-dot.is-succeeded { border-color: var(--color-success); background: var(--color-success); }
 .status-dot.is-failed { border-color: var(--color-danger); background: var(--color-danger); }
 .status-dot.is-blocked { border-color: var(--color-warning); background: var(--color-warning); }
-.status-dot.is-running { border-color: var(--color-accent); background: var(--color-accent); }
 
-/* A ring rather than a solid dot: drawn as a background, so the dot keeps its size and the
-   separating box-shadow its owner sets. Static, as decided for the calmer run-status indicators. */
-.status-dot.run-status-generating {
-    border-color: var(--color-generating);
-    background: radial-gradient(closest-side, transparent 52%, var(--color-generating) 58%);
+/* Keep the corner ring visible when animations are disabled. */
+.status-dot.run-status-generating,
+.status-dot.is-running {
+    background: conic-gradient(transparent, var(--color-generating) 25%);
+    animation: tool-row-spin calc(5 * var(--duration-slow)) linear infinite;
+}
+
+.status-dot.run-status-generating::after,
+.status-dot.is-running::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: inherit;
+    background: var(--color-bg-sunken);
 }
 
 .status-dot.run-status-unread { border-color: var(--color-unread); background: var(--color-unread); }

@@ -1,0 +1,13 @@
+@if (!string.IsNullOrEmpty(Status))
+{
+    <span class="status-dot @Status" aria-hidden="true"></span>
+}
+else if (Outcome is not null)
+{
+    <span class="status-dot is-@Outcome.ToLowerInvariant()" aria-hidden="true"></span>
+}
+
+@code {
+    [Parameter] public string? Status { get; set; }
+    [Parameter] public string? Outcome { get; set; }
+}

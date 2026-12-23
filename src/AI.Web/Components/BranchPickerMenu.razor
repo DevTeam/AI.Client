@@ -161,7 +161,7 @@
                 }
                 else if (item.Member is { Swatch: not null } member)
                 {
-                    <MemberDot Member="@member" Working="@(item.IconClass == "run-status-generating")" />
+                    <MemberDot Member="@member" />
                 }
                 else if (item.IsMain && item.IsTeamLead)
                 {
@@ -171,7 +171,7 @@
                 {
                     <AppIcon Name="@item.Icon" />
                 }
-                <span class="status-dot @item.IconClass @(item.RunStatus is { } runOutcome ? $"is-{runOutcome.ToString().ToLowerInvariant()}" : null)" aria-hidden="true"></span>
+                <RunStatusIndicator Status="@item.IconClass" Outcome="@item.RunStatus?.ToString()" />
             </span>
             <span class="branch-option-label"><span class="branch-option-text">@item.Title</span>@if (item.RunTag is { } tag) { <span class="branch-run-tag">@tag</span> }</span>
             @if (item.RunStatus is { } outcome)

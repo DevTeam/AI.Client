@@ -55,6 +55,16 @@ public sealed class RunStatusPresentation : IRunStatusPresentation
     };
 #pragma warning restore CA1822
 
+    public int GetPriority(ChatRunSnapshot run) => GetStatusClass(run) switch
+    {
+        "run-status-failed" => 0,
+        "run-status-attention" => 1,
+        "run-status-generating" => 2,
+        "run-status-unread" => 3,
+        "run-status-interrupted" => 4,
+        _ => int.MaxValue
+    };
+
     public string GetStatusClass(ChatRunSnapshot? run) => run switch
     {
         // A property pattern never matches null, so without this explicit case a null run

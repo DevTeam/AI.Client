@@ -1,6 +1,7 @@
 namespace AI.Web.Tests.Components;
 
 using AI.Contracts.Chats;
+using AI.Contracts.Runs;
 using AI.Web.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -196,8 +197,11 @@ public sealed class BranchPickerRenderingTests
             new ChatBranchView(Guid.NewGuid(), otherQuestion.Id, "Branch", chatId, otherQuestion.Id)
         ]);
 
-        var html = await RenderAsync(chat, answer.Id, null);
+        var running = new ChatRunSnapshot(chat.ProjectId, chat.Id, otherQuestion.Id, ChatRunStatus.Generating,
+            string.Empty, [], false, null, 1);
+        var html = await RenderAsync(chat, answer.Id, null, id => id == otherQuestion.Id ? running : null);
 
+        html.ShouldContain("status-dot run-status-generating");
         var forks = html.IndexOf("class=\"turn-forks\"", StringComparison.Ordinal);
         forks.ShouldBeGreaterThan(html.IndexOf("turn-summary", StringComparison.Ordinal));
         html.IndexOf("Branch 1 of 2", StringComparison.Ordinal).ShouldBeGreaterThan(forks);
@@ -215,7 +219,8 @@ public sealed class BranchPickerRenderingTests
     private static ChatDetails Chat(Guid id, IReadOnlyList<ChatMessageView> messages, IReadOnlyList<ChatBranchView> branches) =>
         new(id, Guid.NewGuid(), "Branches", Now, Now, 1, null, messages, branches);
 
-    private static async Task<string> RenderAsync(ChatDetails chat, Guid leafId, Guid? openMenuId)
+    private static async Task<string> RenderAsync(ChatDetails chat, Guid leafId, Guid? openMenuId,
+        Func<Guid, ChatRunSnapshot?>? getRun = null)
     {
         var composition = new Composition("http://127.0.0.1:52173/", publicWeb: true);
         var registrations = new ServiceCollection();
@@ -232,6 +237,7 @@ public sealed class BranchPickerRenderingTests
                     [nameof(MessageFeed.HasSelectedProject)] = true,
                     [nameof(MessageFeed.SelectedChat)] = chat,
                     [nameof(MessageFeed.BranchLeafId)] = leafId,
+                    [nameof(MessageFeed.GetRunForBranch)] = getRun,
                     [nameof(MessageFeed.MessageBranchMenuId)] = openMenuId
                 }));
             return component.ToHtmlString();

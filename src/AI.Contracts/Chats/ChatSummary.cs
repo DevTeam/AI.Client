@@ -22,4 +22,4 @@ public sealed record ChatSummary(
     // cannot tell the sidebar which chats are scheduled.
     bool HasSchedule = false,
     // The accent swatch the chat is drawn in; a branch keeps its own, so nothing is inherited.
-    string? Color = null);
+    string? Color = null, bool IsTeam = false);

@@ -28,5 +28,7 @@ public interface IRunStatusPresentation
 
     string GetStatusTooltip(ChatRunSnapshot run);
 
+    int GetPriority(ChatRunSnapshot run);
+
     string GetStatusClass(ChatRunSnapshot? run);
 }

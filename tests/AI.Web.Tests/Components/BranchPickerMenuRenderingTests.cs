@@ -41,9 +41,9 @@ public sealed class BranchPickerMenuRenderingTests
         ]);
 
         html.ShouldContain(">main</span>");
-        // A live line spins and an idle one keeps its branch icon; both carry the teammate's dot.
-        html.ShouldContain("chat-unfinished-spin");
-        html.Split("chat-unfinished-spin").Length.ShouldBe(2);
+        // Both members keep their identity. Only the active one has a corner ring.
+        html.ShouldNotContain("chat-unfinished-spin");
+        html.Split("status-dot run-status-generating").Length.ShouldBe(2);
         html.Split("class=\"member-dot\"").Length.ShouldBe(3);
     }
 

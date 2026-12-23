@@ -63,7 +63,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         chat.BranchCount,
         chat.PinOrder,
         chat.Messages.Count == 0, chat.ArchivedAt, chat.ArchiveOperationId, Kind: chat.Kind.Value,
-        Color: chat.Color), Options);
+        Color: chat.Color, IsTeam: chat.Branches.Any(branch => branch.Member is not null)), Options);
 
     public StoredChat Deserialize(string json)
     {
@@ -160,11 +160,11 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             document.IsPinned,
             document.PinnedAt,
             document.BranchCount ?? 0,
-            document.BranchCount is not null && document.SchemaVersion == SchemaVersion,
+            document.BranchCount is not null && document.IsTeam.HasValue && document.SchemaVersion == SchemaVersion,
             document.IsPinned ? document.PinOrder : null,
             document.IsEmpty, document.ArchivedAt, document.ArchiveOperationId,
             document.Kind is { } kind ? new ChatKind(kind) : document.IsGuide ? ChatKind.Guide : ChatKind.Conversation,
-            document.Color);
+            document.Color, document.IsTeam ?? false);
     }
 
     private static ChatKind LegacyKind(string? kind, bool isGuide, string? guideMode) =>
@@ -225,7 +225,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         Guid? ArchiveOperationId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsGuide = false,
         string? Kind = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null,
+        bool? IsTeam = null);
 
     private sealed record ToolPolicyDocument(Guid ServerId, string Name, string SchemaHash,
         ToolPolicyDecision Decision, int? MaxCallsPerRun, TimeSpan? Timeout);

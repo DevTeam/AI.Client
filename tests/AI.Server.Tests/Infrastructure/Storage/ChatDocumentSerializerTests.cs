@@ -370,9 +370,16 @@ public class ChatDocumentSerializerTests
         var firstHead = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), root.Id, ChatMessageRole.Assistant, "First", createdAt);
         var secondHead = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), root.Id, ChatMessageRole.Assistant, "Second", createdAt);
         chat.AddMessage(firstHead, createdAt, firstHead.Id.Value, chat.Id.Value);
-        chat.AddMessage(secondHead, createdAt, secondHead.Id.Value, chat.Id.Value);
+        _serializer.DeserializeSummary(_serializer.SerializeSummary(chat, 3)).IsTeam.ShouldBeFalse();
+        chat.AddMessage(secondHead, createdAt, secondHead.Id.Value, chat.Id.Value,
+            branchMember: new ChatBranchMember("Bo", "Tests", "amber"));
 
-        var summary = _serializer.DeserializeSummary(_serializer.SerializeSummary(chat, 4));
+        var json = _serializer.SerializeSummary(chat, 4);
+        var summary = _serializer.DeserializeSummary(json);
+        summary.IsTeam.ShouldBeTrue();
+        var legacy = JsonNode.Parse(json)!.AsObject();
+        legacy.Remove("IsTeam").ShouldBeTrue();
+        _serializer.DeserializeSummary(legacy.ToJsonString()).HasCurrentManifest.ShouldBeFalse();
 
         summary.BranchCount.ShouldBe(2);
         summary.HasCurrentManifest.ShouldBeTrue();

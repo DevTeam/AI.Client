@@ -54,7 +54,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
         item.BranchCount,
         item.IsEmpty, item.ArchivedAt, item.ArchiveOperationId,
         item.Kind == default ? ChatKind.Conversation.Value : item.Kind.Value,
-        Color: item.Color);
+        Color: item.Color, IsTeam: item.IsTeam);
 
     public async Task<ChatDetails?> GetAsync(Guid projectId, Guid chatId, CancellationToken cancellationToken)
     {
@@ -422,7 +422,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             stored.Chat.PinnedAt,
             stored.Chat.BranchCount,
             stored.Chat.Messages.Count == 0, stored.Chat.ArchivedAt, stored.Chat.ArchiveOperationId, stored.Chat.Kind.Value,
-            Color: stored.Chat.Color);
+            Color: stored.Chat.Color, IsTeam: stored.Chat.Branches.Any(branch => branch.Member is not null));
     }
 
     /// <summary>Returns the key that puts <paramref name="chatId"/> in front of <paramref name="beforeChatId"/>

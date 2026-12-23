@@ -806,7 +806,7 @@ public sealed partial class ChatExecutionTests
         var branches = (await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None))!.Branches!;
         branches.Single(branch => branch.Id == ada).Title.ShouldBe("Ada · Backend");
         branches.Single(branch => branch.Id == ada).Member.ShouldBe(new TeamMember("Ada", "Backend", "teal"));
-        branches.Single(branch => branch.Id == bo).Member.ShouldBe(new TeamMember("Bo", "Tests", "amber"));
+        branches.Single(branch => branch.Id == bo).Member.ShouldBe(new TeamMember("Bo", "Tests", "pink"));
         branches.Single(branch => branch.Id == fixture.ChatId).Member.ShouldBeNull();
     }
 

@@ -1,6 +1,7 @@
 namespace AI.Infrastructure.Tests.Tools;
 
 using System.Text.Json;
+using AI.FileSystem;
 using AI.Application.Schemas;
 using AI.Application.Tools;
 using AI.Contracts.Tools;
@@ -12,6 +13,76 @@ using Xunit;
 
 public sealed class DefaultToolSessionFactoryTests
 {
+    [Fact]
+    public async Task AssistUsesOnlyRecursiveReadGrants()
+    {
+        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(), new LocalToolEnvironment(), new SystemFileSystem());
+        var root = AppContext.BaseDirectory;
+        await using var empty = await factory.OpenAsync([new(root, false, ["read"]), new(root, true, ["edit"])],
+            ToolRunContext.None, CancellationToken.None);
+        empty.Tools.ShouldBeEmpty();
+        await using var session = await factory.OpenAsync([new(root, true, ["read"])], ToolRunContext.None, CancellationToken.None);
+        session.Tools.ShouldContain(tool => tool.OriginalName == "find_symbol" && tool.ServerId == DefaultMcpServer.Id);
+        session.Tools.ShouldNotContain(tool => tool.OriginalName == "apply_change");
+        session.Tools.Single(tool => tool.OriginalName == "session_load").Descriptor.Annotations!.ReadOnlyHint.ShouldBe(false);
+        var list = session.Tools.Single(tool => tool.OriginalName == "sessions_list");
+        var result = await session.CallAsync(list, "{}", null, CancellationToken.None);
+        result.IsError.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AssistAppliesAndUndoesOnlyEditablePlans()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var writable = directory.CreateSubdirectory("editable").FullName;
+            var other = directory.CreateSubdirectory("other").FullName;
+            var target = Path.Combine(writable, "A.cs");
+            var denied = Path.Combine(other, "A.cs");
+            const string source = "class A {}";
+            File.WriteAllText(target, source);
+            File.WriteAllText(denied, source);
+            var files = new Mock<IFileSystem>();
+            files.Setup(fs => fs.GetAttributesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns((string path, CancellationToken _) => Task.FromResult(File.GetAttributes(path)));
+            var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
+                new LocalToolEnvironment(), files.Object);
+            await using var session = await factory.OpenAsync([new(writable, true, ["read", "edit"]),
+                new(other, true, ["read", "write"]), new(other, false, ["read", "edit"])],
+                ToolRunContext.None, CancellationToken.None);
+            Task<ToolCallResult> Call(string name, object args) => session.CallAsync(
+                session.Tools.Single(tool => tool.OriginalName == name), JsonSerializer.Serialize(args), null, CancellationToken.None);
+            async Task<string> Preview(string sessionId)
+            {
+                var result = await Call("add_using_preview", new { session = sessionId, file = "A.cs", @namespace = "System" });
+                result.IsError.ShouldBeFalse(result.ModelContent);
+                return result.StructuredContent!.Value.GetProperty("planId").GetString()!;
+            }
+
+            var blocked = await Preview("other");
+            (await Call("apply_change", new { session = "other", planId = blocked })).IsError.ShouldBeTrue();
+            File.ReadAllText(denied).ShouldBe(source);
+            var plan = await Preview("editable");
+            var applied = await Call("apply_change", new { session = "editable", planId = plan });
+            applied.IsError.ShouldBeFalse(applied.ModelContent);
+            File.ReadAllText(target).ShouldContain("using System;");
+            var undo = applied.StructuredContent!.Value.GetProperty("undoPlanId").GetString();
+            (await Call("apply_change", new { session = "editable", planId = undo })).IsError.ShouldBeFalse();
+            File.ReadAllText(target).ShouldBe(source);
+
+            var replaced = await Preview("editable");
+            files.Setup(fs => fs.GetAttributesAsync(target, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(FileAttributes.ReparsePoint);
+            (await Call("apply_change", new { session = "editable", planId = replaced })).IsError.ShouldBeTrue();
+            File.ReadAllText(target).ShouldBe(source);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData("process_run", "workingDirectory")]
     [InlineData("process_run_sandboxed", "workingDirectory")]

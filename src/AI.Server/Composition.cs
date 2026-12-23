@@ -170,7 +170,7 @@ internal sealed class Composition
                 AppGuideEndpoints, ScheduleEndpoints, AppReadTool, AppChatsTool, AppRunsTool, AppProjectsTool, AppSecurityTool, AppSubtaskTool, AppSubtaskWaitTool, AppSubtaskStopTool,
                 AppAskUserTool, AppAssistantPublishSuggestionsTool, AppToolSearchTool, AppCallToolTool, AppContextCompactTool, AppResourcesTool, AppMemoryTool,
                 AppInstructionsTool, AppSkillSearchTool, AppSkillRunTool, AppSkillsTool, AppNavigateTool, AppThemeTool, AppScheduleTool, AppPlanTool,
-                DefaultToolSessionFactory, DirectoryFilePreviewFormat, ArchiveFilePreviewFormat, MediaFilePreviewFormat,
+                AssistToolSessionFactory, DefaultToolSessionFactory, DirectoryFilePreviewFormat, ArchiveFilePreviewFormat, MediaFilePreviewFormat,
                 MarkupFilePreviewFormat>(Tag.Unique)
             .Transient<AppToolSessionFactory>(Tag.Type)
             .Bind<IForkedSkillExecutor>().To<AppSubtaskTool>()

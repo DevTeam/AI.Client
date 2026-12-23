@@ -24,4 +24,21 @@
     <MSBuild Projects="$(McpBuiltInProjectDirectory)AI.Mcp.BuiltIn.csproj" Targets="Publish"
              Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)mcp\" />
   </Target>
+  <PropertyGroup>
+    <AssistCliVersion>1.0.0-beta01</AssistCliVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="AI.Assist.Cli" Version="[$(AssistCliVersion)]" />
+  </ItemGroup>
+  <Target Name="CollectAssistCli">
+    <ItemGroup>
+      <AssistFile Include="$(NuGetPackageRoot)/ai.assist.cli/$(AssistCliVersion)/tools/$(TargetFramework)/any/**/*" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyAssistCli" AfterTargets="Build" DependsOnTargets="CollectAssistCli">
+    <Copy SourceFiles="@(AssistFile)" DestinationFolder="$(OutDir)mcp/assist/%(AssistFile.RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishAssistCli" AfterTargets="Publish" DependsOnTargets="CollectAssistCli">
+    <Copy SourceFiles="@(AssistFile)" DestinationFolder="$(PublishDir)mcp/assist/%(AssistFile.RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

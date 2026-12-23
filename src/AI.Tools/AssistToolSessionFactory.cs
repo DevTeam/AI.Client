@@ -1,0 +1,64 @@
+namespace AI.Infrastructure.Tools;
+
+using AI.FileSystem;
+using Application.Schemas;
+using Application.Tools;
+using Contracts.Settings;
+using Contracts.Tools;
+using ModelContextProtocol.Client;
+
+/// <summary>AI.Assist shares the default tool policy and keeps its Roslyn sessions for one run.</summary>
+public sealed class AssistToolSessionFactory(
+    IToolResultModelProjector projector,
+    IJsonSchemaCache schemas,
+    IToolEnvironment environment,
+    IFileSystem files) : IMcpServerConnection
+{
+    public Guid ServerId => DefaultMcpServer.Id;
+
+    public async Task<IToolSession> OpenAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
+        ToolRunContext run, CancellationToken cancellationToken)
+    {
+        var assembly = Path.Combine(AppContext.BaseDirectory, "mcp", "assist", "AI.Assist.Cli.dll");
+        List<string> arguments = [assembly, "mcp"];
+        var editable = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var grant in directoryGrants)
+        {
+            if (!grant.Recursive || !grant.Capabilities.Contains("read", StringComparer.OrdinalIgnoreCase)) continue;
+            var canEdit = grant.Capabilities.Contains("edit", StringComparer.OrdinalIgnoreCase);
+            if (canEdit) editable.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(grant.Root)));
+            arguments.Add(canEdit ? "--writable-root" : "--root");
+            arguments.Add(grant.Root);
+        }
+
+        // With no explicit roots the CLI would serve the host working directory.
+        if (arguments.Count == 2)
+            return new McpToolSession((_, _) => throw new InvalidOperationException(), () => ValueTask.CompletedTask,
+                [], ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
+
+        var variables = StdioClientTransportOptions.GetDefaultEnvironmentVariables();
+        foreach (var key in new[] { "SystemRoot", "TEMP", "TMP", "DOTNET_ROOT", "LOCALAPPDATA", "APPDATA", "ProgramFiles" })
+            if (Environment.GetEnvironmentVariable(key) is { } value) variables[key] = value;
+        var transport = environment.Launch(new ToolProcessLaunch("AI.Assist", "dotnet", arguments,
+            AppContext.BaseDirectory, variables, false, TimeSpan.FromMilliseconds(500)));
+        var client = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
+        try
+        {
+            var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
+            var descriptors = tools.Where(tool => editable.Count > 0 || tool.Name != "apply_change").Select(tool => tool.ProtocolTool).ToArray();
+            foreach (var tool in descriptors.Where(tool => tool.Name == "session_load"))
+            {
+                tool.Description = "Runs a design-time MSBuild evaluation that can execute project code outside the sandbox. " + tool.Description;
+                tool.Annotations = new() { ReadOnlyHint = false, OpenWorldHint = true };
+            }
+
+            var session = new McpToolSession(client, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
+            return editable.Count == 0 ? session : new AssistChangeSession(session, editable, files);
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
+    }
+}

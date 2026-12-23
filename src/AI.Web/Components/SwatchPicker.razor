@@ -3,19 +3,23 @@
    swatch the person pressed — so the caller decides where the colour is stored and how the row is
    redrawn. Only a known swatch reaches the style, through a component custom property, as the
    teammate marks already do. *@
-<span class="menu-color-label">Colour: @(Color is null ? "None" : SwatchName(Color))</span>
-<div class="swatch-picker" role="group" aria-label="@Label">
-    @foreach (var swatch in Swatches)
-    {
-        var isCurrent = string.Equals(swatch, Color, StringComparison.OrdinalIgnoreCase);
-        <button class="swatch-option @(isCurrent ? "selected" : string.Empty)" type="button"
-                style="--swatch: var(--accent-swatch-@swatch)"
-                title="@SwatchName(swatch)" aria-label="@SwatchName(swatch)" aria-pressed="@(isCurrent ? "true" : "false")"
-                @onclick="() => OnPick.InvokeAsync(swatch)"></button>
-    }
-    <button class="swatch-option is-none @(Color is null ? "selected" : string.Empty)" type="button"
-            title="No colour" aria-label="No colour" aria-pressed="@(Color is null ? "true" : "false")"
-            @onclick="() => OnPick.InvokeAsync(null)"><AppIcon Name="x" /></button>
+<div role="group" aria-label="@Label">
+    <div class="menu-color-heading">
+        <span class="menu-color-label">Colour: @(Color is null ? "None" : SwatchName(Color))</span>
+        <button class="menu-color-reset @(Color is null ? "selected" : string.Empty)" type="button"
+                title="No colour" aria-label="No colour" aria-pressed="@(Color is null ? "true" : "false")"
+                @onclick="() => OnPick.InvokeAsync(null)"><AppIcon Name="x" /></button>
+    </div>
+    <div class="accent-options">
+        @foreach (var swatch in Swatches)
+        {
+            var isCurrent = string.Equals(swatch, Color, StringComparison.OrdinalIgnoreCase);
+            <button class="accent-option @(isCurrent ? "selected" : string.Empty)" type="button"
+                    style="--swatch: var(--accent-swatch-@swatch)"
+                    title="@SwatchName(swatch)" aria-label="@SwatchName(swatch)" aria-pressed="@(isCurrent ? "true" : "false")"
+                    @onclick="() => OnPick.InvokeAsync(swatch)"></button>
+        }
+    </div>
 </div>
 
 @code {

@@ -1896,13 +1896,30 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 .theme-option.selected { background: var(--color-fill-strong); color: var(--color-text-strong); }
 .theme-option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .theme-option:has(> input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-/* Accent picker: a row of swatches; the chosen one carries a white square, as a checkmark would. */
-.accent-options { display: grid; grid-template-columns: repeat(8, 1.3rem); justify-content: flex-end; gap: 0.4rem; }
-.accent-option { position: relative; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: var(--radius-md); background: var(--swatch); cursor: pointer; }
-.accent-option:hover { box-shadow: 0 0 0 2px var(--color-border-stronger); }
-.accent-option.selected { box-shadow: 0 0 0 2px var(--color-text-strong); }
-.accent-option.selected::after,
-.swatch-option.selected:not(.is-none)::after {
+/* Settings and sidebar menus share the same eight-column palette. */
+.accent-options {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1.3rem));
+    justify-content: end;
+    gap: 0.4rem;
+}
+
+.accent-option {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--swatch);
+    cursor: pointer;
+}
+
+.accent-option:hover, .menu-color-reset:hover { box-shadow: 0 0 0 2px var(--color-border-stronger); }
+.accent-option.selected, .menu-color-reset.selected { box-shadow: 0 0 0 2px var(--color-text-strong); }
+.accent-option.selected::after {
     content: "";
     width: 0.25rem;
     height: 0.5rem;
@@ -1911,57 +1928,33 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
     transform: translateY(-10%) rotate(45deg);
 }
 .accent-option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
-.accent-option:has(> input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.accent-option:focus-visible, .menu-color-reset:focus-visible, .accent-option:has(> input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
 
-/* Four swatches per row, with a separate reset beside the palette. */
-.menu-color-row {
-    display: grid;
-    gap: 0.3rem;
-    padding: 0.35rem 0.6rem 0.45rem;
+.menu-color-row { padding: 0.35rem 0.35rem 0.45rem; }
+.menu-color-row .accent-options { justify-content: center; }
+.menu-color-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.4rem;
 }
 
 .menu-color-label { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 
-.swatch-picker {
-    display: grid;
-    grid-template-columns: repeat(4, 1.15rem) 1.15rem;
-    align-items: center;
-    gap: 0.45rem;
-    justify-content: space-between;
-}
-
-.swatch-option {
+.menu-color-reset {
     display: grid;
     place-items: center;
-    /* One border width everywhere, so the bordered "no colour" slot is the same size as a swatch. */
-    box-sizing: border-box;
-    width: 100%;
-    aspect-ratio: 1;
-    max-width: 1.15rem;
+    width: 1.3rem;
+    height: 1.3rem;
     padding: 0;
-    border: 0;
-    border-radius: var(--radius-xs);
-    background: var(--swatch);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
     cursor: pointer;
 }
 
-.swatch-option:hover { box-shadow: 0 0 0 2px var(--color-border-stronger); }
-
-.swatch-option.selected { box-shadow: 0 0 0 2px var(--color-text-strong); }
-
-.swatch-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-
-/* "No colour": the menu's own surface under a border, so it reads as an empty slot beside the
-   swatches instead of as another colour. */
-.swatch-option.is-none {
-    grid-area: 1 / 5 / span 4 / 6;
-    align-self: start;
-    border: 1px solid var(--color-border-strong);
-    background: var(--color-surface-raised);
-    color: var(--color-text-muted);
-}
-
-.swatch-option.is-none > .app-icon { width: 0.65rem; height: 0.65rem; }
+.menu-color-reset > .app-icon { width: 0.65rem; height: 0.65rem; }
 
 .global-editor-layout {
     display: grid;

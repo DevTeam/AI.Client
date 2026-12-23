@@ -1,0 +1,17 @@
+---
+name: code-change
+description: Preview and optionally apply C# symbol renames, formatting or using directives with AI.Assist, respecting project edit grants.
+allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references usings rename_preview format_preview add_using_preview apply_change diagnostics read_text_file grep_files search_files ask_user
+metadata:
+  icon: 'variable'
+  kind: 'playbook'
+  parameters: '{"type":"object","properties":{"target":{"type":"string","description":"Symbol, source location or project to inspect"},"focus":{"type":"string","description":"Requested outcome and scope"}},"additionalProperties":false}'
+---
+
+Use tool_search to discover the built-in AI.Assist tools and their schemas. Match sessions_list to the requested project root and keep its session ID for all calls. Check session_status for available projects and freshness. When binding is required or results are stale, use session_load only for the relevant trusted project. Loading can execute MSBuild project code outside the sandbox. If trust is unclear, ask first. If tools or compilation are unavailable, report the limitation and restrict conclusions to source evidence.
+
+For a rename, confirm the exact declaration and overload with symbol_at or find_symbol and get_symbol, then use rename_preview. For formatting use format_preview on the requested file. For an import check usings first and use add_using_preview.
+
+Inspect the complete edit list, including every file and replaced span. Stop at the preview for a review-only request. If the edits exceed the requested scope, ask before proceeding. If apply_change is unavailable or a target lacks recursive read and edit access, report the limitation and leave the plan unapplied.
+
+For an authorized edit, pass the returned planId to apply_change in the same session and run. Never invent an ID or bypass a refusal through another writer. If the plan is stale, read the changed sources and preview again. Check the applied flag and reason, inspect the resulting files and compare diagnostics. Report the files changed and any verification gaps. Use undoPlanId only for a requested rollback in the same session.

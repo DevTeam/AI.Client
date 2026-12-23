@@ -3,6 +3,7 @@ namespace AI.Infrastructure.Tests.Tools;
 using System.Text.Json;
 using AI.FileSystem;
 using AI.Application.Schemas;
+using AI.Application.Skills;
 using AI.Application.Tools;
 using AI.Contracts.Tools;
 using AI.Contracts.Settings;
@@ -51,6 +52,16 @@ public sealed class DefaultToolSessionFactoryTests
             await using var session = await factory.OpenAsync([new(writable, true, ["read", "edit"]),
                 new(other, true, ["read", "write"]), new(other, false, ["read", "edit"])],
                 ToolRunContext.None, CancellationToken.None);
+            var catalog = new BuiltInSkillCatalog();
+            var covered = new HashSet<string>();
+            foreach (var id in new[] { "code-map", "code-impact", "code-diagnose", "code-change" })
+            {
+                var tools = catalog.GetById(id).ShouldNotBeNull().AllowedTools.ShouldNotBeNull();
+                tools.Contains("apply_change").ShouldBe(id == "code-change");
+                covered.UnionWith(tools.Except(["tool_search", "read_text_file", "grep_files", "search_files", "ask_user"]));
+            }
+            covered.Order().ShouldBe(session.Tools.Select(tool => tool.OriginalName).Order());
+
             Task<ToolCallResult> Call(string name, object args) => session.CallAsync(
                 session.Tools.Single(tool => tool.OriginalName == name), JsonSerializer.Serialize(args), null, CancellationToken.None);
             async Task<string> Preview(string sessionId)

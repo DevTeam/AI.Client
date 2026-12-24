@@ -81,8 +81,8 @@ public sealed class RetryingChatCompletionClient(
             // after the first chunk is the caller's to handle, exactly as it was before.
             var started = false;
             var enumerator = inner.StreamAsync(request, cancellationToken).GetAsyncEnumerator(cancellationToken);
-            TimeSpan? wait = null;
-            Exception? failure = null;
+            TimeSpan? wait;
+            Exception? failure;
             try
             {
                 while (true)

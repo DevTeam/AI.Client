@@ -45,7 +45,7 @@ public class ChatPlansTests
         _chats.Setup(chats => chats.GetAsync(It.IsAny<ProjectId>(), It.IsAny<ChatId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((StoredChat?)null);
         var plans = new ChatPlans(_chats.Object, _clock);
-        using var scope = await plans.BeginAsync(_run, TestContext.Current.CancellationToken);
+        var scope = await plans.BeginAsync(_run, TestContext.Current.CancellationToken);
         _clock.UtcNow = Start.AddMinutes(1);
         var plan = ChatPlanEditor.Replace(null, null, [new("Study")], plans.Now(_run));
 

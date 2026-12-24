@@ -152,7 +152,7 @@ public sealed class ChatPlanCardRenderingTests
                     [nameof(ChatPlanCard.WorkingSince)] = live ? plan.UpdatedAt : null,
                     [nameof(ChatPlanCard.Waiting)] = waiting,
                     [nameof(ChatPlanCard.EvidenceMessage)] = evidence,
-                    [nameof(ChatPlanCard.OnShowMessage)] = EventCallback.Factory.Create<Guid>(new object(), (Guid _) => { })
+                    [nameof(ChatPlanCard.OnShowMessage)] = EventCallback.Factory.Create(new object(), (Guid _) => { })
                 }));
             return component.ToHtmlString();
         });

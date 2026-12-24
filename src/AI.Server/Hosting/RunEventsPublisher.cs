@@ -93,27 +93,29 @@ public sealed class RunEventsPublisher(
                     foreach (var (key, run) in current)
                     {
                         if (!previous.TryGetValue(key, out var old)) changed.Add(run);
-                        else if (ReferenceEquals(old, run)) continue;
-                        else if (comparer.IsStreamingAppend(old, run))
-                            appends.Add(new ChatRunStreamingAppend(run.ChatId, run.BranchId, run.Revision,
-                                run.StreamingContent[old.StreamingContent.Length..]));
-                        // The whole snapshot carries the file changes and the recent messages;
-                        // sent for every draft publication it cost the page more than the text did.
-                        else if (comparer.IsDraftAppend(old, run))
+                        else if (!ReferenceEquals(old, run))
                         {
-                            var baseLength = old.DraftContent?.Length ?? 0;
-                            drafts.Add(new ChatRunDraftAppend(run.ChatId, run.BranchId, run.Revision, baseLength,
-                                run.DraftContent![baseLength..]));
-                        }
-                        else
-                        {
-                            var sent = WithoutSentMessages(old, run);
-                            if (sent.WorkspaceChanges is not null && Equals(sent.WorkspaceChanges, old.WorkspaceChanges))
+                            if (comparer.IsStreamingAppend(old, run))
+                                appends.Add(new ChatRunStreamingAppend(run.ChatId, run.BranchId, run.Revision,
+                                    run.StreamingContent[old.StreamingContent.Length..]));
+                            // The whole snapshot carries the file changes and the recent messages;
+                            // sent for every draft publication it cost the page more than the text did.
+                            else if (comparer.IsDraftAppend(old, run))
                             {
-                                sent = sent with { WorkspaceChanges = null };
-                                keptChanges.Add(key);
+                                var baseLength = old.DraftContent?.Length ?? 0;
+                                drafts.Add(new ChatRunDraftAppend(run.ChatId, run.BranchId, run.Revision, baseLength,
+                                    run.DraftContent![baseLength..]));
                             }
-                            changed.Add(sent);
+                            else
+                            {
+                                var sent = WithoutSentMessages(old, run);
+                                if (sent.WorkspaceChanges is not null && Equals(sent.WorkspaceChanges, old.WorkspaceChanges))
+                                {
+                                    sent = sent with { WorkspaceChanges = null };
+                                    keptChanges.Add(key);
+                                }
+                                changed.Add(sent);
+                            }
                         }
                     }
                     update = new ChatRunSnapshotUpdate(false, changed,

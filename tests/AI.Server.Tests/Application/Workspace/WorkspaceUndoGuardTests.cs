@@ -16,7 +16,7 @@ public class WorkspaceUndoGuardTests
     {
         var dispatcher = new Mock<IChatRunDispatcher>(MockBehavior.Strict);
         dispatcher.Setup(item => item.GetSnapshotAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<ChatRunSnapshot>)runs);
+            .ReturnsAsync(runs);
         var guard = new WorkspaceUndoGuard(dispatcher.Object);
         return await guard.IsProjectWritingAsync(projectId, CancellationToken.None);
     }

@@ -165,7 +165,7 @@ public sealed class GrepFilesTool(IPathGuard guard, IBuiltInToolReply reply, ISe
         string root, string query, SearchResult search, int contextLines, bool single, CancellationToken cancellationToken)
     {
         var budget = new ResultBudget(FileLimits.GrepCharacters);
-        var files = new List<TextFileMatches>(search.Files.Count);
+        var fileMatches = new List<TextFileMatches>(search.Files.Count);
         var total = 0;
         var truncated = search.Truncated;
 
@@ -200,11 +200,11 @@ public sealed class GrepFilesTool(IPathGuard guard, IBuiltInToolReply reply, ISe
             // every matching line even when it reported only the first ones.
             var fileTruncated = file.MatchCount > matches.Count;
             truncated |= fileTruncated;
-            files.Add(new TextFileMatches(file.Path, Math.Max(file.MatchCount, matches.Count), matches.ToArray(), fileTruncated));
+            fileMatches.Add(new TextFileMatches(file.Path, Math.Max(file.MatchCount, matches.Count), matches.ToArray(), fileTruncated));
             total += matches.Count;
         }
 
-        return new GrepFilesResult(root, query, files.ToArray(), search.Totals.FilesSearched,
+        return new GrepFilesResult(root, query, fileMatches.ToArray(), search.Totals.FilesSearched,
             search.Totals.FilesSkipped, total, truncated, null);
     }
 

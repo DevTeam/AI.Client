@@ -8,7 +8,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 public sealed class UpdateClient(HttpClient http, IJSRuntime js, INotificationService notifications,
-    IWorkspaceStateService workspace) : IUpdateClient, IAsyncDisposable
+    IWorkspaceStateService workspace) : IUpdateClient
 {
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _initialization = new(1);

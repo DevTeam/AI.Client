@@ -117,12 +117,11 @@ public static class SkillMarkdown
         var lines = content.ReplaceLineEndings("\n").Split('\n').ToList();
         if (lines.Count < 2 || lines[0] != "---" || !lines.Skip(1).Contains("---"))
             throw new ArgumentException("SKILL.md needs frontmatter.");
-        var end = lines.IndexOf("---", 1);
         // Revision and the switch are this Host's bookkeeping: the format has no field for them, so
         // they live in its `metadata` map and never on a line of their own.
         lines.RemoveAll(line => line.StartsWith("revision: ", StringComparison.Ordinal)
             || line.StartsWith("enabled: ", StringComparison.Ordinal));
-        end = lines.IndexOf("---", 1);
+        var end = lines.IndexOf("---", 1);
         SkillFrontmatterMetadata.Set(lines, end, "revision", revision.ToString(System.Globalization.CultureInfo.InvariantCulture));
         SkillFrontmatterMetadata.Set(lines, end, "enabled", enabled.ToString().ToLowerInvariant());
         return string.Join('\n', lines);

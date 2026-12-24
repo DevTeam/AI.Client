@@ -55,7 +55,7 @@ public sealed class ChatRunRecovery(IChatRunRepository repository, IChatMutation
     }
 
     private static HashSet<Guid> RetainedMessageIdsForRecovery(IEnumerable<ChatRunState> states) =>
-        states.SelectMany(state => state.Queue.SelectMany(message => new Guid?[]
+        states.SelectMany(state => state.Queue.SelectMany(message => new[]
             {
                 message.ParentMessageId,
                 message.Stage == QueuedRunStage.UserCommitted ? message.Id : message.ReplaceSourceId

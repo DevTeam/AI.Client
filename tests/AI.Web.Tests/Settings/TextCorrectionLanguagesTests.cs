@@ -31,7 +31,7 @@ public sealed class TextCorrectionLanguagesTests
         await selection.SetLanguageAsync("fr", true);
         await selection.SetLanguageAsync("fr", true);
         (await selection.GetLayoutIdsAsync()).ShouldBe(["en", "ru", "fr"]);
-        _settings.Current.TextCorrectionLanguages!.Count(id => id == "fr").ShouldBe(1);
+        _settings.Current.TextCorrectionLanguages.Count(id => id == "fr").ShouldBe(1);
     }
 
     [Fact]

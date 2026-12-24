@@ -162,7 +162,7 @@ public sealed class PhysicalDirectoryBrowser(IFileSystem files, IPath paths) : I
     }
 
     /// <summary>Where "up" leads. A root's parent is the roots level, which is the empty path.</summary>
-    private string? ParentOf(string canonical)
+    private string ParentOf(string canonical)
     {
         var parent = paths.GetDirectoryName(canonical);
         return string.IsNullOrEmpty(parent) ? string.Empty : parent;

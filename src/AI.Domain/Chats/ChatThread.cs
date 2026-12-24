@@ -451,13 +451,13 @@ public sealed class ChatThread
         return messageIds.Length > 0;
     }
 
-    private bool RemoveReviewReference(ChatMessageId messageId, Guid reviewId, DateTimeOffset updatedAt)
+    private void RemoveReviewReference(ChatMessageId messageId, Guid reviewId, DateTimeOffset updatedAt)
     {
         if (!_messages.TryGetValue(messageId, out var message) || message.Role != ChatMessageRole.User)
-            return false;
+            return;
         var resources = message.Resources;
         if (resources is null || !resources.Any(item => item.Id == reviewId
-            && item.Kind == AI.Domain.Resources.ChatResourceKind.Review)) return false;
+            && item.Kind == AI.Domain.Resources.ChatResourceKind.Review)) return;
         EnsureTimestampDoesNotMoveBackwards(updatedAt);
         var remaining = resources.Where(item => item.Id != reviewId).ToArray();
         _messages[messageId] = new ChatMessage(message.Id, message.ParentId, message.Role,
@@ -465,7 +465,6 @@ public sealed class ChatThread
             message.ToolCallId, message.WorkspaceChanges, remaining, allowEmptyAfterResourceRemoval: true,
             message.Delivery, message.Sender, message.BrowserBranchId, message.BrowserSite);
         UpdatedAt = updatedAt;
-        return true;
     }
 
     public void ReplaceInBranch(Guid branchId, ChatMessageId sourceId, ChatMessage replacement, DateTimeOffset updatedAt)

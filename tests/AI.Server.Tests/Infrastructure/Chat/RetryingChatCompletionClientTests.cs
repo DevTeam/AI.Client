@@ -39,7 +39,7 @@ public class RetryingChatCompletionClientTests
     [Fact]
     public async Task ShouldStopRetryingServerFaultsSoARunCannotHangForever()
     {
-        var faults = Enumerable.Repeat(RateLimit(HttpStatusCode.BadGateway), 20).ToArray();
+        var faults = Enumerable.Repeat<Exception?>(RateLimit(HttpStatusCode.BadGateway), 20).ToArray();
         var endpoint = new Endpoint(faults);
 
         await Should.ThrowAsync<ChatEndpointException>(async () => await CollectAsync(CreateInstance(endpoint)));

@@ -53,7 +53,7 @@ public sealed class HomeProjectMenuTests
         memoryApi.Setup(api => api.ListAsync(project.Id, It.IsAny<CancellationToken>())).Returns(memory);
         var skillApi = new Mock<ISkillApi>();
         skillApi.Setup(api => api.ListBriefAsync(project.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<SkillDefinition>)[Skill()]);
+            .ReturnsAsync([Skill()]);
         var tips = new Mock<IChatTipsState>();
         tips.Setup(state => state.MarkUsedAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
 

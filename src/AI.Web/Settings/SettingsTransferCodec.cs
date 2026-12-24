@@ -445,7 +445,7 @@ public sealed partial class SettingsTransferCodec : ISettingsTransferCodec
 
             var name = String(element, "name")?.Trim() is { Length: > 0 } explicitName ? explicitName : key?.Trim() is { Length: > 0 } keyName ? keyName : uri.Host;
             var settings = new ConnectionSettings(
-                Guid.CreateVersion7(), name, baseUrl!.TrimEnd('/'), model, IsEnabled(element), false, false, false,
+                Guid.CreateVersion7(), name, baseUrl.TrimEnd('/'), model, IsEnabled(element), false, false, false,
                 Rating(Number(element, "capability")),
                 String(element, "goodFor")?.Trim() is { Length: > 0 } goodFor ? goodFor : null,
                 Number(element, "contextWindowTokens"), Number(element, "reservedOutputTokens"), Prices(element),

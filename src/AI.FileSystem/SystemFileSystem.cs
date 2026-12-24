@@ -55,7 +55,7 @@ public sealed class SystemFileSystem : IFileSystem
         ReadTextAsync(path, FileReadOptions.Default, cancellationToken);
 
     public Task<string?> ReadTextAsync(string path, FileReadOptions options, CancellationToken cancellationToken) =>
-        WithRetryAsync<string>(path, async () =>
+        WithRetryAsync(path, async () =>
         {
             await using var stream = Open(path, options);
             using var reader = new StreamReader(stream);
@@ -66,7 +66,7 @@ public sealed class SystemFileSystem : IFileSystem
         ReadBytesAsync(path, FileReadOptions.Default, cancellationToken);
 
     public Task<byte[]?> ReadBytesAsync(string path, FileReadOptions options, CancellationToken cancellationToken) =>
-        WithRetryAsync<byte[]>(path, async () =>
+        WithRetryAsync(path, async () =>
         {
             await using var stream = Open(path, options);
             using var buffer = new MemoryStream();
@@ -103,7 +103,7 @@ public sealed class SystemFileSystem : IFileSystem
     /// would never have noticed.
     /// </summary>
     public Task<Stream?> OpenReadAsync(string path, FileReadOptions options, CancellationToken cancellationToken) =>
-        WithRetryAsync<Stream>(path,
+        WithRetryAsync(path,
             () => Task.FromResult<Stream?>(Open(path, options)),
             cancellationToken);
 

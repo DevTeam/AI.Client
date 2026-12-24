@@ -32,8 +32,8 @@ public sealed class ExternalToolSessionTests
         var external = NewFactory(Mock.Of<IGlobalSecretStore>(), new ToolResultModelProjector());
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton<IGlobalSettingsService>(Mock.Of<IGlobalSettingsService>());
-        builder.Services.AddSingleton<AI.Application.Settings.IConnectionImageProbe>(Mock.Of<AI.Application.Settings.IConnectionImageProbe>());
+        builder.Services.AddSingleton(Mock.Of<IGlobalSettingsService>());
+        builder.Services.AddSingleton(Mock.Of<AI.Application.Settings.IConnectionImageProbe>());
         await using var pool = NewPool(Mock.Of<IGlobalSecretStore>());
         builder.Services.AddSingleton<IToolSessionFactory>(NewComposite(repository.Object, Mock.Of<IGlobalSecretStore>(), pool, new ToolLists()));
         builder.Services.AddSingleton<IExternalToolSessionFactory>(external);
@@ -114,7 +114,7 @@ public sealed class ExternalToolSessionTests
         await using var app = builder.Build();
         var headers = new List<string>();
         var originalName = "probe." + new string('a', 58);
-        app.MapPost("/mcp", async (HttpContext context) =>
+        app.MapPost("/mcp", async (context) =>
         {
             headers.Add(context.Request.Headers.Authorization.ToString());
             using var message = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: Token);

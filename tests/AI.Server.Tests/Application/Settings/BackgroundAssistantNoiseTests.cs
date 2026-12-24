@@ -286,12 +286,10 @@ public sealed class BackgroundAssistantNoiseTests
 
     private sealed class Session
     {
-        private readonly bool _answerByObservation;
         private string? _answer;
 
         public Session(bool answerByObservation = false)
         {
-            _answerByObservation = answerByObservation;
             var settings = new Mock<IGlobalSettingsRepository>();
             settings.Setup(repository => repository.LoadAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new GlobalSettings([Connection], [], []));
@@ -316,7 +314,7 @@ public sealed class BackgroundAssistantNoiseTests
                     Interlocked.Increment(ref _submissions);
                     using var input = JsonDocument.Parse(request.Content);
                     var observationId = input.RootElement.GetProperty("observations")[0].GetProperty("id").GetGuid();
-                    _answer = _answerByObservation
+                    _answer = answerByObservation
                         ? $"{{\"suggestions\":[{{\"observationId\":\"{observationId}\",\"title\":\"Resume\",\"message\":\"A saved run is available.\",\"action\":\"resume\"}}]}}"
                         : "{\"suggestions\":[]}";
                     Submit?.Invoke(Assistant, observationId);

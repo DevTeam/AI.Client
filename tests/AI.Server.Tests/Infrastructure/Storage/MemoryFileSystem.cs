@@ -110,7 +110,8 @@ internal sealed class MemoryFileSystem : IFileSystem
         ReadPaths.Enqueue(path);
         if (DirectoryExists(path)) return Task.FromResult<byte[]?>(null);
         if (_blobs.TryGetValue(path, out var bytes)) return Task.FromResult<byte[]?>(bytes.ToArray());
-        return Task.FromResult<byte[]?>(Files.TryGetValue(path, out var text) ? Encoding.UTF8.GetBytes(text) : null);
+        byte[]? contents = Files.TryGetValue(path, out var text) ? Encoding.UTF8.GetBytes(text) : null;
+        return Task.FromResult(contents);
     }
 
     public IAsyncEnumerable<string> ReadLinesAsync(string path, CancellationToken cancellationToken) =>
@@ -356,7 +357,7 @@ internal sealed class MemoryFileSystem : IFileSystem
 
     private bool Existing(string path) => Files.ContainsKey(path) || DirectoryExists(path);
 
-    private bool DirectoryExists(string path) => KnownDirectories().Contains(Canon(path), PathComparer);
+    private bool DirectoryExists(string path) => KnownDirectories().Contains(Canon(path));
 
     /// <summary>
     /// The path with the alternative separator read as the main one, which is how the platform

@@ -122,13 +122,13 @@ public sealed class ResourceService(IProjectService projects, IDirectoryBrowser 
             throw new ArgumentException("A message needs at most 20 unique resources.");
         if (references.Any(item => item.Mention is { } mention && (mention.Length is < 2 or > 400 || mention[0] != '@')))
             throw new ArgumentException("A resource mention is the \"@\" link as written in the message, at most 400 characters.");
-        var files = await ValidateAsync(projectId,
+        var validated = await ValidateAsync(projectId,
             references.Where(item => !MessageOnlyKinds.Contains(item.Kind) && item.AssetId is null).ToArray(),
             cancellationToken);
         var reviewList = references.Any(item => item.Kind == ChatResourceKind.Review)
             ? (await reviews.ListAsync(projectId, chatId, cancellationToken)).ToDictionary(item => item.Id)
             : [];
-        var byId = files.ToDictionary(item => item.Id);
+        var byId = validated.ToDictionary(item => item.Id);
         foreach (var reference in references.Where(item => item.Kind == ChatResourceKind.Review))
         {
             if (!reviewList.TryGetValue(reference.Id, out var review))
@@ -168,7 +168,7 @@ public sealed class ResourceService(IProjectService projects, IDirectoryBrowser 
             byId.Add(reference.Id, new ChatResource(reference.Id, ChatResourceKind.Skill, skill.InvocationId, skill.Name));
         }
         await AddNamedAsync(projectId, chatId, references, byId, cancellationToken);
-        foreach (var file in files)
+        foreach (var file in validated)
         {
             // What the client sent is never kept: the excerpt is read here, from the file as it is now.
             byId[file.Id] = file.Lines is { } lines && file.Kind == ChatResourceKind.File

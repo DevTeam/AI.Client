@@ -27,7 +27,7 @@ public sealed class SkillRunner(ISkillCatalog catalog, [Tag("chat-rename")] ISki
     private readonly object _gate = new();
     private readonly List<SkillRunRecord> _recent = [];
     private readonly Dictionary<string, ISkillExecutor> _executors =
-        new ISkillExecutor?[] { chatRenameSkill, chatReplySuggestSkill, skillRouteSkill, chatToolRiskAssessSkill, chatCommentSuggestSkill }.OfType<ISkillExecutor>()
+        new[] { chatRenameSkill, chatReplySuggestSkill, skillRouteSkill, chatToolRiskAssessSkill, chatCommentSuggestSkill }.OfType<ISkillExecutor>()
             .ToDictionary(executor => executor.SkillId, StringComparer.Ordinal);
 
     private TokenUsagePurpose Purpose(string skillId) =>

@@ -95,8 +95,8 @@ public class CSharpToolPresentationTests
 
         described.Severity.ShouldBe(ToolResultSeverity.Warning);
         described.Facts.ShouldContain(fact => fact.Label == "Warnings" && fact.Value == "1");
-        described.Facts.ShouldContain(fact => fact.Label == "Diagnostic 1" && fact.Value!.Contains("CS0219"));
-        described.Facts.ShouldContain(fact => fact.Value!.Contains("line 2"));
+        described.Facts.ShouldContain(fact => fact.Label == "Diagnostic 1" && fact.Value.Contains("CS0219"));
+        described.Facts.ShouldContain(fact => fact.Value.Contains("line 2"));
     }
 
     [Fact]

@@ -19,7 +19,6 @@ using Xunit;
 public sealed class ChatUnfinishedWidgetRenderingTests
 {
     private static readonly DateTimeOffset T0 = DateTimeOffset.UnixEpoch;
-    private static readonly Guid ProjectId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid ChatA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ChatB = Guid.Parse("22222222-2222-2222-2222-222222222222");
 

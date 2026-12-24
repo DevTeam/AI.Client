@@ -232,11 +232,11 @@ internal sealed class PromptTurn(
             new PermissionOption($"allow-command-{index}", $"Always allow `{pattern}` in this chat", AcpPermissionKind.AllowAlways)));
         options.Add(new PermissionOption("deny", "Deny", AcpPermissionKind.RejectOnce));
         var title = approval.Command?.Display is { Length: > 0 } command ? $"Run `{command}`" : view.Title;
-        var content = approval.Command?.Warnings is { Count: > 0 } warnings
+        var warningContent = approval.Command?.Warnings is { Count: > 0 } warnings
             ? new[] { new ToolCallContent(new TextContent(string.Join("\n", warnings))) }
             : null;
 
-        var chosen = await AskAsync(new PermissionToolCall(callId, title, view.Kind, AcpToolStatus.Pending, content,
+        var chosen = await AskAsync(new PermissionToolCall(callId, title, view.Kind, AcpToolStatus.Pending, warningContent,
             view.Locations.Count > 0 ? view.Locations : null, view.RawInput), options, cancellationToken);
         var decision = chosen switch
         {

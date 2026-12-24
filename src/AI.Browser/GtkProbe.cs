@@ -63,7 +63,7 @@ internal static partial class GtkProbe
     }
 
     [UnmanagedCallersOnly]
-    private static unsafe void Complete(nint view, nint result, nint state)
+    private static void Complete(nint view, nint result, nint state)
     {
         var handle = GCHandle.FromIntPtr(state);
         var request = (Request)handle.Target!;

@@ -235,7 +235,7 @@ internal sealed partial class Program : Application
                     _ => "location.reload()"
                 });
             if (await finished.Task.WaitAsync(TimeSpan.FromSeconds(8)) && network.Allows(tab.View.Source))
-                return new(Data: tab.View.Source!.GetLeftPart(UriPartial.Authority));
+                return new(Data: tab.View.Source.GetLeftPart(UriPartial.Authority));
             return new("Navigation failed or was blocked.");
         }
         catch (TimeoutException)

@@ -176,7 +176,7 @@ public class ChatModelStatisticsCalculatorTests
         new(turnId, Guid.NewGuid(), T0, Totals(Answers?.Count ?? 0), [], Answers);
 
     private static ChatTokenUsage ChatUsage(params TurnTokenUsage[] turns) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), Totals((int)turns.Sum(turn => turn.Totals.Requests)), [], turns);
+        new(Guid.NewGuid(), Guid.NewGuid(), Totals(turns.Sum(turn => turn.Totals.Requests)), [], turns);
 
     private static TokenUsageTotals Totals(int requests) => new(new TokenCounts(100, 50), requests, 0, null, 0, 1_000);
 }

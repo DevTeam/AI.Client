@@ -80,7 +80,6 @@ public sealed class ChatRunSnapshotProjector : IChatRunSnapshotProjector
     {
         Domain.Runs.MessageParentMode.Root => Contracts.Runs.MessageParentMode.Root,
         Domain.Runs.MessageParentMode.Explicit => Contracts.Runs.MessageParentMode.Explicit,
-        Domain.Runs.MessageParentMode.BranchHead => Contracts.Runs.MessageParentMode.BranchHead,
         _ => Contracts.Runs.MessageParentMode.BranchHead
     };
 }

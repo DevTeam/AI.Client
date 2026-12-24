@@ -122,30 +122,6 @@ public sealed class MotionPreferenceTests
         return selectors;
     }
 
-    /// <summary>The selectors of every rule whose own header names <paramref name="scope"/>.</summary>
-    private static List<Rule> RulesMatching(string scope)
-    {
-        var rules = new List<Rule>();
-        var index = 0;
-        while (index < Stylesheet.Length)
-        {
-            var open = Stylesheet.IndexOf('{', index);
-            if (open < 0) break;
-            var close = MatchBrace(open);
-            var header = Stylesheet[index..open];
-            var cut = Math.Max(header.LastIndexOf('}'), header.LastIndexOf(';'));
-            var selectors = header[(cut + 1)..]
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(selector => selector.Length > 0)
-                .ToArray();
-            if (selectors.Any(selector => selector.Contains(scope, StringComparison.Ordinal)))
-                rules.Add(new Rule(selectors));
-            index = close + 1;
-        }
-
-        return rules;
-    }
-
     /// <summary>The selectors that name <paramref name="selector"/> exactly, not as a prefix of another.</summary>
     private static List<string> SelectorsMatching(IReadOnlyList<string> selectors, string selector) =>
         selectors

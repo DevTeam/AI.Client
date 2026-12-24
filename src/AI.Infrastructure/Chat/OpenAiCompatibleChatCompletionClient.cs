@@ -208,7 +208,7 @@ public sealed class OpenAiCompatibleChatCompletionClient(
     private static long InputCharacters(ChatCompletionRequest request)
     {
         long total = request.ContextMessages is { Count: > 0 } messages
-            ? messages.Sum(message => (long)message.ForModel.Length
+            ? messages.Sum(message => message.ForModel.Length
                                       + (message.ToolCalls?.Sum(call => (long)call.Arguments.Length) ?? 0))
             : request.Message.Length;
         if (request.Tools is { Count: > 0 } tools)

@@ -43,7 +43,7 @@ public sealed class ToolSandbox : IToolSandbox
 
     public string? TemporaryDirectory { get; }
 
-    public SandboxPolicy? Policy(SandboxedTool tool) => tool == SandboxedTool.Commands ? _commands : _scripts;
+    public SandboxPolicy Policy(SandboxedTool tool) => tool == SandboxedTool.Commands ? _commands : _scripts;
 
     public string Describe(SandboxedTool tool)
     {
@@ -54,7 +54,7 @@ public sealed class ToolSandbox : IToolSandbox
                    + (tool == SandboxedTool.Commands ? "; process_run, which asks the user first, still works. " : ". ");
         }
 
-        var network = Policy(tool)!.AllowNetwork
+        var network = Policy(tool).AllowNetwork
             ? tool == SandboxedTool.Scripts ? "The network is open: this machine cannot close it. " : "The network is open. "
             : "The network is closed: use fetch or process_run for anything online. ";
         return $"The program always runs in a {support.Mechanism} sandbox: it can read and write only the directories of the session's grants "

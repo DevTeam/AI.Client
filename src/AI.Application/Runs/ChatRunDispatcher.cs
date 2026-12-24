@@ -114,7 +114,7 @@ public sealed class ChatRunDispatcher(
     {
         await _shutdown.CancelAsync();
         Task[] titleTasks;
-        lock (_titleTasksGate) titleTasks = _titleTasks.Values.ToArray();
+        lock (_titleTasksGate) titleTasks = _titleTasks.Values.Select(task => (Task)task).ToArray();
         await Task.WhenAll(_runtimes.Values.Select(runtime => runtime.Worker ?? Task.CompletedTask).Concat(titleTasks))
             .WaitAsync(cancellationToken);
         foreach (var subscriber in _subscribers.Values) subscriber.Channel.Writer.TryComplete();
@@ -638,7 +638,7 @@ public sealed class ChatRunDispatcher(
                 ConnectionSettings connection;
                 long connectionObservation;
                 CancellationToken token;
-                var nameChat = false;
+                bool nameChat;
                 using (await synchronization.EnterAsync(runtime.State.ChatId, CancellationToken.None))
                 {
                     if (runtime.State.Queue.Count == 0 || runtime.State.Status is RunStatus.Paused or RunStatus.Interrupted or RunStatus.Failed) return;
@@ -807,8 +807,8 @@ public sealed class ChatRunDispatcher(
                 }
                 var (usedBrowser, browserSite) = await browsers.FinishTurnAsync(runtime.State.ProjectId, runtime.State.ChatId,
                     runtime.State.BranchId, ReplyId(queued.Id), browserStarted);
-                var suggestTitle = false;
-                var suggestBranchTitle = false;
+                bool suggestTitle;
+                bool suggestBranchTitle;
                 Guid? answeredHead = null;
                 bool missingReport;
                 using (await synchronization.EnterAsync(runtime.State.ChatId, token))
@@ -1520,7 +1520,6 @@ public sealed class ChatRunDispatcher(
         RunDispatchException dispatch => dispatch.FailureKind,
         ContextWindowExceededException => RunFailureKind.ContextWindow,
         IOException or UnauthorizedAccessException => RunFailureKind.Storage,
-        HttpRequestException => RunFailureKind.Transient,
         _ => RunFailureKind.Transient
     };
 
@@ -1876,11 +1875,11 @@ public sealed class ChatRunDispatcher(
         lock (_publicationLock)
         {
             // Each subscriber sees only its own user's runs; the list is built once per user.
-            var snapshots = new Dictionary<UserId, ChatRunSnapshot[]>();
+            var byUser = new Dictionary<UserId, ChatRunSnapshot[]>();
             foreach (var subscriber in _subscribers.Values)
             {
-                if (!snapshots.TryGetValue(subscriber.User, out var snapshot))
-                    snapshots[subscriber.User] = snapshot = Snapshots(subscriber.User);
+                if (!byUser.TryGetValue(subscriber.User, out var snapshot))
+                    byUser[subscriber.User] = snapshot = Snapshots(subscriber.User);
                 subscriber.Channel.Writer.TryWrite(snapshot);
             }
         }
@@ -1892,7 +1891,7 @@ public sealed class ChatRunDispatcher(
             .SelectMany(item => item.State.Queue.SelectMany(message =>
                 {
                     var committed = message.Stage == QueuedRunStage.UserCommitted || message.Id == committingMessageId;
-                    return new Guid?[]
+                    return new[]
                     {
                         message.ParentMessageId,
                         committed ? message.Id : message.ReplaceSourceId

@@ -79,7 +79,7 @@ public sealed class HunspellWordLexicon : IWordLexicon, IWordLexiconPreparation,
             }
         }
         for (var index = 0; index <= source.Length; index++)
-        foreach (var character in alphabet)
+            foreach (var character in alphabet)
         {
             source.AsSpan(0, index).CopyTo(buffer);
             buffer[index] = character;

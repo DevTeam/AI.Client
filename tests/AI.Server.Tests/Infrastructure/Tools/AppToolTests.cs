@@ -885,7 +885,7 @@ public sealed partial class AppToolTests
             before.GetProperty("total").GetInt32().ShouldBe(1);
             await AppFixture.CallAsync(session, "app_resources", new
             {
-                operation, projectId, chatId, operationId = request.operationId, resourceId,
+                operation, projectId, chatId, request.operationId, resourceId,
                 dryRun = false, revision = preview.GetProperty("revision").GetInt64()
             });
             var after = await AppFixture.CallAsync(session, "app_read", new { resource });

@@ -181,7 +181,7 @@ public sealed class AppSubtaskToolTests
         await using var stranger = await fixture.OpenAsync(branchId: Guid.NewGuid());
         foreach (var tool in new[] { "subtask_wait", "subtask_stop" })
         {
-            var rejected = await CallAsync(stranger, tool, tool == "subtask_wait" ? (object)new { taskIds = new[] { id }, waitTimeoutMs = 0 } : new { taskIds = new[] { id } }, TestContext.Current.CancellationToken);
+            var rejected = await CallAsync(stranger, tool, tool == "subtask_wait" ? new { taskIds = new[] { id }, waitTimeoutMs = 0 } : new { taskIds = new[] { id } }, TestContext.Current.CancellationToken);
             rejected.IsError.ShouldBeTrue();
         }
         Outcome(await WaitAsync(owner, id)).GetProperty("completed").GetBoolean().ShouldBeTrue();
@@ -383,13 +383,6 @@ public sealed class AppSubtaskToolTests
                 Connections = stored.Connections
                     .Select(item => item with { ForSubtasks = connectionIds.Contains(item.Id) }).ToArray()
             }, CancellationToken.None);
-        }
-
-        public async Task SetChatConnectionAsync(Guid connectionId)
-        {
-            var chat = await Chats.GetAsync(ProjectId, ChatId, CancellationToken.None) ?? throw new InvalidOperationException();
-            await Chats.UpdateEndpointAsync(ProjectId, ChatId, new UpdateChatEndpointRequest(connectionId, chat.Revision),
-                CancellationToken.None);
         }
 
         public async Task<IToolSession> OpenAsync(bool interactive = true, int subtaskDepth = 0, Guid? branchId = null)

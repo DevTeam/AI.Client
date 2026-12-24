@@ -22,7 +22,7 @@ public sealed class UpdateManagerTests
             .Returns(async () =>
             {
                 await Task.Yield();
-                return (string?)null;
+                return null;
             });
         using var http = new HttpClient();
         var manager = await Task.Run(() =>

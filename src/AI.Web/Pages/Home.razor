@@ -99,11 +99,12 @@
                which keeps its fold, and lists the chat's branches under the row itself. *@
             var visibleRecents = GetVisibleRecentChats(recentChats);
             var resumableRecents = GetRecentResumableTasks(visibleRecents);
+            var hiddenRecentAttention = CountHiddenRecentChatsNeedingAttention(recentChats, visibleRecents.Count);
             <section class="sidebar-recents" aria-labelledby="sidebar-recents-toggle">
                 <div class="sidebar-section-header">
                     <button id="sidebar-recents-toggle" class="sidebar-section-toggle" type="button" aria-expanded="@(_recentsFolded ? "false" : "true")"
-                            aria-controls="recent-chat-list" title="@(_recentsFolded ? "Show recent chats" : "Hide recent chats")" @onclick="ToggleRecentsFoldedAsync">
-                        <span>Recents</span><AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
+                            aria-controls="recent-chat-list" title="@GetRecentsToggleTitle(_recentsFolded, hiddenRecentAttention)" @onclick="ToggleRecentsFoldedAsync">
+                        <span>Recents</span>@if (_recentsFolded && hiddenRecentAttention > 0) { <span class="sidebar-section-count" title="@GetHiddenAttentionTitle(hiddenRecentAttention)" aria-hidden="true">@FormatBranchCount(hiddenRecentAttention)</span> }<AppIcon Name="chevron-down" Class="sidebar-section-chevron" />
                     </button>
                     @* Stopped work in the chats shown below is one click from going on again, in whichever project. *@
                     @if (resumableRecents.Length > 0 || _recentsResumeProgress is not null)
@@ -142,8 +143,8 @@
                             <div class="chat-list-pager">
                                 @if (CanShowMoreRecentChats(recentChats))
                                 {
-                                    <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="recent-chat-list" @onclick="ShowMoreRecentChatsAsync">
-                                        <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">Show @GetNextRecentChatStep(recentChats) more</span>
+                                    <button class="workspace-nav-item chat-list-more recent-chat-pager" type="button" aria-controls="recent-chat-list" aria-label="@GetShowMoreRecentChatsLabel(GetNextRecentChatStep(recentChats), hiddenRecentAttention)" @onclick="ShowMoreRecentChatsAsync">
+                                        <AppIcon Name="chevron-down" Class="recent-chat-pager-chevron" /><span class="nav-item-label">Show @GetNextRecentChatStep(recentChats) more</span>@if (hiddenRecentAttention > 0) { <span class="chat-list-more-attention" title="@GetHiddenAttentionTitle(hiddenRecentAttention)" aria-hidden="true">@FormatBranchCount(hiddenRecentAttention)</span> }
                                     </button>
                                 }
                                 @if (CanShowFewerRecentChats)

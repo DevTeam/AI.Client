@@ -252,6 +252,28 @@ public partial class Home
     private bool CanShowMoreRecentChats(List<ChatSummary> recentChats) => recentChats.Count > RecentChatsVisible;
 
     /// <summary>
+    /// How many of the chats past <paramref name="visibleCount"/> have something the sidebar marks:
+    /// a run generating, waiting for the person or holding an unread reply. The Host is asked for
+    /// one step beyond the list on screen, so for "Show more" the count is exact for the step it
+    /// adds; with the section folded every row is hidden and the count covers all that was read.
+    /// </summary>
+    private int CountHiddenRecentChatsNeedingAttention(IReadOnlyList<ChatSummary> recentChats, int visibleCount) =>
+        recentChats.Skip(visibleCount).Count(chat => RunState.Runs.Values.Any(run => run.ChatId == chat.Id && IsVisibleRun(run)));
+
+    /// <summary>The full label of "Show more", which names the hidden work the chip counts.</summary>
+    private static string GetShowMoreRecentChatsLabel(int step, int hiddenAttention) =>
+        hiddenAttention > 0
+            ? $"Show {step} more recent chats, {GetHiddenAttentionTitle(hiddenAttention)}"
+            : $"Show {step} more recent chats";
+
+    /// <summary>The heading's tooltip: a folded section says that unfolding it reveals work that needs attention.</summary>
+    private static string GetRecentsToggleTitle(bool folded, int hiddenAttention)
+    {
+        if (!folded) return "Hide recent chats";
+        return hiddenAttention > 0 ? $"Show recent chats, {GetHiddenAttentionTitle(hiddenAttention)}" : "Show recent chats";
+    }
+
+    /// <summary>
     /// How many the next "Show more" adds: one step, or what is left of the list when that is less,
     /// so the button never promises rows it would not show. The Host is asked for one step beyond the
     /// list on screen, so the count here is exact.

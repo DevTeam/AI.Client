@@ -691,6 +691,13 @@ public sealed class ChatRunDispatcher(
                         await SaveAsync(runtime, chat, token);
                         continue;
                     }
+                    // A command whose user message is already in the transcript — resumed after Stop,
+                    // retried after a failure or an interrupted turn — is the latest thing that
+                    // happened to the chat, so it lifts the chat in the sidebar the way a reply
+                    // does. Otherwise a task resumed after a long pause stays below the fold of the
+                    // sidebar with nothing there to say it is running.
+                    if (queued.Stage == QueuedRunStage.UserCommitted && chat.ShowInMainRuns)
+                        chat = await MarkResumedActivityAsync(runtime, chat, token);
                     await SaveAsync(runtime, chat, token);
                     var project = await projects.GetAsync(chat.ProjectId, token) ?? throw new InvalidOperationException("Project not found.");
                     var global = await settings.LoadAsync(token);
@@ -1349,6 +1356,18 @@ public sealed class ChatRunDispatcher(
             usageAggregator.AnswerModels(runtime.TurnRecords));
         runtime.Snapshot = runtime.Snapshot with { TurnUsage = runtime.TurnUsage };
         Publish();
+    }
+
+    /// <summary>
+    /// Records the moment a continued run starts as the chat's activity, like the failure that
+    /// ended its previous attempt. A background run the sidebar does not list is left out, and a
+    /// failure to mark the moment never fails the run itself.
+    /// </summary>
+    private async Task<ChatDetails> MarkResumedActivityAsync(Runtime runtime, ChatDetails chat, CancellationToken token)
+    {
+        try { return await chatMutations.MarkActivityCoreAsync(runtime.State.ProjectId, runtime.State.ChatId, token) ?? chat; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or InvalidOperationException or Domain.Common.DomainException) { return chat; }
     }
 
     private async Task ReportTransportActivityAsync(Runtime runtime, ChatTransportWait? wait, CancellationToken token)

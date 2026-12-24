@@ -2599,6 +2599,29 @@ public sealed partial class ChatExecutionTests
     }
 
     [Fact]
+    public async Task ResumingAContinuedRunShouldLiftTheChatAsActivity()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Question"));
+        await fixture.NextCallAsync();
+        await fixture.Dispatcher.StopAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId, CancellationToken.None);
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Paused);
+        // Wait for the cancelled worker to finish before measuring the moment of the resume.
+        await fixture.Dispatcher.ShutdownAsync(CancellationToken.None);
+        await fixture.RestartAsync();
+        var paused = (await fixture.Chats.ListAsync(fixture.ProjectId, CancellationToken.None)).ShouldHaveSingleItem();
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        await fixture.Dispatcher.ResumeAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId, CancellationToken.None);
+        await fixture.NextCallAsync();
+
+        var resumed = (await fixture.Chats.ListAsync(fixture.ProjectId, CancellationToken.None)).ShouldHaveSingleItem();
+        resumed.LastActivityAt.ShouldBeGreaterThan(paused.LastActivityAt);
+        (await fixture.Dispatcher.GetSnapshotAsync(CancellationToken.None)).ShouldHaveSingleItem()
+            .Status.ShouldBe(ChatRunStatus.Generating);
+    }
+
+    [Fact]
     public async Task DeletingAnActiveChatShouldCancelItsWorkerAndRemovePersistedRuns()
     {
         await using var fixture = await Fixture.CreateAsync();

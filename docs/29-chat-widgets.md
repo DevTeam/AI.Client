@@ -481,7 +481,9 @@ Tool use on the visible branch (`ChatToolsWidget`, `IChatToolStatisticsCalculato
   bar. The row opens the tool in tool settings (`settings.tools?toolName=`), where its permission
   is set; locate steps through the messages that called it. The raw call name is in the tooltip;
   different servers remain separate. In the whole-chat scope the footer shows turns with calls.
-- **Folded summary.** Call count and errors for the selected scope.
+- **Folded summary.** Call count for the selected scope, and when any call failed, the error count
+  followed by their share of the calls in parentheses: `387 calls · 10 errors (3%)`. A share that
+  rounds to zero percent reads `<1%`, so a single error never looks like none.
 - **Live data.** The headline says so far during a running or paused turn. Draft calls with
   arguments still streaming are not counted until recorded or executing. No durations are inferred
   from message timestamps, which do not measure tool execution time.

@@ -102,9 +102,22 @@
         _hasAnyCalls = _scope == ChatWidgetScope.Chat ? _stats.Calls > 0
             : Calculator.Calculate(Messages, Run, ChatWidgetScope.Chat).Calls > 0;
     }
-    private string? GetSummary() => _stats.Calls == 0 ? null
-        : $"{_stats.Calls} {(_stats.Calls == 1 ? "call" : "calls")}" + (_stats.Count(ChatToolOutcome.Failed) > 0
-            ? $" · {_stats.Count(ChatToolOutcome.Failed)} {(_stats.Count(ChatToolOutcome.Failed) == 1 ? "error" : "errors")}" : "");
+    private string? GetSummary()
+    {
+        if (_stats.Calls == 0) return null;
+        var failed = _stats.Count(ChatToolOutcome.Failed);
+        return $"{_stats.Calls} {(_stats.Calls == 1 ? "call" : "calls")}"
+            + (failed > 0 ? $" · {failed} {(failed == 1 ? "error" : "errors")} ({FormatPercent(failed, _stats.Calls)})" : "");
+    }
+    /// <summary>
+    /// The share of the selected scope's calls that failed. A share below half a percent still reads
+    /// as a failure rather than as none.
+    /// </summary>
+    private static string FormatPercent(int failed, int calls)
+    {
+        var percent = (int)Math.Round(100d * failed / calls);
+        return percent == 0 ? "<1%" : $"{percent}%";
+    }
     /// <summary>
     /// The tile of a tool says where it comes from: the Host, the application or an MCP server. C#
     /// scripts keep their own icon, whether recorded under the built-in server or the retired one.

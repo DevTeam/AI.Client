@@ -36,6 +36,29 @@ public sealed class AssistToolSessionFactory(
         return await ConnectAsync(directoryGrants, false, cancellationToken);
     }
 
+    // CLI beta01 enumerates every ancestor up to the first repository marker. A denied
+    // parent (including Windows compatibility junctions) would terminate the whole process.
+    private async Task<bool> CanLocateRepositoryAsync(string root, CancellationToken token)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(root) || !await files.DirectoryExistsAsync(root, token)) return false;
+            for (var path = Path.GetFullPath(root); path is not null; path = Path.GetDirectoryName(path))
+            {
+                token.ThrowIfCancellationRequested();
+                var marker = Path.Combine(path, ".git");
+                if (await files.DirectoryExistsAsync(marker, token) || await files.FileExistsAsync(marker, token)
+                    || (await files.ListFilesAsync(path, "*.slnx", token)).Count > 0
+                    || (await files.ListFilesAsync(path, "*.sln", token)).Count > 0) break;
+            }
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     private async Task<IToolSession> ConnectAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
         bool discovery, CancellationToken cancellationToken)
     {
@@ -45,6 +68,7 @@ public sealed class AssistToolSessionFactory(
         foreach (var grant in directoryGrants)
         {
             if (!grant.Recursive || !grant.Capabilities.Contains("read", StringComparer.OrdinalIgnoreCase)) continue;
+            if (!discovery && !await CanLocateRepositoryAsync(grant.Root, cancellationToken)) continue;
             var canEdit = grant.Capabilities.Contains("edit", StringComparer.OrdinalIgnoreCase);
             if (canEdit) editable.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(grant.Root)));
             arguments.Add(canEdit ? "--writable-root" : "--root");

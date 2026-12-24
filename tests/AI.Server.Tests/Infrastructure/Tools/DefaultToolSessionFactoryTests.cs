@@ -32,6 +32,31 @@ public sealed class DefaultToolSessionFactoryTests
     }
 
     [Fact]
+    public async Task AssistSkipsMissingRootsAndDeniedParentsWithoutGrantingEdit()
+    {
+        var files = new Mock<IFileSystem>();
+        var allowed = AppContext.BaseDirectory;
+        var denied = Path.GetFullPath("blocked");
+        var nested = Path.Combine(denied, "child");
+        var missing = Path.GetFullPath("missing");
+        files.Setup(fs => fs.DirectoryExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string path, CancellationToken _) => path == allowed || path == nested || path == denied);
+        files.Setup(fs => fs.ListFilesAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<string>());
+        files.Setup(fs => fs.ListFilesAsync(denied, "*.slnx", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new UnauthorizedAccessException());
+        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
+            new LocalToolEnvironment(), files.Object);
+        ToolDirectoryGrant[] unavailable = [new(nested, true, ["read", "edit"]), new(missing, true, ["read"])];
+        await using var empty = await factory.OpenAsync(unavailable, ToolRunContext.None, CancellationToken.None);
+        empty.Tools.ShouldBeEmpty();
+        await using var session = await factory.OpenAsync([.. unavailable, new(allowed, true, ["read"])],
+            ToolRunContext.None, CancellationToken.None);
+        session.Tools.ShouldContain(tool => tool.OriginalName == "find_symbol");
+        session.Tools.ShouldNotContain(tool => tool.OriginalName == "apply_change");
+    }
+
+    [Fact]
     public async Task AssistAppliesAndUndoesOnlyEditablePlans()
     {
         var directory = Directory.CreateTempSubdirectory();
@@ -45,6 +70,7 @@ public sealed class DefaultToolSessionFactoryTests
             File.WriteAllText(target, source);
             File.WriteAllText(denied, source);
             var files = new Mock<IFileSystem>();
+            files.Setup(fs => fs.DirectoryExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
             files.Setup(fs => fs.GetAttributesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns((string path, CancellationToken _) => Task.FromResult(File.GetAttributes(path)));
             var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),

@@ -162,6 +162,39 @@ public sealed class RowColorRuleTests
         }
     }
 
+    /// <summary>
+    /// The fold chevron stands in for the tile while the row is pointed at or focused, so a painted
+    /// project's tile must keep its swatch under it: the button wears the tile's own tint, not the
+    /// default fill or the accent of the open row, and the row hands it the same colour.
+    /// </summary>
+    [Fact]
+    public void TheFoldChevronOfAColouredProjectShouldWearTheTilesTint()
+    {
+        var tileAtRest = Percentage(
+            @"\.project-monogram\[style\*=""--row-color""\] \{\s*background: color-mix\(in srgb, var\(--row-color\) (\d+)%, var\(--color-fill-strong\)\);",
+            "the project tile rule");
+        var tileSelected = Percentage(
+            @"\.project-nav-row\.selected \.project-monogram\[style\*=""--row-color""\] \{\s*background: color-mix\(in srgb, var\(--row-color\) (\d+)%, var\(--color-fill-strong\)\);",
+            "the open project's tile rule");
+        var toggleAtRest = Percentage(
+            @"\.project-nav-row > \.project-expand-toggle\[style\*=""--row-color""\] \{\s*background: color-mix\(in srgb, var\(--row-color\) (\d+)%, var\(--color-fill-strong\)\);\s*color: var\(--color-text-strong\);",
+            "the coloured project's fold chevron rule");
+        var toggleSelected = Percentage(
+            @"\.project-nav-row\.selected > \.project-expand-toggle\[style\*=""--row-color""\] \{\s*background: color-mix\(in srgb, var\(--row-color\) (\d+)%, var\(--color-fill-strong\)\);\s*color: var\(--color-text-strong\);",
+            "the open coloured project's fold chevron rule");
+
+        toggleAtRest.ShouldBe(tileAtRest,
+            "the chevron covers the coloured tile on hover, so it must wear the tile's own rest tint");
+        toggleSelected.ShouldBe(tileSelected,
+            "the chevron covers the open coloured tile, so it must wear the tile's own selected tint instead of the accent");
+
+        var home = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "AI.Web", "Pages", "Home.razor"));
+        var toggle = Regex.Match(home, @"<button[^>]*class=""project-expand-toggle""[^>]*>");
+        toggle.Success.ShouldBeTrue("the project row's fold chevron button was not found in Home.razor");
+        toggle.Value.ShouldContain("style=\"@SwatchStyle(project.Color)\"",
+            customMessage: "the fold chevron needs the project's swatch on itself for the coloured rules to match");
+    }
+
     /// <summary>The percentage a rule mixes a row colour in with, read from the stylesheet itself.</summary>
     private static double Percentage(string pattern, string description)
     {

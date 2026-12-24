@@ -1742,7 +1742,7 @@ else if (_guideInvitation is { } guideInvitation)
                    or unfolds any project without opening it. A new chat is the "+" (Alt+N). *@
                 @if (showTree)
                 {
-                    <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")"
+                    <button class="project-expand-toggle" type="button" tabindex="-1" aria-expanded="@(isExpanded ? "true" : "false")" style="@SwatchStyle(project.Color)"
                         title="@(isExpanded ? "Fold" : "Unfold")" aria-label="@(isExpanded ? $"Fold {project.Name}" : $"Unfold {project.Name}")"
                         @onclick="() => ToggleProjectExpandedAsync(project)"><AppIcon Name="chevron-right" /></button>
                 }

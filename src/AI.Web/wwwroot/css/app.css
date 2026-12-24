@@ -1008,6 +1008,19 @@ body {
 .project-nav-row:is(:hover, :focus-within) > .project-expand-toggle { opacity: 1; }
 .project-nav-row > .project-expand-toggle:hover { background: var(--color-fill-stronger); color: var(--color-text-strong); }
 .project-nav-row.selected > .project-expand-toggle { background: var(--color-accent-fill); color: var(--color-on-accent); }
+/* The chevron stands in for a coloured project's tile, so it wears the tile's own tint in both the
+   rest and the open states rather than the default fill or the row's accent; otherwise pointing at
+   or opening a painted project replaced its colour and left a sliver of the tile visible. */
+.project-nav-row > .project-expand-toggle[style*="--row-color"] {
+    background: color-mix(in srgb, var(--row-color) 45%, var(--color-fill-strong));
+    color: var(--color-text-strong);
+}
+
+.project-nav-row.selected > .project-expand-toggle[style*="--row-color"] {
+    background: color-mix(in srgb, var(--row-color) 76%, var(--color-fill-strong));
+    color: var(--color-text-strong);
+}
+
 .project-nav-row:has(> .sidebar-inline-editor) > .project-expand-toggle { display: none; }
 
 /* Higher specificity than the generic .icon-action size, which is declared later in this file.

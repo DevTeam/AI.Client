@@ -1,7 +1,7 @@
 ---
 name: code-impact
 description: Trace C# callers, overrides, dependencies and affected tests before changing a .NET API with AI.Assist.
-allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references type_hierarchy impact call_graph overrides data_flow read_text_file grep_files search_files ask_user
+allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references type_hierarchy impact call_graph find_unused_symbols overrides data_flow read_text_file grep_files search_files ask_user
 metadata:
   icon: 'network'
   kind: 'playbook'

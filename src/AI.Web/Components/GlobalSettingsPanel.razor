@@ -541,13 +541,17 @@
                                                 @if (assist != null && lastGroup != assist.Group)
                                                 {
                                                     lastGroup = assist.Group;
-                                                    <div class="settings-row"><AppIcon Name="@assist.Icon" /><strong>C# / .NET · @assist.Group</strong></div>
+                                                    <div class="settings-row"><AppIcon Name="@assist.Icon" /><strong>C# / .NET &middot; @assist.Group</strong></div>
                                                 }
                                                 var limitProblems = ShownProblems(ToolProblems(policy));
                                                 var expanded = _expandedTool == policy.Name;
                                                 <div class="settings-row mcp-tool-row">
                                                     <span class="settings-row-text">
-                                                        <span class="settings-row-label mcp-tool-title" title="@(assist?.Title ?? policy.SchemaHash)"><SettingsFilterText Text="@policy.Name" Query="@_toolFilter" /></span>
+                                                        <span class="settings-row-label mcp-tool-title" title="@policy.SchemaHash"><SettingsFilterText Text="@policy.Name" Query="@_toolFilter" /></span>
+                                                        @if (assist != null)
+                                                        {
+                                                            <span class="settings-row-hint">@assist.Title &middot; Default @ToolDefaults.GetDecision(server.Id, policy.Name)</span>
+                                                        }
                                                         @if (limitProblems.Count > 0) { <span class="settings-row-hint settings-list-problem"><AppIcon Name="error" />Limits: @FixFields(limitProblems.Count).ToLowerInvariant()</span> }
                                                         else if (ToolLimitsSummary(policy) is { } limitsSummary) { <span class="settings-row-hint">@limitsSummary</span> }
                                                     </span>

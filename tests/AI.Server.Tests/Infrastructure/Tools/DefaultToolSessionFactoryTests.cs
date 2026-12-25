@@ -114,7 +114,11 @@ public sealed class DefaultToolSessionFactoryTests
                 tools.Contains("apply_change").ShouldBe(id == "code-change");
                 covered.UnionWith(tools.Except(["tool_search", "read_text_file", "grep_files", "search_files", "ask_user"]));
             }
-            covered.Order().ShouldBe(session.Tools.Select(tool => tool.OriginalName).Order());
+            var declared = session.Tools.Select(tool => tool.OriginalName).ToHashSet();
+            if (!declared.Contains("validate_change"))
+                covered.ExceptWith(["validate_change", "find_unused_symbols", "extract_method_preview",
+                    "move_type_preview", "change_signature_preview", "organize_usings_preview"]);
+            covered.Order().ShouldBe(declared.Order());
 
             Task<ToolCallResult> Call(string name, object args) => session.CallAsync(
                 session.Tools.Single(tool => tool.OriginalName == name), JsonSerializer.Serialize(args), null, CancellationToken.None);

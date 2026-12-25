@@ -1,7 +1,7 @@
 ---
 name: code-change
 description: Preview and optionally apply C# symbol renames, formatting or using directives with AI.Assist, respecting project edit grants.
-allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references usings overrides rename_preview format_preview add_using_preview apply_change diagnostics read_text_file grep_files search_files ask_user
+allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references usings overrides rename_preview format_preview add_using_preview validate_change move_type_preview extract_method_preview change_signature_preview organize_usings_preview apply_change diagnostics read_text_file grep_files search_files ask_user
 metadata:
   icon: 'variable'
   kind: 'playbook'
@@ -11,6 +11,8 @@ metadata:
 Use tool_search to discover the built-in AI.Assist tools and their schemas. Match sessions_list to the requested project root and keep its session ID for all calls. Check session_status for available projects and freshness. When binding is required or results are stale, use session_load only for the relevant trusted project. Loading can execute MSBuild project code outside the sandbox. If trust is unclear, ask first. If tools or compilation are unavailable, report the limitation and restrict conclusions to source evidence.
 
 For a rename, confirm the exact declaration and overload with symbol_at or find_symbol and get_symbol, then use rename_preview. For formatting use format_preview on the requested file. For an import check usings first and use add_using_preview.
+
+Check availability with tool_search. Newer servers support extract_method_preview for local functions, change_signature_preview for optional parameters, move_type_preview for existing files of the same namespace and organize_usings_preview for imports. When available, use validate_change before applying a plan and stop if valid is false.
 
 Inspect the complete edit list, including every file and replaced span. Stop at the preview for a review-only request. If the edits exceed the requested scope, ask before proceeding. If apply_change is unavailable or a target lacks recursive read and edit access, report the limitation and leave the plan unapplied.
 

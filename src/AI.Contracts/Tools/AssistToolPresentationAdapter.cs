@@ -29,6 +29,12 @@ public sealed record AssistToolInfo(string Title, string Group, string Icon)
             ["overrides"] = new("Find implementations and overrides", "Analysis", "network"),
             ["diagnostics"] = new("Check diagnostics", "Diagnostics", "activity"),
             ["check_code"] = new("Check C# snippet", "Diagnostics", "activity"),
+            ["validate_change"] = new("Validate C# change", "Refactoring", "diff"),
+            ["find_unused_symbols"] = new("Find unused private members", "Analysis", "network"),
+            ["extract_method_preview"] = new("Preview local function extraction", "Refactoring", "diff"),
+            ["move_type_preview"] = new("Preview type move", "Refactoring", "diff"),
+            ["change_signature_preview"] = new("Preview optional parameter", "Refactoring", "diff"),
+            ["organize_usings_preview"] = new("Preview import cleanup", "Refactoring", "diff"),
             ["rename_preview"] = new("Preview rename", "Refactoring", "diff"),
             ["format_preview"] = new("Preview formatting", "Refactoring", "diff"),
             ["add_using_preview"] = new("Preview import", "Refactoring", "diff"),
@@ -64,7 +70,7 @@ public sealed class AssistToolPresentationAdapter : BuiltInToolPresentationAdapt
             facts.Add(new("Projects", projects.GetArrayLength().ToString(CultureInfo.InvariantCulture)));
         var stale = Flag(structured, "stale");
         var refused = Text(structured, "tier") == "refused" || tool.Name == "apply_change" && !Flag(structured, "applied");
-        var warning = stale || refused || Number(structured, "errors") > 0 || Flag(structured, "truncated");
+        var warning = tool.Name == "validate_change" && !Flag(structured, "valid") || stale || refused || Number(structured, "errors") > 0 || Flag(structured, "truncated");
         var summary = stale ? "Sources changed. Reload the C# session." : refused ? Text(structured, "reason") ?? "Change refused"
             : AssistToolInfo.Catalog[tool.Name].Title;
         var severity = warning ? ToolResultSeverity.Warning : ToolResultSeverity.Ok;

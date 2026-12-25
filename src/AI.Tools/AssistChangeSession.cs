@@ -12,6 +12,15 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
     private sealed record Plan(string Root, string[] Paths);
     private readonly ConcurrentDictionary<string, Plan> _plans = new(StringComparer.Ordinal);
 
+    private readonly ConcurrentQueue<string> _order = new();
+
+    private void Remember(string key, Plan plan)
+    {
+        _plans[key] = plan;
+        _order.Enqueue(key);
+        while (_order.Count > 1024 && _order.TryDequeue(out var retired)) _plans.TryRemove(retired, out _);
+    }
+
     public IReadOnlyList<AgentTool> Tools => inner.Tools;
     public ValueTask DisposeAsync() => inner.DisposeAsync();
     public string ValidateArguments(AgentTool tool, string arguments) => inner.ValidateArguments(tool, arguments);
@@ -20,12 +29,18 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
         CancellationToken cancellationToken)
     {
         Plan? plan = null;
+        string? id = null;
         if (tool.OriginalName == "apply_change")
         {
-            var id = JsonElement.Parse(arguments).GetProperty("planId").GetString();
-            if (id is null || !_plans.TryGetValue(id, out plan) || !await CanEditAsync(plan, cancellationToken))
+            id = JsonElement.Parse(arguments).GetProperty("planId").GetString();
+            if (id is null || !_plans.TryGetValue(id, out plan))
             {
-                const string message = "Preview the change first. Every target must be an existing file within a recursively editable project directory, without symbolic links or junctions.";
+                const string message = "Unknown, expired or already applied plan. Preview the change in this session first.";
+                return new ToolCallResult([new ToolContent(ToolContentKind.Text, message, null, null, null)], null, null, true, message);
+            }
+            if (!await CanEditAsync(plan, cancellationToken))
+            {
+                const string message = "Every target must be an existing file within a recursively editable project directory, without symbolic links or junctions.";
                 return new ToolCallResult([new ToolContent(ToolContentKind.Text, message, null, null, null)], null, null, true, message);
             }
         }
@@ -33,17 +48,21 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
         var result = await inner.CallAsync(tool, arguments, progress, cancellationToken);
         if (result.IsError || result.StructuredContent is not { ValueKind: JsonValueKind.Object } data) return result;
 
+        if (id != null && data.TryGetProperty("applied", out var applied) && applied.ValueKind == JsonValueKind.True)
+            _plans.TryRemove(id, out _);
+
         if (tool.OriginalName is "rename_preview" or "format_preview" or "add_using_preview"
+            or "move_type_preview" or "extract_method_preview" or "change_signature_preview" or "organize_usings_preview"
             && data.TryGetProperty("planId", out var preview) && preview.GetString() is { Length: > 0 } key
             && data.TryGetProperty("root", out var root) && root.GetString() is { } directory
             && data.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array)
         {
             var paths = edits.EnumerateArray().Select(edit => edit.GetProperty("file").GetString() ?? "").Distinct().ToArray();
-            _plans[key] = new Plan(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)), paths);
+            Remember(key, new Plan(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)), paths));
         }
         else if (plan is not null && data.TryGetProperty("undoPlanId", out var undo) && undo.GetString() is { Length: > 0 } undoId)
         {
-            _plans[undoId] = plan;
+            Remember(undoId, plan);
         }
 
         return result;

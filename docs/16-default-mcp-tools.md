@@ -362,3 +362,40 @@ For the archive tools an end-to-end scenario through the real stdio packs a dire
 For `read_image_file` an end-to-end scenario through the real stdio reads a PNG and a JPEG, checks that the media type and the header dimensions are reported for each, and asserts that the image block carries the file's own bytes; it also checks that a text file is refused with a pointer to `read_text_file` and that a path outside the grant is refused without any image block.
 
 The publish build includes the server under `mcp`.
+
+## AI.Assist for C# projects
+
+The Host launches the packaged AI.Assist CLI over stdio under the built-in server identity.
+Search for AI.Assist or C# in Settings > Tools. Discover preserves matching saved policies.
+Use defaults applies to every visible row. Filter the list first to keep unrelated overrides.
+The permissions drawer shows which scope supplied the effective decision.
+
+Discovery reads descriptors against an empty temporary directory. In a chat only readable
+recursive roots are offered. A writable session requires recursive read and edit grants on
+the same root. Before forwarding apply_change the Host checks every path in its recorded
+preview again and rejects links. The CLI can resolve a nested directory up to the surrounding
+repository, so grant the intended repository root. Discovery, subtasks and runs without a
+chat do not reuse the idle workspace pool.
+
+An idle workspace stays available for up to 15 minutes under the same user, project, chat,
+branch and grants. At most four idle processes and eight active leases are retained.
+A new process loses its compilation and plans. Start with sessions_list and session_status.
+Use session_load for trusted projects only. MSBuild can execute project code. Both session_load
+and apply_change default to Ask. All known AI.Assist queries and previews default to Allow.
+
+### Testing a local CLI package
+
+The public restore still targets 1.0.0-beta01. To exercise an unpublished build use a unique
+pre-release version every time because NuGet caches immutable package versions. From the
+AI.Assist repository run the first command, then build from the AI.Client repository with
+the absolute package directory as AssistCliFeed.
+
+```powershell
+dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta02.local.1 -o .packages
+dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta02.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
+```
+
+The local build adds find_unused_symbols, validate_change, extract_method_preview,
+move_type_preview, change_signature_preview and organize_usings_preview. Check the discovered
+schema before using forceReload or the direction parameter of call_graph. After switching
+packages run Discover again. A changed schema can require a new policy decision.

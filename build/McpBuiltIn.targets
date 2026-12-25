@@ -25,7 +25,9 @@
              Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)mcp\" />
   </Target>
   <PropertyGroup>
-    <AssistCliVersion>1.0.0-beta01</AssistCliVersion>
+    <!-- Override both properties for a local pre-release without changing the public restore. -->
+    <RestoreAdditionalProjectSources Condition="'$(AssistCliFeed)' != ''">$(RestoreAdditionalProjectSources);$(AssistCliFeed)</RestoreAdditionalProjectSources>
+    <AssistCliVersion Condition="'$(AssistCliVersion)' == ''">1.0.0-beta01</AssistCliVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageDownload Include="AI.Assist.Cli" Version="[$(AssistCliVersion)]" />

@@ -1282,6 +1282,32 @@ public sealed partial class AppToolTests
             .ShouldBe([callerId, toolId]);
     }
 
+    [Theory]
+    [InlineData("Send")]
+    [InlineData("Queue")]
+    public async Task RunsSubmitShouldRefuseAParentMessageOutsideForkAndReplace(string mode)
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var aside = await AppFixture.CallAsync(session, "app_runs", new
+        {
+            operation = "Submit", projectId = fixture.ProjectId, chatId = fixture.ChatId,
+            content = "Earlier context", mode = "Aside", intent = "Status"
+        });
+        var parentId = aside.GetProperty("messageId").GetGuid();
+
+        var result = await AppFixture.CallAsync(session, "app_runs", new
+        {
+            operation = "Submit", projectId = fixture.ProjectId, chatId = fixture.ChatId,
+            content = "Done report", mode, intent = "Done", parentMessageId = parentId
+        }, expectError: true);
+
+        result.GetProperty("applied").GetBoolean().ShouldBeFalse();
+        result.GetProperty("error").GetString()!.ShouldContain("parentMessageId");
+        var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        chat!.Messages.ShouldHaveSingleItem().Id.ShouldBe(parentId);
+    }
+
     [Fact]
     public async Task RunsToolShouldReturnACompactRunInsteadOfTheSubmittedTextAgain()
     {

@@ -2482,6 +2482,72 @@ public sealed partial class ChatExecutionTests
     }
 
     [Fact]
+    public async Task AnOrdinaryMessageShouldRefuseAnOldExplicitParentInsteadOfFailingLater()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: false, SuggestReplies: false));
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "First"));
+        (await fixture.NextCallAsync()).Answer.SetResult("First reply");
+        var first = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
+        var oldParent = first.HeadMessageId!.Value;
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Second"));
+        (await fixture.NextCallAsync()).Answer.SetResult("Second reply");
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed && run.HeadMessageId != oldParent);
+
+        // A report naming an old message used to be queued as an explicit parent and blow up the
+        // domain invariant later, when that parent was no longer the branch head.
+        await Should.ThrowAsync<ArgumentException>(() => fixture.SubmitAsync(new SubmitChatMessageRequest(
+            Guid.NewGuid(), Guid.NewGuid(), "Report", ChatSubmitMode.Send,
+            ParentMode: MessageParentMode.Explicit, ParentMessageId: oldParent)));
+
+        var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        chat!.Messages.ShouldNotContain(message => message.Content == "Report");
+        var snapshot = (await fixture.Dispatcher.GetSnapshotAsync(CancellationToken.None))
+            .Single(run => run.BranchId == fixture.ChatId);
+        snapshot.Status.ShouldBe(ChatRunStatus.Completed);
+        snapshot.Queue.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AQueuedOrdinaryMessageWithAnOldExplicitParentShouldBeDroppedAsABranchChange()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetChatAutomationAsync(new ChatAutomationSettings(AutoTitle: false, SuggestReplies: false));
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "First"));
+        (await fixture.NextCallAsync()).Answer.SetResult("First reply");
+        var first = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
+        var oldParent = first.HeadMessageId!.Value;
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Second"));
+        (await fixture.NextCallAsync()).Answer.SetResult("Second reply");
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed && run.HeadMessageId != oldParent);
+
+        // A build before the guard could queue a plain message with an explicit parent that was
+        // already behind the branch head; the retry reproduced the same failure forever.
+        var staleId = Guid.NewGuid();
+        var nextId = Guid.NewGuid();
+        await fixture.RunRepository.SaveAsync(AI.Domain.Runs.ChatRunState.Restore(fixture.ProjectId, fixture.ChatId,
+            fixture.ChatId, AI.Domain.Runs.RunStatus.Failed, string.Empty, "The branch changed.",
+            AI.Domain.Runs.RunFailureKind.Transient, false, 7,
+            [
+                new AI.Domain.Runs.QueuedRunMessage(staleId, "Stale report", DateTimeOffset.UtcNow,
+                    AI.Domain.Runs.MessageParentMode.Explicit, oldParent),
+                new AI.Domain.Runs.QueuedRunMessage(nextId, "Follow up", DateTimeOffset.UtcNow.AddSeconds(1))
+            ],
+            [staleId, nextId]), CancellationToken.None);
+        await fixture.RestartAsync();
+
+        await fixture.Dispatcher.ResumeAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId, CancellationToken.None);
+        var call = await fixture.NextCallAsync();
+        call.Request.ContextMessages!.Last(item => item.Role == "user" && !item.IsContextSummary).MessageId.ShouldBe(nextId);
+        call.Answer.SetResult("Follow up reply");
+        var completed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed && run.Queue.Count == 0);
+        completed.Error.ShouldBeNull();
+        var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        chat!.Messages.ShouldNotContain(message => message.Id == staleId);
+        chat.Messages.ShouldContain(message => message.Id == nextId);
+    }
+
+    [Fact]
     public async Task WarmUpShouldRemoveReplacementTailsLeftByOlderBuilds()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -3179,6 +3245,7 @@ public sealed partial class ChatExecutionTests
         public IWorkspaceChangeTracker Workspace { get; }
         public IChatService Chats => _composition.Chats;
         public IChatRunDispatcher Dispatcher => _composition.Dispatcher;
+        public IChatRunRepository RunRepository => _composition.RunRepository;
         public AI.Application.Tools.Commands.ICommandRuleService CommandRules => _composition.CommandRules;
         public IChatContextBuilder Context => _composition.Context;
         public AI.Application.Instructions.IStandingInstructions StandingInstructions =>

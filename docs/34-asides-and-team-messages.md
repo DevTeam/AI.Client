@@ -99,6 +99,10 @@ and the HTTP API never accepts one from a client. An optional **intent** says wh
 costs the lead nothing until its next step or turn, and sends `question`, `blocker` and `done` as
 ordinary messages that wake the lead. Use `target: Lead` without address IDs for either mode.
 An explicit address can still point to any accessible branch, including the sender itself.
+`parentMessageId` belongs to `Fork` and `Replace` only: `Send`, `Queue` and `Aside` always join the
+branch head and refuse a parent message. The run dispatcher applies the same rule to submissions
+from other clients, and a queued ordinary message left with an explicit parent by an older build is
+released as a changed branch when that parent is no longer the branch head.
 
 A named teammate answering its brief or a new decision, question or answer from its lead gets
 one private reminder before finishing without a report. A Done, Question or Blocker sent to

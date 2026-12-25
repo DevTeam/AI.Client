@@ -277,6 +277,18 @@ public sealed class ChatRunDispatcher(
                     throw new ArgumentException("Fork parent does not belong to the selected branch.");
             }
         }
+        else if (parentMode != Domain.Runs.MessageParentMode.BranchHead)
+        {
+            // Only a Fork or a Replace chooses where its message attaches. Everything else joins the
+            // head of the branch when it runs, so an explicit parent supplied here — an old branch
+            // head named by a report, for instance — would already be stale by then and the domain
+            // would refuse it after it had been queued, leaving the branch stuck on a failed command.
+            // A parent still naming the current head is accepted as it always meant the head.
+            if (parentMode != Domain.Runs.MessageParentMode.Explicit || parentId != sourceBranch.HeadMessageId)
+                throw new ArgumentException("Only a fork or a replacement takes a parent message; an ordinary message joins the branch head.", nameof(request));
+            parentMode = Domain.Runs.MessageParentMode.BranchHead;
+            parentId = null;
+        }
         var before = Clone(runtime.State);
         // Replacement abandons the selected branch from the source message onward. Keeping a
         // committed command or prepared rows from that abandoned tail would either resume the old
@@ -1451,7 +1463,7 @@ public sealed class ChatRunDispatcher(
         {
             Domain.Runs.MessageParentMode.Root => null,
             Domain.Runs.MessageParentMode.BranchHead => ResolveBranchHead(branch),
-            Domain.Runs.MessageParentMode.Explicit => ResolveExplicitParent(chat, queued),
+            Domain.Runs.MessageParentMode.Explicit => ResolveExplicitParent(chat, branchId, queued),
             _ => throw new RunDispatchException(RunFailureKind.ParentMissing, "The queued parent mode is invalid.")
         };
     }
@@ -1462,7 +1474,7 @@ public sealed class ChatRunDispatcher(
         return branch.HeadMessageId;
     }
 
-    private static Guid ResolveExplicitParent(ChatDetails chat, QueuedRunMessage queued)
+    private static Guid? ResolveExplicitParent(ChatDetails chat, Guid branchId, QueuedRunMessage queued)
     {
         var parent = queued.ParentMessageId
             ?? throw new RunDispatchException(RunFailureKind.ParentMissing, "The queued message has no explicit parent.");
@@ -1474,7 +1486,25 @@ public sealed class ChatRunDispatcher(
                 ?? throw new RunDispatchException(RunFailureKind.BranchDeleted, "The parent branch was deleted.");
             if (!IsAncestor(chat, parentBranch.HeadMessageId, parent))
                 throw new RunDispatchException(RunFailureKind.BranchChanged, "The queued parent no longer belongs to its branch.");
+            return parent;
         }
+        // A queued ordinary message from an older build may still carry an explicit parent: it is
+        // valid only while that parent is still the head of the branch it is delivered to.
+        return ResolveOrdinaryParent(chat, branchId, parent);
+    }
+
+    /// <summary>
+    /// A message that is neither a fork nor a replacement always joins the head of its branch. A
+    /// queued command naming anything else was left by an older build and cannot be delivered as
+    /// it stands, so it is reported as a changed branch rather than failing the domain invariant
+    /// later as an unknown error.
+    /// </summary>
+    private static Guid? ResolveOrdinaryParent(ChatDetails chat, Guid branchId, Guid? parent)
+    {
+        var branch = chat.Branches?.SingleOrDefault(branch => branch.Id == branchId)
+            ?? throw new RunDispatchException(RunFailureKind.BranchDeleted, "The target branch was deleted.");
+        if (branch.HeadMessageId != parent)
+            throw new RunDispatchException(RunFailureKind.BranchChanged, "The queued message parent is no longer the branch head.");
         return parent;
     }
 

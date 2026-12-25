@@ -122,6 +122,8 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
                               + "Submit may include resource references returned by app_resources Create; these add no file contents to the message. "
                               + "A submitted message is marked as sent by this run's branch, and 'intent' says what it is to the branch "
                               + "that reads it. Mode Aside starts no turn: use it for status and other information that needs no answer. "
+                              + "'parentMessageId' is for mode Fork and Replace only: Send, Queue and Aside always join the branch head "
+                              + "and refuse a parent message. "
                               + "A Fork for a teammate takes 'memberName' and 'role' instead of 'title': the branch is named \"Name · Role\" and "
                               + "every message from it is signed that way. On a Fork, 'branchSettings' sets the new branch's connection, "
                               + "reasoning effort, approval mode and tool policies before its first run; omit a field to inherit it "
@@ -264,6 +266,8 @@ public sealed class AppRunsTool(Func<IChatRunDispatcher> runs, IAppWrites writes
             throw new ArgumentException("'memberName' and 'role' go together, and only with mode Fork.", nameof(memberName));
         if (mode == SubmitMode.Aside && parentMessageId is not null)
             throw new ArgumentException("An aside always joins the branch head; omit 'parentMessageId'.", nameof(parentMessageId));
+        if (mode is SubmitMode.Send or SubmitMode.Queue && parentMessageId is not null)
+            throw new ArgumentException("A message sent to the branch always joins its head; omit 'parentMessageId', which only a Fork or a Replace takes.", nameof(parentMessageId));
         if (branchSettings is not null && mode != SubmitMode.Fork)
             throw new ArgumentException("'branchSettings' is only valid with mode Fork.", nameof(branchSettings));
 

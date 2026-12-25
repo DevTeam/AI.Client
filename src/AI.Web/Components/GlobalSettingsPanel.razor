@@ -498,7 +498,12 @@
                                 }
                                 else
                                 {
-                                    var shown = tools.Where(item => ListFilter.Matches(_toolFilter, item.Name)).ToList();
+                                    AI.Contracts.Tools.AssistToolInfo? AssistInfo(string name) => server.Id == DefaultMcpServer.Id
+                                        ? AI.Contracts.Tools.AssistToolInfo.Catalog.GetValueOrDefault(name) : null;
+                                    var shown = tools.Where(item => ListFilter.Matches(_toolFilter, item.Name)
+                                        || AssistInfo(item.Name) is { } info && ListFilter.Matches(_toolFilter, $"C# .NET AI.Assist {info.Group} {info.Title}"))
+                                        .OrderBy(item => AssistInfo(item.Name)?.Group).ToList();
+                                    string? lastGroup = null;
                                     <div class="settings-toolbar">
                                         <SettingsFilterField @bind-Value="_toolFilter" Placeholder="Filter tools" Shown="@shown.Count" Total="@tools.Count" Submitted="() => _expandedTool = shown[0].Name" />
                                         <select class="settings-bulk" title="Change the global default for every tool currently shown by the filter" aria-label="Set every shown tool" value="" disabled="@(shown.Count == 0)" @key="_bulkKey" @onchange="args => SetToolDecisions(shown, args.Value?.ToString())">
@@ -532,11 +537,17 @@
                                         <div class="settings-card">
                                             @foreach (var policy in shown)
                                             {
+                                                var assist = AssistInfo(policy.Name);
+                                                @if (assist != null && lastGroup != assist.Group)
+                                                {
+                                                    lastGroup = assist.Group;
+                                                    <div class="settings-row"><AppIcon Name="@assist.Icon" /><strong>C# / .NET · @assist.Group</strong></div>
+                                                }
                                                 var limitProblems = ShownProblems(ToolProblems(policy));
                                                 var expanded = _expandedTool == policy.Name;
                                                 <div class="settings-row mcp-tool-row">
                                                     <span class="settings-row-text">
-                                                        <span class="settings-row-label mcp-tool-title" title="@policy.SchemaHash"><SettingsFilterText Text="@policy.Name" Query="@_toolFilter" /></span>
+                                                        <span class="settings-row-label mcp-tool-title" title="@(assist?.Title ?? policy.SchemaHash)"><SettingsFilterText Text="@policy.Name" Query="@_toolFilter" /></span>
                                                         @if (limitProblems.Count > 0) { <span class="settings-row-hint settings-list-problem"><AppIcon Name="error" />Limits: @FixFields(limitProblems.Count).ToLowerInvariant()</span> }
                                                         else if (ToolLimitsSummary(policy) is { } limitsSummary) { <span class="settings-row-hint">@limitsSummary</span> }
                                                     </span>

@@ -21,7 +21,7 @@ internal sealed class Composition
         DI.Setup(kind: CompositionKind.Internal)
             .Hint(Hint.Comments, "Off")
             .Bind<IToolPresentationAdapter>(Tag.Unique)
-                .To<FileToolPresentationAdapter, ProcessToolPresentationAdapter, WebToolPresentationAdapter, CSharpToolPresentationAdapter,
+                .To<AssistToolPresentationAdapter, FileToolPresentationAdapter, ProcessToolPresentationAdapter, WebToolPresentationAdapter, CSharpToolPresentationAdapter,
                 AppBrowserPresentationAdapter, AppReadPresentationAdapter, AppWritePresentationAdapter,
                 AppSubtaskPresentationAdapter, AppSkillPresentationAdapter, AskUserPresentationAdapter,
                 AppNavigatePresentationAdapter, AppThemePresentationAdapter, AppPlanPresentationAdapter>()

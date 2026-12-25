@@ -17,6 +17,19 @@ public class BuiltInToolPresentationTests
             _tools.Codec.Read($$"""{"structuredContent":{{structured}}}"""));
 
     [Fact]
+    public void AssistShowsStaleDiagnosticsAndPreviewDiff()
+    {
+        Call("session_load", "{}").Safety.ShouldBe(ToolSafety.Destructive);
+        Result("diagnostics", "{}", """{"stale":true,"errors":0}""").Severity.ShouldBe(ToolResultSeverity.Warning);
+        var preview = Result("rename_preview", "{}", """
+            {"edits":[{"file":"Test.cs","span":"1:1-1:4","before":"Foo","after":"Bar"}]}
+            """);
+        preview.BodyFormat.ShouldBe(ToolBodyFormat.Diff);
+        preview.Body.ShouldNotBeNull().ShouldContain("-Foo");
+        preview.Body.ShouldContain("+Bar");
+    }
+
+    [Fact]
     public void ShouldNameFileCallsAfterWhatTheyDoToWhichFile()
     {
         Call("read_text_file", """{"path":"C:\\src\\web\\MessageFeed.razor"}""").Title.ShouldBe("Read file");

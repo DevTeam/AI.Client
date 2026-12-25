@@ -74,3 +74,7 @@ remove only scratch files and temporary logging created by this task, preserving
 8. The final answer contains the measured cause, changed files, before/after measurements,
    methodology, checks and remaining trade-offs. Label noisy or incomplete results as such;
    never present a single favorable run as proven improvement.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-impact for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

@@ -85,3 +85,7 @@ within the original scope and file limit.
 7. The final answer contains findings first, with severity and source references, followed by
    review scope and validation limits. When no supported findings exist, say so without
    claiming the code is defect-free. Do not apply fixes; a later request can authorize them.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-impact for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

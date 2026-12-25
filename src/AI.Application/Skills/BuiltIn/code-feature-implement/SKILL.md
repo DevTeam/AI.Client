@@ -70,3 +70,7 @@ steps where they differ: their build, test and style rules are the ones to follo
 A follow-up on this task (a correction, "also do X", a failing case) continues from step 5 and
 repeats steps 6 to 8 for the new edits. A failure unrelated to the change goes to `code-bug-fix`
 only when the user asks for it.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-map for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

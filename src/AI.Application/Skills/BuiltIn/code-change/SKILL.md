@@ -1,7 +1,7 @@
 ---
 name: code-change
 description: Preview and optionally apply C# symbol renames, formatting or using directives with AI.Assist, respecting project edit grants.
-allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references usings rename_preview format_preview add_using_preview apply_change diagnostics read_text_file grep_files search_files ask_user
+allowed-tools: tool_search sessions_list session_status session_load find_symbol get_symbol symbol_at find_references usings overrides rename_preview format_preview add_using_preview apply_change diagnostics read_text_file grep_files search_files ask_user
 metadata:
   icon: 'variable'
   kind: 'playbook'
@@ -14,4 +14,6 @@ For a rename, confirm the exact declaration and overload with symbol_at or find_
 
 Inspect the complete edit list, including every file and replaced span. Stop at the preview for a review-only request. If the edits exceed the requested scope, ask before proceeding. If apply_change is unavailable or a target lacks recursive read and edit access, report the limitation and leave the plan unapplied.
 
-For an authorized edit, pass the returned planId to apply_change in the same session and run. Never invent an ID or bypass a refusal through another writer. If the plan is stale, read the changed sources and preview again. Check the applied flag and reason, inspect the resulting files and compare diagnostics. Report the files changed and any verification gaps. Use undoPlanId only for a requested rollback in the same session.
+For an authorized edit, pass the returned planId to apply_change in the same session and chat branch. Never invent an ID or bypass a refusal through another writer. If the plan is stale, read the changed sources and preview again. Check the applied flag and reason, inspect the resulting files and compare diagnostics. Report the files changed and any verification gaps. Use undoPlanId only for a requested rollback in the same session.
+
+Compare the preview with find_references and overrides across the interface, base class and derived classes. Reject incomplete plans and unintended edits to var. Record baseline diagnostics, compare them after applying, and verify the build. Report a conflict without applying a partial rename.

@@ -15,3 +15,5 @@ Resolve the proposed change to a specific declaration with find_symbol or symbol
 Use call_graph to follow the relevant callers. Cross-check find_references for non-call uses, and inspect overrides and type_hierarchy for dispatch through interfaces or base types. For changes to a method body, use data_flow on the affected region to identify changed reads and writes.
 
 Read representative consumers and search for affected tests. Check registration by name, serialization and reflection separately when applicable. Report affected contracts, concrete callers and a minimal verification plan. Identify unloaded projects and dynamic uses that limit coverage. Leave the sources unchanged.
+
+Use incoming or both only when the call_graph schema offers direction. Otherwise cross-check callers with find_references. Confirm test coverage from the test sources even when impact returns zero tests.

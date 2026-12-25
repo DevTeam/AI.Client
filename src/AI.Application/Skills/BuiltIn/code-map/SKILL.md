@@ -15,3 +15,5 @@ Start with the cheapest lookup that answers the question. For a file use outline
 Disambiguate matches by project, namespace and signature. Use get_symbol for the selected identity, members for the available API and type_hierarchy for implementations. For overload binding use resolve_at on the actual call site. Follow find_references only as far as the question requires.
 
 Read the relevant source before explaining behavior. Return the qualified symbol, its declaration and the most useful call sites with file and line references. Distinguish indexed matches from compiler-resolved references.
+
+Use symbol_at for the containing declaration and resolve_at for the expression under the cursor. Verify extension method IDs with get_symbol. Read each partial declaration at its own file and span.

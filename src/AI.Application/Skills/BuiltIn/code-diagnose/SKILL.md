@@ -15,3 +15,5 @@ Reproduce the reported diagnostic with diagnostics scoped to the affected projec
 Use symbol_at and resolve_at at the failing expression, infer_type for its operands, members for the receiver and usings for namespace visibility. Inspect data_flow for definite assignment problems. Read the surrounding source to test the explanation.
 
 When possible, try the smallest candidate correction with check_code and compare diagnostics with the baseline. Report the cause, evidence, proposed correction and remaining errors. A successful snippet check does not establish a successful solution build. Leave files unchanged.
+
+Compare design-time results with the project build when available. Check target framework, NoWarn, generated code and analyzer differences before classifying a discrepancy. Never interpret stale or refused diagnostics as a clean build.

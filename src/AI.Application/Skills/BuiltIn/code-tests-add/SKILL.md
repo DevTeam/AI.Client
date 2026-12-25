@@ -67,3 +67,7 @@ remove only scratch files and temporary logging created by this task, preserving
 
 7. The final answer contains the behavior now covered, test files and cases, commands and results,
    remaining coverage gaps and any discovered defects. Do not claim broader coverage than measured.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-impact for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

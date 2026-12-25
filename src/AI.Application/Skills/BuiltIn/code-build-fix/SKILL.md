@@ -74,3 +74,7 @@ remove only scratch files and temporary logging created by this task, preserving
 7. The final answer groups resolved diagnostics by cause, links changed files, reports the
    actual final command/configuration and results, and names every remaining diagnostic or
    environmental blocker. A build that failed to start is not a successful build.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-diagnose for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

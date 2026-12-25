@@ -62,3 +62,7 @@ remove only scratch files and temporary logging created by this task, preserving
 
 7. The final answer names the structural improvement, preserved contracts, changed files,
    checks and any behavior that could not be verified. Attribute only this task's changes.
+
+## C# and .NET projects
+
+When AI.Assist is available, use tool_search and run_skill with code-change for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.

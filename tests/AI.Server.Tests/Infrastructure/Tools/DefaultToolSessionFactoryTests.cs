@@ -15,9 +15,37 @@ using Xunit;
 public sealed class DefaultToolSessionFactoryTests
 {
     [Fact]
+    public async Task AssistReusesAnExclusiveSessionUntilGrantsChange()
+    {
+        var users = new Mock<AI.Application.Users.IUserContext>();
+        users.SetupGet(context => context.Current).Returns(AI.Domain.Users.UserId.Local);
+        await using var pool = new AssistSessionPool(users.Object);
+        var run = new ToolRunContext(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), true);
+        var starts = 0;
+        var alive = new TaskCompletionSource();
+        Task<AssistConnection> Start()
+        {
+            starts++;
+            return Task.FromResult(new AssistConnection(Mock.Of<IToolSession>(), alive.Task));
+        }
+
+        await (await pool.RentAsync(run, "edit", Start, CancellationToken.None)).DisposeAsync();
+        await (await pool.RentAsync(run, "edit", Start, CancellationToken.None)).DisposeAsync();
+        starts.ShouldBe(1);
+        await (await pool.RentAsync(run, "read", Start, CancellationToken.None)).DisposeAsync();
+        starts.ShouldBe(2);
+        await pool.InvalidateAsync(run);
+        await (await pool.RentAsync(run, "read", Start, CancellationToken.None)).DisposeAsync();
+        starts.ShouldBe(3);
+        alive.SetResult();
+        await (await pool.RentAsync(run, "read", Start, CancellationToken.None)).DisposeAsync();
+        starts.ShouldBe(4);
+    }
+
+    [Fact]
     public async Task AssistUsesOnlyRecursiveReadGrants()
     {
-        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(), new LocalToolEnvironment(), new SystemFileSystem());
+        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(), new LocalToolEnvironment(), new SystemFileSystem(), Mock.Of<IAssistSessionPool>());
         var root = AppContext.BaseDirectory;
         await using var empty = await factory.OpenAsync([new(root, false, ["read"]), new(root, true, ["edit"])],
             ToolRunContext.None, CancellationToken.None);
@@ -46,7 +74,7 @@ public sealed class DefaultToolSessionFactoryTests
         files.Setup(fs => fs.ListFilesAsync(denied, "*.slnx", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException());
         var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
-            new LocalToolEnvironment(), files.Object);
+            new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>());
         ToolDirectoryGrant[] unavailable = [new(nested, true, ["read", "edit"]), new(missing, true, ["read"])];
         await using var empty = await factory.OpenAsync(unavailable, ToolRunContext.None, CancellationToken.None);
         empty.Tools.ShouldBeEmpty();
@@ -74,7 +102,7 @@ public sealed class DefaultToolSessionFactoryTests
             files.Setup(fs => fs.GetAttributesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns((string path, CancellationToken _) => Task.FromResult(File.GetAttributes(path)));
             var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
-                new LocalToolEnvironment(), files.Object);
+                new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>());
             await using var session = await factory.OpenAsync([new(writable, true, ["read", "edit"]),
                 new(other, true, ["read", "write"]), new(other, false, ["read", "edit"])],
                 ToolRunContext.None, CancellationToken.None);

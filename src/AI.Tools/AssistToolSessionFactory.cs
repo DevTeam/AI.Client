@@ -7,12 +7,13 @@ using Contracts.Settings;
 using Contracts.Tools;
 using ModelContextProtocol.Client;
 
-/// <summary>AI.Assist shares the default tool policy and keeps its Roslyn sessions for one run.</summary>
+/// <summary>AI.Assist shares the default tool policy and keeps its Roslyn sessions between turns of the same chat branch.</summary>
 public sealed class AssistToolSessionFactory(
     IToolResultModelProjector projector,
     IJsonSchemaCache schemas,
     IToolEnvironment environment,
-    IFileSystem files) : IMcpServerConnection
+    IFileSystem files,
+    IAssistSessionPool pool) : IMcpServerConnection
 {
     public Guid ServerId => DefaultMcpServer.Id;
 
@@ -25,7 +26,7 @@ public sealed class AssistToolSessionFactory(
             var directory = Directory.CreateTempSubdirectory("ai-assist-discovery-");
             try
             {
-                return await ConnectAsync([new(directory.FullName, true, ["read"])], true, cancellationToken);
+                return await ConnectAsync([new(directory.FullName, true, ["read"])], run, cancellationToken);
             }
             finally
             {
@@ -33,7 +34,7 @@ public sealed class AssistToolSessionFactory(
             }
         }
 
-        return await ConnectAsync(directoryGrants, false, cancellationToken);
+        return await ConnectAsync(directoryGrants, run, cancellationToken);
     }
 
     // CLI beta01 enumerates every ancestor up to the first repository marker. A denied
@@ -60,8 +61,9 @@ public sealed class AssistToolSessionFactory(
     }
 
     private async Task<IToolSession> ConnectAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
-        bool discovery, CancellationToken cancellationToken)
+        ToolRunContext run, CancellationToken cancellationToken)
     {
+        var discovery = run.IsDiscovery;
         var assembly = Path.Combine(AppContext.BaseDirectory, "mcp", "assist", "AI.Assist.Cli.dll");
         List<string> arguments = [assembly, "mcp"];
         var editable = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -77,9 +79,24 @@ public sealed class AssistToolSessionFactory(
 
         // With no explicit roots the CLI would serve the host working directory.
         if (arguments.Count == 2)
+        {
+            if (run.ChatId != Guid.Empty && run.ProjectId != Guid.Empty && !run.IsSubtask)
+                await pool.InvalidateAsync(run);
             return new McpToolSession((_, _) => throw new InvalidOperationException(), () => ValueTask.CompletedTask,
                 [], ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
+        }
 
+        Task<AssistConnection> Start() => StartAsync(arguments, editable, discovery, cancellationToken);
+        if (discovery || run.ChatId == Guid.Empty || run.ProjectId == Guid.Empty || run.IsSubtask)
+            return (await Start()).Session;
+
+        var fingerprint = System.Text.Json.JsonSerializer.Serialize(new { arguments, directoryGrants });
+        return await pool.RentAsync(run, fingerprint, Start, cancellationToken);
+    }
+
+    private async Task<AssistConnection> StartAsync(List<string> arguments, HashSet<string> editable,
+        bool discovery, CancellationToken cancellationToken)
+    {
         var variables = StdioClientTransportOptions.GetDefaultEnvironmentVariables();
         foreach (var key in new[] { "SystemRoot", "TEMP", "TMP", "DOTNET_ROOT", "LOCALAPPDATA", "APPDATA", "ProgramFiles" })
             if (Environment.GetEnvironmentVariable(key) is { } value) variables[key] = value;
@@ -99,12 +116,12 @@ public sealed class AssistToolSessionFactory(
             if (discovery)
             {
                 await client.DisposeAsync();
-                return new McpToolSession((_, _) => throw new InvalidOperationException("Discovery only lists tools."),
-                    () => ValueTask.CompletedTask, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
+                return new AssistConnection(new McpToolSession((_, _) => throw new InvalidOperationException("Discovery only lists tools."),
+                    () => ValueTask.CompletedTask, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas), Task.CompletedTask);
             }
 
             var session = new McpToolSession(client, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
-            return editable.Count == 0 ? session : new AssistChangeSession(session, editable, files);
+            return new AssistConnection(editable.Count == 0 ? session : new AssistChangeSession(session, editable, files), client.Completion);
         }
         catch
         {

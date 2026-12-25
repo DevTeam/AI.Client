@@ -6,7 +6,7 @@ using Contracts.Tools;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
-/// <summary>Only plans previewed in this run may edit files. Check every target again just before applying.</summary>
+/// <summary>Only plans previewed in this session may edit files. Check every target again just before applying.</summary>
 internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<string> editable, IFileSystem files) : IToolSession
 {
     private sealed record Plan(string Root, string[] Paths);

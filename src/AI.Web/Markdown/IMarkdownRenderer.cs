@@ -4,6 +4,9 @@ public interface IMarkdownRenderer
 {
     string Render(string markdown);
 
+    // Only the suffix after the last committed block needs to cross JS interop.
+    (int Consumed, string Completed, string Tail) RenderStreaming(string markdown);
+
     /// <summary>
     /// Renders a message the user typed. Each line break in it stays a line break: the composer
     /// shows one on Enter, and folding it into a space as markdown does would lose the layout the

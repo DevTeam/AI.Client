@@ -281,7 +281,7 @@
                                     var current = note.Current && !entry.LiveLeaving;
                                     <article @key="liveKey" id="@(current ? "message-live" : null)"
                                              class="workspace-message assistant live-text streaming @(note.Current ? "is-current" : string.Empty) @(note.Writing && current ? "is-writing" : string.Empty) @(note.Older ? "is-older" : string.Empty)">
-                                        <StreamingMarkdown Html="@RenderLiveMarkdown(note.Text)" />
+                                        <StreamingMarkdown Content="@note.Text" Writing="@(note.Writing && current)" />
                                     </article>
                                 }
                             </div>
@@ -294,7 +294,7 @@
                     var liveKey = (entry.TurnId, "live-text", entry.LiveVersion);
                     <article @key="liveKey" id="message-live"
                              class="workspace-message assistant live-text streaming @(entry.LiveWriting ? "is-writing" : string.Empty)">
-                        <StreamingMarkdown Html="@RenderLiveMarkdown(liveText)" />
+                        <StreamingMarkdown Content="@liveText" Writing="@entry.LiveWriting" />
                     </article>
                 }
                 else if (entry.Activity is { } activity)
@@ -319,7 +319,7 @@
                        accepted through the completion protocol. *@
                     <article id="message-streaming" class="workspace-message assistant @(streamingRun.Status == ChatRunStatus.Generating ? "streaming" : string.Empty)">
                         @if (streamingRun.Status != ChatRunStatus.Generating) { <span class="message-status">Incomplete</span> }
-                        <StreamingMarkdown Html="@RenderLiveMarkdown(streamingRun.StreamingContent)" />
+                        <StreamingMarkdown Content="@streamingRun.StreamingContent" Writing="@(streamingRun.Status == ChatRunStatus.Generating)" />
                     </article>
                 }
                 else if (item?.Message is { } message)
@@ -2493,20 +2493,6 @@
 
     // Markdig is not cheap; caching by message id means a re-render only
     // re-parses messages whose content actually changed (in practice, just the one being edited).
-    // The running turn's text has no message id yet, and the turn is drawn again on every tick of
-    // its timer and every tool progress report while the texts themselves stay put. The cache is
-    // keyed by text and dropped whole when it fills: a growing text leaves a trail of stale keys,
-    // and the stack has only a few texts to parse again.
-    private const int LiveMarkdownCacheSize = 16;
-    private readonly Dictionary<string, string> _liveMarkdown = new(StringComparer.Ordinal);
-
-    private string RenderLiveMarkdown(string content)
-    {
-        if (_liveMarkdown.TryGetValue(content, out var html)) return html;
-        if (_liveMarkdown.Count >= LiveMarkdownCacheSize) _liveMarkdown.Clear();
-        return _liveMarkdown[content] = MarkdownRenderer.Render(content);
-    }
-
     /// <param name="user">The user typed the text, so each of its line breaks is kept.</param>
     private string RenderMarkdownCached(Guid messageId, string content, bool user = false)
     {

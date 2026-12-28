@@ -38,11 +38,53 @@ public sealed class SafeMarkdownRenderer : IMarkdownRenderer
 
     public string Render(string markdown) => RenderLinks(markdown, _pipeline);
 
+    public (int Consumed, string Completed, string Tail) RenderStreaming(string markdown)
+    {
+        var document = Markdown.Parse(markdown, _pipeline);
+        // Leave the last top-level block open. A blank line inside a list, quote or fence
+        // does not start a new top-level block. References and attributes can affect other
+        // blocks, so keep their context together until the final full render.
+        if (document.Count > 1 && document[^1].Column == 0)
+        {
+            var start = document[^1].Span.Start;
+            var prefix = markdown.AsSpan(0, start);
+            if ((prefix.EndsWith("\n\n") || prefix.EndsWith("\r\n\r\n")) &&
+                !HasSharedContext(document, prefix))
+            {
+                var full = RenderLinks(document, _pipeline);
+                var tail = Render(markdown[start..]);
+                if (tail.Length > 0 && full.EndsWith(tail, StringComparison.Ordinal))
+                    return (start, full[..^tail.Length], tail);
+                return (0, string.Empty, full);
+            }
+        }
+        return (0, string.Empty, RenderLinks(document, _pipeline));
+    }
+
+    private static bool HasSharedContext(MarkdownDocument document, ReadOnlySpan<char> prefix)
+    {
+        // Brackets and braces inside a fenced code block are literal. Keep checking the
+        // gaps between blocks too, as reference definitions can disappear from the AST.
+        var offset = 0;
+        for (var i = 0; i < document.Count - 1; i++)
+        {
+            if (document[i] is not FencedCodeBlock fence || fence.Span.Start < offset ||
+                fence.Span.End >= prefix.Length) continue;
+            if (prefix[offset..fence.Span.Start].IndexOfAny('[', '{') >= 0) return true;
+            offset = fence.Span.End + 1;
+        }
+        return prefix[offset..].IndexOfAny('[', '{') >= 0;
+    }
+
     public string RenderUser(string markdown) => RenderLinks(markdown, _user);
 
     private static string RenderLinks(string markdown, MarkdownPipeline pipeline)
     {
-        var document = Markdown.Parse(markdown, pipeline);
+        return RenderLinks(Markdown.Parse(markdown, pipeline), pipeline);
+    }
+
+    private static string RenderLinks(MarkdownDocument document, MarkdownPipeline pipeline)
+    {
         foreach (var link in document.Descendants<LinkInline>())
         {
             if (link.IsImage || link.Url is not { } url) continue;

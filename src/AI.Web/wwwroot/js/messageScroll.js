@@ -336,10 +336,18 @@ export function attach(scroller, owner) {
     // is self-correcting: while content is only being appended below, the drift is zero and this
     // does nothing.
     const sizeWarmup = attachSizeWarmup(scroller);
+    // A resize often follows a mutation in the same frame. Correct only actual drift,
+    // keeping synchronous updates for background windows and animated height changes.
+    const correctPosition = () => {
+        if (pinned) {
+            if (Math.abs(distanceFromBottom(scroller)) >= 1) scroller.scrollTop = scroller.scrollHeight;
+        } else {
+            restoreAnchor();
+            resumeIfAtBottom();
+        }
+    };
     const observer = new MutationObserver(() => {
-        if (pinned) scroller.scrollTop = scroller.scrollHeight;
-        else restoreAnchor();
-        resumeIfAtBottom();
+        correctPosition();
         bindWatchedElement();
         sizeWarmup.enqueue();
         observeBlocks();
@@ -347,9 +355,7 @@ export function attach(scroller, owner) {
     observer.observe(scroller, { childList: true, subtree: true, characterData: true });
 
     const resizeObserver = new ResizeObserver(() => {
-        if (pinned) scroller.scrollTop = scroller.scrollHeight;
-        else restoreAnchor();
-        resumeIfAtBottom();
+        correctPosition();
         captureAnchor();
     });
     resizeObserver.observe(scroller);

@@ -2,6 +2,7 @@
 // produces as a stream grows instead of replacing completed links with every new text fragment.
 // Other feed observers may decorate those children, so comparisons use the previous source HTML
 // rather than the DOM after file-link and search annotations were added.
+const committedNodes = new WeakMap();
 const sourceHtml = new WeakMap();
 const sourceAttributes = new WeakMap();
 
@@ -36,7 +37,10 @@ const updateAttributes = (current, source) => {
 
 const updateNode = (current, source) => {
     if (current.nodeType === Node.TEXT_NODE) {
-        if (current.data !== source.data) current.data = source.data;
+        if (current.data !== source.data) {
+            if (source.data.startsWith(current.data)) current.appendData(source.data.slice(current.length));
+            else current.data = source.data;
+        }
         return current;
     }
     if (current.nodeType !== Node.ELEMENT_NODE) {
@@ -47,7 +51,9 @@ const updateNode = (current, source) => {
     if (sourceHtml.get(current) === html) return current;
     // A changed link or code span may carry decorations whose source is no longer current.
     // Replace that one element; unchanged ones are retained by the check above.
-    if (current.tagName === 'A' || current.tagName === 'CODE') {
+    const plainCodeBlock = current.parentElement?.tagName === 'PRE'
+        && !current.childElementCount && !source.childElementCount;
+    if (current.tagName === 'A' || (current.tagName === 'CODE' && !plainCodeBlock)) {
         const replacement = clone(source);
         current.replaceWith(replacement);
         return replacement;
@@ -58,8 +64,8 @@ const updateNode = (current, source) => {
     return current;
 };
 
-function updateChildren(parent, source) {
-    let current = parent.firstChild;
+function updateChildren(parent, source, offset = 0) {
+    let current = parent.childNodes[offset];
     for (const wanted of source.childNodes) {
         if (!current) {
             parent.append(clone(wanted));
@@ -91,6 +97,15 @@ export function initialize(element, html) {
         remember(current[index], wanted[index]);
 }
 
-export function update(element, html) {
-    updateChildren(element, parse(html));
+export function update(element, html, completed = '', reset = false) {
+    const offset = reset ? 0 : committedNodes.get(element) ?? 0;
+    const fragment = parse(html);
+    let count = 0;
+    if (completed) {
+        const prefix = parse(completed);
+        count = prefix.childNodes.length;
+        fragment.prepend(prefix);
+    }
+    updateChildren(element, fragment, offset);
+    committedNodes.set(element, offset + count);
 }

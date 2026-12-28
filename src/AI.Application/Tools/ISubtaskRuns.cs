@@ -13,6 +13,8 @@ public interface ISubtaskRuns
 
     IAsyncDisposable Begin(ToolRunContext owner, CancellationToken cancellationToken);
     int NextConnection(ToolRunContext owner);
+    bool IsExcluded(ToolRunContext owner, Guid connectionId);
+    void Exclude(ToolRunContext owner, Guid connectionId);
     SubtaskSnapshot Start(ToolRunContext owner, string task,
         Func<Action<string>, CancellationToken, Task<SubtaskCompletion>> execute,
         int timeoutSeconds = DefaultTimeoutSeconds);

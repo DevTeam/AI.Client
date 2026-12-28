@@ -21,6 +21,10 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
         throw new InvalidOperationException("This branch already has an active subtask scope.");
     }
 
+    public bool IsExcluded(ToolRunContext owner, Guid connectionId) => Get(owner).Excluded.ContainsKey(connectionId);
+
+    public void Exclude(ToolRunContext owner, Guid connectionId) => Get(owner).Excluded.TryAdd(connectionId, 0);
+
     public int NextConnection(ToolRunContext owner) => Interlocked.Increment(ref Get(owner).Connection) - 1;
 
     public SubtaskSnapshot Start(ToolRunContext owner, string task,
@@ -195,6 +199,7 @@ public sealed class SubtaskRuns : ISubtaskRuns, IAsyncDisposable
         public Lock Gate { get; } = new();
         public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(token);
         public Dictionary<string, Job> Jobs { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<Guid, byte> Excluded { get; } = new();
         public int Connection;
         public bool Ended;
 

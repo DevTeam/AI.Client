@@ -9,6 +9,7 @@ using AI.Application.Projects;
 using AI.Application.Settings;
 using AI.Application.Skills;
 using AI.Application.Tools;
+using AI.Contracts.Settings;
 using AI.Contracts.Runs;
 using AI.Contracts.Tools;
 using ModelContextProtocol;
@@ -60,11 +61,11 @@ public sealed class AppSubtaskTool(
             return new("Failed", "Forked skill execution is unavailable at this delegation depth.");
         if (skillCalls is not null && !skillCalls.TryRecordPlaybook(run, skillId, string.Empty))
             return new("Skipped", "This forked skill already ran in this turn.");
-        var endpoint = await RequestTemplateAsync(run.ProjectId, run.ChatId, run.BranchId, null,
+        var candidates = await CandidatesAsync(run, null,
             runs.NextConnection(run), cancellationToken);
         var prompt = $"Execute the following skill and report the outcome.\n\n{instructions}\n\n"
             + $"User request:\n{run.SkillUserMessage}";
-        var completed = await RunOneAsync(run, run.ProjectId, run.ChatId, endpoint.Template, endpoint.Name,
+        var completed = await RunOneAsync(run, run.ProjectId, run.ChatId, candidates,
             skillId, prompt, _ => { }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new(completed.Outcome.Completed ? "Completed" : "Failed",
@@ -111,15 +112,11 @@ public sealed class AppSubtaskTool(
             return Failed("Delegation is not available from a subtask at this depth. Do the work yourself or report it as unresolved.");
         try
         {
-            var endpoint = await RequestTemplateAsync(run.ProjectId, run.ChatId, run.BranchId, connectionId,
+            var candidates = await CandidatesAsync(run, connectionId,
                 connectionId is null ? runs.NextConnection(run) : 0, cancellationToken);
             var prompt = Prompt(task, acceptanceCriteria);
-            var snapshot = runs.Start(run, task, async (activity, stopping) =>
-            {
-                var completed = await RunOneAsync(run, run.ProjectId, run.ChatId, endpoint.Template,
-                    endpoint.Name, task, prompt, activity, stopping);
-                return new SubtaskCompletion(completed.Outcome, completed.Transcript);
-            }, timeoutSeconds);
+            var snapshot = runs.Start(run, task, (activity, stopping) =>
+                RunOneAsync(run, run.ProjectId, run.ChatId, candidates, task, prompt, activity, stopping), timeoutSeconds);
             return reply.Reply(snapshot, false);
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
@@ -128,49 +125,78 @@ public sealed class AppSubtaskTool(
         }
     }
 
-    private async Task<(SubtaskOutcome Outcome, IReadOnlyList<SubtaskTranscriptEntry> Transcript)> RunOneAsync(
-        ToolRunContext run, Guid projectId, Guid chatId, ChatCompletionRequest template, string connection, string task, string prompt,
+    private async Task<SubtaskCompletion> RunOneAsync(
+        ToolRunContext run, Guid projectId, Guid chatId, ConnectionSettings[] candidates, string task, string prompt,
         Action<string> activity, CancellationToken cancellationToken)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        var sink = new SubtaskSink(this, task, activity, presentations,
-            (tool, arguments, ct) => autoApprover().DecideAsync(projectId, chatId, run.BranchId, tool, arguments, ct));
-        activity("starting");
-        // Counted in the turn that delegated the work, which the scope inherits, but apart from
-        // its own answer: a fan-out is where a turn's cost usually hides.
-        using var usageScope = usageMeter.Begin(new TokenUsageScope(TokenUsagePurpose.Subtask));
-        try
+        SubtaskCompletion? last = null;
+        foreach (var candidate in candidates)
         {
-            var changes = await agent().RunAsync(new AgentRunRequest(projectId, chatId,
-                    // A branch of its own keeps the subtask's workspace baseline apart from the parent's,
-                    // so repeated edits here collapse against what this subtask found rather than against
-                    // what the caller found. The caller is still told the total: the run is registered as
-                    // its child below, and a parent's snapshot covers its children.
-                    Guid.CreateVersion7(),
-                    template with { Message = prompt, ContextMessages = [new ChatCompletionMessage("user", prompt)] },
-                    // Nobody is behind this run, so ask_user answers itself instead of waiting for one;
-                    // said once for every tool rather than per call.
-                    Interactive: false,
-                    ParentBranchId: run.BranchId,
-                    MaxModelSteps: 40,
-                    SubtaskDepth: run.SubtaskDepth + 1),
-                sink, cancellationToken);
-            var rawText = sink.Answer.ToString();
-            var (text, evidence) = ExtractEvidence(rawText);
-            sink.Transcript.Add(new SubtaskTranscriptEntry(task, "assistant", rawText, null));
-            var artifacts = changes.Files.Select(file => new SubtaskArtifact(file.Path, file.Kind.ToString(),
-                file.Additions, file.Deletions, file.PreviousPath)).ToArray();
-            return (new SubtaskOutcome(task, text, connection, sink.Transcript.Count, sink.ToolCalls, changes.Files.Count, true, null,
-                artifacts, evidence.Checks, evidence.Unresolved, elapsed.ElapsedMilliseconds), sink.Transcript);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (runs.IsExcluded(run, candidate.Id)) continue;
+            var template = new ChatCompletionRequest(candidate.BaseUrl, candidate.Model,
+                await secrets.GetAsync("connection", candidate.Id, cancellationToken), string.Empty, candidate.Id, [],
+                ReasoningEffort: candidate.ReasoningEffort);
+            var connection = candidate.Name;
+            var sink = new SubtaskSink(this, task, activity, presentations,
+                (tool, arguments, ct) => autoApprover().DecideAsync(projectId, chatId, run.BranchId, tool, arguments, ct));
+            activity("starting");
+            // Counted in the turn that delegated the work, which the scope inherits, but apart from
+            // its own answer: a fan-out is where a turn's cost usually hides.
+            using var usageScope = usageMeter.Begin(new TokenUsageScope(TokenUsagePurpose.Subtask));
+            try
+            {
+                var changes = await agent().RunAsync(new AgentRunRequest(projectId, chatId,
+                        // A branch of its own keeps the subtask's workspace baseline apart from the parent's,
+                        // so repeated edits here collapse against what this subtask found rather than against
+                        // what the caller found. The caller is still told the total: the run is registered as
+                        // its child below, and a parent's snapshot covers its children.
+                        Guid.CreateVersion7(),
+                        template with { Message = prompt, ContextMessages = [new ChatCompletionMessage("user", prompt)] },
+                        // Nobody is behind this run, so ask_user answers itself instead of waiting for one;
+                        // said once for every tool rather than per call.
+                        Interactive: false,
+                        ParentBranchId: run.BranchId,
+                        MaxModelSteps: 40,
+                        SubtaskDepth: run.SubtaskDepth + 1),
+                    sink, cancellationToken);
+                var rawText = sink.Answer.ToString();
+                var (text, evidence) = ExtractEvidence(rawText);
+                sink.Transcript.Add(new SubtaskTranscriptEntry(task, "assistant", rawText, null));
+                var artifacts = changes.Files.Select(file => new SubtaskArtifact(file.Path, file.Kind.ToString(),
+                    file.Additions, file.Deletions, file.PreviousPath)).ToArray();
+                return new SubtaskCompletion(new SubtaskOutcome(task, text, connection, sink.Transcript.Count, sink.ToolCalls, changes.Files.Count, true, null,
+                    artifacts, evidence.Checks, evidence.Unresolved, elapsed.ElapsedMilliseconds), sink.Transcript);
+            }
+            catch (Exception error)
+            {
+                // One failed subtask does not fail its siblings: the caller is told which one broke and
+                // keeps whatever the others produced.
+                var unavailable = !cancellationToken.IsCancellationRequested && ModelUnavailable(error);
+                if (unavailable) runs.Exclude(run, candidate.Id);
+                last = new SubtaskCompletion(new SubtaskOutcome(task, sink.Answer.ToString(), connection, sink.Transcript.Count, sink.ToolCalls, 0, false,
+                    cancellationToken.IsCancellationRequested ? "The subtask was cancelled." : error.Message, [], [],
+                    [cancellationToken.IsCancellationRequested ? "The subtask was cancelled; inspect any partial artifacts before continuing." : error.Message], elapsed.ElapsedMilliseconds), sink.Transcript);
+                // Replaying a worker after a tool call could repeat a write.
+                if (!unavailable || sink.ToolCalls != 0 || sink.Answer.Length != 0) break;
+            }
         }
-        catch (Exception error)
-        {
-            // One failed subtask does not fail its siblings: the caller is told which one broke and
-            // keeps whatever the others produced.
-            return (new SubtaskOutcome(task, sink.Answer.ToString(), connection, sink.Transcript.Count, sink.ToolCalls, 0, false,
-                cancellationToken.IsCancellationRequested ? "The subtask was cancelled." : error.Message, [], [],
-                [cancellationToken.IsCancellationRequested ? "The subtask was cancelled; inspect any partial artifacts before continuing." : error.Message], elapsed.ElapsedMilliseconds), sink.Transcript);
-        }
+        if (last is null) throw new InvalidOperationException("No available subtask connection remains in this run.");
+        return last;
+    }
+
+    private static bool ModelUnavailable(Exception error)
+    {
+        if (error is not HttpRequestException http) return false;
+        if (http.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable) return true;
+        if (http.StatusCode is not (System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+            or System.Net.HttpStatusCode.Forbidden)) return false;
+        var message = http.Message.ToLowerInvariant();
+        return message.Contains("invalid model") || message.Contains("model_not_found")
+            || message.Contains("model_unavailable") || (message.Contains("model") &&
+                (message.Contains("does not exist") || message.Contains("not found")
+                 || message.Contains("unavailable") || message.Contains("not available")));
     }
 
     /// <summary>What a subtask's turn reports, kept in memory for the outcome and its transcript.</summary>
@@ -319,9 +345,10 @@ public sealed class AppSubtaskTool(
     /// tasks that named none are dealt out over them in turn, so a fan-out is answered by several
     /// providers at once rather than queueing behind one.
     /// </param>
-    private async Task<(ChatCompletionRequest Template, string Name)> RequestTemplateAsync(
-        Guid projectId, Guid chatId, Guid branchId, Guid? requested, int turn, CancellationToken cancellationToken)
+    private async Task<ConnectionSettings[]> CandidatesAsync(
+        ToolRunContext run, Guid? requested, int turn, CancellationToken cancellationToken)
     {
+        var (projectId, chatId, branchId) = (run.ProjectId, run.ChatId, run.BranchId);
         var chat = await chats.GetAsync(projectId, chatId, cancellationToken)
             ?? throw new InvalidOperationException("Chat not found.");
         var project = await projects.GetAsync(projectId, cancellationToken)
@@ -331,20 +358,24 @@ public sealed class AppSubtaskTool(
         // for subtasks — the whole point of that mark is that delegated work need not cost what the
         // conversation costs — and only then to whatever the conversation itself runs on.
         var marked = global.Connections.Where(item => item.ForSubtasks && item.Enabled).ToArray();
+        if (requested is null && marked.Length > 0)
+        {
+            var available = marked.Where(item => !runs.IsExcluded(run, item.Id)).ToArray();
+            if (available.Length == 0) throw new InvalidOperationException("No available subtask connection remains in this run.");
+            var start = turn % available.Length;
+            return [.. available[start..], .. available[..start]];
+        }
         var inheritedConnectionId = branchSettings.ConnectionId(chat, branchId) ?? project.ConnectionId;
         var connection = requested is { } named
             ? global.Connections.SingleOrDefault(item => item.Id == named && item.Enabled)
               ?? throw new InvalidOperationException("No enabled connection has that id. Read the settings to see which exist.")
-            : marked.Length > 0
-                ? marked[turn % marked.Length]
-                : inheritedConnectionId is { } inherited
+            : inheritedConnectionId is { } inherited
                     ? global.Connections.SingleOrDefault(item => item.Id == inherited && item.Enabled)
                       ?? throw new InvalidOperationException("The calling chat has no enabled connection.")
                     : global.Connections.SingleOrDefault(item => item.IsDefault && item.Enabled)
                       ?? throw new InvalidOperationException("The calling chat has no enabled connection.");
-        return (new ChatCompletionRequest(connection.BaseUrl, connection.Model,
-            await secrets.GetAsync("connection", connection.Id, cancellationToken), string.Empty, connection.Id, [],
-            ReasoningEffort: connection.ReasoningEffort),
-            connection.Name);
+        if (runs.IsExcluded(run, connection.Id))
+            throw new InvalidOperationException("The selected connection is unavailable for this run.");
+        return [connection];
     }
 }

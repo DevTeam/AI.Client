@@ -43,6 +43,45 @@ public sealed class AppSubtaskToolTests
     private static JsonElement Outcome(ToolCallResult result, int index = 0) =>
         result.StructuredContent!.Value.GetProperty("tasks")[index].GetProperty("result");
 
+    [Fact]
+    public async Task InvalidModelFallsBackAndIsSkippedOnlyForThisRun()
+    {
+        await using var fixture = await SubtaskFixture.CreateAsync();
+        await fixture.MarkForSubtasksAsync(fixture.DefaultConnectionId, fixture.CheapConnectionId);
+        fixture.Completion.Answer(Evidence);
+        fixture.Completion.RejectModel = "model";
+        await using (var session = await fixture.OpenAsync())
+        {
+            foreach (var task in new[] { "First", "Second", "Third" })
+            {
+                var result = Outcome(await WaitAsync(session, await SpawnAsync(session, task)));
+                result.GetProperty("completed").GetBoolean().ShouldBeTrue();
+                result.GetProperty("connection").GetString().ShouldBe("Cheap");
+            }
+            fixture.Completion.Requests.Select(r => r.Model).ToArray().ShouldBe(["model", "small", "small", "small"]);
+        }
+        fixture.Completion.RejectModel = null;
+        await using var next = await fixture.OpenAsync();
+        Outcome(await WaitAsync(next, await SpawnAsync(next, "New run"))).GetProperty("connection").GetString().ShouldBe("Test");
+    }
+
+    [Fact]
+    public async Task UnrelatedBadRequestDoesNotExcludeOrRetryTheConnection()
+    {
+        await using var fixture = await SubtaskFixture.CreateAsync();
+        await fixture.MarkForSubtasksAsync(fixture.DefaultConnectionId, fixture.CheapConnectionId);
+        fixture.Completion.RejectModel = "model";
+        fixture.Completion.Rejection = "Invalid request: context length exceeded";
+        await using var session = await fixture.OpenAsync();
+        var result = Outcome(await WaitAsync(session, await SpawnAsync(session, "First")));
+        result.GetProperty("completed").GetBoolean().ShouldBeFalse();
+        fixture.Completion.Requests.Count.ShouldBe(1);
+        fixture.Completion.RejectModel = null;
+        fixture.Completion.Answer(Evidence);
+        var retry = await SpawnAsync(session, "Explicit", fixture.DefaultConnectionId);
+        Outcome(await WaitAsync(session, retry)).GetProperty("completed").GetBoolean().ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(400_000, true)]
     [InlineData(32_000, false)]
@@ -425,6 +464,8 @@ public sealed class AppSubtaskToolTests
     {
         private Func<string, string> _answer = _ => string.Empty;
         private Task _gate = Task.CompletedTask;
+        public string Rejection { get; set; } = "Invalid model name passed in model=tst_fst";
+        public string? RejectModel { get; set; }
         private bool _loop;
         private int _call;
         private int _streamRequests;
@@ -453,6 +494,8 @@ public sealed class AppSubtaskToolTests
             await _gate.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
             await Task.Yield();
             Interlocked.Increment(ref _streamRequests);
+            if (request.Model == RejectModel)
+                throw new HttpRequestException(Rejection, null, System.Net.HttpStatusCode.BadRequest);
             if (_loop)
             {
                 var call = Interlocked.Increment(ref _call);

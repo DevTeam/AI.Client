@@ -10,6 +10,52 @@ public class BuiltInSkillCatalogTests
     private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "app", "team", "web"];
 
     [Theory]
+    [InlineData("code-map", "not_found", "ambiguous_symbol")]
+    [InlineData("code-impact", "load_incomplete", "ambiguous_region")]
+    [InlineData("code-diagnose", "input_set_changed", "compiler errors")]
+    [InlineData("code-change", "applied: true", "refresh_required")]
+    public void AssistPlaybooksHandleStructuredAndLegacyReplies(string id, string first, string second)
+    {
+        var skill = new BuiltInSkillCatalog().GetById(id);
+        if (!AI.Contracts.Settings.McpComponents.Assist.Installed)
+        {
+            skill.ShouldBeNull();
+            return;
+        }
+
+        var body = SkillMarkdown.Body(skill.ShouldNotBeNull().Content);
+        foreach (var term in new[] { "status", "code", "nextAction", "partial", "refused", "error",
+                     "beta03", "tier", "stale", first, second })
+            body.ShouldContain(term);
+        if (id != "code-change") return;
+        body.ShouldContain("never repeat the write");
+        body.ShouldContain("valid: true");
+        body.ShouldContain("write_denied");
+        body.ShouldContain("plan_applied");
+    }
+
+    [Theory]
+    [InlineData("code-build-fix", "code-diagnose")]
+    [InlineData("code-feature-implement", "code-map")]
+    [InlineData("code-refactor", "code-change")]
+    [InlineData("code-review", "code-impact")]
+    [InlineData("code-tests-add", "code-impact")]
+    [InlineData("code-security-review", "code-impact")]
+    [InlineData("code-performance-optimize", "code-impact")]
+    public void GeneralPlaybooksPreserveAssistLimits(string id, string target)
+    {
+        var skill = new BuiltInSkillCatalog().GetById(id).ShouldNotBeNull();
+        var tools = skill.AllowedTools.ShouldNotBeNull();
+        tools.ShouldContain("tool_search");
+        tools.ShouldContain("run_skill");
+        var body = SkillMarkdown.Body(skill.Content);
+        body.ShouldContain("run_skill with " + target);
+        body.ShouldContain("partial");
+        body.ShouldContain("refused");
+        if (target == "code-change") body.ShouldContain("never repeat the write");
+    }
+
+    [Theory]
     [InlineData("web-sign-in", "lock")]
     [InlineData("web-form-fill", "clipboard-check")]
     [InlineData("web-offers-compare", "tag")]

@@ -10,6 +10,10 @@ metadata:
 
 Use tool_search to discover the optional AI.Assist server tools and their schemas. Match sessions_list to the requested project root and keep its session ID for all calls. Check session_status for available projects and freshness. Known source edits refresh automatically. When binding is required or results are stale, use session_load only for the relevant trusted project. Loading can execute MSBuild project code outside the sandbox. If trust is unclear, ask first. If tools or compilation are unavailable, report the limitation and restrict conclusions to source evidence.
 
+Use status, code and nextAction to decide what to do. Treat reason as explanatory text. Check permissions before following nextAction. On refused or error, correct the cause before retrying. On partial, identify what succeeded and what remains uncertain. With beta03, status can be missing or inferred by the client. Check tier, stale and tool-specific fields before trusting an ok result.
+
+For partial or load_incomplete, list missing projects and separate confirmed callers from gaps. Follow nextCursor while relevant results are truncated. A not_found target or an incomplete graph cannot establish that a change has no consumers. For ambiguous_region select one expression body at a time.
+
 Resolve the proposed change to a specific declaration with find_symbol or symbol_at. Confirm its signature with get_symbol. Run impact for that identity and separate direct consumers from transitive dependencies.
 
 Use call_graph to follow the relevant callers. Cross-check find_references for non-call uses, and inspect overrides and type_hierarchy for dispatch through interfaces or base types. For changes to a method body, use data_flow on the affected region to identify changed reads and writes.

@@ -62,4 +62,4 @@ relevant excerpts and remove the scratch files after review.
 
 ## C# and .NET projects
 
-When AI.Assist is available, use tool_search and run_skill with code-impact for the relevant C# analysis. Keep the original task scope and approval policy. Check session_status after edits and before relying on cached diagnostics. Treat stale or refused results as incomplete evidence. Confirm behavior against source and the targeted build or tests.
+When AI.Assist is available, use tool_search and run_skill with code-impact for the relevant C# analysis. Keep the original task scope and approval policy. Have the delegated skill check session_status after edits. Report coverage gaps for partial, stale or refused results. For not_found or error, verify the target and use available source evidence before drawing conclusions. Confirm behavior against source and the targeted build or tests.

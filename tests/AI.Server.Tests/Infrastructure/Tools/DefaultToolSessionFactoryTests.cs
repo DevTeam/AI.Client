@@ -51,7 +51,7 @@ public sealed class DefaultToolSessionFactoryTests
             ToolRunContext.None, CancellationToken.None);
         empty.Tools.ShouldBeEmpty();
         await using var session = await factory.OpenAsync([new(root, true, ["read"])], ToolRunContext.None, CancellationToken.None);
-        session.Tools.ShouldContain(tool => tool.OriginalName == "find_symbol" && tool.ServerId == DefaultMcpServer.Id);
+        session.Tools.ShouldContain(tool => tool.OriginalName == "find_symbol" && tool.ServerId == McpComponents.Assist.Id);
         session.Tools.ShouldNotContain(tool => tool.OriginalName == "apply_change");
         session.Tools.Single(tool => tool.OriginalName == "session_load").Descriptor.Annotations!.ReadOnlyHint.ShouldBe(false);
         var list = session.Tools.Single(tool => tool.OriginalName == "sessions_list");

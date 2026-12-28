@@ -23,7 +23,26 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
         var servers = settings.McpServers;
         if (servers.All(server => server.Id != DefaultMcpServer.Id)) servers = [DefaultMcpServer.Settings, .. servers];
         if (servers.All(server => server.Id != AppMcpServer.Id)) servers = [.. servers, AppMcpServer.Settings];
-        return ReferenceEquals(servers, settings.McpServers) ? settings : settings with { McpServers = servers };
+        var original = servers.Single(server => server.Id == DefaultMcpServer.Id);
+        var active = servers.Where(server => McpComponents.Find(server.Id) is null).ToList();
+        foreach (var component in McpComponents.All.Where(component => component.Installed))
+        {
+            var saved = servers.SingleOrDefault(server => server.Id == component.Id);
+            var source = saved ?? (component == McpComponents.Assist ? original : component.Settings);
+            active.Add(component.Settings with
+            {
+                Enabled = source.Enabled, Policy = source.Policy, ProjectOnly = source.ProjectOnly
+            });
+        }
+
+        return settings with
+        {
+            McpServers = active,
+            ToolPolicies = settings.ToolPolicies.Select(policy => policy with
+            {
+                ServerId = McpComponents.Owner(policy.ServerId, policy.Name)
+            }).ToArray()
+        };
     }
 
     /// <summary>
@@ -66,6 +85,20 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
 
     private async Task WriteAsync(GlobalSettings settings, CancellationToken cancellationToken)
     {
+        // A minimal installation must not erase a disabled component or its rules on the next save.
+        var missing = McpComponents.All.Where(component => !component.Installed).Select(component => component.Id).ToHashSet();
+        if (missing.Count > 0 && await fileSystem.ReadTextAsync(paths.SettingsPath, cancellationToken) is { } json
+            && JsonSerializer.Deserialize<GlobalSettings>(json, Options) is { } previous)
+        {
+            settings = settings with
+            {
+                McpServers = [.. settings.McpServers.Where(s => !missing.Contains(s.Id)),
+                    .. previous.McpServers.Where(s => missing.Contains(s.Id))],
+                ToolPolicies = [.. settings.ToolPolicies.Where(p => !missing.Contains(p.ServerId)),
+                    .. (previous.ToolPolicies ?? []).Where(p => missing.Contains(McpComponents.Owner(p.ServerId, p.Name)))
+                        .Select(p => p with { ServerId = McpComponents.Owner(p.ServerId, p.Name) })]
+            };
+        }
         await fileSystem.WriteTextAsync(paths.SettingsPath + ".tmp", JsonSerializer.Serialize(settings, Options), cancellationToken);
         await fileSystem.MoveAsync(paths.SettingsPath + ".tmp", paths.SettingsPath, true, cancellationToken);
     }

@@ -7,7 +7,7 @@ using Contracts.Settings;
 using Contracts.Tools;
 using ModelContextProtocol.Client;
 
-/// <summary>AI.Assist shares the default tool policy and keeps its Roslyn sessions between turns of the same chat branch.</summary>
+/// <summary>AI.Assist keeps its Roslyn sessions between turns of the same chat branch.</summary>
 public sealed class AssistToolSessionFactory(
     IToolResultModelProjector projector,
     IJsonSchemaCache schemas,
@@ -15,7 +15,7 @@ public sealed class AssistToolSessionFactory(
     IFileSystem files,
     IAssistSessionPool pool) : IMcpServerConnection
 {
-    public Guid ServerId => DefaultMcpServer.Id;
+    public Guid ServerId => McpComponents.Assist.Id;
 
     public async Task<IToolSession> OpenAsync(IReadOnlyList<ToolDirectoryGrant> directoryGrants,
         ToolRunContext run, CancellationToken cancellationToken)
@@ -64,7 +64,7 @@ public sealed class AssistToolSessionFactory(
         ToolRunContext run, CancellationToken cancellationToken)
     {
         var discovery = run.IsDiscovery;
-        var assembly = Path.Combine(AppContext.BaseDirectory, "mcp", "assist", "AI.Assist.Cli.dll");
+        var assembly = McpComponents.Assist.AssemblyPath;
         List<string> arguments = [assembly, "mcp"];
         var editable = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var grant in directoryGrants)

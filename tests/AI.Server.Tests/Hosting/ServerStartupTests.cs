@@ -247,14 +247,19 @@ public sealed class ServerStartupTests
             using var health = await http.GetAsync("/api/health", token);
             health.EnsureSuccessStatusCode();
             var defaults = await http.GetFromJsonAsync<McpToolInfo[]>("/api/mcp/default/tools", token);
-            defaults.ShouldNotBeNull().ShouldContain(tool => tool.ServerId == DefaultMcpServer.Id && tool.Name == "find_symbol");
+            defaults.ShouldNotBeNull().ShouldContain(tool => tool.ServerId == McpComponents.Assist.Id && tool.Name == "find_symbol");
             using var discovery = await http.PostAsJsonAsync("/api/mcp/tools/discover",
                 new DiscoverMcpToolsRequest(DefaultMcpServer.Settings), token);
             discovery.EnsureSuccessStatusCode();
             var catalog = await discovery.Content.ReadFromJsonAsync<McpToolInfo[]>(token);
             catalog.ShouldNotBeNull().ShouldContain(tool => tool.Name == "cs_run");
-            catalog.ShouldContain(tool => tool.Name == "apply_change");
-            catalog.ShouldContain(tool => tool.Name == "sessions_list");
+            catalog.ShouldNotContain(tool => tool.Name == "apply_change" || tool.Name == "sessions_list");
+            using var assistDiscovery = await http.PostAsJsonAsync("/api/mcp/tools/discover",
+                new DiscoverMcpToolsRequest(McpComponents.Assist.Settings), token);
+            assistDiscovery.EnsureSuccessStatusCode();
+            var assistTools = await assistDiscovery.Content.ReadFromJsonAsync<McpToolInfo[]>(token);
+            assistTools.ShouldNotBeNull().ShouldAllBe(tool => tool.ServerId == McpComponents.Assist.Id);
+            assistTools.Select(tool => tool.Name).Order().ShouldBe(AI.Contracts.Tools.AssistToolInfo.Catalog.Keys.Order());
             catalog.ShouldAllBe(tool => tool.ServerId == DefaultMcpServer.Id);
 
             // The built-in server's executable stands in for any external stdio server here.

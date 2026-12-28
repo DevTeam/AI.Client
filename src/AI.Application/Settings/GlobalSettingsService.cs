@@ -205,7 +205,7 @@ public sealed class GlobalSettingsService(
     public async Task<GlobalSettings> RemoveMcpServerAsync(Guid id, McpServerSettings expected,
         CancellationToken cancellationToken)
     {
-        if (id == DefaultMcpServer.Id || id == AppMcpServer.Id)
+        if (McpComponents.IsHostProvided(id))
             throw new InvalidOperationException("Host-provided MCP servers cannot be removed. Disable the server instead.");
         await repository.UpdateAsync((stored, _) =>
         {

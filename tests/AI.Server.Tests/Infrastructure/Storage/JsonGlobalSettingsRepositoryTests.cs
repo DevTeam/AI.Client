@@ -11,6 +11,31 @@ using Xunit;
 public sealed class JsonGlobalSettingsRepositoryTests
 {
     [Fact]
+    public async Task ComponentInheritsDisabledServerAndOnlyItsOwnRulesOnce()
+    {
+        var files = new MemoryFileSystem();
+        var location = new Mock<IUserStorageLocation>();
+        location.SetupGet(item => item.RootDirectory).Returns("data");
+        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object));
+        var token = CancellationToken.None;
+        await repository.SaveAsync(new([], [DefaultMcpServer.Settings with { Enabled = false }],
+            [new(DefaultMcpServer.Id, "apply_change", "hash", "Deny", 3, 60),
+             new(DefaultMcpServer.Id, "cs_run", "script", "Ask", 4, 60)]), token);
+        var migrated = await repository.LoadAsync(token);
+        migrated.McpServers.Single(server => server.Id == McpComponents.Assist.Id).Enabled.ShouldBeFalse();
+        migrated.ToolPolicies.Single(p => p.Name == "cs_run").ServerId.ShouldBe(DefaultMcpServer.Id);
+        migrated.ToolPolicies.Single(p => p.Name == "apply_change").ShouldBe(
+            new McpToolPolicySettings(McpComponents.Assist.Id, "apply_change", "hash", "Deny", 3, 60));
+        await repository.SaveAsync(migrated with
+        {
+            McpServers = migrated.McpServers.Select(s => s.Id == McpComponents.Assist.Id ? s with { Enabled = true } : s).ToArray()
+        }, token);
+        var saved = await repository.LoadAsync(token);
+        saved.McpServers.Single(s => s.Id == McpComponents.Assist.Id).Enabled.ShouldBeTrue();
+        saved.ToolPolicies.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task ShouldKeepBothConcurrentItemUpdates()
     {
         var fileSystem = new MemoryFileSystem();

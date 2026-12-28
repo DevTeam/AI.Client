@@ -123,11 +123,17 @@ public sealed class ProjectDocumentSerializer : IProjectDocumentSerializer
             && project.McpServers.All(server => server.Id.Value != DefaultMcpServer.Id))
             project.AddMcpServer(new McpServerBinding(new McpServerId(DefaultMcpServer.Id),
                 DefaultMcpServer.Settings.Name, McpTransportKind.Stdio, true), document.UpdatedAt);
+        var defaults = document.McpServers.SingleOrDefault(server => server.Id == DefaultMcpServer.Id);
+        var assist = McpComponents.Assist;
+        if (project.McpServers.All(server => server.Id.Value != assist.Id)
+            && (defaults is { Enabled: false } || policies.Any(p => McpComponents.Owner(p.ServerId, p.Name) == assist.Id)))
+            project.AddMcpServer(new McpServerBinding(new McpServerId(assist.Id), assist.Name,
+                McpTransportKind.Stdio, defaults?.Enabled ?? true), document.UpdatedAt);
         foreach (var policy in policies)
         {
             project.SetToolPolicy(
                 new ToolPolicy(
-                    new ToolIdentity(new McpServerId(policy.ServerId), policy.Name, policy.SchemaHash),
+                    new ToolIdentity(new McpServerId(McpComponents.Owner(policy.ServerId, policy.Name)), policy.Name, policy.SchemaHash),
                     policy.Decision,
                     policy.MaxCallsPerRun,
                     policy.TimeoutTicks is { } ticks ? TimeSpan.FromTicks(ticks) : null),

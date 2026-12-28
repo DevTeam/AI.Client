@@ -64,7 +64,7 @@ public sealed class SettingsImportPlanner : ISettingsImportPlanner
         if (existing is null)
             return new(imported, addAs, null, null, SettingsImportMatch.New, missingIfAdded, [], switchedOffIfAdded, false);
 
-        if (existing.Id == DefaultMcpServer.Id || existing.Id == AppMcpServer.Id)
+        if (McpComponents.IsHostProvided(existing.Id))
             return new(imported, addAs, existing, null, SettingsImportMatch.Conflict, missingIfAdded, [], switchedOffIfAdded, false);
 
         // The same program as before keeps the switch where the user left it; a different one is

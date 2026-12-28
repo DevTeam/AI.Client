@@ -50,7 +50,7 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("format_preview")]
     [InlineData("add_using_preview")]
     public void BuiltInReadToolsRunWithoutApproval(string name) =>
-        _defaults.GetDecision(DefaultMcpServer.Id, name).ShouldBe("Allow");
+        _defaults.GetDecision(McpComponents.Owner(DefaultMcpServer.Id, name), name).ShouldBe("Allow");
 
     [Theory]
     [InlineData("app_read")]
@@ -75,7 +75,7 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("session_load")]
     [InlineData("apply_change")]
     public void BuiltInToolsWithSideEffectsOrNetworkAccessStillAsk(string name) =>
-        _defaults.GetDecision(DefaultMcpServer.Id, name).ShouldBe("Ask");
+        _defaults.GetDecision(McpComponents.Owner(DefaultMcpServer.Id, name), name).ShouldBe("Ask");
 
     [Theory]
     [InlineData("app_security")]
@@ -103,5 +103,5 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("cs_run")]
     [InlineData("process_stop")]
     public void SandboxedCommandsAndScriptsRunWithoutApproval(string name) =>
-        _defaults.GetDecision(DefaultMcpServer.Id, name).ShouldBe("Allow");
+        _defaults.GetDecision(McpComponents.Owner(DefaultMcpServer.Id, name), name).ShouldBe("Allow");
 }

@@ -13,7 +13,7 @@ public sealed class ToolDefaultDecision : IToolDefaultDecision
 
         // AI.Assist previews only prepare plans. Applying a plan writes files and session_load
         // can execute project code through MSBuild, so both retain Ask.
-        if (serverId == DefaultMcpServer.Id && name is
+        if (serverId == McpComponents.Assist.Id && name is
             "sessions_list" or "session_status" or "find_symbol" or "get_symbol" or "symbol_at" or "outline"
             or "find_references" or "type_hierarchy" or "diagnostics" or "impact" or "resolve_at" or "check_code"
             or "infer_type" or "members" or "data_flow" or "usings" or "call_graph" or "overrides"

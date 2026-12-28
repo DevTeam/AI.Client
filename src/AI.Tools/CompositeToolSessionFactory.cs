@@ -50,7 +50,8 @@ public sealed class CompositeToolSessionFactory(
         var externalIds = servers.Where(id => !hostIds.Contains(id)).ToArray();
         IReadOnlyList<McpServerSettings> external = externalIds.Length > 0
             ? (await settings.LoadAsync(cancellationToken)).McpServers : [];
-        var openings = connections.Where(connection => servers.Contains(connection.ServerId))
+        var openings = connections.Where(connection => servers.Contains(connection.ServerId)
+                && McpComponents.Find(connection.ServerId) is not { Installed: false })
             .Select(connection => OpenOneAsync(connection.ServerId, HostServerName(connection.ServerId),
                 () => connection.OpenAsync(directoryGrants, run, cancellationToken), cancellationToken))
             .Concat(externalIds.Select(id => external.SingleOrDefault(item => item.Id == id) is { } server
@@ -73,7 +74,7 @@ public sealed class CompositeToolSessionFactory(
     private static string HostServerName(Guid id) =>
         id == DefaultMcpServer.Id ? DefaultMcpServer.Settings.Name
         : id == AppMcpServer.Id ? AppMcpServer.Settings.Name
-        : id.ToString();
+        : McpComponents.Find(id)?.Name ?? id.ToString();
 
     private async Task<Outcome> OpenOneAsync(Guid serverId, string name, Func<Task<IToolSession>> open,
         CancellationToken cancellationToken)

@@ -98,7 +98,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
                     ? MigrateLegacyCSharp(branchPolicies).Select(ToDomain).ToArray() : null,
                 settings.ReasoningEffort) : null, branch.AutoTitlePending, branch.Color)));
         foreach (var policy in MigrateLegacyCSharp(document.ToolPolicies ?? []))
-            chat.SetToolPolicy(new ToolPolicy(new ToolIdentity(new McpServerId(policy.ServerId), policy.Name,
+            chat.SetToolPolicy(new ToolPolicy(new ToolIdentity(new McpServerId(McpComponents.Owner(policy.ServerId, policy.Name)), policy.Name,
                 policy.SchemaHash), policy.Decision, policy.MaxCallsPerRun, policy.Timeout), document.UpdatedAt);
         chat.Rename(document.Title, document.UpdatedAt);
         chat.RestoreAutoTitlePending(document.AutoTitlePending);
@@ -243,7 +243,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             : policies;
 
     private static ToolPolicy ToDomain(ToolPolicyDocument policy) => new(
-        new ToolIdentity(new McpServerId(policy.ServerId), policy.Name, policy.SchemaHash),
+        new ToolIdentity(new McpServerId(McpComponents.Owner(policy.ServerId, policy.Name)), policy.Name, policy.SchemaHash),
         policy.Decision, policy.MaxCallsPerRun, policy.Timeout);
 
     private sealed record BranchSettingsDocument(Guid? ConnectionId, ChatApprovalMode? ApprovalMode,

@@ -129,6 +129,8 @@ public sealed class DefaultToolSessionFactoryTests
                 return result.StructuredContent!.Value.GetProperty("planId").GetString()!;
             }
 
+            var unknown = await Call("apply_change", new { session = "editable", planId = "missing" });
+            unknown.StructuredContent!.Value.GetProperty("code").GetString().ShouldBe("plan_unknown");
             var blocked = await Preview("other");
             (await Call("apply_change", new { session = "other", planId = blocked })).IsError.ShouldBeTrue();
             File.ReadAllText(denied).ShouldBe(source);
@@ -136,6 +138,8 @@ public sealed class DefaultToolSessionFactoryTests
             var applied = await Call("apply_change", new { session = "editable", planId = plan });
             applied.IsError.ShouldBeFalse(applied.ModelContent);
             File.ReadAllText(target).ShouldContain("using System;");
+            var reused = await Call("apply_change", new { session = "editable", planId = plan });
+            reused.StructuredContent!.Value.GetProperty("code").GetString().ShouldBe("plan_applied");
             var undo = applied.StructuredContent!.Value.GetProperty("undoPlanId").GetString();
             (await Call("apply_change", new { session = "editable", planId = undo })).IsError.ShouldBeFalse();
             File.ReadAllText(target).ShouldBe(source);

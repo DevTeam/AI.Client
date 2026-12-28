@@ -14,11 +14,28 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
 
     private readonly ConcurrentQueue<string> _order = new();
 
+    private readonly ConcurrentQueue<string> _used = new();
+    private readonly ConcurrentQueue<string> _evicted = new();
+
+    private static void Retire(ConcurrentQueue<string> ids, string id)
+    {
+        ids.Enqueue(id);
+        while (ids.Count > 1024) ids.TryDequeue(out _);
+    }
+
+    private static ToolCallResult Refuse(string code, string reason, string nextAction)
+    {
+        var data = JsonSerializer.SerializeToElement(new { applied = false, code, reason, nextAction });
+        return new ToolCallResult([new ToolContent(ToolContentKind.Text, reason, null, null, null)],
+            data, null, true, data.GetRawText());
+    }
+
     private void Remember(string key, Plan plan)
     {
         _plans[key] = plan;
         _order.Enqueue(key);
-        while (_order.Count > 1024 && _order.TryDequeue(out var retired)) _plans.TryRemove(retired, out _);
+        while (_order.Count > 1024 && _order.TryDequeue(out var retired))
+            if (_plans.TryRemove(retired, out _)) Retire(_evicted, retired);
     }
 
     public IReadOnlyList<AgentTool> Tools => inner.Tools;
@@ -35,13 +52,15 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
             id = JsonElement.Parse(arguments).GetProperty("planId").GetString();
             if (id is null || !_plans.TryGetValue(id, out plan))
             {
-                const string message = "Unknown, expired or already applied plan. Preview the change in this session first.";
-                return new ToolCallResult([new ToolContent(ToolContentKind.Text, message, null, null, null)], null, null, true, message);
+                if (id != null && _used.Contains(id))
+                    return Refuse("plan_applied", "This plan was already applied.", "check_results");
+                if (id != null && _evicted.Contains(id))
+                    return Refuse("plan_evicted", "A newer preview displaced this plan.", "preview_again");
+                return Refuse("plan_unknown", "Unknown plan. Preview the change in this session first.", "preview_again");
             }
             if (!await CanEditAsync(plan, cancellationToken))
             {
-                const string message = "Every target must be an existing file within a recursively editable project directory, without symbolic links or junctions.";
-                return new ToolCallResult([new ToolContent(ToolContentKind.Text, message, null, null, null)], null, null, true, message);
+                return Refuse("write_denied", "Every target must be an existing file within a recursively editable project directory, without symbolic links or junctions.", "check_permissions");
             }
         }
 
@@ -49,7 +68,10 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
         if (result.IsError || result.StructuredContent is not { ValueKind: JsonValueKind.Object } data) return result;
 
         if (id != null && data.TryGetProperty("applied", out var applied) && applied.ValueKind == JsonValueKind.True)
+        {
+            Retire(_used, id);
             _plans.TryRemove(id, out _);
+        }
 
         if (tool.OriginalName is "rename_preview" or "format_preview" or "add_using_preview"
             or "move_type_preview" or "extract_method_preview" or "change_signature_preview" or "organize_usings_preview"

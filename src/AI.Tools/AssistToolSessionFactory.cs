@@ -121,7 +121,7 @@ public sealed class AssistToolSessionFactory(
             }
 
             var session = new McpToolSession(client, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
-            return new AssistConnection(editable.Count == 0 ? session : new AssistChangeSession(session, editable, files), client.Completion);
+            return new AssistConnection(new AssistChangeSession(session, editable, files), client.Completion);
         }
         catch
         {

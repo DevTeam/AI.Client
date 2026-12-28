@@ -57,6 +57,14 @@ public sealed class DefaultToolSessionFactoryTests
         var list = session.Tools.Single(tool => tool.OriginalName == "sessions_list");
         var result = await session.CallAsync(list, "{}", null, CancellationToken.None);
         result.IsError.ShouldBeFalse();
+        JsonElement.Parse(result.ModelContent).GetProperty("status").GetString().ShouldBe("ok");
+        var status = session.Tools.Single(tool => tool.OriginalName == "session_status");
+        var failure = await session.CallAsync(status, """{"session":"not-a-served-root"}""", null, CancellationToken.None);
+        failure.IsError.ShouldBeTrue();
+        var model = JsonElement.Parse(failure.ModelContent);
+        model.GetProperty("status").GetString().ShouldBe("error");
+        JsonElement.DeepEquals(model, failure.StructuredContent!.Value).ShouldBeTrue();
+        JsonElement.DeepEquals(model, JsonElement.Parse(failure.Content.Single().Text!)).ShouldBeTrue();
     }
 
     [Fact]
@@ -131,6 +139,8 @@ public sealed class DefaultToolSessionFactoryTests
 
             var unknown = await Call("apply_change", new { session = "editable", planId = "missing" });
             unknown.StructuredContent!.Value.GetProperty("code").GetString().ShouldBe("plan_unknown");
+            JsonElement.Parse(unknown.ModelContent).GetProperty("status").GetString().ShouldBe("refused");
+            JsonElement.DeepEquals(unknown.StructuredContent.Value, JsonElement.Parse(unknown.Content.Single().Text!)).ShouldBeTrue();
             var blocked = await Preview("other");
             (await Call("apply_change", new { session = "other", planId = blocked })).IsError.ShouldBeTrue();
             File.ReadAllText(denied).ShouldBe(source);

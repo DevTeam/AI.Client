@@ -389,6 +389,15 @@ A new process loses its compilation and plans. Start with sessions_list and sess
 Use session_load for trusted projects only. MSBuild can execute project code. Both session_load
 and apply_change default to Ask. All known AI.Assist queries and previews default to Allow.
 
+### AI.Assist results
+
+AI.Assist supplies the same JSON object to the model, history and structured result.
+The common keys are `status`, `code`, `reason`, `nextAction`, `tier`, `generation` and `stale`.
+Read the domain fields as well. In particular, `partial` can accompany `applied: true`.
+Do not retry a write on that basis. Client-side plan and permission refusals preserve the
+local failure flag and report `status: refused`. Older CLI versions receive a best-effort
+projection when a field is missing. Other MCP servers keep their own response conventions.
+
 ### Testing a local CLI package
 
 The public restore targets 1.0.0-beta03. To exercise an unpublished build use a unique

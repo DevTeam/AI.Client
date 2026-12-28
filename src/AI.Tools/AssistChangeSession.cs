@@ -5,6 +5,7 @@ using Application.Tools;
 using Contracts.Tools;
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 /// <summary>Only plans previewed in this session may edit files. Check every target again just before applying.</summary>
 internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<string> editable, IFileSystem files) : IToolSession
@@ -25,9 +26,40 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
 
     private static ToolCallResult Refuse(string code, string reason, string nextAction)
     {
-        var data = JsonSerializer.SerializeToElement(new { applied = false, code, reason, nextAction });
-        return new ToolCallResult([new ToolContent(ToolContentKind.Text, reason, null, null, null)],
-            data, null, true, data.GetRawText());
+        var data = JsonSerializer.SerializeToElement(new
+        {
+            status = "refused", tier = "refused", generation = 0, stale = false,
+            applied = false, valid = false, code, reason, nextAction
+        });
+        return new ToolCallResult([ToolContent.OfText(data.GetRawText())], data, null, true, data.GetRawText());
+    }
+
+    // Older CLI packages returned either an object without status or a plain MCP error.
+    // Keep the same JSON visible to the caller, the model and the history in both cases.
+    private static ToolCallResult Normalize(ToolCallResult result)
+    {
+        var structured = result.StructuredContent;
+        if (structured is { ValueKind: JsonValueKind.Object } current && current.TryGetProperty("status", out _))
+            return result with { ModelContent = current.GetRawText() };
+
+        var body = structured is { ValueKind: JsonValueKind.Object } legacy
+            ? JsonNode.Parse(legacy.GetRawText())!.AsObject() : new JsonObject();
+        var status = result.IsError ? "error" :
+            body["tier"]?.GetValue<string>() == "refused" || body["valid"]?.GetValue<bool>() == false ? "refused" :
+            body["stale"]?.GetValue<bool>() == true ? "partial" : "ok";
+        body["status"] = status;
+        body["tier"] ??= result.IsError ? "refused" : "session";
+        body["generation"] ??= 0;
+        body["stale"] ??= false;
+        body["code"] ??= result.IsError ? "request_failed" : string.Empty;
+        body["reason"] ??= body["error"]?.ToString() ?? (result.IsError
+            ? string.Join("\n", result.Content.Select(block => block.Text)) : string.Empty);
+        body["nextAction"] ??= result.IsError ? "review_reason" : string.Empty;
+        var data = JsonSerializer.SerializeToElement(body);
+        return result with
+        {
+            StructuredContent = data, Content = [ToolContent.OfText(data.GetRawText())], ModelContent = data.GetRawText()
+        };
     }
 
     private void Remember(string key, Plan plan)
@@ -49,7 +81,11 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
         string? id = null;
         if (tool.OriginalName == "apply_change")
         {
-            id = JsonElement.Parse(arguments).GetProperty("planId").GetString();
+            var input = JsonElement.Parse(arguments);
+            if (input.ValueKind != JsonValueKind.Object || !input.TryGetProperty("planId", out var planId)
+                || planId.ValueKind != JsonValueKind.String)
+                return Refuse("invalid_arguments", "A string planId is required.", "check_arguments");
+            id = planId.GetString();
             if (id is null || !_plans.TryGetValue(id, out plan))
             {
                 if (id != null && _used.Contains(id))
@@ -64,8 +100,8 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
             }
         }
 
-        var result = await inner.CallAsync(tool, arguments, progress, cancellationToken);
-        if (result.IsError || result.StructuredContent is not { ValueKind: JsonValueKind.Object } data) return result;
+        var result = Normalize(await inner.CallAsync(tool, arguments, progress, cancellationToken));
+        if (editable.Count == 0 || result.IsError || result.StructuredContent is not { ValueKind: JsonValueKind.Object } data) return result;
 
         if (id != null && data.TryGetProperty("applied", out var applied) && applied.ValueKind == JsonValueKind.True)
         {

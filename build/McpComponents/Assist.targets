@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Override both properties for a local pre-release without changing the public restore. -->
+    <RestoreAdditionalProjectSources Condition="'$(AssistCliFeed)' != ''">$(RestoreAdditionalProjectSources);$(AssistCliFeed)</RestoreAdditionalProjectSources>
+    <AssistCliVersion Condition="'$(AssistCliVersion)' == ''">1.0.0-beta02</AssistCliVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="AI.Assist.Cli" Version="[$(AssistCliVersion)]" />
+  </ItemGroup>
+  <ItemGroup>
+    <McpComponentFile Include="$(NuGetPackageRoot)/ai.assist.cli/$(AssistCliVersion)/tools/$(TargetFramework)/any/**/*" Folder="assist" />
+  </ItemGroup>
+</Project>

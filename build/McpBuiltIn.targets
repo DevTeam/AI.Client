@@ -24,23 +24,11 @@
     <MSBuild Projects="$(McpBuiltInProjectDirectory)AI.Mcp.BuiltIn.csproj" Targets="Publish"
              Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)mcp\" />
   </Target>
-  <PropertyGroup>
-    <!-- Override both properties for a local pre-release without changing the public restore. -->
-    <RestoreAdditionalProjectSources Condition="'$(AssistCliFeed)' != ''">$(RestoreAdditionalProjectSources);$(AssistCliFeed)</RestoreAdditionalProjectSources>
-    <AssistCliVersion Condition="'$(AssistCliVersion)' == ''">1.0.0-beta02</AssistCliVersion>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageDownload Include="AI.Assist.Cli" Version="[$(AssistCliVersion)]" />
-  </ItemGroup>
-  <Target Name="CollectAssistCli">
-    <ItemGroup>
-      <AssistFile Include="$(NuGetPackageRoot)/ai.assist.cli/$(AssistCliVersion)/tools/$(TargetFramework)/any/**/*" />
-    </ItemGroup>
+  <Import Project="McpComponents/*.targets" Condition="'$(IncludeMcpComponents)' != 'false'" />
+  <Target Name="CopyMcpComponents" AfterTargets="Build">
+    <Copy SourceFiles="@(McpComponentFile)" DestinationFolder="$(OutDir)mcp/components/%(McpComponentFile.Folder)/%(McpComponentFile.RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="CopyAssistCli" AfterTargets="Build" DependsOnTargets="CollectAssistCli">
-    <Copy SourceFiles="@(AssistFile)" DestinationFolder="$(OutDir)mcp/assist/%(AssistFile.RecursiveDir)" SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="PublishAssistCli" AfterTargets="Publish" DependsOnTargets="CollectAssistCli">
-    <Copy SourceFiles="@(AssistFile)" DestinationFolder="$(PublishDir)mcp/assist/%(AssistFile.RecursiveDir)" SkipUnchangedFiles="true" />
+  <Target Name="PublishMcpComponents" AfterTargets="Publish">
+    <Copy SourceFiles="@(McpComponentFile)" DestinationFolder="$(PublishDir)mcp/components/%(McpComponentFile.Folder)/%(McpComponentFile.RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

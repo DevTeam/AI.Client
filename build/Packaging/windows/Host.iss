@@ -29,9 +29,11 @@ Name: "main"; Description: "Application"; Types: full compact custom; Flags: fix
 Name: "localai"; Description: "Local AI: offline Qwen3.5 2B model"; Types: full
 #endif
 
+#include "McpComponents.iss"
+
 [Files]
 Source: "{#SourceDir}\stop-installed-app.ps1"; Flags: dontcopy noencryption
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "local-ai\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "local-ai\*,mcp\components\*,mcp\assist\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef LocalAiDir
 Source: "{#LocalAiDir}\*"; DestDir: "{app}\local-ai"; Components: localai; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif

@@ -148,9 +148,13 @@ public sealed class SettingsEndpoints : IEndpointModule
             try
             {
                 var id = request.Server.Id;
+                if (McpComponents.Find(id) is { Installed: false } component)
+                    return Results.Problem($"{component.Name} is not installed.", statusCode: 404);
                 await using var session = McpComponents.IsHostProvided(id)
                     ? await factory.OpenAsync([], new HashSet<Guid> { id }, ToolRunContext.Discovery, timeout.Token)
                     : await external.OpenAsync(request.Server, timeout.Token, request.Credential);
+                if (session.Failures is [var failure, ..])
+                    return Results.Problem($"Could not discover {failure.ServerName}: {failure.Reason}", statusCode: 502);
                 return Results.Ok(session.Tools.Select(tool => new McpToolInfo(
                     tool.ServerId, tool.OriginalName, tool.ModelDefinition.Description, tool.SchemaHash)).ToArray());
             }

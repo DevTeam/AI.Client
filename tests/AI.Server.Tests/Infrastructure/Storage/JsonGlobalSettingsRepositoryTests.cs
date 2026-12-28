@@ -11,6 +11,51 @@ using Xunit;
 public sealed class JsonGlobalSettingsRepositoryTests
 {
     [Fact]
+    public void StandardComponentsUseOnlyTheirPackagedCommandAndArguments()
+    {
+        var component = new McpComponent(Guid.NewGuid(), "Sample", "sample", "Server.dll", [], ["serve"]);
+        var launch = component.StdioLaunch();
+        launch.Command.ShouldBe("dotnet");
+        launch.Arguments.ShouldBe(new[] { component.AssemblyPath, "serve" });
+        launch.WorkingDirectory.ShouldBe(Path.GetDirectoryName(component.AssemblyPath));
+        var native = component with { EntryPoint = "server" };
+        native.StdioLaunch().Command.ShouldBe(native.AssemblyPath);
+        Should.Throw<InvalidOperationException>(() => McpComponents.Assist.StdioLaunch());
+    }
+
+    [Fact]
+    public async Task ComponentAvailabilityControlsSettingsAndDedicatedSkills()
+    {
+        var files = new MemoryFileSystem();
+        var location = new Mock<IUserStorageLocation>();
+        location.SetupGet(item => item.RootDirectory).Returns("data");
+        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object));
+        var settings = await repository.LoadAsync(CancellationToken.None);
+        var skills = new AI.Application.Skills.BuiltInSkillCatalog().List();
+        foreach (var component in McpComponents.All)
+        {
+            settings.McpServers.Any(s => s.Id == component.Id).ShouldBe(component.Installed);
+            foreach (var name in component.Skills)
+                skills.Any(skill => skill.Id == name).ShouldBe(component.Installed);
+        }
+        if (McpComponents.Assist.Installed) return;
+        var paths = new GlobalSettingsPaths(location.Object);
+        var previous = settings with
+        {
+            McpServers = [.. settings.McpServers, McpComponents.Assist.Settings with { Enabled = false }],
+            ToolPolicies = [new(McpComponents.Assist.Id, "apply_change", "hash", "Deny", 3, 60)]
+        };
+        files.Files[paths.SettingsPath] = System.Text.Json.JsonSerializer.Serialize(previous);
+        var minimal = await repository.LoadAsync(CancellationToken.None);
+        minimal.ToolPolicies.ShouldBeEmpty();
+        minimal.McpServers.ShouldNotContain(s => s.Id == McpComponents.Assist.Id);
+        await repository.SaveAsync(minimal, CancellationToken.None);
+        var retained = System.Text.Json.JsonSerializer.Deserialize<GlobalSettings>(files.Files[paths.SettingsPath])!;
+        retained.McpServers.Single(s => s.Id == McpComponents.Assist.Id).Enabled.ShouldBeFalse();
+        retained.ToolPolicies.Single().Decision.ShouldBe("Deny");
+    }
+
+    [Fact]
     public async Task ComponentInheritsDisabledServerAndOnlyItsOwnRulesOnce()
     {
         var files = new MemoryFileSystem();

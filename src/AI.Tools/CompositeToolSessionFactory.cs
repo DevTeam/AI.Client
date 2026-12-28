@@ -47,13 +47,17 @@ public sealed class CompositeToolSessionFactory(
     {
         ArgumentNullException.ThrowIfNull(servers);
         var hostIds = connections.Select(connection => connection.ServerId).ToHashSet();
-        var externalIds = servers.Where(id => !hostIds.Contains(id)).ToArray();
+        var packaged = McpComponents.All.Where(component => servers.Contains(component.Id)
+            && !hostIds.Contains(component.Id) && component.Installed);
+        var externalIds = servers.Where(id => !hostIds.Contains(id) && McpComponents.Find(id) is null).ToArray();
         IReadOnlyList<McpServerSettings> external = externalIds.Length > 0
             ? (await settings.LoadAsync(cancellationToken)).McpServers : [];
         var openings = connections.Where(connection => servers.Contains(connection.ServerId)
                 && McpComponents.Find(connection.ServerId) is not { Installed: false })
             .Select(connection => OpenOneAsync(connection.ServerId, HostServerName(connection.ServerId),
                 () => connection.OpenAsync(directoryGrants, run, cancellationToken), cancellationToken))
+            .Concat(packaged.Select(component => OpenOneAsync(component.Id, component.Name,
+                () => OpenComponentAsync(component, cancellationToken), cancellationToken)))
             .Concat(externalIds.Select(id => external.SingleOrDefault(item => item.Id == id) is { } server
                 ? OpenOneAsync(id, server.Name, () => OpenExternalAsync(server, cancellationToken), cancellationToken)
                 : Task.FromResult(new Outcome(null, new ToolServerFailure(id, id.ToString(), "MCP server not found.")))))
@@ -91,6 +95,23 @@ public sealed class CompositeToolSessionFactory(
         {
             ServerUnavailable(logger, name, error.Message, error);
             return new Outcome(null, new ToolServerFailure(serverId, name, error.Message));
+        }
+    }
+
+    // A packaged server always starts from its trusted descriptor, never from editable settings.
+    // Use a fresh connection so upgrades cannot inherit an old tool list or another chat's state.
+    private async Task<IToolSession> OpenComponentAsync(McpComponent component, CancellationToken cancellationToken)
+    {
+        var connection = await connector.ConnectAsync(component.StdioLaunch(), null, cancellationToken);
+        try
+        {
+            return new McpToolSession(connection.Client, connection.Tools, component.Id,
+                McpToolSession.ExternalPrefix(component.Id), false, projector, schemas);
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
         }
     }
 

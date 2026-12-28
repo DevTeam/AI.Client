@@ -365,7 +365,13 @@ The publish build includes the server under `mcp`.
 
 ## AI.Assist for C# projects
 
-The Host launches the packaged AI.Assist CLI over stdio under the built-in server identity.
+Desktop and Host offer AI.Assist as an optional component selected in the full Windows installation.
+Choose Custom to clear it. Rerun setup to add or remove it. The Host launches the packaged CLI
+over stdio under its own stable server ID. Its 29 tools appear in a flat list. The core server
+keeps cs_run. Historical AI.Assist wire names still work. Existing global, project, chat and branch
+tool rules move to the new server. A disabled Default tools server starts the migration disabled.
+Without the component, the server and its four dedicated skills are absent from the active catalog.
+Saving settings preserves the inactive component's decisions for a later installation.
 Search for AI.Assist or C# in Settings > Tools. Discover preserves matching saved policies.
 Use defaults applies to every visible row. Filter the list first to keep unrelated overrides.
 The permissions drawer shows which scope supplied the effective decision.
@@ -385,7 +391,7 @@ and apply_change default to Ask. All known AI.Assist queries and previews defaul
 
 ### Testing a local CLI package
 
-The public restore still targets 1.0.0-beta01. To exercise an unpublished build use a unique
+The public restore targets 1.0.0-beta02. To exercise an unpublished build use a unique
 pre-release version every time because NuGet caches immutable package versions. From the
 AI.Assist repository run the first command, then build from the AI.Client repository with
 the absolute package directory as AssistCliFeed.
@@ -395,7 +401,51 @@ dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta02.local.1 -o .pac
 dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta02.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
 ```
 
-The local build adds find_unused_symbols, validate_change, extract_method_preview,
+The beta02 release includes find_unused_symbols, validate_change, extract_method_preview,
 move_type_preview, change_signature_preview and organize_usings_preview. Check the discovered
 schema before using forceReload or the direction parameter of call_graph. After switching
 packages run Discover again. A changed schema can require a new policy decision.
+
+## Adding a packaged MCP server
+
+Use a stable GUID and a unique lowercase folder. The host trusts compiled descriptors only.
+For an ordinary stdio server, three declarations cover Desktop, Host, discovery, project settings
+and installer selection. No new session factory or Razor changes are needed.
+
+1. Add an entry to `McpComponents.All` in `src/AI.Contracts/Settings/McpComponents.cs`.
+   Example for a managed entry point with no dedicated skill IDs and a single command argument.
+
+   ```csharp
+   new McpComponent(new Guid("f3797922-c195-4665-a354-068b0c258094"),
+       "Sample tools", "sample", "Sample.dll", [], ["serve"])
+   ```
+
+   Use an empty list for no arguments. Managed DLLs run through dotnet. Native executables
+   launch directly. The working directory is the packaged server directory. Each session
+   has its own connection. Unknown tools default to Ask.
+
+2. Create `build/McpComponents/Sample.targets`. Include the server and its runtime files.
+   The build imports these files automatically. For a NuGet tool see `Assist.targets`.
+
+   ```xml
+   <Project>
+     <ItemGroup>
+       <McpComponentFile Include="$(MSBuildThisFileDirectory)sample/**/*" Folder="sample" />
+     </ItemGroup>
+   </Project>
+   ```
+
+3. Append one line to `build/Packaging/windows/McpComponents.iss`.
+
+   ```iss
+   #expr McpPackage("sample", "Sample tools", "Sample.dll")
+   ```
+
+For a clean core-only publish use `-p:IncludeMcpComponents=false` with a fresh output directory.
+On other platforms omit the corresponding `mcp/components/<folder>` directory to exclude a server.
+Test discovery with the payload present and absent, then verify disabling the server prevents calls.
+
+The standard connector supplies no project grants or sandbox. Only package trusted servers.
+For tools requiring scoped access, omit StdioArguments and register an IMcpServerConnection
+in AI.Server composition with the component ID. Enforce grants on every write as AI.Assist does.
+A missing custom connection fails closed. Never use a user-supplied command for a packaged ID.

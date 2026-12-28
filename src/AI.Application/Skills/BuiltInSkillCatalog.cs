@@ -16,7 +16,7 @@ public sealed class BuiltInSkillCatalog : ISkillCatalog
             .Where(name => name.EndsWith(".SKILL.md", StringComparison.Ordinal))
             .Select(name => Read(assembly, name))
             .Where(skill => !AI.Contracts.Settings.McpComponents.All.Any(component =>
-                component.Skills.Contains(skill.Name) && !component.Installed))
+                component.Skills.Contains(skill.Id) && !component.Installed))
             .OrderBy(skill => skill.Name, StringComparer.Ordinal)
             .ToArray();
         if (_skills.GroupBy(skill => skill.Id, StringComparer.Ordinal).Any(group => group.Count() > 1))

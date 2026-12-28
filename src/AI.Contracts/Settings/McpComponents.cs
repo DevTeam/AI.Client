@@ -4,9 +4,22 @@ using Tools;
 
 /// <summary>Only components registered by the host may run with host privileges.</summary>
 public sealed record McpComponent(Guid Id, string Name, string Folder, string EntryPoint,
-    IReadOnlyList<string> Skills)
+    IReadOnlyList<string> Skills, IReadOnlyList<string>? StdioArguments = null)
 {
     public string AssemblyPath => Path.Combine(AppContext.BaseDirectory, "mcp", "components", Folder, EntryPoint);
+    /// <summary>Null arguments require a dedicated, grant-aware connection registered in the host.</summary>
+    public McpServerSettings StdioLaunch()
+    {
+        if (StdioArguments is null) throw new InvalidOperationException($"{Name} requires a custom MCP connection.");
+        var managed = EntryPoint.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+        return Settings with
+        {
+            Command = managed ? "dotnet" : AssemblyPath,
+            Arguments = managed ? [AssemblyPath, .. StdioArguments] : StdioArguments,
+            WorkingDirectory = Path.GetDirectoryName(AssemblyPath)
+        };
+    }
+
     public bool Installed => File.Exists(AssemblyPath);
     public McpServerSettings Settings => new(Id, Name, "Stdio", true, "Ask", null, null, [], null, [], false);
 }

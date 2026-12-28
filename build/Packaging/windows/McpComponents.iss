@@ -1,12 +1,21 @@
 [InstallDelete]
-; Remove the previous bundled layout, including on upgrade to a minimal installation.
+; Remove the previous bundled layout on upgrade.
 Type: filesandordirs; Name: "{app}\mcp\assist"
-Type: filesandordirs; Name: "{app}\mcp\components\assist"
 
-#if FileExists(SourceDir + "\mcp\components\assist\AI.Assist.Cli.dll")
+#sub PackageMcp
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\mcp\components\{#Folder}"
+#if FileExists(SourceDir + "\mcp\components\" + Folder + "\" + EntryPoint)
 [Components]
-Name: "assist"; Description: "AI.Assist: C# / .NET tools"; Types: full
+Name: "{#Folder}"; Description: "{#Caption}"; Types: full
 
 [Files]
-Source: "{#SourceDir}\mcp\components\assist\*"; DestDir: "{app}\mcp\components\assist"; Components: assist; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\mcp\components\{#Folder}\*"; DestDir: "{app}\mcp\components\{#Folder}"; Components: {#Folder}; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
+#endsub
+
+#define Folder
+#define Caption
+#define EntryPoint
+#define McpPackage(str Id, str Label, str FileName) Folder = Id, Caption = Label, EntryPoint = FileName, PackageMcp
+#expr McpPackage("assist", "AI.Assist: C# / .NET tools", "AI.Assist.Cli.dll")

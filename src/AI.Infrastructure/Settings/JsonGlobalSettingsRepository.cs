@@ -38,7 +38,9 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
         return settings with
         {
             McpServers = active,
-            ToolPolicies = settings.ToolPolicies.Select(policy => policy with
+            ToolPolicies = settings.ToolPolicies.Where(policy =>
+                McpComponents.Find(McpComponents.Owner(policy.ServerId, policy.Name)) is not { Installed: false })
+                .Select(policy => policy with
             {
                 ServerId = McpComponents.Owner(policy.ServerId, policy.Name)
             }).ToArray()

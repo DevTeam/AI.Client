@@ -8,7 +8,7 @@ metadata:
   parameters: '{"type":"object","properties":{"target":{"type":"string","description":"Symbol, source location or project to inspect"},"focus":{"type":"string","description":"Requested outcome and scope"}},"additionalProperties":false}'
 ---
 
-Use tool_search to discover the built-in AI.Assist tools and their schemas. Match sessions_list to the requested project root and keep its session ID for all calls. Check session_status for available projects and freshness. When binding is required or results are stale, use session_load only for the relevant trusted project. Loading can execute MSBuild project code outside the sandbox. If trust is unclear, ask first. If tools or compilation are unavailable, report the limitation and restrict conclusions to source evidence.
+Use tool_search to discover the optional AI.Assist server tools and their schemas. Match sessions_list to the requested project root and keep its session ID for all calls. Check session_status for available projects and freshness. Known source edits refresh automatically. When binding is required or results are stale, use session_load only for the relevant trusted project. Loading can execute MSBuild project code outside the sandbox. If trust is unclear, ask first. If tools or compilation are unavailable, report the limitation and restrict conclusions to source evidence.
 
 For a rename, confirm the exact declaration and overload with symbol_at or find_symbol and get_symbol, then use rename_preview. For formatting use format_preview on the requested file. For an import check usings first and use add_using_preview.
 
@@ -19,3 +19,5 @@ Inspect the complete edit list, including every file and replaced span. Stop at 
 For an authorized edit, pass the returned planId to apply_change in the same session and chat branch. Never invent an ID or bypass a refusal through another writer. If the plan is stale, read the changed sources and preview again. Check the applied flag and reason, inspect the resulting files and compare diagnostics. Report the files changed and any verification gaps. Use undoPlanId only for a requested rollback in the same session.
 
 Compare the preview with find_references and overrides across the interface, base class and derived classes. Reject incomplete plans and unintended edits to var. Record baseline diagnostics, compare them after applying, and verify the build. Report a conflict without applying a partial rename.
+
+Read zero-length edits as insertions. For plan_applied check the existing result before doing anything else. For plan_unknown, plan_stale or plan_evicted re-read and preview again. Stop on write_denied. Review undoPlanId before using it.

@@ -32,6 +32,12 @@ public sealed class JsonGlobalSettingsRepositoryTests
         using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object));
         var settings = await repository.LoadAsync(CancellationToken.None);
         var skills = new AI.Application.Skills.BuiltInSkillCatalog().List();
+        var resources = typeof(AI.Application.Skills.BuiltInSkillCatalog).Assembly.GetManifestResourceNames();
+        foreach (var id in new[] { "code-map", "code-impact", "code-diagnose", "code-change" })
+        {
+            resources.ShouldNotContain(name => name.EndsWith("." + id + ".SKILL.md", StringComparison.Ordinal));
+            skills.Any(skill => skill.Id == id).ShouldBe(McpComponents.Assist.Manifest != null);
+        }
         foreach (var component in McpComponents.All)
         {
             settings.McpServers.Any(s => s.Id == component.Id).ShouldBe(component.Installed);

@@ -446,6 +446,10 @@
                             var problems = ShownProblems(McpServerProblems(server));
                             var toolProblems = tools.Count(tool => ShownProblems(ToolProblems(tool)).Count > 0);
                             <form class="global-form settings-form" autocomplete="off" @onsubmit:preventDefault="true">
+                                @if (_loadedMcpServers.GetValueOrDefault(server.Id) is { ComponentIcon: { } icon, ComponentVersion: { } version })
+                                {
+                                    <div class="settings-row"><SkillIcon Icon="@icon" /><strong>@server.Name</strong><span class="settings-row-hint">@version</span></div>
+                                }
                                 @* The tool list can run to dozens of rows, so it gets a page of its own
                                    rather than burying the server's few fields under it. *@
                                 <div class="settings-page-tabs" role="tablist" aria-label="@server.Name">
@@ -1187,6 +1191,7 @@
 
     private static string McpSnapshot(AI.Contracts.Settings.McpServerSettings server) => JsonSerializer.Serialize(server with
     {
+        ComponentIcon = null, ComponentVersion = null,
         EnvironmentVariables = server.EnvironmentVariables.Select(variable =>
             string.IsNullOrEmpty(variable.Value) ? variable with { Value = null } : variable).ToArray()
     });

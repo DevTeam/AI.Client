@@ -389,6 +389,21 @@ A new process loses its compilation and plans. Start with sessions_list and sess
 Use session_load for trusted projects only. MSBuild can execute project code. Both session_load
 and apply_change default to Ask. All known AI.Assist queries and previews default to Allow.
 
+### Component playbooks
+
+The AI.Assist.Cli package supplies component.json beside its executable and
+skills/<id>/SKILL.md. Each playbook includes SVG path data on the same 24 by 24 grid as the
+client's icons. The Server tab displays the component icon and version from the manifest.
+The host loads these playbooks at startup and filters the active catalog by global and project
+server availability. The seven general C# workflows remain in the client. Restart after replacing
+the package. A missing or incompatible manifest leaves the component playbooks unavailable.
+
+For another packaged server, call `WithManifest()` on its trusted descriptor. The schemaVersion 1
+manifest contains id, name, version, icon, server (transport, entryPoint and arguments), and a skills
+array of lowercase IDs. Match the registered identity and startup parameters exactly. For a DLL,
+match its product version. The host always selects the executable and enforces directory grants.
+An invalid playbook cannot override a core skill.
+
 ### AI.Assist results
 
 AI.Assist supplies the same JSON object to the model, history and structured result.
@@ -400,14 +415,14 @@ projection when a field is missing. Other MCP servers keep their own response co
 
 ### Testing a local CLI package
 
-The public restore targets 1.0.0-beta04. To exercise an unpublished build use a unique
+The client requests AI.Assist.Cli 1.0.0-beta05. Until the package is published, supply its directory with -p:AssistCliFeed=<absolute-directory>. To exercise an unpublished build use a unique
 pre-release version every time because NuGet caches immutable package versions. From the
 AI.Assist repository run the first command, then build from the AI.Client repository with
 the absolute package directory as AssistCliFeed.
 
 ```powershell
-dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta04.local.1 -o .packages
-dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta04.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
+dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta05.local.1 -o .packages
+dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta05.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
 ```
 
 The beta04 release includes find_unused_symbols, validate_change, extract_method_preview,
@@ -426,7 +441,7 @@ and installer selection. No new session factory or Razor changes are needed.
 
    ```csharp
    new McpComponent(new Guid("f3797922-c195-4665-a354-068b0c258094"),
-       "Sample tools", "sample", "Sample.dll", [], ["serve"])
+       "Sample tools", "sample", "Sample.dll", ["serve"]).WithManifest()
    ```
 
    Use an empty list for no arguments. Managed DLLs run through dotnet. Native executables

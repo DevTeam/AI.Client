@@ -23,7 +23,8 @@ public sealed record McpComponent(Guid Id, string Name, string Folder, string En
         var path = Path.Combine(DirectoryPath, "component.json");
         try
         {
-            if (!File.Exists(path) || new FileInfo(path) is { Length: > 65536 } ||
+            if (!File.Exists(path) || File.GetAttributes(DirectoryPath).HasFlag(FileAttributes.ReparsePoint)
+                || new FileInfo(path) is { Length: > 65536 } ||
                 File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return this;
             var manifest = JsonSerializer.Deserialize<McpComponentManifest>(File.ReadAllText(path), JsonSerializerOptions.Web);
             if (manifest is not { SchemaVersion: 1, Server.Transport: "stdio", Skills.Length: <= 128 }
@@ -34,6 +35,9 @@ public sealed record McpComponent(Guid Id, string Name, string Folder, string En
                 || manifest.Skills.Any(id => string.IsNullOrEmpty(id) || !SkillNames.IsSlug(id))
                 || manifest.Skills.Distinct(StringComparer.OrdinalIgnoreCase).Count() != manifest.Skills.Length)
                 return this;
+            if (EntryPoint.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                && System.Diagnostics.FileVersionInfo.GetVersionInfo(AssemblyPath).ProductVersion?.Split('+')[0]
+                    != manifest.Version.Split('+')[0]) return this;
             return this with { Manifest = manifest };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

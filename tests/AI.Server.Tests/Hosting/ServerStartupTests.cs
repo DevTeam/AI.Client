@@ -272,6 +272,20 @@ public sealed class ServerStartupTests
             var tools = await response.Content.ReadFromJsonAsync<McpToolInfo[]>(token);
             tools.ShouldNotBeNull().ShouldContain(tool => tool.Name == "cs_run");
             tools.ShouldAllBe(tool => tool.ServerId == settings.Id);
+
+            var global = (await http.GetFromJsonAsync<GlobalSettings>("/api/settings", token)).ShouldNotBeNull();
+            var component = global.McpServers.Single(item => item.Id == McpComponents.Assist.Id);
+            component.ComponentVersion.ShouldBe(McpComponents.Assist.Manifest.ShouldNotBeNull().Version);
+            AI.Contracts.Skills.SkillIcons.IsPath(component.ComponentIcon!).ShouldBeTrue();
+            foreach (var enabled in new[] { false, true })
+            {
+                using var update = await http.PutAsJsonAsync($"/api/settings/mcp/{component.Id}",
+                    new SettingsItemChange<McpServerSettings>(component with { Enabled = enabled }, component), token);
+                update.EnsureSuccessStatusCode();
+                component = component with { Enabled = enabled };
+                using var skill = await http.GetAsync("/api/skills/resolve?id=code-map", token);
+                skill.StatusCode.ShouldBe(enabled ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.NotFound);
+            }
         }
         finally
         {

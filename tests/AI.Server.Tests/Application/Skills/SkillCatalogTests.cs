@@ -15,6 +15,38 @@ using Xunit;
 
 public sealed class SkillCatalogTests
 {
+    [Fact]
+    public async Task ComponentPlaybooksFollowLiveGlobalAndProjectPolicies()
+    {
+        var assist = AI.Contracts.Settings.McpComponents.Assist;
+        if (assist.Manifest == null) return;
+        var projectId = Guid.NewGuid();
+        var project = Project(projectId);
+        var projects = new Mock<IProjectService>();
+        projects.Setup(service => service.GetAsync(projectId, It.IsAny<CancellationToken>())).ReturnsAsync(() => project);
+        var server = assist.Settings;
+        var settings = new Mock<AI.Application.Settings.IGlobalSettingsRepository>();
+        settings.Setup(repo => repo.LoadAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AI.Contracts.Settings.GlobalSettings([], [server], []));
+        using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
+            Mock.Of<IUserStorageLocation>(item => item.RootDirectory == "component-test"),
+            new MemoryFileSystem(), projects.Object, NullLogger<SkillCatalog>.Instance, settings: settings.Object);
+        var token = CancellationToken.None;
+        var skill = (await catalog.GetByIdAsync("code-map", projectId, token)).ShouldNotBeNull();
+        skill.ComponentId.ShouldBe(assist.Id);
+        SkillIcons.IsPath(skill.Icon!).ShouldBeTrue();
+        server = server with { Enabled = false };
+        (await catalog.GetByIdAsync(skill.Id, projectId, token)).ShouldBeNull();
+        server = server with { Enabled = true, Policy = "Deny" };
+        (await catalog.GetByIdAsync(skill.Id, projectId, token)).ShouldBeNull();
+        server = assist.Settings;
+        project = project with { McpServers = [new(assist.Id, assist.Name, "Stdio", false)] };
+        (await catalog.ListAsync(projectId, token)).ShouldNotContain(s => s.ComponentId == assist.Id);
+        (await catalog.GetByIdAsync("code-review", projectId, token)).ShouldNotBeNull();
+        project = Project(projectId);
+        (await catalog.GetByIdAsync(skill.Id, projectId, token)).ShouldNotBeNull();
+    }
+
     private const string Document = """
         ---
         name: explain-project

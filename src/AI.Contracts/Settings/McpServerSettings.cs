@@ -28,6 +28,9 @@ public sealed record McpServerSettings(
     bool ModernProtocolOnly = false,
     bool ProjectOnly = false)
 {
+    public string? ComponentIcon { get; init; }
+    public string? ComponentVersion { get; init; }
+
     /// <summary>Whether a project with <paramref name="binding"/> (its entry for this server, if any) offers the server.</summary>
     public bool OfferedWith(Projects.McpServerSettings? binding) =>
         ProjectOnly ? binding is { Enabled: true } : binding is not { Enabled: false };

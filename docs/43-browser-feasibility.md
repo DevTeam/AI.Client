@@ -74,6 +74,8 @@ The browser and public HTTP/HTTPS access are enabled by default. No browser envi
 
 ### Start a test session
 
+For local web debugging, call `browser_tabs` with `action=open` first. Start the app on the Host machine at `capabilities.developmentOrigin`, then use `browser_navigate` with that URL. The Host picks one free loopback port at startup and releases it for the app. The port is shared across chats and is not reserved. If binding fails, check for a conflict before navigating. Use synthetic data. Set `AI_BROWSER_TEST_PORT=0` to disable local navigation or specify a fixed port before starting the Host for an existing server. Run `build/BrowserSmoke.ps1 -AutoPort` to test automatic selection.
+
 From the repository root in PowerShell 7, with a local development fixture already listening on 127.0.0.1 port 5173, run:
 
 ```powershell
@@ -93,7 +95,7 @@ Use a fresh, short data directory. Open `http://127.0.0.1:5099/`, select a chat 
 
 ### Network and security limits
 
-Each WebView2, WebKitGTK or WPE worker uses a per-worker loopback SOCKS5 listener. The worker rejects Host listener ports and allows loopback only on the explicitly configured development port. Chromium's implicit loopback exemption is removed. Both test harnesses default to offline fixtures. The public network policy checks destination IPv4 addresses and connects to the checked IP on ports 80 and 443. The test port is optional. The explicit online tests opened https://example.com/ and saved a JPEG on all three engines. Disable public access on privileged or shared machines. The listener is local and unauthenticated. Browser proxy arguments do not constitute OS network isolation. Enterprise overrides, WebRTC, proxy bypass, local aliases, DNS rebinding, unknown external protocols, hostile pages, secret redaction and file transfer handling need further qualification. WebView2 settings disable host objects, script dialogs, web messages, password saving and autofill. Permission and download handlers and file chooser interception are installed. Individual device and file prompts have not all been exercised.
+Each WebView2, WebKitGTK or WPE worker uses a per-worker loopback SOCKS5 listener. The worker rejects Host listener ports and allows loopback only on the single development port selected by the Host. Chromium's implicit loopback exemption is removed. Both test harnesses default to offline fixtures. The public network policy checks destination IPv4 addresses and connects to the checked IP on ports 80 and 443. The test port is optional. The explicit online tests opened https://example.com/ and saved a JPEG on all three engines. Disable public access on privileged or shared machines. The listener is local and unauthenticated. Browser proxy arguments do not constitute OS network isolation. Enterprise overrides, WebRTC, proxy bypass, local aliases, DNS rebinding, unknown external protocols, hostile pages, secret redaction and file transfer handling need further qualification. WebView2 settings disable host objects, script dialogs, web messages, password saving and autofill. Permission and download handlers and file chooser interception are installed. Individual device and file prompts have not all been exercised.
 
 ### Reproduce the tests
 

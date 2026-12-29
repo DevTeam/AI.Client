@@ -1,4 +1,4 @@
-param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop, [switch]$Internet, [switch]$LongTurn)
+param([string]$Executable = "$PSScriptRoot/../src/AI.Host/bin/Debug/net11.0/AI.Host.exe", [string]$AttachDesktop, [switch]$Internet, [switch]$LongTurn, [switch]$AutoPort)
 $ErrorActionPreference = "Stop"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("browser-smoke-" + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $root
@@ -10,7 +10,8 @@ $trapPort = $trap.LocalEndpoint.Port
 $oldPort = $env:AI_BROWSER_TEST_PORT
 $env:AI_BROWSER_TEST_PORT = $listener.LocalEndpoint.Port
 $site = "http://127.0.0.1:$env:AI_BROWSER_TEST_PORT"
-$fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
+if ($AutoPort) { $env:AI_BROWSER_TEST_PORT = $null }
+$fixtureScript = {
     param($listener,$trapPort)
     while ($listener.Server.IsBound) {
         if (!$listener.Pending()) { Start-Sleep -Milliseconds 20; continue }
@@ -28,6 +29,7 @@ $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock {
         } catch [IO.IOException] { } finally { $client.Dispose() }
     }
 }
+$fixtureJob = $null
 $oldWeb = $env:AI_BROWSER_PUBLIC_WEB
 $env:AI_BROWSER_PUBLIC_WEB = if ($Internet) { $null } else { "0" }
 $old = $env:AI_BROWSER_ENABLED
@@ -202,6 +204,17 @@ try {
             Write-Output "Fork OK"
         }
         $result = Invoke-FixturePost $path @{action=$action}
+        if ($action -eq "open") {
+            $origin = $result.capabilities.developmentOrigin
+            if ($origin -notmatch '^http://127[.]0[.]0[.]1:[0-9]+$') { throw "Missing development origin" }
+            if ($AutoPort) {
+                $listener.Stop()
+                $site = $origin
+                $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, ([uri]$site).Port)
+                $listener.Start()
+            } elseif ($origin -ne $site) { throw "Wrong configured port" }
+            $fixtureJob = Start-ThreadJob -ArgumentList $listener,$trapPort -ScriptBlock $fixtureScript
+        }
         if ($action -eq "evidence") {
             $ids = (Invoke-FixturePost $path @{action="snapshots"}).data | ConvertFrom-Json
             if ($ids -notcontains $result.data) { throw "Missing evidence" }
@@ -293,5 +306,5 @@ finally {
     if ($AttachDesktop -and $desktop -and !$desktop.HasExited) { $desktop.Kill($true); $desktop.WaitForExit() }
     if (!$server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     Write-Output "Logs and test data in $root"
-    Remove-Job $fixtureJob -Force
+    if ($fixtureJob) { Remove-Job $fixtureJob -Force }
 }

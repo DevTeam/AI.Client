@@ -56,6 +56,25 @@ public class BuiltInSkillCatalogTests
     }
 
     [Theory]
+    [InlineData("qa-browser-page-inspect")]
+    [InlineData("qa-browser-scenario-run")]
+    [InlineData("qa-design-review")]
+    [InlineData("qa-web-debug")]
+    public void LocalBrowserSkillsUseHostDevelopmentOrigin(string id)
+    {
+        var skill = new BuiltInSkillCatalog().GetById(id).ShouldNotBeNull();
+        var body = SkillMarkdown.Body(skill.Content);
+        body.ShouldContain("capabilities.developmentOrigin");
+        body.ShouldContain("browser_tabs action=open");
+
+        var tools = skill.AllowedTools.ShouldNotBeNull();
+        foreach (var tool in new[] { "browser_tabs", "browser_navigate", "browser_diagnostics",
+                     "browser_request_control", "process_run", "process_wait", "process_stop" })
+            tools.ShouldContain(tool);
+        if (id == "qa-web-debug") tools.ShouldContain("edit_file");
+    }
+
+    [Theory]
     [InlineData("web-sign-in", "lock")]
     [InlineData("web-form-fill", "clipboard-check")]
     [InlineData("web-offers-compare", "tag")]
@@ -71,7 +90,7 @@ public class BuiltInSkillCatalogTests
         var tools = skill.AllowedTools.ShouldNotBeNull();
         tools.ShouldContain("browser_request_control");
         tools.ShouldContain("browser_inspect");
-        tools.ShouldNotContain("process_run");
+        if (id.StartsWith("web-", StringComparison.Ordinal)) tools.ShouldNotContain("process_run");
         var body = SkillMarkdown.Body(skill.Content);
         body.ShouldContain("browser_request_control");
         body.ShouldContain("browser_inspect first");

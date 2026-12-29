@@ -113,7 +113,7 @@ public abstract class BrowserTool(IBrowserSessions sessions, string name, string
     }
 }
 
-public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Use open, tabs, newTab, selectTab with text set to a tab ID, or closeTab for the active tab. Limit four tabs.");
+public sealed class BrowserTabs(IBrowserSessions sessions) : BrowserTool(sessions, "browser_tabs", "Use open, tabs, newTab, selectTab with text set to a tab ID, or closeTab for the active tab. Limit four tabs. For local web debugging, call open first, start the dev server at capabilities.developmentOrigin and use browser_navigate there. Other loopback ports are blocked.");
 public sealed class BrowserNavigate(IBrowserSessions sessions) : BrowserTool(sessions, "browser_navigate", "Start with browser_tabs action open. Then supply an HTTP(S) URL in text or use action back, forward, stop or reload. Never include secrets.");
 public sealed class BrowserInspect(IBrowserSessions sessions) : BrowserTool(sessions, "browser_inspect", "Read visible elements, links, options and fresh references. Limit 1-120.");
 public sealed class BrowserAct(IBrowserSessions sessions) : BrowserTool(sessions, "browser_act", "Use a fresh reference for DOM click, fill or select with text (value or label). Fill with empty text to clear. Escape dismisses dialogs. Use drag with normalized x, y, endX, endY. Alternatively use click with normalized x and y or text with synthetic text, key with a key name, or scroll with x, y and text up or down. Never enter secrets. For sign-in or verification call browser_request_control.");

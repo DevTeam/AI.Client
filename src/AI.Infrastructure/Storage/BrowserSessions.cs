@@ -26,9 +26,23 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
     {
         var bound = ports.ToArray();
         hostPorts = bound;
-        if (bound.Length > 0 && !bound.Contains(0) &&
-            int.TryParse(Environment.GetEnvironmentVariable("AI_BROWSER_TEST_PORT"), out var port) &&
-            port is >= 1024 and <= 65535 && !bound.Contains(port))
+        developmentPort = 0;
+        if (bound.Length == 0 || bound.Contains(0)) return;
+        var configured = Environment.GetEnvironmentVariable("AI_BROWSER_TEST_PORT");
+        int port;
+        if (configured is null)
+        {
+            // Pick once per Host so an app survives browser worker restarts.
+            try
+            {
+                using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+                probe.Start();
+                port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+            }
+            catch (System.Net.Sockets.SocketException) { return; }
+        }
+        else if (!int.TryParse(configured, out port)) return;
+        if (port is >= 1024 and <= 65535 && !bound.Contains(port))
             developmentPort = port;
     }
 
@@ -275,6 +289,8 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 if (line == null) throw new EndOfStreamException();
 
                 var result = JsonSerializer.Deserialize<BrowserResult>(line)!;
+                if (result.Capabilities is { } capabilities && developmentPort > 0)
+                    result = result with { Capabilities = capabilities with { DevelopmentOrigin = $"http://127.0.0.1:{developmentPort}" } };
                 session.Capabilities ??= result.Capabilities;
 
                 var origin = result.Origins?.GetValueOrDefault(result.ActiveTab ?? Guid.Empty);

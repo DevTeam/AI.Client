@@ -13,4 +13,4 @@ public sealed record BrowserResult(string? Error = null, string? Data = null, Gu
 public sealed record BrowserActivity(long Sequence, DateTimeOffset At, bool Agent, string Action, bool Failed, string? Site = null, double? X = null, double? Y = null);
 
 public sealed record BrowserCapabilities(string Engine, bool DomOnly, bool Navigation, bool Viewports,
-    bool Evidence, bool Drag, bool Keys);
+    bool Evidence, bool Drag, bool Keys, string? DevelopmentOrigin = null);

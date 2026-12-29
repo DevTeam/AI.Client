@@ -73,7 +73,7 @@ public sealed class UserStorageIsolationTests
     {
         var token = TestContext.Current.CancellationToken;
         var location = new UserStorageLocation(_instance, _users);
-        using var repository = new JsonGlobalSettingsRepository(_files, new GlobalSettingsPaths(location));
+        using var repository = new JsonGlobalSettingsRepository(_files, new GlobalSettingsPaths(location), ComponentFixture.Create());
 
         using (_users.Enter(UserId.Local))
         {

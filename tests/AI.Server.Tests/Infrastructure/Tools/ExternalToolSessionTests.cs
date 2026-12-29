@@ -38,7 +38,7 @@ public sealed class ExternalToolSessionTests
         builder.Services.AddSingleton<IToolSessionFactory>(NewComposite(repository.Object, Mock.Of<IGlobalSecretStore>(), pool, new ToolLists()));
         builder.Services.AddSingleton<IExternalToolSessionFactory>(external);
         await using var app = builder.Build();
-        new SettingsEndpoints().Map(app);
+        new SettingsEndpoints(ComponentFixture.Create()).Map(app);
         await app.StartAsync(Token);
         var address = app.Services.GetRequiredService<IServer>().Features
             .Get<IServerAddressesFeature>()!.Addresses.Single();
@@ -287,7 +287,7 @@ public sealed class ExternalToolSessionTests
         ExternalMcpServerPool pool, IMcpToolListCache lists) =>
         new([], settings, connector, pool, lists, Mock.Of<AI.Application.Resources.IResourceAssetService>(),
             new ToolResultModelProjector(), new JsonSchemaCache(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CompositeToolSessionFactory>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CompositeToolSessionFactory>.Instance, ComponentFixture.Create());
 
     /// <summary>Starts processes as the Host does and counts them.</summary>
     private sealed class CountingEnvironment : IToolEnvironment

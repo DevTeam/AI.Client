@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
-public sealed class SettingsEndpoints : IEndpointModule
+public sealed class SettingsEndpoints(IMcpComponentCatalog components) : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder routes)
     {
@@ -133,7 +133,7 @@ public sealed class SettingsEndpoints : IEndpointModule
             // has it switched on: the settings UI is where it gets switched on, and it needs the tools to
             // show first. Grants stay empty, so file system tools remain fail-closed here.
             await using var session = await factory.OpenAsync([],
-                McpComponents.InstalledServers.Select(server => server.Id).ToHashSet(),
+                (await components.GetAsync(timeout.Token)).Keys.Append(DefaultMcpServer.Id).Append(AppMcpServer.Id).ToHashSet(),
                 ToolRunContext.Discovery, timeout.Token);
             return session.Tools.Select(tool => new McpToolInfo(tool.ServerId, tool.OriginalName, tool.ModelDefinition.Description, tool.SchemaHash)).ToArray();
         });
@@ -148,7 +148,7 @@ public sealed class SettingsEndpoints : IEndpointModule
             try
             {
                 var id = request.Server.Id;
-                if (McpComponents.Find(id) is { Installed: false } component)
+                if (McpComponents.Find(id) is { } component && !(await components.GetAsync(timeout.Token)).ContainsKey(id))
                     return Results.Problem($"{component.Name} is not installed.", statusCode: 404);
                 await using var session = McpComponents.IsHostProvided(id)
                     ? await factory.OpenAsync([], new HashSet<Guid> { id }, ToolRunContext.Discovery, timeout.Token)

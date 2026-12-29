@@ -275,7 +275,7 @@ public sealed class ServerStartupTests
 
             var global = (await http.GetFromJsonAsync<GlobalSettings>("/api/settings", token)).ShouldNotBeNull();
             var component = global.McpServers.Single(item => item.Id == McpComponents.Assist.Id);
-            component.ComponentVersion.ShouldBe(McpComponents.Assist.Manifest.ShouldNotBeNull().Version);
+            component.ComponentVersion.ShouldBe((await ComponentFixture.AssistAsync()).ShouldNotBeNull().Manifest.ShouldNotBeNull().Version);
             AI.Contracts.Skills.SkillIcons.IsPath(component.ComponentIcon!).ShouldBeTrue();
             foreach (var enabled in new[] { false, true })
             {

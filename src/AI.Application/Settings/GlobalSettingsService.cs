@@ -63,11 +63,8 @@ public sealed class GlobalSettingsService(
             await Task.WhenAll(settings.McpServers.Select(async item =>
             {
                 var secretVariables = await LoadEnvironmentSecretsAsync(item.Id, cancellationToken);
-                var manifest = McpComponents.Find(item.Id)?.Manifest;
                 return item with
                 {
-                    ComponentIcon = manifest?.Icon,
-                    ComponentVersion = manifest?.Version,
                     HasCredential = await secretStore.ExistsAsync("mcp", item.Id, cancellationToken),
                     EnvironmentVariables = item.EnvironmentVariables.Select(variable => variable.IsSecret
                         ? variable with { Value = null, HasSecret = secretVariables.ContainsKey(variable.Name) }

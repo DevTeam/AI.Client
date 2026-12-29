@@ -10,7 +10,8 @@ using Pure.DI;
 /// <summary>Built-in, user and project SKILL.md files. Writes replace one file atomically.</summary>
 public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUserStorageLocation location,
     IFileSystem files, IProjectService projects, ILogger<SkillCatalog> logger, IWorkspaceSkillCatalog? workspace = null,
-    AI.Application.Settings.IGlobalSettingsRepository? settings = null)
+    AI.Application.Settings.IGlobalSettingsRepository? settings = null,
+    AI.Application.Settings.IMcpComponentCatalog? components = null)
     : ISkillCatalog, IDisposable
 {
     private static readonly Action<ILogger, string, string, Exception?> Skipped =
@@ -51,6 +52,12 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
     public async Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid? projectId, CancellationToken cancellationToken)
     {
         var available = builtIns.List();
+        if (components != null)
+        {
+            var installed = await components.GetAsync(cancellationToken);
+            available = available.Concat(installed.Values.SelectMany(package => package.Skills))
+                .DistinctBy(skill => skill.Id).OrderBy(skill => skill.Name, StringComparer.Ordinal).ToArray();
+        }
         if (settings != null && available.Any(skill => skill.ComponentId.HasValue))
         {
             var global = await settings.LoadAsync(cancellationToken);

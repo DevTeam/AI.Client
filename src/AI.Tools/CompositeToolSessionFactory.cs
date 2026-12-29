@@ -33,7 +33,7 @@ public sealed class CompositeToolSessionFactory(
     IResourceAssetService images,
     IToolResultModelProjector projector,
     IJsonSchemaCache schemas,
-    ILogger<CompositeToolSessionFactory> logger) : IToolSessionFactory
+    ILogger<CompositeToolSessionFactory> logger, IMcpComponentCatalog components) : IToolSessionFactory
 {
     private static readonly Action<ILogger, string, string, Exception?> ServerUnavailable =
         LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(1, "McpServerUnavailable"),
@@ -47,16 +47,17 @@ public sealed class CompositeToolSessionFactory(
     {
         ArgumentNullException.ThrowIfNull(servers);
         var hostIds = connections.Select(connection => connection.ServerId).ToHashSet();
-        var packaged = McpComponents.All.Where(component => servers.Contains(component.Id)
-            && !hostIds.Contains(component.Id) && component.Installed);
+        var installed = await components.GetAsync(cancellationToken);
+        var packaged = installed.Values.Where(item => servers.Contains(item.Registration.Id)
+            && !hostIds.Contains(item.Registration.Id));
         var externalIds = servers.Where(id => !hostIds.Contains(id) && McpComponents.Find(id) is null).ToArray();
         IReadOnlyList<McpServerSettings> external = externalIds.Length > 0
             ? (await settings.LoadAsync(cancellationToken)).McpServers : [];
         var openings = connections.Where(connection => servers.Contains(connection.ServerId)
-                && McpComponents.Find(connection.ServerId) is not { Installed: false })
+                && (McpComponents.Find(connection.ServerId) == null || installed.ContainsKey(connection.ServerId)))
             .Select(connection => OpenOneAsync(connection.ServerId, HostServerName(connection.ServerId),
                 () => connection.OpenAsync(directoryGrants, run, cancellationToken), cancellationToken))
-            .Concat(packaged.Select(component => OpenOneAsync(component.Id, component.Name,
+            .Concat(packaged.Select(component => OpenOneAsync(component.Registration.Id, component.Registration.Name,
                 () => OpenComponentAsync(component, cancellationToken), cancellationToken)))
             .Concat(externalIds.Select(id => external.SingleOrDefault(item => item.Id == id) is { } server
                 ? OpenOneAsync(id, server.Name, () => OpenExternalAsync(server, cancellationToken), cancellationToken)
@@ -100,9 +101,10 @@ public sealed class CompositeToolSessionFactory(
 
     // A packaged server always starts from its trusted descriptor, never from editable settings.
     // Use a fresh connection so upgrades cannot inherit an old tool list or another chat's state.
-    private async Task<IToolSession> OpenComponentAsync(McpComponent component, CancellationToken cancellationToken)
+    private async Task<IToolSession> OpenComponentAsync(InstalledMcpComponent package, CancellationToken cancellationToken)
     {
-        var connection = await connector.ConnectAsync(component.StdioLaunch(), null, cancellationToken);
+        var component = package.Registration;
+        var connection = await connector.ConnectAsync(package.Launch ?? throw new InvalidOperationException("Missing custom MCP adapter."), null, cancellationToken);
         try
         {
             return new McpToolSession(connection.Client, connection.Tools, component.Id,

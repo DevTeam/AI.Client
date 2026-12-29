@@ -6,7 +6,7 @@ using AI.Contracts.Settings;
 using Storage;
 using System.Text.Json;
 
-public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobalSettingsPaths paths) : IGlobalSettingsRepository, IDisposable
+public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobalSettingsPaths paths, IMcpComponentCatalog components) : IGlobalSettingsRepository, IDisposable
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     private readonly AsyncGate _writes = new();
@@ -25,12 +25,15 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
         if (servers.All(server => server.Id != AppMcpServer.Id)) servers = [.. servers, AppMcpServer.Settings];
         var original = servers.Single(server => server.Id == DefaultMcpServer.Id);
         var active = servers.Where(server => McpComponents.Find(server.Id) is null).ToList();
-        foreach (var component in McpComponents.All.Where(component => component.Installed))
+        var installed = await components.GetAsync(cancellationToken);
+        foreach (var package in installed.Values)
         {
+            var component = package.Registration;
             var saved = servers.SingleOrDefault(server => server.Id == component.Id);
             var source = saved ?? (component == McpComponents.Assist ? original : component.Settings);
             active.Add(component.Settings with
             {
+                ComponentIcon = package.Manifest?.Icon, ComponentVersion = package.Manifest?.Version,
                 Enabled = source.Enabled, Policy = source.Policy, ProjectOnly = source.ProjectOnly
             });
         }
@@ -39,7 +42,7 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
         {
             McpServers = active,
             ToolPolicies = settings.ToolPolicies.Where(policy =>
-                McpComponents.Find(McpComponents.Owner(policy.ServerId, policy.Name)) is not { Installed: false })
+                McpComponents.Find(McpComponents.Owner(policy.ServerId, policy.Name)) is not { } owner || installed.ContainsKey(owner.Id))
                 .Select(policy => policy with
             {
                 ServerId = McpComponents.Owner(policy.ServerId, policy.Name)
@@ -88,7 +91,8 @@ public sealed class JsonGlobalSettingsRepository(IFileSystem fileSystem, IGlobal
     private async Task WriteAsync(GlobalSettings settings, CancellationToken cancellationToken)
     {
         // A minimal installation must not erase a disabled component or its rules on the next save.
-        var missing = McpComponents.All.Where(component => !component.Installed).Select(component => component.Id).ToHashSet();
+        var installed = await components.GetAsync(cancellationToken);
+        var missing = McpComponents.All.Where(component => !installed.ContainsKey(component.Id)).Select(component => component.Id).ToHashSet();
         if (missing.Count > 0 && await fileSystem.ReadTextAsync(paths.SettingsPath, cancellationToken) is { } json
             && JsonSerializer.Deserialize<GlobalSettings>(json, Options) is { } previous)
         {

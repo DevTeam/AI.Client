@@ -144,7 +144,7 @@ public sealed class LegacyCSharpMigrationTests
         location.SetupGet(item => item.RootDirectory).Returns("data");
         var paths = new GlobalSettingsPaths(location.Object);
         fileSystem.Files[paths.SettingsPath] = System.Text.Json.JsonSerializer.Serialize(stored);
-        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths);
+        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths, ComponentFixture.Create());
         return await repository.LoadAsync(CancellationToken.None);
     }
 }

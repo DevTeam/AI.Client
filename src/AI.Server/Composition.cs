@@ -112,6 +112,8 @@ internal sealed class Composition
             .Bind<IAppTool>(Tag.Unique).To<BrowserDiagnostics>()
             .Bind<IAppTool>(Tag.Unique).To<BrowserViewport>()
             // Reading embedded skill definitions once avoids repeated parsing.
+            .Singleton<McpComponentCatalog>()
+            .Transient<McpComponentManifestReader, McpComponentValidator, ComponentSkillCatalog>()
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
             // Server hosting, storage and the chat services built on them.

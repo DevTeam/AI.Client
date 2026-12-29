@@ -13,7 +13,7 @@ public sealed class AssistToolSessionFactory(
     IJsonSchemaCache schemas,
     IToolEnvironment environment,
     IFileSystem files,
-    IAssistSessionPool pool) : IMcpServerConnection
+    IAssistSessionPool pool, IPath paths, AI.Application.Settings.IMcpComponentCatalog components) : IMcpServerConnection
 {
     public Guid ServerId => McpComponents.Assist.Id;
 
@@ -23,14 +23,15 @@ public sealed class AssistToolSessionFactory(
         if (run.IsDiscovery)
         {
             // The CLI requires a root even for tools/list. Never expose the host working directory.
-            var directory = Directory.CreateTempSubdirectory("ai-assist-discovery-");
+            var directory = paths.Combine(Path.GetTempPath(), $"ai-assist-discovery-{Guid.NewGuid():N}");
+            await files.CreateDirectoryAsync(directory, true, cancellationToken);
             try
             {
-                return await ConnectAsync([new(directory.FullName, true, ["read"])], run, cancellationToken);
+                return await ConnectAsync([new(directory, true, ["read"])], run, cancellationToken);
             }
             finally
             {
-                directory.Delete();
+                await files.DeleteDirectoryAsync(directory, false, CancellationToken.None);
             }
         }
 
@@ -43,11 +44,11 @@ public sealed class AssistToolSessionFactory(
     {
         try
         {
-            if (!Path.IsPathFullyQualified(root) || !await files.DirectoryExistsAsync(root, token)) return false;
-            for (var path = Path.GetFullPath(root); path is not null; path = Path.GetDirectoryName(path))
+            if (!paths.IsFullyQualified(root) || !await files.DirectoryExistsAsync(root, token)) return false;
+            for (var path = paths.GetFullPath(root); path is not null; path = paths.GetDirectoryName(path))
             {
                 token.ThrowIfCancellationRequested();
-                var marker = Path.Combine(path, ".git");
+                var marker = paths.Combine(path, ".git");
                 if (await files.DirectoryExistsAsync(marker, token) || await files.FileExistsAsync(marker, token)
                     || (await files.ListFilesAsync(path, "*.slnx", token)).Count > 0
                     || (await files.ListFilesAsync(path, "*.sln", token)).Count > 0) break;
@@ -64,7 +65,7 @@ public sealed class AssistToolSessionFactory(
         ToolRunContext run, CancellationToken cancellationToken)
     {
         var discovery = run.IsDiscovery;
-        var assembly = McpComponents.Assist.AssemblyPath;
+        var assembly = (await components.GetAsync(cancellationToken))[ServerId].Executable;
         List<string> arguments = [assembly, "mcp"];
         var editable = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var grant in directoryGrants)
@@ -72,7 +73,7 @@ public sealed class AssistToolSessionFactory(
             if (!grant.Recursive || !grant.Capabilities.Contains("read", StringComparer.OrdinalIgnoreCase)) continue;
             if (!discovery && !await CanLocateRepositoryAsync(grant.Root, cancellationToken)) continue;
             var canEdit = grant.Capabilities.Contains("edit", StringComparer.OrdinalIgnoreCase);
-            if (canEdit) editable.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(grant.Root)));
+            if (canEdit) editable.Add(paths.TrimEndingDirectorySeparator(paths.GetFullPath(grant.Root)));
             arguments.Add(canEdit ? "--writable-root" : "--root");
             arguments.Add(grant.Root);
         }
@@ -121,7 +122,7 @@ public sealed class AssistToolSessionFactory(
             }
 
             var session = new McpToolSession(client, descriptors, ServerId, ToolRef.BuiltInPrefix, false, projector, schemas);
-            return new AssistConnection(new AssistChangeSession(session, editable, files), client.Completion);
+            return new AssistConnection(new AssistChangeSession(session, editable, files, paths), client.Completion);
         }
         catch
         {

@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 /// <summary>Only plans previewed in this session may edit files. Check every target again just before applying.</summary>
-internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<string> editable, IFileSystem files) : IToolSession
+internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<string> editable, IFileSystem files, IPath pathService) : IToolSession
 {
     private sealed record Plan(string Root, string[] Paths);
     private readonly ConcurrentDictionary<string, Plan> _plans = new(StringComparer.Ordinal);
@@ -116,7 +116,7 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
             && data.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array)
         {
             var paths = edits.EnumerateArray().Select(edit => edit.GetProperty("file").GetString() ?? "").Distinct().ToArray();
-            Remember(key, new Plan(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)), paths));
+            Remember(key, new Plan(pathService.TrimEndingDirectorySeparator(pathService.GetFullPath(directory)), paths));
         }
         else if (plan is not null && data.TryGetProperty("undoPlanId", out var undo) && undo.GetString() is { Length: > 0 } undoId)
         {
@@ -133,7 +133,7 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
         {
             foreach (var relative in plan.Paths)
             {
-                if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative)) return false;
+                if (string.IsNullOrWhiteSpace(relative) || pathService.IsRooted(relative)) return false;
                 // Check lexical containment before touching the file system. AI.Assist uses
                 // forward slashes on all platforms and does not resolve directory links.
                 var parts = relative.Split(['/', '\\']);
@@ -143,7 +143,7 @@ internal sealed class AssistChangeSession(IToolSession inner, IReadOnlySet<strin
                 {
                     if ((await files.GetAttributesAsync(path, cancellationToken)).HasFlag(FileAttributes.ReparsePoint))
                         return false;
-                    path = Path.Combine(path, part);
+                    path = pathService.Combine(path, part);
                 }
                 var attributes = await files.GetAttributesAsync(path, cancellationToken);
                 if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0) return false;

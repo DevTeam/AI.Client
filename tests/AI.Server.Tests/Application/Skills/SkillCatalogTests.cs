@@ -19,7 +19,7 @@ public sealed class SkillCatalogTests
     public async Task ComponentPlaybooksFollowLiveGlobalAndProjectPolicies()
     {
         var assist = AI.Contracts.Settings.McpComponents.Assist;
-        if (assist.Manifest == null) return;
+        if ((await ComponentFixture.AssistAsync())?.Manifest == null) return;
         var projectId = Guid.NewGuid();
         var project = Project(projectId);
         var projects = new Mock<IProjectService>();
@@ -30,7 +30,7 @@ public sealed class SkillCatalogTests
             .ReturnsAsync(() => new AI.Contracts.Settings.GlobalSettings([], [server], []));
         using var catalog = new SkillCatalog(new BuiltInSkillCatalog(),
             Mock.Of<IUserStorageLocation>(item => item.RootDirectory == "component-test"),
-            new MemoryFileSystem(), projects.Object, NullLogger<SkillCatalog>.Instance, settings: settings.Object);
+            new MemoryFileSystem(), projects.Object, NullLogger<SkillCatalog>.Instance, settings: settings.Object, components: ComponentFixture.Create());
         var token = CancellationToken.None;
         var skill = (await catalog.GetByIdAsync("code-map", projectId, token)).ShouldNotBeNull();
         skill.ComponentId.ShouldBe(assist.Id);

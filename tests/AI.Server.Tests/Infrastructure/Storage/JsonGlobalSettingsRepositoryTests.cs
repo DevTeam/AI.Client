@@ -14,13 +14,15 @@ public sealed class JsonGlobalSettingsRepositoryTests
     public void StandardComponentsUseOnlyTheirPackagedCommandAndArguments()
     {
         var component = new McpComponent(Guid.NewGuid(), "Sample", "sample", "Server.dll", ["serve"]);
-        var launch = component.StdioLaunch();
+        var validator = new McpComponentValidator(new AI.FileSystem.SystemPath());
+        var file = Path.Combine(AppContext.BaseDirectory, component.EntryPoint);
+        var launch = validator.Launch(component, file).ShouldNotBeNull();
         launch.Command.ShouldBe("dotnet");
-        launch.Arguments.ShouldBe(new[] { component.AssemblyPath, "serve" });
-        launch.WorkingDirectory.ShouldBe(Path.GetDirectoryName(component.AssemblyPath));
+        launch.Arguments.ShouldBe(new[] { file, "serve" });
+        launch.WorkingDirectory.ShouldBe(Path.GetDirectoryName(file));
         var native = component with { EntryPoint = "server" };
-        native.StdioLaunch().Command.ShouldBe(native.AssemblyPath);
-        Should.Throw<InvalidOperationException>(() => McpComponents.Assist.StdioLaunch());
+        validator.Launch(native, "server").ShouldNotBeNull().Command.ShouldBe("server");
+        validator.Launch(McpComponents.Assist, file).ShouldBeNull();
     }
 
     [Fact]
@@ -29,22 +31,23 @@ public sealed class JsonGlobalSettingsRepositoryTests
         var files = new MemoryFileSystem();
         var location = new Mock<IUserStorageLocation>();
         location.SetupGet(item => item.RootDirectory).Returns("data");
-        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object));
+        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object), ComponentFixture.Create());
         var settings = await repository.LoadAsync(CancellationToken.None);
-        var skills = new AI.Application.Skills.BuiltInSkillCatalog().List();
+        var installed = await ComponentFixture.Create().GetAsync(CancellationToken.None);
+        var skills = installed.Values.SelectMany(item => item.Skills).ToArray();
         var resources = typeof(AI.Application.Skills.BuiltInSkillCatalog).Assembly.GetManifestResourceNames();
         foreach (var id in new[] { "code-map", "code-impact", "code-diagnose", "code-change" })
         {
             resources.ShouldNotContain(name => name.EndsWith("." + id + ".SKILL.md", StringComparison.Ordinal));
-            skills.Any(skill => skill.Id == id).ShouldBe(McpComponents.Assist.Manifest != null);
+            skills.Any(skill => skill.Id == id).ShouldBe((await ComponentFixture.AssistAsync())?.Manifest != null);
         }
         foreach (var component in McpComponents.All)
         {
-            settings.McpServers.Any(s => s.Id == component.Id).ShouldBe(component.Installed);
-            foreach (var name in component.Skills)
-                skills.Any(skill => skill.Id == name).ShouldBe(component.Installed);
+            settings.McpServers.Any(s => s.Id == component.Id).ShouldBe(installed.ContainsKey(component.Id));
+            foreach (var name in installed.GetValueOrDefault(component.Id)?.Manifest?.Skills ?? [])
+                skills.Any(skill => skill.Id == name).ShouldBe(installed.ContainsKey(component.Id));
         }
-        if (McpComponents.Assist.Installed) return;
+        if (await ComponentFixture.AssistAsync() != null) return;
         var paths = new GlobalSettingsPaths(location.Object);
         var previous = settings with
         {
@@ -67,7 +70,7 @@ public sealed class JsonGlobalSettingsRepositoryTests
         var files = new MemoryFileSystem();
         var location = new Mock<IUserStorageLocation>();
         location.SetupGet(item => item.RootDirectory).Returns("data");
-        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object));
+        using var repository = new JsonGlobalSettingsRepository(files, new GlobalSettingsPaths(location.Object), ComponentFixture.Create());
         var token = CancellationToken.None;
         await repository.SaveAsync(new([], [DefaultMcpServer.Settings with { Enabled = false }],
             [new(DefaultMcpServer.Id, "apply_change", "hash", "Deny", 3, 60),
@@ -92,7 +95,7 @@ public sealed class JsonGlobalSettingsRepositoryTests
         var fileSystem = new MemoryFileSystem();
         var location = new Mock<IUserStorageLocation>();
         location.SetupGet(item => item.RootDirectory).Returns("data");
-        using var repository = new JsonGlobalSettingsRepository(fileSystem, new GlobalSettingsPaths(location.Object));
+        using var repository = new JsonGlobalSettingsRepository(fileSystem, new GlobalSettingsPaths(location.Object), ComponentFixture.Create());
         var connection = new ConnectionSettings(Guid.NewGuid(), "Model", "https://example.test/v1", "model", true, true, false);
         var server = new McpServerSettings(Guid.NewGuid(), "Server", "StreamableHttp", true, "Ask",
             "https://example.test/mcp", null, [], null, [], false);
@@ -143,7 +146,7 @@ public sealed class JsonGlobalSettingsRepositoryTests
               "ToolPolicies": []
             }
             """;
-        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths);
+        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths, ComponentFixture.Create());
 
         var settings = await repository.LoadAsync(CancellationToken.None);
         var connection = settings.Connections.ShouldHaveSingleItem();
@@ -179,7 +182,7 @@ public sealed class JsonGlobalSettingsRepositoryTests
               "ToolPolicies": []
             }
             """;
-        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths);
+        using var repository = new JsonGlobalSettingsRepository(fileSystem, paths, ComponentFixture.Create());
 
         var settings = await repository.LoadAsync(CancellationToken.None);
 

@@ -45,7 +45,7 @@ public sealed class DefaultToolSessionFactoryTests
     [Fact]
     public async Task AssistUsesOnlyRecursiveReadGrants()
     {
-        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(), new LocalToolEnvironment(), new SystemFileSystem(), Mock.Of<IAssistSessionPool>());
+        var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(), new LocalToolEnvironment(), new SystemFileSystem(), Mock.Of<IAssistSessionPool>(), new AI.FileSystem.SystemPath(), ComponentFixture.Create());
         var root = AppContext.BaseDirectory;
         await using var empty = await factory.OpenAsync([new(root, false, ["read"]), new(root, true, ["edit"])],
             ToolRunContext.None, CancellationToken.None);
@@ -82,7 +82,7 @@ public sealed class DefaultToolSessionFactoryTests
         files.Setup(fs => fs.ListFilesAsync(denied, "*.slnx", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException());
         var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
-            new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>());
+            new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>(), new AI.FileSystem.SystemPath(), ComponentFixture.Create());
         ToolDirectoryGrant[] unavailable = [new(nested, true, ["read", "edit"]), new(missing, true, ["read"])];
         await using var empty = await factory.OpenAsync(unavailable, ToolRunContext.None, CancellationToken.None);
         empty.Tools.ShouldBeEmpty();
@@ -110,15 +110,15 @@ public sealed class DefaultToolSessionFactoryTests
             files.Setup(fs => fs.GetAttributesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns((string path, CancellationToken _) => Task.FromResult(File.GetAttributes(path)));
             var factory = new AssistToolSessionFactory(new ToolResultModelProjector(), new JsonSchemaCache(),
-                new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>());
+                new LocalToolEnvironment(), files.Object, Mock.Of<IAssistSessionPool>(), new AI.FileSystem.SystemPath(), ComponentFixture.Create());
             await using var session = await factory.OpenAsync([new(writable, true, ["read", "edit"]),
                 new(other, true, ["read", "write"]), new(other, false, ["read", "edit"])],
                 ToolRunContext.None, CancellationToken.None);
-            var catalog = new BuiltInSkillCatalog();
+            var catalog = (await ComponentFixture.AssistAsync()).ShouldNotBeNull().Skills;
             var covered = new HashSet<string>();
             foreach (var id in new[] { "code-map", "code-impact", "code-diagnose", "code-change" })
             {
-                var tools = catalog.GetById(id).ShouldNotBeNull().AllowedTools.ShouldNotBeNull();
+                var tools = catalog.Single(item => item.Id == id).ShouldNotBeNull().AllowedTools.ShouldNotBeNull();
                 tools.Contains("apply_change").ShouldBe(id == "code-change");
                 covered.UnionWith(tools.Except(["tool_search", "read_text_file", "grep_files", "search_files", "ask_user"]));
             }

@@ -14,10 +14,10 @@ public class BuiltInSkillCatalogTests
     [InlineData("code-impact", "load_incomplete", "ambiguous_region")]
     [InlineData("code-diagnose", "input_set_changed", "compiler errors")]
     [InlineData("code-change", "applied: true", "refresh_required")]
-    public void AssistPlaybooksHandleStructuredAndLegacyReplies(string id, string first, string second)
+    public async Task AssistPlaybooksHandleStructuredAndLegacyReplies(string id, string first, string second)
     {
-        var skill = new BuiltInSkillCatalog().GetById(id);
-        if (AI.Contracts.Settings.McpComponents.Assist.Manifest is null)
+        var skill = (await ComponentFixture.AssistAsync())?.Skills.SingleOrDefault(item => item.Id == id);
+        if ((await ComponentFixture.AssistAsync())?.Manifest is null)
         {
             skill.ShouldBeNull();
             return;

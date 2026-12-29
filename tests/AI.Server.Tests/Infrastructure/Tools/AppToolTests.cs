@@ -44,6 +44,30 @@ using ModelChatToolCall = AI.Contracts.Chat.ChatToolCall;
 public sealed partial class AppToolTests
 {
     [Fact]
+    public async Task McpBundleInstallRequiresExplicitApprovalAndKeepsServerDisabled()
+    {
+        await using var fixture = await AppFixture.CreateAsync();
+        await using var session = await fixture.OpenAsync();
+        var data = McpBundleTests.Sample();
+        const string url = "https://github.com/example/sample/releases/download/v1/server.mcpb";
+        fixture.BundleSource.Setup(s => s.DownloadAsync(url, It.IsAny<CancellationToken>())).ReturnsAsync(data);
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+        const string tool = "mcp_bundle_manage";
+        var args = new { operation = "install", url, sha256 = digest };
+        var cancelled = await AppFixture.CallAsync(session, tool, args, true);
+        cancelled.GetProperty("error").GetString()!.ShouldContain("confirmed");
+        fixture.Broker.LastRequest.ShouldNotBeNull().Questions.Single().Text.ShouldContain(digest);
+        (await AppFixture.CallAsync(session, tool, new { operation = "list" })).GetProperty("bundles").GetArrayLength().ShouldBe(0);
+        fixture.Broker.Answer = _ => new UserPromptResponse(Guid.NewGuid(), UserPromptOutcome.Answered,
+            [new UserPromptAnswer("confirm", [1], null)]);
+        var installed = await AppFixture.CallAsync(session, tool, args);
+        var id = installed.GetProperty("bundles")[0].GetProperty("id").GetGuid();
+        (await fixture.GlobalSettings.GetAsync(CancellationToken.None)).McpServers.Single(s => s.Id == id).Enabled.ShouldBeFalse();
+        await AppFixture.CallAsync(session, tool, new { operation = "uninstall", id });
+        (await fixture.GlobalSettings.GetAsync(CancellationToken.None)).McpServers.ShouldNotContain(s => s.Id == id);
+    }
+
+    [Fact]
     public async Task McpBundleManagementListsReceiptsButRefusesBackgroundChanges()
     {
         await using var fixture = await AppFixture.CreateAsync();
@@ -2358,6 +2382,7 @@ public sealed partial class AppToolTests
         private readonly AppToolsComposition _composition;
 
         /// <summary>Stands in for the run waiting on the question, so the tool can be exercised alone.</summary>
+        public Mock<AI.Bundles.IBundleSource> BundleSource { get; } = new();
         public TestPromptBroker Broker { get; } = new();
         public Mock<AI.Application.IBrowserSessions> Browser { get; } = new();
         public Mock<IConnectionImageProbe> ImageProbe { get; } = new(MockBehavior.Strict);
@@ -2383,6 +2408,7 @@ public sealed partial class AppToolTests
                 completion: Mock.Of<IChatCompletionClient>(),
                 browser: Browser.Object,
                 broker: Broker,
+                bundleSource: BundleSource.Object,
                 modelsResolver: Models.Object,
                 imageProbe: ImageProbe.Object);
         }

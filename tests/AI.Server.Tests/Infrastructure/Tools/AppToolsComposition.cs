@@ -43,6 +43,7 @@ internal sealed partial class AppToolsComposition
 #pragma warning disable DIW000 // These arguments intentionally replace production edge bindings.
             .Arg<AI.Application.IBrowserSessions>("browser")
             .Arg<IUserPromptBroker>("broker")
+            .Arg<AI.Bundles.IBundleSource>("bundleSource")
             .Arg<IConnectionModelsResolver>("modelsResolver")
             .Arg<IConnectionImageProbe>("imageProbe");
 #pragma warning restore DIW000

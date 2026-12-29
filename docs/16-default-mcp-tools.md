@@ -485,7 +485,21 @@ and confirm installation. This is an unsigned stdio subset of [MCPB](https://git
 Supported manifests use 0.2 or 0.3, a packaged first argument starting with `${__dirname}/`, and a dotnet,
 node or python launcher on PATH. Only the optional directory setting project_root is supported.
 Limits are 24 MiB compressed, 160 MiB expanded and 4096 entries. No dependency scripts run during import.
-The built-in mcp_bundle tool inspects archives under a read grant. Use settings-inspect-mcpb or settings-manage-mcpb for guidance.
+The built-in `mcp_bundle` supports these read-only operations.
+
+- `search` accepts a public query for the MCP Registry with GitHub repository fallback. An owner/repo query lists .mcpb assets from the latest GitHub release.
+- `inspect` accepts a local path under a read grant. This remains the default operation.
+- `download` fetches a versioned HTTPS GitHub release asset into memory and returns a launch plan and SHA-256. No files are persisted.
+- `verify` compares an archive at path or url against a supplied sha256. Obtain the expected digest independently.
+
+The application tool `mcp_bundle_manage` lists receipts with `list`. Use `install` or `update` with the reviewed sha256 and optional url.
+The user chooses a local file when url is absent. The host verifies the bytes again before prompting. Update and `uninstall`
+require a receipt id. Every mutation requires explicit interactive confirmation. Subtasks cannot make changes.
+Updates stage the archive separately, preserve the server id and roll back on settings conflicts. Verify retained permissions
+before enabling a new version. The installer does not enforce version ordering or verify publisher identity.
+
+Use `mcp-search` to compare distributions and `mcp-import` to choose a workflow. Bundle playbooks cover `mcpb-import`,
+`mcpb-update`, `mcpb-remove`, `mcpb-create` and `mcpb-diagnose`. The settings playbooks also describe manual management.
 
 The host stores each bundle below the current user's mcp-bundles directory and registers a disabled external
 server with Ask policy. Discovery or enabling runs code as the host user. Project directory grants cannot

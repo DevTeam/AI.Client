@@ -1,6 +1,7 @@
 namespace AI.Mcp.App;
 
 using AI.Application.Runs;
+using AI.Application.Notifications;
 using AI.Application.Settings;
 using AI.Application.Tools;
 using AI.Bundles;
@@ -15,12 +16,12 @@ public sealed record BundleResult(string Operation, IReadOnlyList<McpBundleInfo>
 
 [McpServerToolType]
 public sealed class AppBundleTool(IMcpBundleStore store, IBundleSource source, IFileSystem files,
-    Func<IUserPromptBroker> prompts) : IAppTool
+    Func<IUserPromptBroker> prompts, IAppDataChangeSignal changes) : IAppTool
 {
-    public McpServerTool Create(ToolRunContext run, IAppToolReply reply) => new Session(store, source, files, prompts, run, reply).Create();
+    public McpServerTool Create(ToolRunContext run, IAppToolReply reply) => new Session(store, source, files, prompts, changes, run, reply).Create();
 
     private sealed class Session(IMcpBundleStore store, IBundleSource source, IFileSystem files,
-        Func<IUserPromptBroker> prompts, ToolRunContext run, IAppToolReply reply)
+        Func<IUserPromptBroker> prompts, IAppDataChangeSignal changes, ToolRunContext run, IAppToolReply reply)
     {
         public McpServerTool Create() => McpServerTool.Create(ManageAsync, new McpServerToolCreateOptions
         {
@@ -49,6 +50,7 @@ public sealed class AppBundleTool(IMcpBundleStore store, IBundleSource source, I
                 {
                     await ConfirmAsync($"Remove {previous!.Name} {previous.Version} ({previous.Id}), files and global tool policies?", token);
                     await store.RemoveAsync(previous.Id, token);
+                    changes.Notify();
                     return reply.Reply(new BundleResult(operation, []));
                 }
                 if (sha256 is not { Length: 64 } || !sha256.All(char.IsAsciiHexDigit))
@@ -75,6 +77,7 @@ public sealed class AppBundleTool(IMcpBundleStore store, IBundleSource source, I
                     + $"Project {root ?? "none"}. Publisher unverified. Discovery runs code as you. Server remains disabled.", token);
                 var saved = previous == null ? await store.ImportAsync(data, plan.Sha256, root, token)
                     : await store.UpdateAsync(previous.Id, previous.Sha256, data, plan.Sha256, root, token);
+                changes.Notify();
                 return reply.Reply(new BundleResult(operation, [saved]));
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or InvalidDataException or ArgumentException

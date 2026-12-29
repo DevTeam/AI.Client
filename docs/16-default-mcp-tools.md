@@ -415,14 +415,14 @@ projection when a field is missing. Other MCP servers keep their own response co
 
 ### Testing a local CLI package
 
-The client requests AI.Assist.Cli 1.0.0-beta06. Until the package is published, supply its directory with -p:AssistCliFeed=<absolute-directory>. To exercise an unpublished build use a unique
+The client requests AI.Assist.Cli 1.0.0-beta08. Until the package is published, supply its directory with -p:AssistCliFeed=<absolute-directory>. To exercise an unpublished build use a unique
 pre-release version every time because NuGet caches immutable package versions. From the
 AI.Assist repository run the first command, then build from the AI.Client repository with
 the absolute package directory as AssistCliFeed.
 
 ```powershell
-dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta06.local.1 -o .packages
-dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta06.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
+dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta08.local.1 -o .packages
+dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta08.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
 ```
 
 The beta04 release includes find_unused_symbols, validate_change, extract_method_preview,

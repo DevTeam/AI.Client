@@ -333,7 +333,7 @@ internal sealed partial class Program : Application
                 await Console.Out.WriteLineAsync(JsonSerializer.Serialize(new AI.Contracts.BrowserResult("Stale tab. Refresh the viewport.")));
                 continue;
             }
-            if (command.Reference == null && command.Action is not ("frame" or "read" or "inspect" or "tabs"))
+            if (command.Reference == null && command.Action is not ("frame" or "read" or "inspect" or "tabs" or "evidence"))
                 tabs[active].Protocol?.Invalidate();
             switch (command.Action)
             {

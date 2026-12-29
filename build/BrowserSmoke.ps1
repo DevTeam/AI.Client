@@ -274,6 +274,12 @@ try {
     if ((Invoke-FixturePost $path @{action="status"}).agentSession) { throw "Cancelled browser remained live" }
     if ((Invoke-FixtureAgent @{action="open"}).error) { throw "Cancellation left an orphaned pause" }
     $null = Invoke-FixturePost $path @{action="close"}
+    $null = Invoke-FixtureAgent @{action="open"}
+    $nodes = (Invoke-FixtureAgent @{action="inspect"}).data | ConvertFrom-Json
+    $filled = Invoke-FixtureAgent @{action="fill";reference=$nodes[1].ref;text="fixture"}
+    if ($filled.error) { throw "Fill after automatic capture failed: $($filled.error)" }
+    if (!(Invoke-FixtureAgent @{action="evidence"}).error) { throw "Evidence accepted after agent input" }
+    $null = Invoke-FixturePost $path @{action="close"}
     $path = $originalPath
     Write-Output "Control request, lease isolation, input and return OK"
 }

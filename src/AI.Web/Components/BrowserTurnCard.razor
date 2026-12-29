@@ -25,7 +25,7 @@ else
         <div class="chat-summary-top">
             <button class="chat-summary-toggle chat-card-header" type="button" aria-expanded="@_expanded" @ref="_header" @onclick="ToggleAsync">
                 <span class="chat-summary-icon chat-card-mark" aria-hidden="true"><AppIcon Name="globe" /></span>
-                <span class="chat-summary-title chat-card-title">Browser · Saved a snapshot@(string.IsNullOrWhiteSpace(Site) ? "" : $" · {Site}")</span>
+                <span class="chat-summary-title chat-card-title">Browser · @(_image == null ? "Activity" : "Saved a snapshot")@(string.IsNullOrWhiteSpace(Site) ? "" : $" · {Site}")</span>
                 <span class="chat-summary-chevron" aria-hidden="true"><AppIcon Name="chevron-down" /></span>
             </button>
             <div class="chat-card-header-actions">

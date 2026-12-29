@@ -17,14 +17,15 @@ public sealed class BrowserTurnCardRenderingTests
     [InlineData(false, true, true)]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
-    public async Task RestoresOnlyTheMatchingLiveCard(bool opened, bool sameBranch, bool sameTurn)
+    [InlineData(true, true, true, false)]
+    public async Task RestoresOnlyTheMatchingLiveCard(bool opened, bool sameBranch, bool sameTurn, bool available = true)
     {
         var branch = Guid.NewGuid();
         var turn = Guid.NewGuid();
         var expanded = new HashSet<(Guid, Guid)>();
         if (opened) expanded.Add((branch, turn));
         var expected = opened && sameBranch && sameTurn;
-        var handler = new SnapshotHandler();
+        var handler = new SnapshotHandler(available);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
         var registrations = new ServiceCollection();
         registrations.AddSingleton(client);
@@ -44,11 +45,13 @@ public sealed class BrowserTurnCardRenderingTests
             return card.ToHtmlString();
         });
         html.Contains("is-expanded").ShouldBe(expected);
-        html.Contains("data:image/jpeg;base64,").ShouldBe(expected);
+        html.Contains("data:image/jpeg;base64,").ShouldBe(expected && available);
+        html.Contains("Saved a snapshot").ShouldBe(expected && available);
+        html.Contains("No snapshot available").ShouldBe(expected && !available);
         handler.Requests.ShouldBe(expected ? 1 : 0);
     }
 
-    private sealed class SnapshotHandler : HttpMessageHandler
+    private sealed class SnapshotHandler(bool available) : HttpMessageHandler
     {
         public int Requests { get; private set; }
 
@@ -57,7 +60,7 @@ public sealed class BrowserTurnCardRenderingTests
             Requests++;
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"data":"/9j/","snapshotCount":1}""", System.Text.Encoding.UTF8, "application/json")
+                Content = new StringContent(available ? """{"data":"/9j/","snapshotCount":1}""" : """{"error":"Snapshot unavailable."}""", System.Text.Encoding.UTF8, "application/json")
             });
         }
     }

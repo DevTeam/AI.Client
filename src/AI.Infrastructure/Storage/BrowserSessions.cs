@@ -224,7 +224,6 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 return new("Take control first.");
             if (command.Action == "evidence" && (session.Lease != null || session.HasInput))
                 return new("Evidence is disabled during takeover and after typing. Reopen the browser to reset.");
-            if (command.Action is "text" or "fill") session.HasInput = true;
             // A viewer still needs the worker while the agent is busy with other tools.
             // Status probes return above and do not keep an unwatched session alive.
             session.Last = DateTime.UtcNow;
@@ -264,6 +263,13 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
                 }
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
+                if (command.Action is "text" or "fill")
+                {
+                    // After typing, even masked captures are forbidden for this session.
+                    if (agent && !session.HasInput && !session.Paused && session.Lease == null)
+                        session.BeforeInput = (DateTimeOffset.UtcNow, await CaptureAsync(session, deadline.Token));
+                    session.HasInput = true;
+                }
                 await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(command).AsMemory(), deadline.Token);
                 var line = await session.Worker.StandardOutput.ReadLineAsync(deadline.Token);
                 if (line == null) throw new EndOfStreamException();
@@ -334,6 +340,13 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         finally { pending = null; gate.Release(); }
     }
 
+    private static async Task<BrowserResult?> CaptureAsync(Session session, CancellationToken token)
+    {
+        await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new BrowserCommand("evidence")).AsMemory(), token);
+        var line = await session.Worker.StandardOutput.ReadLineAsync(token);
+        return line == null ? null : JsonSerializer.Deserialize<BrowserResult>(line);
+    }
+
     public async Task<(bool Used, string? Site)> FinishTurnAsync(Guid project, Guid chat, Guid branch, Guid reply, DateTimeOffset started)
     {
         if (turns.IsEmpty) return (false, null);
@@ -362,13 +375,14 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
             session.Activity.Clear();
             session.Sequence = 0;
             session.LastAction = null;
-            if (session.Paused || session.HasInput || session.Worker.HasExited) return (true, site);
+            var beforeInput = session.BeforeInput;
+            session.BeforeInput = null;
+            if (session.Paused || session.Worker.HasExited) return (true, site);
 
-            // Capture through the same isolated redaction path as explicit evidence.
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-            await session.Worker.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new BrowserCommand("evidence")).AsMemory(), timeout.Token);
-            var line = await session.Worker.StandardOutput.ReadLineAsync(timeout.Token);
-            var result = line == null ? null : JsonSerializer.Deserialize<BrowserResult>(line);
+            var result = session.HasInput
+                ? beforeInput is { } saved && saved.At >= started ? saved.Result : null
+                : await CaptureAsync(session, timeout.Token);
             if (result?.ActiveTab is { } active)
                 site = Uri.TryCreate(result.Origins?.GetValueOrDefault(active), UriKind.Absolute, out var uri) ? uri.Host : null;
             if (result is not
@@ -479,6 +493,7 @@ public sealed class BrowserSessions(IUserStorageLocation storage, IChatService c
         public Guid? ControlId { get; set; }
         public bool Returned { get; set; }
         public bool HasInput { get; set; }
+        public (DateTimeOffset At, BrowserResult? Result)? BeforeInput { get; set; }
         public bool NeedsInspection { get; set; }
         public bool Paused { get; set; }
         public BrowserCapabilities? Capabilities { get; set; }

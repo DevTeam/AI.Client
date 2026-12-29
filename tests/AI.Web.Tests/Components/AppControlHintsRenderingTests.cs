@@ -37,7 +37,29 @@ public sealed class AppControlHintsRenderingTests
             html.ShouldContain("sample");
             html.ShouldContain("1.2.3");
             html.ShouldContain("Uninstall");
+            html.ShouldContain("Open server");
+            html.ShouldContain("Install from file");
             html.ShouldNotContain("Confirm removal");
+            html.ShouldContain("aria-labelledby=\"mcp-bundles-title\"");
+        });
+    }
+
+    [Fact]
+    public async Task BundlePanelOffersDropZoneWhenNothingIsBeingReviewed()
+    {
+        await using var services = Services();
+        var api = Mock.Get(services.GetRequiredService<IGlobalSettingsApi>());
+        api.Setup(a => a.BundlesAsync()).ReturnsAsync([]);
+        await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var component = await renderer.RenderComponentAsync<McpBundlePanel>(ParameterView.Empty);
+            var html = component.ToHtmlString();
+            html.ShouldContain("mcp-bundle-drop");
+            html.ShouldContain("choose a .mcpb file", Case.Insensitive);
+            html.ShouldContain("No bundles installed");
+            html.ShouldContain("Install from file");
+            html.ShouldNotContain("mcp-bundle-review");
         });
     }
 

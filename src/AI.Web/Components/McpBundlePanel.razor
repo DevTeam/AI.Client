@@ -1,58 +1,172 @@
 @using AI.Contracts.Settings
 @inject IGlobalSettingsApi Api
+@inject IJSRuntime Js
 
-<section class="global-form" aria-busy="@_busy">
-    <h3>MCP Bundles</h3>
-    <p>Choose a .mcpb file up to 24 MiB. Review the command before installing. The server stays disabled until you enable it.</p>
-    @if (Dirty) { <p role="status">Save your settings before changing installed bundles.</p> }
-    <InputFile accept=".mcpb" disabled="@_busy" OnChange="InspectAsync" />
-    @if (_message != null) { <p role="status">@_message</p> }
-    @if (_preview is { } item)
+<section class="global-form settings-form mcp-bundles" aria-labelledby="mcp-bundles-title" aria-busy="@_busy">
+    <h3 id="mcp-bundles-title">MCP Bundles</h3>
+    <p class="settings-note">A .mcpb file up to 24 MiB. Review the command before installing: the server stays disabled until you enable it.</p>
+
+    @if (_failure is not null)
     {
-        <h4>@item.Name &middot; @item.Version</h4>
-        <p>@item.Files entries &middot; @item.Bytes.ToString("N0") bytes expanded</p>
-        <code style="overflow-wrap:anywhere">SHA-256 @item.Sha256</code>
-        <code style="overflow-wrap:anywhere">@item.Command @System.Text.Json.JsonSerializer.Serialize(item.Arguments)</code>
-        @if (item.RequiresRoot)
-        {
-            <label>Trusted project directory <input placeholder="Absolute path on this computer" @bind="_root" /></label>
-        }
-        <p>Publisher identity is unverified. Discovery and launch run code with your account permissions.</p>
-        <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="InstallAsync">Install disabled server</button>
-        <button type="button" class="theme-option" disabled="@_busy" @onclick="Clear">Cancel</button>
-    }
-    <h4>Installed bundles</h4>
-    @if (_items.Length == 0 && !_busy) { <p>No user bundles installed.</p> }
-    @foreach (var bundle in _items)
-    {
-        <div>
-            <strong>@bundle.Name &middot; @bundle.Version</strong>
-            @if (_remove == bundle.Id)
-            {
-                <p>Remove this server, its global tool rules and its installed files? Disable it and stop active sessions first.</p>
-                <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="() => RemoveAsync(bundle.Id)">Confirm removal</button>
-                <button type="button" class="theme-option" disabled="@_busy" @onclick="Clear">Cancel</button>
-            }
-            else
-            {
-                <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="() => { Clear(); _remove = bundle.Id; }">Uninstall</button>
-            }
+        <div class="settings-inline-error" role="alert">
+            <AppIcon Name="error" />
+            <span><strong>@_failureTitle</strong> @_failure</span>
+            <button class="icon-action" type="button" title="Dismiss" aria-label="Dismiss" @onclick="Dismiss"><AppIcon Name="x" /></button>
         </div>
     }
+    @if (_message is not null)
+    {
+        <p class="settings-note mcp-bundles-message" role="status">@_message</p>
+    }
+    @if (Dirty)
+    {
+        <div class="settings-import-warning" role="status">
+            <AppIcon Name="info" />
+            <span>Save or discard your settings changes before installing or removing bundles.</span>
+        </div>
+    }
+
+    <section class="settings-group" aria-labelledby="mcp-bundles-install">
+        <h3 id="mcp-bundles-install">Install from file</h3>
+        @if (_preview is { } item)
+        {
+            <div class="settings-card mcp-bundle-review" aria-live="polite">
+                <div class="settings-row mcp-bundle-review-head">
+                    <AppIcon Name="package" />
+                    <strong class="mcp-bundle-review-name">@item.Name</strong>
+                    <span class="settings-row-value">@item.Version</span>
+                    <span class="settings-row-hint">@Files(item) &middot; @FormatBytes(item.Bytes) expanded</span>
+                </div>
+                <div class="settings-row mcp-bundle-value-row">
+                    <span class="settings-row-label">Command</span>
+                    <span class="settings-field-control mcp-bundle-value">
+                        <code>@item.Command</code>
+                        <button class="icon-action" type="button" title="Copy command" aria-label="Copy command" @onclick="() => CopyAsync(CommandLine(item), CommandCopied)"><AppIcon Name="copy" /></button>
+                    </span>
+                </div>
+                @if (item.Arguments.Length > 0)
+                {
+                    <div class="settings-row mcp-bundle-value-row">
+                        <span class="settings-row-label">Arguments</span>
+                        <span class="settings-field-control mcp-bundle-value">
+                            <code>@Arguments(item)</code>
+                            <button class="icon-action" type="button" title="Copy arguments" aria-label="Copy arguments" @onclick="() => CopyAsync(Arguments(item), ArgumentsCopied)"><AppIcon Name="copy" /></button>
+                        </span>
+                    </div>
+                }
+                <div class="settings-row mcp-bundle-value-row mcp-bundle-sha">
+                    <span class="settings-row-label">SHA-256</span>
+                    <span class="settings-field-control mcp-bundle-value">
+                        <code>@item.Sha256</code>
+                        <button class="icon-action" type="button" title="Copy SHA-256" aria-label="Copy SHA-256" @onclick="() => CopyAsync(item.Sha256, ShaCopied)"><AppIcon Name="copy" /></button>
+                    </span>
+                </div>
+                @if (item.RequiresRoot)
+                {
+                    <label class="settings-row is-stacked mcp-bundle-root">
+                        <span class="settings-row-text">
+                            <span class="settings-row-label">Trusted project directory</span>
+                            <span class="settings-row-hint">An existing absolute path on this computer the server may read.</span>
+                        </span>
+                        <input placeholder="C:\Projects\MyProject" spellcheck="false" autocomplete="off" @bind="_root" />
+                    </label>
+                }
+                <div class="settings-row mcp-bundle-trust" role="note">
+                    <AppIcon Name="shield-alert" />
+                    <span>Publisher identity is unverified. Discovery and launch run code with your account permissions.</span>
+                </div>
+                <div class="mcp-bundle-review-actions form-actions">
+                    <button type="button" class="compact-action primary" disabled="@(_busy || Dirty)" @onclick="InstallAsync">
+                        <AppIcon Name="@(_busy ? "spinner" : "download")" Class="@(_busy ? "tool-row-spinner" : null)" />
+                        <span>@(_busy ? "Installing…" : "Install disabled server")</span>
+                    </button>
+                    <button type="button" class="compact-action" disabled="@_busy" @onclick="Clear">Cancel</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <label class="mcp-bundle-drop" for="mcp-bundle-file">
+                <AppIcon Name="package" />
+                <span class="mcp-bundle-drop-title">@(_busy ? "Inspecting archive…" : "Choose a .mcpb file")</span>
+                <span class="settings-row-hint">Up to 24 MiB. The file is reviewed before anything is installed.</span>
+                <InputFile id="mcp-bundle-file" accept=".mcpb" disabled="@_busy" OnChange="InspectAsync" />
+            </label>
+        }
+    </section>
+
+    <section class="settings-group" aria-labelledby="mcp-bundles-installed">
+        <h3 id="mcp-bundles-installed">Installed bundles</h3>
+        @if (_items.Length == 0 && !_busy)
+        {
+            <div class="settings-empty">
+                <AppIcon Name="package" />
+                <strong>No bundles installed</strong>
+                <span>Install a .mcpb file to add its MCP server. You choose when it starts.</span>
+            </div>
+        }
+        else
+        {
+            <div class="settings-card">
+                @foreach (var bundle in _items)
+                {
+                    <div class="settings-row mcp-bundle-row @(_remove == bundle.Id ? "is-confirming" : null)">
+                        <AppIcon Name="package" />
+                        <span class="settings-row-text">
+                            <span class="settings-row-label">@bundle.Name</span>
+                            <span class="settings-row-hint">@bundle.Version &middot; @Files(bundle) &middot; @FormatBytes(bundle.Bytes)</span>
+                        </span>
+                        @if (_remove == bundle.Id)
+                        {
+                            <span class="settings-row-value mcp-bundle-confirm-text">Remove this server, its global tool rules and its installed files? Disable it and stop active sessions first.</span>
+                            <span class="mcp-bundle-confirm-actions form-actions">
+                                <button type="button" class="compact-action danger" disabled="@(_busy || Dirty)" @onclick="() => RemoveAsync(bundle.Id)">Confirm removal</button>
+                                <button type="button" class="compact-action" disabled="@_busy" @onclick="Clear">Cancel</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="mcp-bundle-row-actions">
+                                <button type="button" class="compact-action" disabled="@_busy" @onclick="() => OpenServer.InvokeAsync(bundle.Id)">Open server</button>
+                                <button type="button" class="compact-action danger" disabled="@(_busy || Dirty)" @onclick="() => AskRemove(bundle.Id)">Uninstall</button>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
 </section>
 
 @code {
     [Parameter] public bool Dirty { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
+    /// <summary>Leaves the bundles tab for the server the bundle installed.</summary>
+    [Parameter] public EventCallback<Guid> OpenServer { get; set; }
+
     private McpBundleInfo[] _items = [];
     private McpBundleInfo? _preview;
     private Guid? _remove;
     private byte[]? _data;
     private string? _root;
     private string? _message;
+    private string? _failure;
+    private string? _failureTitle;
     private bool _busy;
 
+    private const string CommandCopied = "Command copied.";
+    private const string ArgumentsCopied = "Arguments copied.";
+    private const string ShaCopied = "SHA-256 copied.";
+
     protected override Task OnInitializedAsync() => RunAsync(async () => _items = await Api.BundlesAsync());
+
+    private void Dismiss() => _failure = null;
+
+    private void AskRemove(Guid id)
+    {
+        Clear();
+        _remove = id;
+    }
 
     private void Clear()
     {
@@ -60,8 +174,31 @@
         _remove = null;
         _data = null;
         _root = null;
-        _message = null;
     }
+
+    private static string Files(McpBundleInfo item) => $"{item.Files} {(item.Files == 1 ? "file" : "files")}";
+
+    private static string CommandLine(McpBundleInfo item) =>
+        string.Join(" ", new[] { item.Command }.Concat(item.Arguments).Select(QuoteArgument));
+
+    private static string Arguments(McpBundleInfo item) =>
+        string.Join(" ", item.Arguments.Select(QuoteArgument));
+
+    private static string QuoteArgument(string argument) =>
+        argument.Length > 0 && argument.Any(char.IsWhiteSpace) ? $"\"{argument}\"" : argument;
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => $"{bytes / (1024.0 * 1024.0):0.#} MiB",
+        >= 1024 => $"{bytes / 1024.0:0.#} KiB",
+        _ => $"{bytes} bytes"
+    };
+
+    private Task CopyAsync(string text, string confirmation) => RunAsync(async () =>
+    {
+        await Js.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        _message = confirmation;
+    }, failTitle: "Could not copy.");
 
     private Task InspectAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
     {
@@ -73,22 +210,22 @@
         await stream.CopyToAsync(buffer);
         _data = buffer.ToArray();
         _preview = await Api.ImportBundleAsync(_data, null, null);
-    });
+    }, failTitle: "Could not read the file.");
 
     private Task InstallAsync() => RunAsync(async () =>
     {
         if (Dirty || _preview == null || _data == null) return;
         var installed = await Api.ImportBundleAsync(_data, _preview.Sha256, _root);
         if (installed.Id == Guid.Empty) throw new InvalidOperationException("Installation was not confirmed.");
-        await RefreshAsync("Installed. Select the server to review settings and enable it.");
-    });
+        await RefreshAsync("Installed. Use Open server to review its settings and enable it.");
+    }, failTitle: "Could not install the bundle.");
 
     private Task RemoveAsync(Guid id) => RunAsync(async () =>
     {
         if (Dirty || _remove != id) return;
         await Api.RemoveBundleAsync(id);
         await RefreshAsync("Bundle removed.");
-    });
+    }, failTitle: "Could not remove the bundle.");
 
     private async Task RefreshAsync(string message)
     {
@@ -98,13 +235,19 @@
         _items = await Api.BundlesAsync();
     }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, string? failTitle = null)
     {
         if (_busy) return;
         _busy = true;
         _message = null;
+        _failure = null;
         try { await action(); }
-        catch (Exception e) { _message = e.Message; }
+        catch (Exception e)
+        {
+            _failureTitle = failTitle;
+            _failure = e.Message;
+            _preview = null;
+        }
         finally { _busy = false; }
     }
 }

@@ -437,17 +437,23 @@
                         <div class="settings-list-column">
                             <SettingsFilterField @bind-Value="_mcpFilter" Placeholder="Filter servers and tools" Shown="@ShownMcpServers.Count" Total="@_globalMcpServers.Count" Hotkey="@(_mcpTab != McpTab.Tools || GetSelectedMcpServer() is null)" Submitted="() => SelectFirst(ShownMcpServers.Select(item => item.Id), SelectFilteredMcpServer)" />
                             <nav class="settings-list">@if (_globalMcpServers.Count > 0 && ShownMcpServers.Count == 0) { <p class="empty-hint">No servers or tools match “@_mcpFilter.Trim()”.</p> }@foreach (var serverItem in ShownMcpServers) { var itemProblems = McpProblemCount(serverItem); <div class="settings-list-item @(serverItem.Id == _selectedMcpServerId ? "selected" : string.Empty)"><button class="settings-list-select" type="button" @onclick="() => SelectFilteredMcpServer(serverItem.Id)"><span><SettingsFilterText Text="@serverItem.Name" Query="@_mcpFilter" /></span>@if (itemProblems > 0) { <small class="settings-list-problem"><AppIcon Name="error" />@FixFields(itemProblems)</small> } else { <small>@if (MatchingToolCount(serverItem) is > 0 and var toolMatches) { <span class="settings-filter-tools">@Plural(toolMatches, "matching tool")</span> } else { <SettingsFilterText Text="@McpServerStatus(serverItem)" Query="@_mcpFilter" /> }</small> }</button>@if (serverItem.Id == _selectedMcpServerId && !IsHostProvided(serverItem.Id)) { <span class="settings-item-actions"><button class="icon-action settings-item-copy" type="button" title="Copy as JSON (without secrets)" aria-label="Copy MCP server as JSON" @onclick="() => CopyMcpServerAsync(serverItem)"><AppIcon Name="copy" /></button><button class="icon-action settings-item-remove" type="button" title="Remove MCP server" aria-label="Remove MCP server" @onclick="RemoveGlobalMcpServer"><AppIcon Name="trash" /></button></span> }</div> }</nav>
-                            <div>
-                                @if (!ClientMode.PublicWeb)
+                            <div class="settings-list-foot">
+                                <div class="settings-page-tabs" role="tablist" aria-label="MCP">
+                                    <button type="button" role="tab" class="theme-option @(_bundles ? null : "selected")" aria-selected="@(!_bundles)" @onclick="() => _bundles = false">Servers</button>
+                                    @if (!ClientMode.PublicWeb)
+                                    {
+                                        <button type="button" role="tab" class="theme-option @(_bundles ? "selected" : null)" aria-selected="@_bundles" @onclick="OpenBundles">Bundles</button>
+                                    }
+                                </div>
+                                @if (!_bundles)
                                 {
-                                    <button class="theme-option" type="button" @onclick="() => _bundles = !_bundles">MCP Bundles</button>
+                                    <button class="icon-action settings-list-add" type="button" title="Add MCP server" aria-label="Add MCP server" @onclick="AddGlobalMcpServer"><AppIcon Name="plus" /></button>
                                 }
-                            <button class="icon-action settings-list-add" type="button" title="Add MCP server" aria-label="Add MCP server" @onclick="AddGlobalMcpServer"><AppIcon Name="plus" /></button>
                             </div>
                         </div>
                         @if (_bundles)
                         {
-                            <McpBundlePanel Dirty="HasChanges()" Changed="BundlesChangedAsync" />
+                            <McpBundlePanel Dirty="HasChanges()" Changed="BundlesChangedAsync" OpenServer="OpenBundleServerAsync" />
                         }
                         else if (GetSelectedMcpServer() is { } server)
                         {
@@ -1603,6 +1609,18 @@
     {
         await ReloadAsync();
         await Saved.InvokeAsync();
+    }
+
+    // Bundles live beside the servers as a tab of the MCP page; the list stays put so switching
+    // back keeps the server the person was editing.
+    private void OpenBundles() => _bundles = true;
+
+    /// <summary>Leaves the bundles tab for the server a bundle installed, so its settings can be reviewed.</summary>
+    private void OpenBundleServerAsync(Guid serverId)
+    {
+        _bundles = false;
+        _mcpFilter = string.Empty;
+        SelectMcpServer(serverId);
     }
 
     private McpTab _mcpTab;

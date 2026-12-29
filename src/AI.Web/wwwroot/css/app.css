@@ -1901,6 +1901,51 @@ label.settings-row.settings-field:hover, label.settings-row.is-stacked:hover { b
 /* MCP: Server and Tools are two pages of one server, switched like the theme pills. */
 .settings-page-tabs { display: inline-flex; justify-self: start; gap: .2rem; padding: .2rem; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .settings-page-tabs > .theme-option { border: 0; font: inherit; font-size: var(--font-size-base); }
+/* The footer of the MCP list: the Servers/Bundles switch on the left, Add beside it. */
+.settings-list-foot { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.settings-list-foot > .settings-page-tabs { min-width: 0; }
+.settings-list-foot > .settings-list-add { flex: none; }
+
+/* MCP bundles: a drop zone, a review card for the file that was read, and one row per installed
+   bundle. The review card is a settings card like the server form, so values line up with it. */
+.mcp-bundles-message { margin: -.6rem .15rem 0; color: var(--color-text-secondary); }
+.mcp-bundles > .settings-import-warning { margin: 0; }
+.mcp-bundles > .settings-note { margin: 0 .15rem; }
+.mcp-bundles > .settings-group { margin-top: .3rem; }
+.mcp-bundle-drop { display: grid; justify-items: center; gap: .35rem; padding: 1.6rem 1rem; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-bg-inset); color: var(--color-text-secondary); text-align: center; cursor: pointer; transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease; }
+.mcp-bundle-drop:hover { border-color: var(--color-accent); background: var(--color-fill-hover); }
+.mcp-bundle-drop:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent); }
+.mcp-bundle-drop > .app-icon { width: 1.4rem; height: 1.4rem; color: var(--color-text-muted); }
+.mcp-bundle-drop-title { color: var(--color-text); font-weight: 600; }
+.mcp-bundle-drop > .settings-row-hint { white-space: normal; text-align: center; }
+/* The file input covers the zone so a click anywhere opens the picker and a keyboard user still
+   reaches it by Tab; the label carries the visible title. */
+.mcp-bundle-drop > input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mcp-bundle-drop { position: relative; }
+.mcp-bundle-review-head { gap: .5rem; }
+.mcp-bundle-review-head > .app-icon { width: 1rem; height: 1rem; color: var(--color-text-muted); }
+.mcp-bundle-review-name { min-width: 0; overflow: hidden; color: var(--color-text-strong); text-overflow: ellipsis; white-space: nowrap; }
+.mcp-bundle-review-head > .settings-row-value { flex: none; }
+.mcp-bundle-review-head > .settings-row-hint { flex: 1; text-align: right; }
+.mcp-bundle-value-row { align-items: flex-start; padding-block: .5rem; }
+.mcp-bundle-value-row > .settings-row-label { flex: 0 0 5.5rem; padding-top: .15rem; color: var(--color-text-secondary); }
+.mcp-bundle-value { flex: 1 1 auto; min-width: 0; align-items: flex-start; }
+.mcp-bundle-value > code { flex: 1; min-width: 0; color: var(--color-text); font-family: var(--font-mono); font-size: var(--font-size-md); line-height: 1.5; overflow-wrap: anywhere; }
+.mcp-bundle-value-row.mcp-bundle-sha > .settings-field-control > code { font-size: var(--font-size-xs); overflow-wrap: anywhere; }
+.mcp-bundle-value > .icon-action { flex: none; width: 1.9rem; height: 1.9rem; margin: -.25rem -.1rem -.25rem 0; color: var(--color-text-muted); }
+.mcp-bundle-value > .icon-action:hover:not(:disabled) { background: var(--color-fill-hover); color: var(--color-text); }
+.mcp-bundle-trust { align-items: flex-start; gap: .5rem; padding-block: .55rem; background: color-mix(in srgb, var(--color-warning) 10%, transparent); color: var(--color-warning-text); font-size: var(--font-size-md); line-height: 1.4; }
+.mcp-bundle-trust > .app-icon { flex: none; width: .95rem; height: .95rem; margin-top: .1rem; color: var(--color-warning); }
+.mcp-bundle-review-actions { justify-content: flex-end; padding: .55rem .8rem; border-top: 1px solid var(--color-border-subtle); }
+.mcp-bundle-review-actions > .compact-action { display: inline-flex; align-items: center; gap: .4rem; }
+.mcp-bundle-row { flex-wrap: wrap; }
+.mcp-bundle-row > .app-icon { width: 1rem; height: 1rem; color: var(--color-text-muted); }
+.mcp-bundle-row > .settings-row-text { flex: 1 1 10rem; }
+.mcp-bundle-row-actions, .mcp-bundle-confirm-actions { display: flex; flex: none; gap: .3rem; margin-left: auto; }
+.mcp-bundle-confirm-text { flex: 1 1 100%; order: 3; color: var(--color-danger-text); font-size: var(--font-size-md); line-height: 1.4; }
+.mcp-bundle-row.is-confirming .mcp-bundle-confirm-text { flex-basis: calc(100% - 1.6rem); }
+.mcp-bundle-confirm-actions { order: 2; }
+.mcp-bundle-row.is-confirming { background: var(--color-danger-bg); }
 .settings-tab-count { margin-left: .3rem; color: var(--color-text-subtle); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
 .settings-toolbar { display: flex; align-items: center; gap: .5rem; }
 .settings-toolbar > .settings-filter { flex: 1; }

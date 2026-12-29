@@ -13,16 +13,33 @@ using Xunit;
 
 public sealed class McpBundleTests
 {
-    public static byte[] Sample(string entry = "server.js", byte marker = 42)
+    public static byte[] Sample(string entry = "server.js", byte marker = 42, int manifestBytes = 0)
     {
         using var data = new MemoryStream();
         using (var archive = new ZipArchive(data, ZipArchiveMode.Create, true))
         {
             using (var stream = archive.CreateEntry(entry).Open()) stream.WriteByte(marker);
             using var manifest = archive.CreateEntry("manifest.json").Open();
-            manifest.Write("""{"manifest_version":"0.3","name":"sample","version":"1.0.0","server":{"type":"node","entry_point":"server.js","mcp_config":{"command":"node","args":["${__dirname}/server.js"]}}}"""u8);
+            ReadOnlySpan<byte> json = """{"manifest_version":"0.3","name":"sample","version":"1.0.0","server":{"type":"node","entry_point":"server.js","mcp_config":{"command":"node","args":["${__dirname}/server.js"]}}}"""u8;
+            manifest.Write(json);
+            if (manifestBytes > json.Length)
+                manifest.Write(System.Text.Encoding.ASCII.GetBytes(new string(' ', manifestBytes - json.Length)));
         }
         return data.ToArray();
+    }
+
+    [Fact]
+    public void AcceptsExactly512KiBAndRejectsOneMoreByte()
+    {
+        const int limit = 512 * 1024;
+        var data = Sample(manifestBytes: limit);
+        using var zip = new ZipArchive(new MemoryStream(data));
+        var reader = new McpBundleReader();
+        reader.Inspect(zip, data).Name.ShouldBe("sample");
+
+        var larger = Sample(manifestBytes: limit + 1);
+        using var oversized = new ZipArchive(new MemoryStream(larger));
+        Should.Throw<InvalidDataException>(() => reader.Inspect(oversized, larger)).Message.ShouldContain("512 KiB");
     }
 
     [Theory]

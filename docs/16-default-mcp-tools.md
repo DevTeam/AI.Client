@@ -484,7 +484,7 @@ In local Settings > MCP servers > MCP Bundles, review a .mcpb, compare the SHA-2
 and confirm installation. This is an unsigned stdio subset of [MCPB](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md).
 Supported manifests use 0.2 or 0.3, a packaged first argument starting with `${__dirname}/`, and a dotnet,
 node or python launcher on PATH. Only the optional directory setting project_root is supported.
-Limits are 24 MiB compressed, 160 MiB expanded and 4096 entries. No dependency scripts run during import.
+Limits are 24 MiB compressed, 160 MiB expanded, 512 KiB for manifest.json and 4096 entries. No dependency scripts run during import.
 The built-in `mcp_bundle` supports these read-only operations.
 
 - `search` accepts a public query for the MCP Registry with GitHub repository fallback. An owner/repo query lists .mcpb assets from the latest GitHub release.

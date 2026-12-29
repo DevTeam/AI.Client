@@ -89,7 +89,7 @@ public sealed class McpComponentManifestReader(IFileSystem files, IPath paths,
         var bundle = paths.Combine(directory, "manifest.json");
         if (await files.FileExistsAsync(bundle, token))
         {
-            var data = JsonElement.Parse(await ReadDocumentAsync(bundle, token));
+            var data = JsonElement.Parse(await ReadDocumentAsync(bundle, token, AI.Bundles.McpBundleReader.ManifestLimit));
             if (!data.TryGetProperty("manifest_version", out var format) || format.GetString() is not ("0.3" or "0.4")
                 || !data.TryGetProperty("version", out var version) || version.GetString() != manifest.Version
                 || !data.TryGetProperty("server", out var server) || !server.TryGetProperty("entry_point", out var entry)

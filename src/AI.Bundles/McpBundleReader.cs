@@ -14,6 +14,7 @@ public interface IMcpBundleReader
 
 public sealed class McpBundleReader : IMcpBundleReader
 {
+    public const int ManifestLimit = 512 * 1024;
     public const int Limit = 24 * 1024 * 1024;
 
     public BundlePlan Inspect(ZipArchive archive, byte[] content)
@@ -44,7 +45,8 @@ public sealed class McpBundleReader : IMcpBundleReader
             total += file.Length;
         }
         var manifest = archive.GetEntry("manifest.json");
-        if (manifest is not { Length: > 0 and <= 65536 }) throw new InvalidDataException("Missing or oversized manifest.json.");
+        if (manifest is not { Length: > 0 and <= ManifestLimit })
+            throw new InvalidDataException("Expected a nonempty manifest.json up to 512 KiB.");
         using var stream = manifest.Open();
         var bytes = new byte[manifest.Length];
         stream.ReadExactly(bytes);

@@ -398,10 +398,10 @@ The host loads these playbooks at startup and filters the active catalog by glob
 server availability. The seven general C# workflows remain in the client. Restart after replacing
 the package. A missing or incompatible manifest leaves the component playbooks unavailable.
 
-For another packaged server, call `WithManifest()` on its trusted descriptor. The schemaVersion 1
+For another packaged server, supply component.json alongside the registered executable. The schemaVersion 1
 manifest contains id, name, version, icon, server (transport, entryPoint and arguments), and a skills
 array of lowercase IDs. Match the registered identity and startup parameters exactly. For a DLL,
-match its product version. The host always selects the executable and enforces directory grants.
+match the version in its deps.json. The host selects the executable. AI.Assist has a dedicated adapter for directory grants.
 An invalid playbook cannot override a core skill.
 
 ### AI.Assist results
@@ -415,14 +415,14 @@ projection when a field is missing. Other MCP servers keep their own response co
 
 ### Testing a local CLI package
 
-The client requests AI.Assist.Cli 1.0.0-beta05. Until the package is published, supply its directory with -p:AssistCliFeed=<absolute-directory>. To exercise an unpublished build use a unique
+The client requests AI.Assist.Cli 1.0.0-beta06. Until the package is published, supply its directory with -p:AssistCliFeed=<absolute-directory>. To exercise an unpublished build use a unique
 pre-release version every time because NuGet caches immutable package versions. From the
 AI.Assist repository run the first command, then build from the AI.Client repository with
 the absolute package directory as AssistCliFeed.
 
 ```powershell
-dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta05.local.1 -o .packages
-dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta05.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
+dotnet pack src/AI.Assist.Cli -c Release -p:Version=1.0.0-beta06.local.1 -o .packages
+dotnet build src/AI.Desktop -p:AssistCliVersion=1.0.0-beta06.local.1 -p:AssistCliFeed=D:/Projects/DevTeam/AI.Assist/.packages
 ```
 
 The beta04 release includes find_unused_symbols, validate_change, extract_method_preview,
@@ -436,15 +436,18 @@ Use a stable GUID and a unique lowercase folder. The host trusts compiled descri
 For an ordinary stdio server, three declarations cover Desktop, Host, discovery, project settings
 and installer selection. No new session factory or Razor changes are needed.
 
-1. Add an entry to `McpComponents.All` in `src/AI.Contracts/Settings/McpComponents.cs`.
-   Example for a managed entry point with no dedicated skill IDs and a single command argument.
+1. Create `build/McpComponents/Sample.props`. The build compiles these trusted declarations into the host registry.
 
-   ```csharp
-   new McpComponent(new Guid("f3797922-c195-4665-a354-068b0c258094"),
-       "Sample tools", "sample", "Sample.dll", ["serve"]).WithManifest()
+   ```xml
+   <Project>
+     <ItemGroup>
+       <McpRegistration Include="f3797922-c195-4665-a354-068b0c258094"
+         DisplayName="Sample tools" Folder="sample" EntryPoint="Sample.dll" Arguments="serve" />
+     </ItemGroup>
+   </Project>
    ```
 
-   Use an empty list for no arguments. Managed DLLs run through dotnet. Native executables
+   Separate arguments with a vertical bar or omit Arguments for no arguments. Managed DLLs run through dotnet. Native executables
    launch directly. The working directory is the packaged server directory. Each session
    has its own connection. Unknown tools default to Ask.
 
@@ -473,3 +476,20 @@ The standard connector supplies no project grants or sandbox. Only package trust
 For tools requiring scoped access, omit StdioArguments and register an IMcpServerConnection
 in AI.Server composition with the component ID. Enforce grants on every write as AI.Assist does.
 A missing custom connection fails closed. Never use a user-supplied command for a packaged ID.
+
+
+## User-installed MCP Bundles
+
+In local Settings > MCP servers > MCP Bundles, review a .mcpb, compare the SHA-256 with a trusted source,
+and confirm installation. This is an unsigned stdio subset of [MCPB](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md).
+Supported manifests use 0.2 or 0.3, a packaged first argument starting with `${__dirname}/`, and a dotnet,
+node or python launcher on PATH. Only the optional directory setting project_root is supported.
+Limits are 24 MiB compressed, 160 MiB expanded and 4096 entries. No dependency scripts run during import.
+The built-in mcp_bundle tool inspects archives under a read grant. Use settings-inspect-mcpb or settings-manage-mcpb for guidance.
+
+The host stores each bundle below the current user's mcp-bundles directory and registers a disabled external
+server with Ask policy. Discovery or enabling runs code as the host user. Project directory grants cannot
+sandbox external programs. Bundled component.json, playbooks and icons never grant host privileges.
+For AI.Assist with native project grants and built-in playbooks use the installer component.
+Disable a user server and stop sessions before confirming Uninstall. Removing a server from the ordinary
+editor leaves the bundle on disk until Uninstall. The original archive and project files are retained.

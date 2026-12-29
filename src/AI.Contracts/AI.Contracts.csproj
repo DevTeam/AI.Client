@@ -5,4 +5,16 @@
   <ItemGroup>
     <Compile Include="../AccentCatalog.cs" Link="AccentCatalog.cs" />
   </ItemGroup>
+  <Import Project="../../build/McpComponents/*.props" />
+  <Target Name="GeneratePackagedServers" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)PackagedServers.g.cs" />
+      <_RegistryLine Include="namespace AI.Contracts.Settings%3B" />
+      <_RegistryLine Include="internal static class PackagedServers { internal static readonly McpComponent[] Items = [" />
+      <_RegistryLine Condition="'@(McpRegistration)' != ''"
+        Include="new(new System.Guid(&quot;%(McpRegistration.Identity)&quot;), &quot;%(McpRegistration.DisplayName)&quot;, &quot;%(McpRegistration.Folder)&quot;, &quot;%(McpRegistration.EntryPoint)&quot;, &quot;%(McpRegistration.Arguments)&quot;.Split(&quot;|&quot;, System.StringSplitOptions.RemoveEmptyEntries))," />
+      <_RegistryLine Include="]%3B }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)PackagedServers.g.cs" Lines="@(_RegistryLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 </Project>

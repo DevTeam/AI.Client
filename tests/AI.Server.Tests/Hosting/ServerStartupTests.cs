@@ -261,6 +261,22 @@ public sealed class ServerStartupTests
             assistTools.ShouldNotBeNull().ShouldAllBe(tool => tool.ServerId == McpComponents.Assist.Id);
             assistTools.Select(tool => tool.Name).Order().ShouldBe(AI.Contracts.Tools.AssistToolInfo.Catalog.Keys.Order());
             catalog.ShouldAllBe(tool => tool.ServerId == DefaultMcpServer.Id);
+            catalog.ShouldContain(tool => tool.Name == "mcp_bundle");
+            const string bundles = "/api/settings/mcp-bundles";
+            using var content = new ByteArrayContent(AI.Infrastructure.Tests.Storage.McpBundleTests.Sample());
+            content.Headers.ContentType = new("application/octet-stream");
+            using var preview = await http.PostAsync(bundles, content, token);
+            preview.EnsureSuccessStatusCode();
+            var plan = (await preview.Content.ReadFromJsonAsync<McpBundleInfo>(token)).ShouldNotBeNull();
+            plan.Id.ShouldBe(Guid.Empty);
+            content.Headers.Add("X-Mcpb-Sha256", plan.Sha256);
+            using var install = await http.PostAsync(bundles, content, token);
+            install.EnsureSuccessStatusCode();
+            var bundle = (await install.Content.ReadFromJsonAsync<McpBundleInfo>(token)).ShouldNotBeNull();
+            bundle.Id.ShouldNotBe(Guid.Empty);
+            (await http.GetFromJsonAsync<McpBundleInfo[]>(bundles, token)).ShouldNotBeNull().ShouldContain(b => b.Id == bundle.Id);
+            using var remove = await http.DeleteAsync($"{bundles}/{bundle.Id}", token);
+            remove.EnsureSuccessStatusCode();
 
             // The built-in server's executable stands in for any external stdio server here.
             var command = "AI.Mcp.BuiltIn" + (OperatingSystem.IsWindows() ? ".exe" : "");

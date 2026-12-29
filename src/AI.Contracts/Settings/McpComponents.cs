@@ -17,7 +17,7 @@ public static class McpComponents
     public static readonly McpComponent Assist = new McpComponent(new Guid("b8ddfe31-f0a6-4509-8ed1-326c93ce2303"),
         "AI.Assist (C# / .NET)", "assist", "AI.Assist.Cli.dll");
 
-    public static IReadOnlyList<McpComponent> All { get; } = [Assist];
+    public static IReadOnlyList<McpComponent> All { get; } = [Assist, .. PackagedServers.Items];
 
     public static McpComponent? Find(Guid id) => All.FirstOrDefault(component => component.Id == id);
 

@@ -1,12 +1,48 @@
 namespace AI.Contracts.Settings;
 
 using Tools;
+using Skills;
+using System.Text.Json;
+
+public sealed record McpComponentServer(string Transport, string EntryPoint, string[] Arguments);
+public sealed record McpComponentManifest(int SchemaVersion, Guid Id, string Name, string Version,
+    string Icon, McpComponentServer Server, string[] Skills);
 
 /// <summary>Only components registered by the host may run with host privileges.</summary>
 public sealed record McpComponent(Guid Id, string Name, string Folder, string EntryPoint,
-    IReadOnlyList<string> Skills, IReadOnlyList<string>? StdioArguments = null)
+    IReadOnlyList<string>? StdioArguments = null)
 {
-    public string AssemblyPath => Path.Combine(AppContext.BaseDirectory, "mcp", "components", Folder, EntryPoint);
+    public McpComponentManifest? Manifest { get; private init; }
+    public IReadOnlyList<string> Skills => Manifest?.Skills ?? [];
+    public string DirectoryPath => Path.Combine(AppContext.BaseDirectory, "mcp", "components", Folder);
+
+    // The manifest can describe a registered component, never select an executable or grant access.
+    public McpComponent WithManifest()
+    {
+        if (OperatingSystem.IsBrowser() || !Installed) return this;
+        var path = Path.Combine(DirectoryPath, "component.json");
+        try
+        {
+            if (!File.Exists(path) || new FileInfo(path) is { Length: > 65536 } ||
+                File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return this;
+            var manifest = JsonSerializer.Deserialize<McpComponentManifest>(File.ReadAllText(path), JsonSerializerOptions.Web);
+            if (manifest is not { SchemaVersion: 1, Server.Transport: "stdio", Skills.Length: <= 128 }
+                || manifest.Id != Id || manifest.Name != Name || manifest.Server.EntryPoint != EntryPoint
+                || manifest.Server.Arguments == null || !manifest.Server.Arguments.SequenceEqual(StdioArguments ?? ["mcp"])
+                || string.IsNullOrWhiteSpace(manifest.Version) || string.IsNullOrEmpty(manifest.Icon)
+                || !SkillIcons.IsPath(manifest.Icon)
+                || manifest.Skills.Any(id => string.IsNullOrEmpty(id) || !SkillNames.IsSlug(id))
+                || manifest.Skills.Distinct(StringComparer.OrdinalIgnoreCase).Count() != manifest.Skills.Length)
+                return this;
+            return this with { Manifest = manifest };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return this;
+        }
+    }
+
+    public string AssemblyPath => Path.Combine(DirectoryPath, EntryPoint);
     /// <summary>Null arguments require a dedicated, grant-aware connection registered in the host.</summary>
     public McpServerSettings StdioLaunch()
     {
@@ -26,9 +62,8 @@ public sealed record McpComponent(Guid Id, string Name, string Folder, string En
 
 public static class McpComponents
 {
-    public static readonly McpComponent Assist = new(new Guid("b8ddfe31-f0a6-4509-8ed1-326c93ce2303"),
-        "AI.Assist (C# / .NET)", "assist", "AI.Assist.Cli.dll",
-        ["code-map", "code-impact", "code-diagnose", "code-change"]);
+    public static readonly McpComponent Assist = new McpComponent(new Guid("b8ddfe31-f0a6-4509-8ed1-326c93ce2303"),
+        "AI.Assist (C# / .NET)", "assist", "AI.Assist.Cli.dll").WithManifest();
 
     public static IReadOnlyList<McpComponent> All { get; } = [Assist];
 

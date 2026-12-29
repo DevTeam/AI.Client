@@ -17,7 +17,7 @@ public class BuiltInSkillCatalogTests
     public void AssistPlaybooksHandleStructuredAndLegacyReplies(string id, string first, string second)
     {
         var skill = new BuiltInSkillCatalog().GetById(id);
-        if (!AI.Contracts.Settings.McpComponents.Assist.Installed)
+        if (AI.Contracts.Settings.McpComponents.Assist.Manifest is null)
         {
             skill.ShouldBeNull();
             return;
@@ -380,7 +380,7 @@ public class BuiltInSkillCatalogTests
         var conventions = string.Join(' ', skills.Single(skill => skill.Id == "skill-create").Content
             .ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()));
 
-        foreach (var skill in skills) SkillIcons.Names.ShouldContain(skill.Icon, skill.Id);
+        foreach (var skill in skills) SkillIcons.IsValid(skill.Icon ?? string.Empty).ShouldBeTrue(skill.Id);
         // skill-create lists the icons for the model that drafts a skill; the list must not drift.
         conventions.ShouldContain($"One of: {string.Join(", ", SkillIcons.Names)}.");
     }

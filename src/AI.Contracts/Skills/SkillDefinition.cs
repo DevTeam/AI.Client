@@ -23,6 +23,9 @@ public sealed record SkillDefinition(string Id, string Name, string Description,
     bool UserInvocable = true, bool DisableModelInvocation = false, string? ArgumentHint = null,
     bool Fork = false, WorkspaceSkillSource? Workspace = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? ComponentId { get; init; }
+
     public bool CanInvoke(bool userInitiated) => Enabled && (userInitiated ? UserInvocable : !DisableModelInvocation);
     public string InvocationId => Workspace?.StableId ?? Id;
 

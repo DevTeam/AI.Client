@@ -1,6 +1,7 @@
 namespace AI.Application.Skills;
 
 using System.Reflection;
+using AI.Contracts.Settings;
 using System.Text.Json;
 using AI.Contracts.Skills;
 
@@ -12,15 +13,34 @@ public sealed class BuiltInSkillCatalog : ISkillCatalog
     public BuiltInSkillCatalog()
     {
         var assembly = typeof(BuiltInSkillCatalog).Assembly;
-        _skills = assembly.GetManifestResourceNames()
+        var bundled = assembly.GetManifestResourceNames()
             .Where(name => name.EndsWith(".SKILL.md", StringComparison.Ordinal))
             .Select(name => Read(assembly, name))
-            .Where(skill => !AI.Contracts.Settings.McpComponents.All.Any(component =>
-                component.Skills.Contains(skill.Id) && !component.Installed))
-            .OrderBy(skill => skill.Name, StringComparer.Ordinal)
-            .ToArray();
-        if (_skills.GroupBy(skill => skill.Id, StringComparer.Ordinal).Any(group => group.Count() > 1))
-            throw new InvalidOperationException("Two bundled skills have the same ID.");
+            .ToDictionary(skill => skill.Id, StringComparer.Ordinal);
+        foreach (var component in McpComponents.All.Where(item => item.Installed))
+        {
+            foreach (var id in component.Skills)
+            {
+                var directory = Path.Combine(component.DirectoryPath, "skills");
+                var folder = Path.Combine(directory, id);
+                var path = Path.Combine(folder, "SKILL.md");
+                try
+                {
+                    if (new[] { directory, folder, path }.Any(part =>
+                        File.GetAttributes(part).HasFlag(FileAttributes.ReparsePoint))) continue;
+                    if (new FileInfo(path).Length > 1_000_000) continue;
+                    var skill = SkillMarkdown.Parse(File.ReadAllText(path), "Built-in");
+                    if (skill.Id == id && skill.Kind == SkillKinds.Playbook)
+                        bundled.TryAdd(id, skill with { ComponentId = component.Id });
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                    or JsonException or FormatException)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Cannot load component skill {0}: {1}", id, error.Message);
+                }
+            }
+        }
+        _skills = bundled.Values.OrderBy(skill => skill.Name, StringComparer.Ordinal).ToArray();
     }
 
     public IReadOnlyList<SkillDefinition> List() => _skills;

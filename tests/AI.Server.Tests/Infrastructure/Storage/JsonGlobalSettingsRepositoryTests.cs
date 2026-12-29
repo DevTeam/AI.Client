@@ -13,7 +13,7 @@ public sealed class JsonGlobalSettingsRepositoryTests
     [Fact]
     public void StandardComponentsUseOnlyTheirPackagedCommandAndArguments()
     {
-        var component = new McpComponent(Guid.NewGuid(), "Sample", "sample", "Server.dll", [], ["serve"]);
+        var component = new McpComponent(Guid.NewGuid(), "Sample", "sample", "Server.dll", ["serve"]);
         var launch = component.StdioLaunch();
         launch.Command.ShouldBe("dotnet");
         launch.Arguments.ShouldBe(new[] { component.AssemblyPath, "serve" });

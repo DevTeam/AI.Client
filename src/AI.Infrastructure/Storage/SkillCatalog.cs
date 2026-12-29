@@ -9,7 +9,8 @@ using Pure.DI;
 
 /// <summary>Built-in, user and project SKILL.md files. Writes replace one file atomically.</summary>
 public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUserStorageLocation location,
-    IFileSystem files, IProjectService projects, ILogger<SkillCatalog> logger, IWorkspaceSkillCatalog? workspace = null)
+    IFileSystem files, IProjectService projects, ILogger<SkillCatalog> logger, IWorkspaceSkillCatalog? workspace = null,
+    AI.Application.Settings.IGlobalSettingsRepository? settings = null)
     : ISkillCatalog, IDisposable
 {
     private static readonly Action<ILogger, string, string, Exception?> Skipped =
@@ -49,12 +50,22 @@ public sealed class SkillCatalog([Tag("built-in")] ISkillCatalog builtIns, IUser
 
     public async Task<IReadOnlyList<SkillDefinition>> ListStoredAsync(Guid? projectId, CancellationToken cancellationToken)
     {
+        var available = builtIns.List();
+        if (settings != null && available.Any(skill => skill.ComponentId.HasValue))
+        {
+            var global = await settings.LoadAsync(cancellationToken);
+            var details = projectId is { } current ? await projects.GetAsync(current, cancellationToken) : null;
+            var enabled = global.McpServers.Where(server => server.Enabled && server.Policy != "Deny"
+                && server.OfferedWith(details?.McpServers.SingleOrDefault(item => item.Id == server.Id)))
+                .Select(server => server.Id).ToHashSet();
+            available = available.Where(skill => skill.ComponentId is not { } owner || enabled.Contains(owner)).ToArray();
+        }
         using (await _gate.EnterAsync(cancellationToken))
         {
             var user = await LoadScopeAsync("User", null, cancellationToken);
             var project = projectId is { } id
                 ? await LoadScopeAsync("Project", id, cancellationToken) : [];
-            return [.. builtIns.List(), .. user, .. project];
+            return [.. available, .. user, .. project];
         }
     }
 

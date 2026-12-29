@@ -22,6 +22,25 @@ using Xunit;
 
 public sealed class AppControlHintsRenderingTests
 {
+    [Fact]
+    public async Task BundlePanelShowsInstalledVersionWithoutConfirmingRemoval()
+    {
+        await using var services = Services();
+        var api = Mock.Get(services.GetRequiredService<IGlobalSettingsApi>());
+        api.Setup(a => a.BundlesAsync()).ReturnsAsync([new McpBundleInfo(Guid.NewGuid(), "sample", "1.2.3",
+            "node", [], false, "digest", 1, 10)]);
+        await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var component = await renderer.RenderComponentAsync<McpBundlePanel>(ParameterView.Empty);
+            var html = component.ToHtmlString();
+            html.ShouldContain("sample");
+            html.ShouldContain("1.2.3");
+            html.ShouldContain("Uninstall");
+            html.ShouldNotContain("Confirm removal");
+        });
+    }
+
     [Theory]
     [InlineData("Settings")]
     [InlineData("Connections")]

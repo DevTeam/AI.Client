@@ -9,8 +9,8 @@
     @if (_message != null) { <p role="status">@_message</p> }
     @if (_preview is { } item)
     {
-        <h4>@item.Name · @item.Version</h4>
-        <p>@item.Files entries · @item.Bytes.ToString("N0") bytes expanded</p>
+        <h4>@item.Name &middot; @item.Version</h4>
+        <p>@item.Files entries &middot; @item.Bytes.ToString("N0") bytes expanded</p>
         <code style="overflow-wrap:anywhere">SHA-256 @item.Sha256</code>
         <code style="overflow-wrap:anywhere">@item.Command @System.Text.Json.JsonSerializer.Serialize(item.Arguments)</code>
         @if (item.RequiresRoot)
@@ -26,7 +26,7 @@
     @foreach (var bundle in _items)
     {
         <div>
-            <strong>@bundle.Name · @bundle.Version</strong>
+            <strong>@bundle.Name &middot; @bundle.Version</strong>
             @if (_remove == bundle.Id)
             {
                 <p>Remove this server, its global tool rules and its installed files? Disable it and stop active sessions first.</p>
@@ -66,6 +66,8 @@
     private Task InspectAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
     {
         Clear();
+        if (!e.File.Name.EndsWith(".mcpb", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Select a .mcpb file.");
         await using var stream = e.File.OpenReadStream(24 * 1024 * 1024);
         using var buffer = new MemoryStream();
         await stream.CopyToAsync(buffer);
@@ -100,6 +102,7 @@
     {
         if (_busy) return;
         _busy = true;
+        _message = null;
         try { await action(); }
         catch (Exception e) { _message = e.Message; }
         finally { _busy = false; }

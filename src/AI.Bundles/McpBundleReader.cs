@@ -34,8 +34,9 @@ public sealed class McpBundleReader : IMcpBundleReader
                 var stem = part.Split('.')[0].TrimEnd().ToUpperInvariant();
                 if (part.Length is 0 or > 200 || part.EndsWith('.') || part.EndsWith(' ')
                     || part.Any(c => char.IsControl(c) || @"\:<>""|?*".Contains(c))
-                    || stem is "CON" or "PRN" or "AUX" or "NUL" || stem.StartsWith("COM", StringComparison.Ordinal) && stem.Length == 4
-                    || stem.StartsWith("LPT", StringComparison.Ordinal) && stem.Length == 4)
+                    || stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4
+                        && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal))
+                        && "0123456789\u00b9\u00b2\u00b3".Contains(stem[3])))
                     throw new InvalidDataException("Unsafe archive path.");
             }
             if (file.Length < 0 || file.Length > 160 * 1024 * 1024 - total)
@@ -48,7 +49,7 @@ public sealed class McpBundleReader : IMcpBundleReader
         var bytes = new byte[manifest.Length];
         stream.ReadExactly(bytes);
         if (stream.ReadByte() != -1) throw new InvalidDataException("Invalid manifest size.");
-        var data = JsonElement.Parse(bytes);
+        var data = JsonElement.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var server = data.GetProperty("server");
         var config = server.GetProperty("mcp_config");
         var entry = server.GetProperty("entry_point").GetString();
@@ -60,7 +61,7 @@ public sealed class McpBundleReader : IMcpBundleReader
         if (data.GetProperty("manifest_version").GetString() is not ("0.3" or "0.2")
             || name is not { Length: > 0 and <= 100 } || version is not { Length: > 0 and <= 80 }
             || name.Any(char.IsControl) || version.Any(char.IsControl)
-            || entry is null || archive.GetEntry(entry) is not { Length: > 0 } || entry.EndsWith('/')
+            || entry is null || entry.Contains("${") || archive.GetEntry(entry) is not { Length: > 0 } || entry.EndsWith('/')
             || (server.GetProperty("type").GetString(), command) is not (("binary", "dotnet") or ("node", "node") or ("python", "python"))
             || args.Length is 0 or > 64 || args[0] != "${__dirname}/" + entry
             || config.EnumerateObject().Any(p => p.Name is not ("command" or "args"))

@@ -38,7 +38,8 @@ internal sealed partial class Composition
             .Transient<ProcessWaitTool, ProcessStopTool, ScriptRunTool, TriggerWaitTool, FetchTool, ListAllowedDirectoriesTool, ReadTextFileTool, ReadMultipleFilesTool, ReadImageFileTool,
                 ListDirectoryTool, DirectoryTreeTool,
                 SearchFilesTool, GrepFilesTool, GetFileInfoTool, WriteFileTool, EditFileTool, CreateDirectoryTool, MoveFileTool,
-                DeleteFileTool, DeleteDirectoryTool, ZipListTool, ZipReadTool, ZipExtractTool, ZipCreateTool>(Tag.Unique)
+                DeleteFileTool, DeleteDirectoryTool, McpBundleTool, ZipListTool, ZipReadTool, ZipExtractTool, ZipCreateTool>(Tag.Unique)
+            .Transient<AI.Bundles.McpBundleReader>()
             .Transient<ProcessRunner, ProcessScriptRunner, ProcessLauncher, ToolSandbox, TriggerWaiter, EnvironmentGrantSource, PathGuard, HtmlText, BuiltInToolReply>()
             // The engine comes from the library's own root: a search keeps no state between requests, and
             // that root is the one way to obtain it without linking the library's internal setup.

@@ -91,7 +91,7 @@ public sealed class BuiltInToolTests
         [
             "process_run", "process_run_sandboxed", "process_wait", "process_stop", "trigger_wait", "fetch", "list_allowed_directories", "read_text_file", "read_multiple_files", "read_image_file", "list_directory",
             "directory_tree", "search_files", "grep_files", "get_file_info", "write_file", "edit_file", "create_directory",
-            "move_file", "delete_file", "delete_directory", "zip_list", "zip_read", "zip_extract", "zip_create", "cs_run"
+            "move_file", "delete_file", "delete_directory", "mcp_bundle", "zip_list", "zip_read", "zip_extract", "zip_create", "cs_run"
         ], ignoreOrder: true);
         var tool = session.Tools.Single(item => item.OriginalName == "process_run");
         tool.SchemaHash.Length.ShouldBe(64);

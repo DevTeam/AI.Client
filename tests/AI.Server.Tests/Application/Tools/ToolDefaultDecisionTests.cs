@@ -18,6 +18,7 @@ public sealed class ToolDefaultDecisionTests
     [InlineData("search_files")]
     [InlineData("grep_files")]
     [InlineData("get_file_info")]
+    [InlineData("mcp_bundle")]
     [InlineData("zip_list")]
     [InlineData("zip_read")]
     [InlineData("trigger_wait")]

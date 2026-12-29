@@ -23,4 +23,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="AI.Mcp.BuiltIn.Tests"/>
     </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AI.Bundles/AI.Bundles.csproj" />
+  </ItemGroup>
 </Project>

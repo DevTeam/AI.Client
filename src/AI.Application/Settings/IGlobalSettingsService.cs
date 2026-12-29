@@ -11,6 +11,13 @@ public interface IGlobalSettingsService
     Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings connection, ConnectionSettings? expected,
         CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveConnectionAsync(Guid id, ConnectionSettings expected, CancellationToken cancellationToken);
+    /// <summary>
+    /// Adds a copy of a saved connection — every field and its API key — and returns the settings
+    /// that include it. The copy gets a new id and a name derived from the source ("name (2)",
+    /// "name (3)" …), and is not the default; the source's key is never sent to the caller.
+    /// Throws <see cref="KeyNotFoundException"/> when there is no such connection.
+    /// </summary>
+    Task<GlobalSettings> DuplicateConnectionAsync(Guid id, CancellationToken cancellationToken);
     Task<GlobalSettings> UpsertMcpServerAsync(McpServerSettings server, McpServerSettings? expected,
         CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveMcpServerAsync(Guid id, McpServerSettings expected, CancellationToken cancellationToken);

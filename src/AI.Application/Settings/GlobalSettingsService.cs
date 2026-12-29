@@ -8,7 +8,7 @@ public sealed class GlobalSettingsService(
     IGlobalSettingsRepository repository,
     IGlobalSecretStore secretStore,
     IConnectionContextLimitsResolver contextLimits,
-    IConnectionModelsResolver modelsResolver, IBackgroundAssistant assistant) : IGlobalSettingsService
+    IConnectionModelsResolver modelsResolver, IBackgroundAssistant assistant, IConnectionNames connectionNames) : IGlobalSettingsService
 {
     // The endpoint advertises its catalog through OpenAI's GET /v1/models. Providers time out the
     // call after varying windows; we pick a short ceiling so the UI's "Refresh" button never blocks
@@ -163,6 +163,40 @@ public sealed class GlobalSettingsService(
                 Connections = NormalizeConnectionDefaults(stored.Connections.Where(item => item.Id != id).ToArray())
             });
         }, cancellationToken);
+        return await GetAsync(cancellationToken);
+    }
+
+    public async Task<GlobalSettings> DuplicateConnectionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // The key is carried over on the Host, from one secret slot to the next: it never travels
+        // through the caller, which would otherwise be able to read it.
+        var source = (await repository.LoadAsync(cancellationToken)).Connections.SingleOrDefault(item => item.Id == id)
+            ?? throw new KeyNotFoundException("Connection not found.");
+        // Whether a key exists is the secret store's to say, not the stored flag: settings.json keeps
+        // HasCredential as last saved (usually false), while GetAsync derives it from this same store.
+        var key = await secretStore.GetAsync("connection", id, cancellationToken);
+        var copy = source with
+        {
+            Id = Guid.CreateVersion7(),
+            HasCredential = key is not null,
+            // A copy is an addition to the set, not a change of which connection is the default.
+            IsDefault = false,
+            // Whatever the local model reported belongs to the original connection only.
+            DetectedContextWindow = null
+        };
+        await repository.UpdateAsync((stored, _) =>
+        {
+            var connections = stored.Connections.ToList();
+            // The name is taken from the latest stored names: another connection may have appeared
+            // between the load above and this update.
+            connections.Add(copy with
+            {
+                Name = connectionNames.UniqueName(source.Name, stored.Connections.Select(item => item.Name))
+            });
+            return Task.FromResult(stored with { Connections = NormalizeConnectionDefaults(connections) });
+        }, cancellationToken);
+        if (key is not null)
+            await secretStore.SetAsync("connection", copy.Id, key, cancellationToken);
         return await GetAsync(cancellationToken);
     }
 

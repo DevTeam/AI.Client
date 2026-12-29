@@ -260,6 +260,91 @@ public class GlobalSettingsServiceTests
             service.SetToolPolicyAsync(policy with { TimeoutSeconds = 86401 }, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task ShouldDuplicateConnectionWithItsKeyUnderAGeneratedName()
+    {
+        var id = Guid.CreateVersion7();
+        // The stored document carries the flag as last saved (false); the key itself lives in the
+        // secret store, where GetAsync finds it. That is the shape a real settings.json has.
+        GlobalSettings saved = new([
+            new ConnectionSettings(id, "OpenAI", "https://one/v1", "one", true, true, false, Capability: 4, GoodFor: "vision"),
+        ], [], []);
+        _repository.Setup(item => item.LoadAsync(CancellationToken.None)).ReturnsAsync(() => saved);
+        _repository.Setup(item => item.UpdateAsync(
+                It.IsAny<Func<GlobalSettings, CancellationToken, Task<GlobalSettings>>>(), CancellationToken.None))
+            .Returns(async (Func<GlobalSettings, CancellationToken, Task<GlobalSettings>> update, CancellationToken token) =>
+            {
+                saved = await update(saved, token);
+                return saved;
+            });
+        var secrets = new Dictionary<Guid, string> { [id] = "secret-key" };
+        var copiedTo = Guid.Empty;
+        _secretStore.Setup(item => item.GetAsync("connection", id, CancellationToken.None))
+            .ReturnsAsync(() => secrets.GetValueOrDefault(id));
+        _secretStore.Setup(item => item.SetAsync("connection", It.IsAny<Guid>(), "secret-key", CancellationToken.None))
+            .Callback<string, Guid, string?, CancellationToken>((_, connectionId, value, _) =>
+            {
+                copiedTo = connectionId;
+                if (value is not null) secrets[connectionId] = value;
+            })
+            .Returns(Task.CompletedTask);
+        _secretStore.Setup(item => item.GetAsync("connection", It.Is<Guid>(other => other != id), CancellationToken.None))
+            .ReturnsAsync((string _, Guid connectionId, CancellationToken _) => secrets.GetValueOrDefault(connectionId));
+        _secretStore.Setup(item => item.ExistsAsync("connection", It.IsAny<Guid>(), CancellationToken.None))
+            .ReturnsAsync((string _, Guid connectionId, CancellationToken _) => secrets.ContainsKey(connectionId));
+
+        var result = await CreateInstance().DuplicateConnectionAsync(id, CancellationToken.None);
+
+        var copy = result.Connections.Single(item => item.Id != id);
+        copy.Id.ShouldNotBe(id);
+        copy.Name.ShouldBe("OpenAI (2)");
+        copy.BaseUrl.ShouldBe("https://one/v1");
+        copy.Model.ShouldBe("one");
+        copy.Capability.ShouldBe(4);
+        copy.GoodFor.ShouldBe("vision");
+        copy.HasCredential.ShouldBeTrue();
+        copy.IsDefault.ShouldBeFalse();
+        // The key was written into the copy's own slot, not just claimed in the answer.
+        copiedTo.ShouldBe(copy.Id);
+        secrets[copy.Id].ShouldBe("secret-key");
+    }
+
+    [Fact]
+    public async Task ShouldFailDuplicatingAnUnknownConnection()
+    {
+        _repository.Setup(item => item.LoadAsync(CancellationToken.None)).ReturnsAsync(new GlobalSettings([], [], []));
+
+        var action = () => CreateInstance().DuplicateConnectionAsync(Guid.CreateVersion7(), CancellationToken.None);
+
+        await action.ShouldThrowAsync<KeyNotFoundException>();
+    }
+
+    [Fact]
+    public async Task ShouldKeepUniqueNamesWhenSeveralCopiesAreMade()
+    {
+        var id = Guid.CreateVersion7();
+        GlobalSettings saved = new([
+            new ConnectionSettings(id, "OpenAI", "https://one/v1", "one", true, true, false),
+            new ConnectionSettings(Guid.CreateVersion7(), "OpenAI (2)", "https://one/v1", "one", true, false, false),
+        ], [], []);
+        _repository.Setup(item => item.LoadAsync(CancellationToken.None)).ReturnsAsync(() => saved);
+        _repository.Setup(item => item.UpdateAsync(
+                It.IsAny<Func<GlobalSettings, CancellationToken, Task<GlobalSettings>>>(), CancellationToken.None))
+            .Returns(async (Func<GlobalSettings, CancellationToken, Task<GlobalSettings>> update, CancellationToken token) =>
+            {
+                saved = await update(saved, token);
+                return saved;
+            });
+        _secretStore.Setup(item => item.GetAsync("connection", id, CancellationToken.None)).ReturnsAsync((string?)null);
+        _secretStore.Setup(item => item.ExistsAsync("connection", It.IsAny<Guid>(), CancellationToken.None))
+            .ReturnsAsync(false);
+
+        var result = await CreateInstance().DuplicateConnectionAsync(id, CancellationToken.None);
+
+        result.Connections.Count.ShouldBe(3);
+        result.Connections.ShouldContain(item => item.Name == "OpenAI (3)");
+    }
+
     private async Task<GlobalSettings> SaveAsync(params ConnectionSettings[] connections)
     {
         GlobalSettings? saved = null;
@@ -274,5 +359,5 @@ public class GlobalSettingsServiceTests
 
     private GlobalSettingsService CreateInstance() => new(
         _repository.Object, _secretStore.Object, new ConnectionContextLimitsResolver(), _modelsResolver.Object,
-        Mock.Of<IBackgroundAssistant>());
+        Mock.Of<IBackgroundAssistant>(), new ConnectionNames());
 }

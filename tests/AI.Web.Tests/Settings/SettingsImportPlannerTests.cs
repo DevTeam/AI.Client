@@ -8,7 +8,7 @@ using Xunit;
 public class SettingsImportPlannerTests
 {
     private readonly SettingsTransferCodec _codec = new();
-    private readonly SettingsImportPlanner _planner = new();
+    private readonly SettingsImportPlanner _planner = new(new ConnectionNames());
 
     private SettingsImportPlan Plan(string json, IReadOnlyList<ConnectionSettings>? connections = null,
         IReadOnlyList<McpServerSettings>? servers = null) =>

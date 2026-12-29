@@ -47,6 +47,13 @@ public sealed class SettingsEndpoints(IMcpComponentCatalog components) : IEndpoi
             catch (SettingsConflictException error) { return Results.Problem(error.Message, statusCode: 409); }
         });
 
+        routes.MapPost("/api/settings/connections/{id:guid}/duplicate", async (Guid id,
+            IGlobalSettingsService service, CancellationToken token) =>
+        {
+            try { return Results.Ok(await service.DuplicateConnectionAsync(id, token)); }
+            catch (KeyNotFoundException) { return Results.NotFound(); }
+        });
+
         routes.MapPost("/api/settings/connections/{id:guid}/remove", async (Guid id,
             SettingsItemRemoval<ConnectionSettings> request, IGlobalSettingsService service, CancellationToken token) =>
         {

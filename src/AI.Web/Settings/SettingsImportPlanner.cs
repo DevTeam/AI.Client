@@ -3,7 +3,7 @@ namespace AI.Web.Settings;
 using System.Text.Json;
 using AI.Contracts.Settings;
 
-public sealed class SettingsImportPlanner : ISettingsImportPlanner
+public sealed class SettingsImportPlanner(IConnectionNames connectionNames) : ISettingsImportPlanner
 {
     private const string ApiKey = "API key";
     private const string Credential = "Credential";
@@ -17,13 +17,7 @@ public sealed class SettingsImportPlanner : ISettingsImportPlanner
         parsed.Skipped,
         parsed.SecretValuesDropped);
 
-    public string UniqueName(string name, IEnumerable<string> taken)
-    {
-        var names = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var candidate = name;
-        for (var index = 2; names.Contains(candidate); index++) candidate = $"{name} ({index})";
-        return candidate;
-    }
+    public string UniqueName(string name, IEnumerable<string> taken) => connectionNames.UniqueName(name, taken);
 
     private static SettingsImportCandidate<ConnectionSettings> PlanConnection(
         ImportedSettingsItem<ConnectionSettings> imported,

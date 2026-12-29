@@ -20,6 +20,12 @@ public interface IGlobalSettingsApi
 
     Task<GlobalSettings> UpsertConnectionAsync(ConnectionSettings item, ConnectionSettings? expected, CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveConnectionAsync(Guid id, ConnectionSettings expected, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a copy of a saved connection, its key included. The Host names the copy and keeps the
+    /// key on its side; the answer is the settings that include it.
+    /// </summary>
+    Task<GlobalSettings> DuplicateConnectionAsync(Guid id, CancellationToken cancellationToken);
     Task<GlobalSettings> UpsertMcpServerAsync(McpServerSettings item, McpServerSettings? expected, CancellationToken cancellationToken);
     Task<GlobalSettings> RemoveMcpServerAsync(Guid id, McpServerSettings expected, CancellationToken cancellationToken);
     Task<GlobalSettings> SetToolPolicyAsync(McpToolPolicySettings policy, CancellationToken cancellationToken);

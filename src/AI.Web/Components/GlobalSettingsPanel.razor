@@ -255,7 +255,7 @@
                     <div class="global-editor-layout">
                         <div class="settings-list-column">
                             <SettingsFilterField @bind-Value="_connectionFilter" Placeholder="Filter connections" Shown="@ShownConnections.Count" Total="@_connections.Count" Submitted="() => SelectFirst(ShownConnections.Select(item => item.Id), SelectConnection)" />
-                            <nav class="settings-list">@if (_connections.Count > 0 && ShownConnections.Count == 0) { <p class="empty-hint">No connections match “@_connectionFilter.Trim()”.</p> }@foreach (var connectionItem in ShownConnections) { var itemProblems = ShownProblems(ConnectionProblems(connectionItem)).Count; <div class="settings-list-item @(connectionItem.Id == _selectedConnectionId ? "selected" : string.Empty)"><button class="settings-list-select" type="button" @onclick="() => SelectConnection(connectionItem.Id)"><span><SettingsFilterText Text="@connectionItem.Name" Query="@_connectionFilter" /></span>@if (itemProblems > 0) { <small class="settings-list-problem"><AppIcon Name="error" />@FixFields(itemProblems)</small> } else { <small><SettingsFilterText Text="@ListStatus(connectionItem)" Query="@_connectionFilter" /></small> }</button>@if (connectionItem.Id == _selectedConnectionId) { <span class="settings-item-actions">@if (!IsLocal(connectionItem)) { <button class="icon-action settings-item-copy" type="button" title="Copy as JSON (without the key)" aria-label="Copy connection as JSON" @onclick="() => CopyConnectionAsync(connectionItem)"><AppIcon Name="copy" /></button> }<button class="icon-action settings-item-remove" type="button" title="Remove connection" aria-label="Remove connection" @onclick="RemoveConnection"><AppIcon Name="trash" /></button></span> }</div> }</nav>
+                            <nav class="settings-list">@if (_connections.Count > 0 && ShownConnections.Count == 0) { <p class="empty-hint">No connections match “@_connectionFilter.Trim()”.</p> }@foreach (var connectionItem in ShownConnections) { var itemProblems = ShownProblems(ConnectionProblems(connectionItem)).Count; <div class="settings-list-item @(connectionItem.Id == _selectedConnectionId ? "selected" : string.Empty)"><button class="settings-list-select" type="button" @onclick="() => SelectConnection(connectionItem.Id)"><span><SettingsFilterText Text="@connectionItem.Name" Query="@_connectionFilter" /></span>@if (itemProblems > 0) { <small class="settings-list-problem"><AppIcon Name="error" />@FixFields(itemProblems)</small> } else { <small><SettingsFilterText Text="@ListStatus(connectionItem)" Query="@_connectionFilter" /></small> }</button>@if (connectionItem.Id == _selectedConnectionId) { <span class="settings-item-actions">@if (!IsLocal(connectionItem)) { <button class="icon-action settings-item-copy" type="button" title="Copy as JSON (without the key)" aria-label="Copy connection as JSON" @onclick="() => CopyConnectionAsync(connectionItem)"><AppIcon Name="copy" /></button> }<button class="icon-action settings-item-copy" type="button" title="Duplicate connection" aria-label="Duplicate connection" @attributes="@(ControlHints.Attributes("settings.connections.duplicate", "Duplicate connection"))" @onclick="() => DuplicateConnectionAsync(connectionItem)"><AppIcon Name="duplicate" /></button><button class="icon-action settings-item-remove" type="button" title="Remove connection" aria-label="Remove connection" @onclick="RemoveConnection"><AppIcon Name="trash" /></button></span> }</div> }</nav>
                             <button @attributes="@(ControlHints.Attributes("settings.connections.add", "Add connection"))" class="icon-action settings-list-add" type="button" aria-label="Add connection" @onclick="AddConnection"><AppIcon Name="plus" /></button>
                         </div>
                         @if (_loaded && _connections.Count == 0)
@@ -926,6 +926,7 @@
     }
     private ChatAutomationSettings _chatAutomation = new();
     private bool _savingChatAutomation;
+    private bool _duplicatingConnection;
     private ElementReference _drawer;
     private IJSObjectReference? _transferModule;
     private IJSObjectReference? _transferSubscription;
@@ -2016,6 +2017,45 @@
 
     private Task CopyConnectionAsync(ConnectionEditor connection) =>
         CopyAsync(TransferCodec.Export([ExportSettings(connection)], []), connection.Name, "key");
+
+    /// <summary>
+    /// Adds a full copy of a saved connection, key included. The Host makes the copy and names it,
+    /// so the key never reaches this window; the editor picks the copy up from the answer and
+    /// selects it for renaming.
+    /// </summary>
+    private async Task DuplicateConnectionAsync(ConnectionEditor connection)
+    {
+        if (_duplicatingConnection) return;
+        _duplicatingConnection = true;
+        try
+        {
+            var saved = await GlobalSettingsApi.DuplicateConnectionAsync(connection.Id, CancellationToken.None);
+            var copy = saved.Connections.LastOrDefault(item => _connections.All(current => current.Id != item.Id));
+            // A connection removed here and not saved yet is still on the Host; its answer must not
+            // bring it back, or the removal would look undone the moment a copy is made.
+            var removed = _loadedConnections.Keys.Where(id => _connections.All(current => current.Id != id)).ToHashSet();
+            // The list is rebuilt from the Host's answer, so the copy arrives saved; edits still
+            // pending on the source stay in the editor and are saved as usual.
+            CaptureLoadedItems(saved);
+            _connections.Clear();
+            _connections.AddRange(saved.Connections.Where(item => !removed.Contains(item.Id)).Select(ConnectionEditor.From));
+            if (copy is not null)
+            {
+                _connectionFilter = string.Empty;
+                _selectedConnectionId = copy.Id;
+                _ = LoadModelsIfStaleAsync(copy.Id);
+            }
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception error) when (IsHostFailure(error))
+        {
+            Notifications.ShowError($"Could not duplicate the connection. {DescribeHostFailure(error)}");
+        }
+        finally
+        {
+            _duplicatingConnection = false;
+        }
+    }
 
     private Task CopyMcpServerAsync(GlobalMcpServerEditor server) =>
         CopyAsync(TransferCodec.Export([], [ExportSettings(server)]), server.Name, "secrets");

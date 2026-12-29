@@ -88,6 +88,12 @@ public sealed class GlobalSettingsApi(HttpClient httpClient) : IGlobalSettingsAp
         CancellationToken cancellationToken) => PostSettingsItemAsync($"api/settings/connections/{id}/remove",
         new SettingsItemRemoval<ConnectionSettings>(expected), cancellationToken);
 
+    public async Task<GlobalSettings> DuplicateConnectionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsync($"api/settings/connections/{id}/duplicate", null, cancellationToken);
+        return await ReadSettingsItemResponseAsync(response, cancellationToken);
+    }
+
     public Task<GlobalSettings> UpsertMcpServerAsync(McpServerSettings item, McpServerSettings? expected,
         CancellationToken cancellationToken) => PutSettingsItemAsync($"api/settings/mcp/{item.Id}",
         new SettingsItemChange<McpServerSettings>(item, expected), cancellationToken);

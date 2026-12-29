@@ -1,0 +1,107 @@
+@using AI.Contracts.Settings
+@inject IGlobalSettingsApi Api
+
+<section class="global-form" aria-busy="@_busy">
+    <h3>MCP Bundles</h3>
+    <p>Choose a .mcpb file up to 24 MiB. Review the command before installing. The server stays disabled until you enable it.</p>
+    @if (Dirty) { <p role="status">Save your settings before changing installed bundles.</p> }
+    <InputFile accept=".mcpb" disabled="@_busy" OnChange="InspectAsync" />
+    @if (_message != null) { <p role="status">@_message</p> }
+    @if (_preview is { } item)
+    {
+        <h4>@item.Name · @item.Version</h4>
+        <p>@item.Files entries · @item.Bytes.ToString("N0") bytes expanded</p>
+        <code style="overflow-wrap:anywhere">SHA-256 @item.Sha256</code>
+        <code style="overflow-wrap:anywhere">@item.Command @System.Text.Json.JsonSerializer.Serialize(item.Arguments)</code>
+        @if (item.RequiresRoot)
+        {
+            <label>Trusted project directory <input placeholder="Absolute path on this computer" @bind="_root" /></label>
+        }
+        <p>Publisher identity is unverified. Discovery and launch run code with your account permissions.</p>
+        <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="InstallAsync">Install disabled server</button>
+        <button type="button" class="theme-option" disabled="@_busy" @onclick="Clear">Cancel</button>
+    }
+    <h4>Installed bundles</h4>
+    @if (_items.Length == 0 && !_busy) { <p>No user bundles installed.</p> }
+    @foreach (var bundle in _items)
+    {
+        <div>
+            <strong>@bundle.Name · @bundle.Version</strong>
+            @if (_remove == bundle.Id)
+            {
+                <p>Remove this server, its global tool rules and its installed files? Disable it and stop active sessions first.</p>
+                <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="() => RemoveAsync(bundle.Id)">Confirm removal</button>
+                <button type="button" class="theme-option" disabled="@_busy" @onclick="Clear">Cancel</button>
+            }
+            else
+            {
+                <button type="button" class="theme-option" disabled="@(_busy || Dirty)" @onclick="() => { Clear(); _remove = bundle.Id; }">Uninstall</button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public bool Dirty { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    private McpBundleInfo[] _items = [];
+    private McpBundleInfo? _preview;
+    private Guid? _remove;
+    private byte[]? _data;
+    private string? _root;
+    private string? _message;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => RunAsync(async () => _items = await Api.BundlesAsync());
+
+    private void Clear()
+    {
+        _preview = null;
+        _remove = null;
+        _data = null;
+        _root = null;
+        _message = null;
+    }
+
+    private Task InspectAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        Clear();
+        await using var stream = e.File.OpenReadStream(24 * 1024 * 1024);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        _data = buffer.ToArray();
+        _preview = await Api.ImportBundleAsync(_data, null, null);
+    });
+
+    private Task InstallAsync() => RunAsync(async () =>
+    {
+        if (Dirty || _preview == null || _data == null) return;
+        var installed = await Api.ImportBundleAsync(_data, _preview.Sha256, _root);
+        if (installed.Id == Guid.Empty) throw new InvalidOperationException("Installation was not confirmed.");
+        await RefreshAsync("Installed. Select the server to review settings and enable it.");
+    });
+
+    private Task RemoveAsync(Guid id) => RunAsync(async () =>
+    {
+        if (Dirty || _remove != id) return;
+        await Api.RemoveBundleAsync(id);
+        await RefreshAsync("Bundle removed.");
+    });
+
+    private async Task RefreshAsync(string message)
+    {
+        Clear();
+        _message = message;
+        await Changed.InvokeAsync();
+        _items = await Api.BundlesAsync();
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        catch (Exception e) { _message = e.Message; }
+        finally { _busy = false; }
+    }
+}

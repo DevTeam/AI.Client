@@ -1,5 +1,5 @@
 ---
-name: mcpb-manage
+name: settings-manage-mcpb
 description: Guide installation or removal of an MCP Bundle in AI.Client settings and verify the resulting server state.
 allowed-tools: mcp_bundle list_allowed_directories zip_list zip_read app_read ask_user
 metadata:

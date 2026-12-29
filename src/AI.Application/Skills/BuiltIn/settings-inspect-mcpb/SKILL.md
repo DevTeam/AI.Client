@@ -1,5 +1,5 @@
 ---
-name: mcpb-inspect
+name: settings-inspect-mcpb
 description: Review a local MCP Bundle (.mcpb) before installation and diagnose compatibility or launch problems.
 allowed-tools: mcp_bundle list_allowed_directories zip_list zip_read app_read ask_user
 metadata:

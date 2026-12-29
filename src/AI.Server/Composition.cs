@@ -112,7 +112,8 @@ internal sealed class Composition
             .Bind<IAppTool>(Tag.Unique).To<BrowserDiagnostics>()
             .Bind<IAppTool>(Tag.Unique).To<BrowserViewport>()
             // Reading embedded skill definitions once avoids repeated parsing.
-            .Singleton<McpComponentCatalog>()
+            .Singleton<McpComponentCatalog, McpBundleStore>()
+            .Transient<AI.Bundles.McpBundleReader>()
             .Transient<McpComponentManifestReader, McpComponentValidator, ComponentSkillCatalog>()
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")
@@ -166,7 +167,7 @@ internal sealed class Composition
             .Transient<SkillRouteSkill>("skill-route")
             .Transient<ChatToolRiskAssessSkill>("chat-tool-risk-assess")
             .Transient<ConversationChatKindPolicy, GuideChatKindPolicy, DemoChatKindPolicy, TeamDemoChatKindPolicy,
-                ScheduledChatKindPolicy, BackgroundAssistantChatKindPolicy, HealthEndpoints, HostLifecycleEndpoints, RunEndpoints, ChatEndpoints, ProjectEndpoints, SettingsEndpoints,
+                ScheduledChatKindPolicy, BackgroundAssistantChatKindPolicy, HealthEndpoints, HostLifecycleEndpoints, RunEndpoints, ChatEndpoints, ProjectEndpoints, SettingsEndpoints, McpBundleEndpoints,
                 ChatCompletionEndpoints, FileSystemEndpoints, FilePreviewEndpoints, GitEndpoints, MemoryEndpoints,
                 SkillEndpoints, BrowserAccessEndpoints, UsageEndpoints, HistoryCheckpointEndpoints, UpdateEndpoints,
                 AppGuideEndpoints, ScheduleEndpoints, AppReadTool, AppChatsTool, AppRunsTool, AppProjectsTool, AppSecurityTool, AppSubtaskTool, AppSubtaskWaitTool, AppSubtaskStopTool,

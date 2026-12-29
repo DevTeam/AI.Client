@@ -1,0 +1,77 @@
+namespace AI.Infrastructure.Tests.Storage;
+
+using AI.Application.Settings;
+using AI.Bundles;
+using AI.Contracts.Settings;
+using AI.FileSystem;
+using AI.Infrastructure.Settings;
+using AI.Infrastructure.Storage;
+using Moq;
+using Shouldly;
+using System.IO.Compression;
+using Xunit;
+
+public sealed class McpBundleTests
+{
+    public static byte[] Sample(string entry = "server.js")
+    {
+        using var data = new MemoryStream();
+        using (var archive = new ZipArchive(data, ZipArchiveMode.Create, true))
+        {
+            using (var stream = archive.CreateEntry(entry).Open()) stream.WriteByte(42);
+            using var manifest = archive.CreateEntry("manifest.json").Open();
+            manifest.Write("""{"manifest_version":"0.3","name":"sample","version":"1.0.0","server":{"type":"node","entry_point":"server.js","mcp_config":{"command":"node","args":["${__dirname}/server.js"]}}}"""u8);
+        }
+        return data.ToArray();
+    }
+
+    [Theory]
+    [InlineData("../escape")]
+    [InlineData("x/../../evil")]
+    [InlineData("C:/evil")]
+    [InlineData("link:stream")]
+    [InlineData("CON.txt")]
+    [InlineData("MANIFEST.JSON")]
+    public void RefusesUnsafePaths(string path)
+    {
+        var data = Sample(path);
+        using var zip = new ZipArchive(new MemoryStream(data));
+        Should.Throw<InvalidDataException>(() => new McpBundleReader().Inspect(zip, data)).Message.ShouldContain("archive");
+    }
+
+    [Fact]
+    public async Task InstallAndRemove()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var location = Mock.Of<IUserStorageLocation>(l => l.RootDirectory == root.FullName);
+            var settings = new Mock<IGlobalSettingsService>();
+            McpServerSettings? server = null;
+            settings.Setup(s => s.UpsertMcpServerAsync(It.IsAny<McpServerSettings>(), null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((McpServerSettings value, McpServerSettings? _, CancellationToken _) => new GlobalSettings([], [server = value], []));
+            settings.Setup(s => s.GetAsync(token)).ReturnsAsync(() => new GlobalSettings([], [server!], []));
+            using var store = new McpBundleStore(new SystemFileSystem(), new SystemPath(), location, new McpBundleReader(), settings.Object);
+            var bytes = Environment.GetEnvironmentVariable("TEST_MCPB") is { } file ? await File.ReadAllBytesAsync(file, token) : Sample();
+            var info = await store.ImportAsync(bytes, null, null, token);
+            server.ShouldBeNull();
+            (await store.ListAsync(token)).ShouldBeEmpty();
+            await Should.ThrowAsync<InvalidDataException>(() => store.ImportAsync(bytes, "wrong", root.FullName, token));
+            var installed = await store.ImportAsync(bytes, info.Sha256, root.FullName, token);
+            server.ShouldNotBeNull().Enabled.ShouldBeFalse();
+            server.Policy.ShouldBe("Ask");
+            File.Exists(server.Arguments[0]).ShouldBeTrue();
+            (await store.ListAsync(token)).Single().Id.ShouldBe(installed.Id);
+            await Should.ThrowAsync<InvalidOperationException>(() => store.ImportAsync(bytes, info.Sha256, root.FullName, token));
+            server = server with { Enabled = true };
+            await Should.ThrowAsync<InvalidOperationException>(() => store.RemoveAsync(installed.Id, token));
+            server = server with { Enabled = false };
+            await store.RemoveAsync(installed.Id, token);
+            settings.Verify(s => s.RemoveMcpServerAsync(installed.Id, server, token), Times.Once);
+            Directory.Exists(server.WorkingDirectory).ShouldBeFalse();
+            (await store.ListAsync(token)).ShouldBeEmpty();
+        }
+        finally { root.Delete(true); }
+    }
+}

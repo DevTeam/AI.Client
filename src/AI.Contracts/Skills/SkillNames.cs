@@ -14,7 +14,7 @@ public static class SkillNames
         ["confluence"] = "Confluence", ["cs"] = "C#", ["csharp"] = "C#", ["dcs"] = "DCS",
         ["devops"] = "DevOps", ["dotnet"] = ".NET", ["e2e"] = "E2E", ["edt"] = "EDT",
         ["er"] = "ER", ["http"] = "HTTP", ["ide"] = "IDE", ["jira"] = "JIRA", ["json"] = "JSON",
-        ["mcp"] = "MCP", ["nuget"] = "NuGet", ["pr"] = "PR", ["qa"] = "QA", ["rls"] = "RLS",
+        ["mcp"] = "MCP", ["mcpb"] = "MCPB", ["nuget"] = "NuGet", ["pr"] = "PR", ["qa"] = "QA", ["rls"] = "RLS",
         ["svg"] = "SVG", ["ui"] = "UI", ["wsl"] = "WSL", ["xml"] = "XML",
     };
 

@@ -6,6 +6,34 @@ using System.Text.Json;
 
 public sealed class GlobalSettingsApi(HttpClient httpClient) : IGlobalSettingsApi
 {
+    private const string Bundles = "api/settings/mcp-bundles";
+
+    public async Task<McpBundleInfo[]> BundlesAsync() =>
+        await httpClient.GetFromJsonAsync<McpBundleInfo[]>(Bundles) ?? [];
+
+    public async Task<McpBundleInfo> ImportBundleAsync(byte[] data, string? digest, string? root)
+    {
+        using var content = new ByteArrayContent(data);
+        content.Headers.ContentType = new("application/octet-stream");
+        if (digest != null) content.Headers.Add("X-Mcpb-Sha256", digest);
+        using var response = await httpClient.PostAsync(Bundles + "?root=" + Uri.EscapeDataString(root ?? ""), content);
+        await CheckBundleAsync(response);
+        return await response.Content.ReadFromJsonAsync<McpBundleInfo>() ?? throw new InvalidOperationException("Missing bundle details.");
+    }
+
+    public async Task RemoveBundleAsync(Guid id)
+    {
+        using var response = await httpClient.DeleteAsync($"{Bundles}/{id}");
+        await CheckBundleAsync(response);
+    }
+
+    private static async Task CheckBundleAsync(HttpResponseMessage response)
+    {
+        if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            throw new InvalidOperationException(await response.Content.ReadFromJsonAsync<string>());
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<LocalModelStatus> GetLocalModelStatusAsync(CancellationToken cancellationToken) =>
         await httpClient.GetFromJsonAsync<LocalModelStatus>("api/settings/local-ai", cancellationToken)
         ?? throw new InvalidOperationException("Local AI status response is empty.");

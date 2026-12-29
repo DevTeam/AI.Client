@@ -4,6 +4,9 @@ using AI.Contracts.Settings;
 
 public interface IGlobalSettingsApi
 {
+    Task<McpBundleInfo[]> BundlesAsync();
+    Task<McpBundleInfo> ImportBundleAsync(byte[] data, string? digest, string? root);
+    Task RemoveBundleAsync(Guid id);
     Task<LocalModelStatus> GetLocalModelStatusAsync(CancellationToken cancellationToken);
     /// <summary>Starts a failed local model again; the answer is its status either way.</summary>
     Task<LocalModelStatus> RetryLocalModelAsync(CancellationToken cancellationToken);

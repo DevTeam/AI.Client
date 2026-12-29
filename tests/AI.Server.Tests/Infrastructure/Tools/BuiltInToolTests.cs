@@ -1000,6 +1000,13 @@ public sealed class BuiltInToolTests
                 [new ToolDirectoryGrant(root, true, ["read", "write", "edit", "delete"])], ToolRunContext.None, timeout.Token);
             var token = timeout.Token;
 
+            var bundle = Path.Combine(root, "test.mcpb");
+            await File.WriteAllBytesAsync(bundle, AI.Infrastructure.Tests.Storage.McpBundleTests.Sample(), token);
+            var inspected = await Structured(session, "mcp_bundle", new { path = bundle }, token);
+            inspected.GetProperty("bundle").GetProperty("name").GetString().ShouldBe("sample");
+            (await Structured(session, "mcp_bundle", new { path = Path.Combine(root, "..", "outside.mcpb") }, token))
+                .GetProperty("error").GetString().ShouldNotBeNullOrWhiteSpace();
+
             var archive = Path.Combine(root, "bundle.zip");
             var created = await Structured(session, "zip_create", new { path = archive, paths = (string[])[source.FullName] }, token);
             created.GetProperty("error").ValueKind.ShouldBe(JsonValueKind.Null);

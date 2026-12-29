@@ -1004,6 +1004,11 @@ public sealed class BuiltInToolTests
             await File.WriteAllBytesAsync(bundle, AI.Infrastructure.Tests.Storage.McpBundleTests.Sample(), token);
             var inspected = await Structured(session, "mcp_bundle", new { path = bundle }, token);
             inspected.GetProperty("bundle").GetProperty("name").GetString().ShouldBe("sample");
+            var hash = inspected.GetProperty("bundle").GetProperty("sha256").GetString();
+            (await Structured(session, "mcp_bundle", new { path = bundle, operation = "verify", sha256 = hash }, token))
+                .GetProperty("verified").GetBoolean().ShouldBeTrue();
+            (await Structured(session, "mcp_bundle", new { path = bundle, operation = "verify", sha256 = "bad" }, token))
+                .GetProperty("error").GetString().ShouldContain("mismatch");
             (await Structured(session, "mcp_bundle", new { path = Path.Combine(root, "..", "outside.mcpb") }, token))
                 .GetProperty("error").GetString().ShouldNotBeNullOrWhiteSpace();
 

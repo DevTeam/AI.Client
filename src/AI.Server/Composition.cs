@@ -114,6 +114,7 @@ internal sealed class Composition
             // Reading embedded skill definitions once avoids repeated parsing.
             .Singleton<McpComponentCatalog, McpBundleStore>()
             .Transient<AI.Bundles.McpBundleReader>()
+            .Singleton(_ => new AI.Bundles.BundleSource(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }))
             .Transient<McpComponentManifestReader, McpComponentValidator, ComponentSkillCatalog>()
             .Singleton<BuiltInSkillCatalog>("built-in")
             .Singleton<OpenAiCompatibleChatCompletionClient>("base")

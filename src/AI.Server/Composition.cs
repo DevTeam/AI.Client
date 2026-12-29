@@ -172,7 +172,7 @@ internal sealed class Composition
                 ChatCompletionEndpoints, FileSystemEndpoints, FilePreviewEndpoints, GitEndpoints, MemoryEndpoints,
                 SkillEndpoints, BrowserAccessEndpoints, UsageEndpoints, HistoryCheckpointEndpoints, UpdateEndpoints,
                 AppGuideEndpoints, ScheduleEndpoints, AppReadTool, AppChatsTool, AppRunsTool, AppProjectsTool, AppSecurityTool, AppSubtaskTool, AppSubtaskWaitTool, AppSubtaskStopTool,
-                AppAskUserTool, AppAssistantPublishSuggestionsTool, AppToolSearchTool, AppCallToolTool, AppContextCompactTool, AppResourcesTool, AppMemoryTool,
+                AppAskUserTool, AppBundleTool, AppAssistantPublishSuggestionsTool, AppToolSearchTool, AppCallToolTool, AppContextCompactTool, AppResourcesTool, AppMemoryTool,
                 AppInstructionsTool, AppSkillSearchTool, AppSkillRunTool, AppSkillsTool, AppNavigateTool, AppThemeTool, AppScheduleTool, AppPlanTool,
                 AssistToolSessionFactory, DefaultToolSessionFactory, DirectoryFilePreviewFormat, ArchiveFilePreviewFormat, MediaFilePreviewFormat,
                 MarkupFilePreviewFormat>(Tag.Unique)

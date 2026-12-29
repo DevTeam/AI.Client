@@ -72,24 +72,7 @@ public sealed class McpBundleStore(IFileSystem files, IPath paths, IUserStorageL
         await files.CreateDirectoryAsync(directory, true, token);
         try
         {
-            var buffer = new byte[65536];
-            foreach (var file in archive.Entries)
-            {
-                if (file.FullName.EndsWith('/')) continue;
-                var path = paths.GetFullPath(file.FullName, directory);
-                if (!paths.IsInside(path, directory, true)) throw new InvalidDataException("Invalid archive path.");
-                await files.CreateDirectoryAsync(paths.GetDirectoryName(path)!, true, token);
-                await using var input = file.Open();
-                await using var output = await files.OpenWriteAsync(path, token);
-                for (var remaining = file.Length; remaining > 0;)
-                {
-                    var count = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length)), token);
-                    if (count == 0) throw new InvalidDataException("Truncated entry.");
-                    await output.WriteAsync(buffer.AsMemory(0, count), token);
-                    remaining -= count;
-                }
-                if (input.ReadByte() != -1) throw new InvalidDataException("Invalid entry length.");
-            }
+            await ExtractAsync(archive, directory, token);
             var args = plan.Arguments.Select(arg => arg.Replace("${__dirname}", directory)
                 .Replace("${user_config.project_root}", projectRoot)).ToArray();
             var server = new McpServerSettings(id, plan.Name + " (MCPB)", "Stdio", false, "Ask", null,
@@ -103,6 +86,81 @@ public sealed class McpBundleStore(IFileSystem files, IPath paths, IUserStorageL
             await files.DeleteFileAsync(receipt, CancellationToken.None);
             await files.DeleteDirectoryAsync(directory, true, CancellationToken.None);
             throw;
+        }
+    }
+
+    private async Task ExtractAsync(ZipArchive archive, string directory, CancellationToken token)
+    {
+        var buffer = new byte[65536];
+        foreach (var file in archive.Entries)
+        {
+            if (file.FullName.EndsWith('/')) continue;
+            var path = paths.GetFullPath(file.FullName, directory);
+            if (!paths.IsInside(path, directory, true)) throw new InvalidDataException("Invalid archive path.");
+            await files.CreateDirectoryAsync(paths.GetDirectoryName(path)!, true, token);
+            await using var input = file.Open();
+            await using var output = await files.OpenWriteAsync(path, token);
+            for (var remaining = file.Length; remaining > 0;)
+            {
+                var count = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length)), token);
+                if (count == 0) throw new InvalidDataException("Truncated entry.");
+                await output.WriteAsync(buffer.AsMemory(0, count), token);
+                remaining -= count;
+            }
+            if (input.ReadByte() != -1) throw new InvalidDataException("Invalid entry length.");
+        }
+    }
+
+    public async Task<McpBundleInfo> UpdateAsync(Guid id, string previousDigest, byte[] content, string digest,
+        string? projectRoot, CancellationToken token)
+    {
+        var next = await ImportAsync(content, null, null, token);
+        using var lease = await _changes.EnterAsync(token);
+        var old = (await ListAsync(token)).SingleOrDefault(item => item.Id == id);
+        if (old == null || id == Guid.Empty || McpComponents.IsHostProvided(id) || old.Sha256 != previousDigest
+            || old.Sha256 == digest || next.Sha256 != digest || old.Name != next.Name)
+            throw new InvalidOperationException("Expected a different reviewed release of the same installed bundle.");
+        var directory = paths.Combine(Root, id.ToString("N"));
+        await RejectLinkAsync(directory, token);
+        var server = (await settings.GetAsync(token)).McpServers.SingleOrDefault(item => item.Id == id);
+        if (server == null || server.Enabled || server.WorkingDirectory != directory)
+            throw new InvalidOperationException("Disable the original bundle server and stop active sessions before updating.");
+        if (next.RequiresRoot && (string.IsNullOrWhiteSpace(projectRoot) || !paths.IsFullyQualified(projectRoot)
+            || !await files.DirectoryExistsAsync(projectRoot, token)))
+            throw new InvalidDataException("Select a trusted absolute project directory.");
+        next = next with { Id = id };
+        var args = next.Arguments.Select(arg => arg.Replace("${__dirname}", directory)
+            .Replace("${user_config.project_root}", projectRoot)).ToArray();
+        var stage = directory + ".stage-" + Guid.NewGuid().ToString("N");
+        var backup = directory + ".old-" + Guid.NewGuid().ToString("N");
+        var receipt = directory + ".json";
+        await files.CreateDirectoryAsync(stage, true, token);
+        try
+        {
+            using var archive = new ZipArchive(new MemoryStream(content));
+            await ExtractAsync(archive, stage, token);
+            await files.MoveDirectoryAsync(directory, backup, token);
+            try
+            {
+                await files.MoveDirectoryAsync(stage, directory, CancellationToken.None);
+                await files.WriteTextAsync(receipt, JsonSerializer.Serialize(next), CancellationToken.None);
+                await settings.UpsertMcpServerAsync(server with { Command = next.Command, Arguments = args }, server, CancellationToken.None);
+            }
+            catch
+            {
+                if (await files.DirectoryExistsAsync(directory, CancellationToken.None))
+                    await files.MoveDirectoryAsync(directory, stage, CancellationToken.None);
+                await files.MoveDirectoryAsync(backup, directory, CancellationToken.None);
+                await files.WriteTextAsync(receipt, JsonSerializer.Serialize(old), CancellationToken.None);
+                throw;
+            }
+            await files.DeleteDirectoryAsync(backup, true, CancellationToken.None);
+            return next;
+        }
+        finally
+        {
+            if (await files.DirectoryExistsAsync(stage, CancellationToken.None))
+                await files.DeleteDirectoryAsync(stage, true, CancellationToken.None);
         }
     }
 

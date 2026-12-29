@@ -13,12 +13,12 @@ using Xunit;
 
 public sealed class McpBundleTests
 {
-    public static byte[] Sample(string entry = "server.js")
+    public static byte[] Sample(string entry = "server.js", byte marker = 42)
     {
         using var data = new MemoryStream();
         using (var archive = new ZipArchive(data, ZipArchiveMode.Create, true))
         {
-            using (var stream = archive.CreateEntry(entry).Open()) stream.WriteByte(42);
+            using (var stream = archive.CreateEntry(entry).Open()) stream.WriteByte(marker);
             using var manifest = archive.CreateEntry("manifest.json").Open();
             manifest.Write("""{"manifest_version":"0.3","name":"sample","version":"1.0.0","server":{"type":"node","entry_point":"server.js","mcp_config":{"command":"node","args":["${__dirname}/server.js"]}}}"""u8);
         }
@@ -64,6 +64,22 @@ public sealed class McpBundleTests
             File.Exists(server.Arguments[0]).ShouldBeTrue();
             (await store.ListAsync(token)).Single().Id.ShouldBe(installed.Id);
             await Should.ThrowAsync<InvalidOperationException>(() => store.ImportAsync(bytes, info.Sha256, root.FullName, token));
+            if (server.Command == "node")
+            {
+                var replacement = Sample(marker: 77);
+                var preview = await store.ImportAsync(replacement, null, null, token);
+                settings.Setup(s => s.UpsertMcpServerAsync(It.IsAny<McpServerSettings>(), server, It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(new InvalidOperationException("Conflict"));
+                await Should.ThrowAsync<InvalidOperationException>(() =>
+                    store.UpdateAsync(installed.Id, info.Sha256, replacement, preview.Sha256, null, token));
+                (await File.ReadAllBytesAsync(server.Arguments[0], token)).Single().ShouldBe((byte)42);
+                (await store.ListAsync(token)).Single().Sha256.ShouldBe(info.Sha256);
+                settings.Setup(s => s.UpsertMcpServerAsync(It.IsAny<McpServerSettings>(), server, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new GlobalSettings([], [server], []));
+                var updated = await store.UpdateAsync(installed.Id, info.Sha256, replacement, preview.Sha256, null, token);
+                updated.Id.ShouldBe(installed.Id);
+                (await File.ReadAllBytesAsync(server.Arguments[0], token)).Single().ShouldBe((byte)77);
+            }
             server = server with { Enabled = true };
             await Should.ThrowAsync<InvalidOperationException>(() => store.RemoveAsync(installed.Id, token));
             server = server with { Enabled = false };

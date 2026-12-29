@@ -1008,7 +1008,7 @@ public sealed class BuiltInToolTests
             (await Structured(session, "mcp_bundle", new { path = bundle, operation = "verify", sha256 = hash }, token))
                 .GetProperty("verified").GetBoolean().ShouldBeTrue();
             (await Structured(session, "mcp_bundle", new { path = bundle, operation = "verify", sha256 = "bad" }, token))
-                .GetProperty("error").GetString().ShouldContain("mismatch");
+                .GetProperty("error").GetString()!.ShouldContain("mismatch");
             (await Structured(session, "mcp_bundle", new { path = Path.Combine(root, "..", "outside.mcpb") }, token))
                 .GetProperty("error").GetString().ShouldNotBeNullOrWhiteSpace();
 

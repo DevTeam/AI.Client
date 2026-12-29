@@ -11,6 +11,8 @@ public sealed record ClientSettings
     public IReadOnlyDictionary<string, DateTimeOffset?> AssistantReminders { get; init; } =
         new Dictionary<string, DateTimeOffset?>();
 
+    public bool SetupDismissed { get; init; }
+
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 
     /// <summary>

@@ -37,6 +37,18 @@ public class ClientSettingsServiceTests
     }
 
     [Fact]
+    public async Task SkippingSetupSurvivesRestart()
+    {
+        var js = new FakeJSRuntime();
+        var service = new ClientSettingsService(js);
+        (await service.GetAsync()).SetupDismissed.ShouldBeFalse();
+
+        await service.UpdateAsync(settings => settings with { SetupDismissed = true });
+
+        (await new ClientSettingsService(js).GetAsync()).SetupDismissed.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task ShouldReturnDefaultsWhenNothingIsSaved()
     {
         var service = new ClientSettingsService(new FakeJSRuntime());

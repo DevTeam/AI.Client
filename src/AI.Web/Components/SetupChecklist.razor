@@ -69,7 +69,7 @@
                 {
                     <p class="setup-step-text">A project keeps chats together with the folders the assistant may read, its memory, skills and tool permissions.</p>
                     <form class="setup-project-form" @onsubmit="CreateProjectAsync" @onsubmit:preventDefault>
-                        <input @ref="_projectInput" class="setup-project-input" value="@_projectName" @oninput="e => _projectName = e.Value?.ToString() ?? string.Empty"
+                        <input class="setup-project-input" value="@_projectName" @oninput="e => _projectName = e.Value?.ToString() ?? string.Empty"
                                placeholder="@DefaultProjectName" aria-label="Project name" maxlength="120" disabled="@_isCreating" />
                         <button type="submit" class="setup-action is-primary" disabled="@_isCreating">
                             @if (_isCreating) { <AppIcon Name="spinner" Class="tool-row-spinner" /> } else { <AppIcon Name="plus" /> }
@@ -88,11 +88,13 @@
             </div>
         </li>
     </ol>
+    <button type="button" class="setup-action" @onclick="OnDismiss">Skip setup</button>
 </section>
 
 @code {
     private const string DefaultProjectName = "My project";
 
+    [Parameter] public EventCallback OnDismiss { get; set; }
     [Parameter] public bool HasModel { get; set; }
     [Parameter] public bool HasProject { get; set; }
     [Parameter] public string? ProjectName { get; set; }
@@ -105,7 +107,6 @@
     /// <summary>Creates a project with the name given and opens it.</summary>
     [Parameter] public EventCallback<string> OnCreateProject { get; set; }
 
-    private ElementReference _projectInput;
     private string _projectName = string.Empty;
     private bool _isCreating;
 
@@ -122,14 +123,6 @@
 
     private static string StepClass(bool done, bool current) =>
         done ? "is-done" : current ? "is-current" : "is-upcoming";
-
-    /// <summary>Brings the project name into view and focus, for a send that needs a project first.</summary>
-    public async Task FocusProjectNameAsync()
-    {
-        if (HasProject) return;
-        try { await _projectInput.FocusAsync(); }
-        catch (InvalidOperationException) { /* Not rendered yet. */ }
-    }
 
     private async Task CreateProjectAsync()
     {

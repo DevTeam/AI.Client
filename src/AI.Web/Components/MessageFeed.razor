@@ -69,10 +69,17 @@
         @* Before the first message can go anywhere: what is still missing, as steps with their
            actions, instead of tips for a chat that cannot be answered yet. *@
         <div class="workspace-empty workspace-empty-start workspace-setup">
-            <SetupChecklist @ref="_setupChecklist" HasModel="@HasModel" HasProject="@HasSelectedProject"
-                            ProjectName="@SelectedProjectName" ModelName="@ModelName" ConnectionCount="@ConnectionCount"
-                            OnStartModelSetup="@OnStartGuide" OnOpenConnections='() => OnOpenSettings.InvokeAsync("Connections")'
-                            OnCreateProject="@OnCreateProject" />
+            @if (SetupDismissed || HasModel)
+            {
+                <h2>Start a conversation</h2>
+            }
+            else
+            {
+                <SetupChecklist HasModel="@HasModel" HasProject="@HasSelectedProject"
+                                ProjectName="@SelectedProjectName" ModelName="@ModelName" ConnectionCount="@ConnectionCount"
+                                OnStartModelSetup="@OnStartGuide" OnOpenConnections='() => OnOpenSettings.InvokeAsync("Connections")'
+                                OnCreateProject="@OnCreateProject" OnDismiss="@OnDismissSetup" />
+            }
         </div>
     }
     else if (SelectedChat is null)
@@ -582,7 +589,7 @@
            it is what the person has to do next, so it is what they should end up looking at. *@
         @* A chat that already exists still cannot be answered without a model: the setup row sits
            at the end of it, where the reply would appear. *@
-        @if (!HasModel)
+        @if (!HasModel && !SetupDismissed)
         {
             <div class="chat-model-setup"><GuideBanner HasModel="false" SetupOnly="true" OnStartGuide="@OnStartGuide" /></div>
         }
@@ -636,6 +643,8 @@
     [Parameter] public bool IsComposerEmpty { get; set; }
     [Parameter] public EventCallback OnStartGuide { get; set; }
     /// <summary>Whether any model connection is enabled; without one the first message cannot be answered.</summary>
+    [Parameter] public bool SetupDismissed { get; set; }
+    [Parameter] public EventCallback OnDismissSetup { get; set; }
     [Parameter] public bool HasModel { get; set; } = true;
     /// <summary>Whether projects and connections have loaded, so a missing one is really missing.</summary>
     [Parameter] public bool IsSetupKnown { get; set; } = true;
@@ -646,10 +655,6 @@
     /// <summary>Creates a project with the given name and opens it.</summary>
     [Parameter] public EventCallback<string> OnCreateProject { get; set; }
 
-    private SetupChecklist? _setupChecklist;
-
-    /// <summary>Focuses the setup card's project name, when the card is shown and asks for one.</summary>
-    public Task FocusProjectNameAsync() => _setupChecklist?.FocusProjectNameAsync() ?? Task.CompletedTask;
     [Parameter] public EventCallback<string> OnStartGuideTopic { get; set; }
     /// <summary>Opens a settings section by name, as the sidebar's settings entries do.</summary>
     [Parameter] public EventCallback<string> OnOpenSettings { get; set; }
@@ -839,6 +844,7 @@
     private int _renderedReviewVersion;
     private int _renderedExpandedTurnsVersion;
     private bool _renderedHasSelectedProject;
+    private bool _renderedSetupDismissed;
     private bool _renderedHasModel;
     private bool _renderedIsSetupKnown;
     private string? _renderedModelName;
@@ -872,6 +878,7 @@
             || _renderedHasSelectedProject != HasSelectedProject
             || _renderedSelectedProjectName != SelectedProjectName
             // Also read by the setup row at the end of an open chat, not only by the start screen.
+            || _renderedSetupDismissed != SetupDismissed
             || _renderedHasModel != HasModel
             || _renderedIsSetupKnown != IsSetupKnown
             || _renderedModelName != ModelName
@@ -905,6 +912,7 @@
         _renderedExpandedTurnsVersion = _expandedTurnsVersion;
         _renderedHasSelectedProject = HasSelectedProject;
         _renderedSelectedProjectName = SelectedProjectName;
+        _renderedSetupDismissed = SetupDismissed;
         _renderedHasModel = HasModel;
         _renderedIsSetupKnown = IsSetupKnown;
         _renderedModelName = ModelName;

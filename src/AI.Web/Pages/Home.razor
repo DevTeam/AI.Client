@@ -370,6 +370,7 @@
             OnCreateSkill='() => OpenGlobalSection("ProjectSkills")'
             OnStartGuide='() => StartGuideTopicAsync(new AppGuideTopicsView.GuideTopicSelection("basic", "show"))'
             HasModel="@HasEnabledModel"
+            SetupDismissed="@_setupDismissed" OnDismissSetup="DismissSetupAsync"
             IsSetupKnown="@(_projectsLoaded && _connectionsLoaded)"
             ModelName="@GetAnsweringModelName()"
             ConnectionCount="@_connections.Count"
@@ -2517,6 +2518,7 @@ else if (_guideInvitation is { } guideInvitation)
         _mainProjectId = target.MainProjectId;
         _projectsFolded = _mainProjectId is not null;
         var clientSettings = await ClientSettings.GetAsync();
+        _setupDismissed = clientSettings.SetupDismissed;
         _assistantReminders = clientSettings.AssistantReminders;
         _ = PrepareTextCorrectionAsync();
         _textCorrection = await CorrectionLanguages.GetStateAsync();
@@ -4110,7 +4112,7 @@ else if (_guideInvitation is { } guideInvitation)
                 await StartModelSetupAsync();
                 break;
             case SendSetupGap.Project:
-                if (_messageFeed is not null) await _messageFeed.FocusProjectNameAsync();
+                BeginProjectCreation();
                 break;
             default:
                 _isEndpointMenuOpen = true;
@@ -8971,9 +8973,37 @@ else if (_guideInvitation is { } guideInvitation)
         if (_selectedProject is { } memoryProject) await LoadChatMemoryAsync(memoryProject.Id, reload: true);
     }
 
+    private bool _setupDismissed;
+
+    private async Task DismissSetupAsync()
+    {
+        _setupDismissed = true;
+        await ClientSettings.UpdateAsync(current => current with { SetupDismissed = true });
+    }
+
     private async Task LoadGlobalSettingsAsync()
     {
         var settings = await GlobalSettingsApi.GetAsync(CancellationToken.None);
+        // The host registers the bundled connection only after verifying the model file.
+        if (!_connectionsLoaded && settings.Connections.Count == 0)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try
+            {
+                var status = await GlobalSettingsApi.GetLocalModelStatusAsync(timeout.Token);
+                while (status.State == "verifying")
+                {
+                    await Task.Delay(250, timeout.Token);
+                    status = await GlobalSettingsApi.GetLocalModelStatusAsync(timeout.Token);
+                }
+                if (status.State is "starting" or "ready" or "failed" or "disabled")
+                    settings = await GlobalSettingsApi.GetAsync(timeout.Token);
+            }
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+            {
+                // Keep the original settings when local AI status is unavailable.
+            }
+        }
         _connections.Clear();
         _connections.AddRange(settings.Connections);
         _connectionsLoaded = true;

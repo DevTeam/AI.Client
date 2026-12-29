@@ -153,7 +153,7 @@ The selected skill's Copy action copies its SKILL.md.
 
 - `id` is `<domain>-<action>[-<object>]` in lowercase kebab case. The domains are `chat`,
   `project`, `memory`, `skill`, `instructions`, `code`, `git`, `devops`, `qa`, `debug`, `doc`,
-  `disk`, `mermaid`, `svg`, `settings`, `mcp` and `team`; a new area gets a new domain. The
+  `disk`, `mermaid`, `svg`, `settings`, `mcp`, `mcpb` and `team`; a new area gets a new domain. The
   action is a verb: create, rename, compact, fork, add, remove, review, save, edit, suggest,
   implement, fix, run, commit. Every id also follows the Agent Skills name rule — 1 to 64
   lowercase letters, digits and hyphens, with no hyphen at either end and no two in a row — so a

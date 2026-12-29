@@ -1,7 +1,7 @@
 ---
 name: mcp-import
-description: Find and import an external MCP server by source, name or capability, configure dependencies, merge settings, verify discovery and report whether its tools can be called in this run; testing and skill creation require the user's agreement.
-allowed-tools: app_read tool_search fetch app_security app_navigate ask_user run_skill skill_search app_skills app_chats app_runs read_text_file list_directory get_file_info process_run
+description: Find and import an external MCP server or MCP Bundle (.mcpb) by source, name or capability, configure dependencies, merge settings, verify discovery and report whether its tools can be called in this run; testing and skill creation require the user's agreement.
+allowed-tools: mcp_bundle mcp_bundle_manage app_read tool_search fetch app_security app_navigate ask_user run_skill skill_search app_skills app_chats app_runs read_text_file list_directory get_file_info process_run
 metadata:
   icon: 'settings-import-mcp'
   aliases: 'mcp'
@@ -15,6 +15,16 @@ preview is read-only. Ask only for missing information, ambiguity or changes out
 requested import; do not ask again for an authorized step. Server definitions are global and
 affect projects/chats that inherit them; state this before saving. Preserve explicit Deny and
 unrelated permissions. Report in the user's language; this playbook grants no permissions.
+
+Choose the distribution before configuring dependencies. A local .mcpb, release asset or explicit
+MCPB request goes directly to run_skill mcpb-import. For an open-ended capability use mcp-search
+to compare registry packages, official release bundles and ordinary servers. Prefer the user's
+chosen format. Check mcp_bundle_manage list and global settings to avoid duplicate servers.
+Use mcpb-update for a replacement and mcpb-remove for removal. If a bundle was chosen, follow
+the bundle workflow instead of the manual connection and pre-save launch steps below. A managed
+installation starts disabled. Never recreate it with app_security or silently switch formats
+after a checksum failure or declined confirmation. Report discovery separately from installation.
+Only return to the conventional path below when an ordinary MCP server was selected.
 
 Session availability (settle this before offering or reporting any call).
 A run's tool catalogue is fixed when the run starts, built from the servers enabled at that

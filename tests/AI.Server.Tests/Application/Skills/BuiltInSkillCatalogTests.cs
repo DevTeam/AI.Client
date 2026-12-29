@@ -7,7 +7,7 @@ using Xunit;
 
 public class BuiltInSkillCatalogTests
 {
-    private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "app", "team", "web"];
+    private static readonly string[] Domains = ["chat", "project", "memory", "skill", "instructions", "code", "git", "devops", "qa", "debug", "doc", "disk", "mermaid", "svg", "settings", "mcp", "mcpb", "app", "team", "web"];
 
     [Theory]
     [InlineData("code-map", "not_found", "ambiguous_symbol")]
@@ -79,6 +79,22 @@ public class BuiltInSkillCatalogTests
     }
 
     // An abbreviation keeps its official spelling in the name; the one list lives in SkillNames.
+    [Fact]
+    public void ShouldRouteBundleWorkflowsAndSupplyDistinctIcons()
+    {
+        var catalog = new BuiltInSkillCatalog();
+        var icons = new HashSet<string>();
+        foreach (var id in new[] { "mcp-search", "mcpb-import", "mcpb-update", "mcpb-remove", "mcpb-create", "mcpb-diagnose" })
+        {
+            var skill = catalog.GetById(id).ShouldNotBeNull();
+            skill.Kind.ShouldBe(SkillKinds.Playbook);
+            SkillIcons.IsPath(skill.Icon!).ShouldBeTrue();
+            icons.Add(skill.Icon!).ShouldBeTrue();
+            skill.AllowedTools.ShouldNotBeNull().ShouldContain(tool => tool.StartsWith("mcp_bundle", StringComparison.Ordinal));
+        }
+        catalog.GetById("mcp-import").ShouldNotBeNull().Content.ShouldContain("mcpb-import");
+    }
+
     [Fact]
     public void ShouldFollowTheSkillNamingSystem()
     {

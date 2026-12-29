@@ -31,6 +31,7 @@ public sealed class ToolConcepts : IToolConcepts
         ("move_file", "File Directory Move"),
         ("search_files", "File Directory Search"),
         ("grep_files", "File Search"),
+        ("mcp_bundle", "Archive Read Search Web"),
         ("zip_list", "Archive List"),
         ("zip_read", "Archive Read"),
         ("zip_extract", "Archive"),
@@ -59,6 +60,7 @@ public sealed class ToolConcepts : IToolConcepts
         ("skill_search", "Skill Search"),
         ("run_skill", "Skill Run"),
         ("app_instructions", "Instructions"),
+        ("mcp_bundle_manage", "Archive Access"),
         ("app_security", "Access"),
         ("app_navigate", "Navigate"));
 

@@ -244,23 +244,26 @@ public sealed class BackgroundAssistantNoiseTests
         using var scope = session.Users.Enter(UserId.Local);
         try
         {
-            AssistantSuggestionSubmission? submission = null;
             session.Submit = (assistant, observationId) =>
             {
                 var run = new ToolRunContext(ProjectId, AssistantChatId, AssistantChatId, true,
                     BackgroundAssistantChatKindPolicy.AssistantKind);
-                submission = assistant.StageSuggestions(run,
+                // The review is only active while the submission callback runs: the worker clears
+                // it as soon as SubmitAsync returns. Stage the proposal right there, so the test
+                // never depends on that window.
+                var submission = assistant.StageSuggestions(run,
                 [
                     new AssistantReviewProposal(observationId, "Nothing to report", "Ordinary result.", "none")
                 ]);
+                session.Staged.SetResult(submission);
             };
             session.Assistant.ObserveRun(null, Interrupted(), session.Chat());
             session.Assistant.ReportUserActivity(new UserActivityReport(Guid.NewGuid(), 1, true));
-            await session.WaitForSubmissionsAsync(1);
 
-            submission.ShouldNotBeNull().Accepted.ShouldBeTrue();
-            submission!.Count.ShouldBe(0);
-            submission.Issues.ShouldBeEmpty();
+            var staged = await session.Staged.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            staged.Accepted.ShouldBeTrue();
+            staged.Count.ShouldBe(0);
+            staged.Issues.ShouldBeEmpty();
             await session.WaitForSuggestionsAsync(0);
         }
         finally { await session.Assistant.StopAsync(CancellationToken.None); }
@@ -324,6 +327,8 @@ public sealed class BackgroundAssistantNoiseTests
 
         private int _submissions;
         public int Submissions => Volatile.Read(ref _submissions);
+        public TaskCompletionSource<AssistantSuggestionSubmission> Staged { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
         public AmbientUserContext Users { get; } = new();
         public Mock<IChatRunDispatcher> Dispatcher { get; } = new();
         public ConnectionSettings Connection { get; } = new(ConnectionId, "Test", "http://localhost", "model",

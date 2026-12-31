@@ -230,7 +230,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             ToDomain(request.WorkspaceChanges), ResourceReferences.ToDomain(request.Resources),
             delivery: (ChatMessageDelivery)request.Delivery,
             sender: request.Sender is { } sender ? new ChatMessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null,
-            browserBranchId: request.BrowserBranchId, browserSite: request.BrowserSite);
+            browserBranchId: request.BrowserBranchId, browserSite: request.BrowserSite, effectUnknown: request.EffectUnknown);
         if (role == ChatMessageRole.User) stored.Chat.SetArchived(false, Guid.Empty, now);
         if (request.ReplaceSourceId is { } replaceId)
         {
@@ -764,7 +764,7 @@ public sealed class ChatService(IChatRepository repository, IIdGenerator idGener
             message is { Role: ChatMessageRole.Tool, ToolCallId: { } askId }
             && askUserCalls?.TryGetValue(askId, out var askArguments) == true
                 ? AskUserAnswers.TryRead(askArguments, message.Content)
-                : null, message.BrowserBranchId, message.BrowserSite);
+                : null, message.BrowserBranchId, message.BrowserSite, message.EffectUnknown);
     }
 
     /// <summary>The arguments of the <c>ask_user</c> calls among <paramref name="messages"/>, by call id.</summary>

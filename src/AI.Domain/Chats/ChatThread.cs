@@ -463,7 +463,7 @@ public sealed class ChatThread
         _messages[messageId] = new ChatMessage(message.Id, message.ParentId, message.Role,
             message.Content, message.CreatedAt, message.IsIncomplete, message.ToolCalls,
             message.ToolCallId, message.WorkspaceChanges, remaining, allowEmptyAfterResourceRemoval: true,
-            message.Delivery, message.Sender, message.BrowserBranchId, message.BrowserSite);
+            message.Delivery, message.Sender, message.BrowserBranchId, message.BrowserSite, message.EffectUnknown);
         UpdatedAt = updatedAt;
     }
 

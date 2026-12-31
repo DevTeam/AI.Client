@@ -766,7 +766,7 @@ public sealed class ChatRunDispatcher(
                             message.Content, message.ToolCalls, message.ToolCallId,
                             ModelContent: message.Role == "User" ? headers.Apply(message, chat, message.Content, runtime.State.BranchId) : null,
                             ImageAssetIds: message.Resources?.Where(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image)
-                                .Select(item => item.AssetId).OfType<string>().ToArray())).ToArray()
+                                .Select(item => item.AssetId).OfType<string>().ToArray(), EffectUnknown: message.EffectUnknown)).ToArray()
                             : await historyCheckpoints.ApplyAsync(chat.ProjectId, chat.Id,
                                 await contextBuilder.BuildAsync(chat, ResumeHead(chat, runtime.State.BranchId, queued.Id), token,
                                     runtime.State.BranchId), token),
@@ -1402,7 +1402,8 @@ public sealed class ChatRunDispatcher(
         var id = ids.Create();
         chat = await chatMutations.AppendMessageCoreAsync(chat.ProjectId, chat.Id,
             new AppendChatMessageRequest(id, runtime.ToolHead, message.Role, message.Content, chat.Revision,
-                BranchId: runtime.State.BranchId, ToolCalls: message.ToolCalls, ToolCallId: message.ToolCallId),
+                BranchId: runtime.State.BranchId, ToolCalls: message.ToolCalls, ToolCallId: message.ToolCallId,
+                EffectUnknown: message.EffectUnknown),
             RetainedMessageIds(chat.Id), token)
             ?? throw new InvalidOperationException("Tool history conflict.");
         TrackMessage(runtime, baseRevision, chat, id);

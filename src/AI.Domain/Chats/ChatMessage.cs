@@ -17,7 +17,8 @@ public sealed class ChatMessage(
     ChatMessageDelivery delivery = ChatMessageDelivery.Turn,
     ChatMessageSender? sender = null,
     Guid? browserBranchId = null,
-    string? browserSite = null)
+    string? browserSite = null,
+    bool effectUnknown = false)
 {
     public string? BrowserSite { get; } = browserSite;
     public Guid? BrowserBranchId { get; } = browserBranchId;
@@ -35,6 +36,13 @@ public sealed class ChatMessage(
     public DateTimeOffset CreatedAt { get; } = createdAt;
 
     public bool IsIncomplete { get; } = isIncomplete;
+
+    /// <summary>
+    /// The tool call's effect may have happened, and is not known for certain: an interrupted call,
+    /// a transport failure after a possible write, or a repaired exchange. A call carrying this
+    /// marker is never repeated under the same id.
+    /// </summary>
+    public bool EffectUnknown { get; } = effectUnknown;
 
     public IReadOnlyList<ChatToolCall>? ToolCalls { get; } = toolCalls?.ToArray();
     public string? ToolCallId { get; } = toolCallId;

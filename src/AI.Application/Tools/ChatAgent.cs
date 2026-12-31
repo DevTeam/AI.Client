@@ -232,6 +232,15 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         var counts = context.Skip(Math.Max(0, runStart)).SelectMany(message => message.ToolCalls ?? [])
             .GroupBy(call => call.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         var seenIds = context.SelectMany(message => message.ToolCalls ?? []).Select(call => call.Id).ToHashSet(StringComparer.Ordinal);
+        // A call whose effect is not known stays refused for the rest of the run: a retried step
+        // that repeats its id, or a model that replays a call from an interrupted batch, must not
+        // write the same file twice. Kept by id, not by name: a write of a different file is a
+        // different call. The stored history is read through the explicit marker, so it serves
+        // after Stop or a restart without relying on the wording of a text.
+        var effectUncertain = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var message in context.Where(message => message.Role == "tool" && message.ToolCallId is not null))
+            if (message.EffectUnknown)
+                effectUncertain.Add(message.ToolCallId!);
 
         // A model message carrying tool calls is only valid once every one of them has an answer.
         // When a batch is abandoned part-way — cancelled, or broken by a transport failure — the
@@ -240,9 +249,13 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
         async Task AbandonAsync(IReadOnlyList<ChatToolCall> batch, int from, string reason)
         {
             for (var remaining = from; remaining < batch.Count; remaining++)
+            {
+                if (remaining == from) effectUncertain.Add(batch[remaining].Id);
                 await persist(ToolMessage(batch[remaining].Id,
-                    Error(remaining == from ? reason : "Not executed: an earlier call in the same batch did not finish.")),
+                    Error(remaining == from ? reason : "Not executed: an earlier call in the same batch did not finish."),
+                    effectUnknown: remaining == from),
                     CancellationToken.None);
+            }
         }
 
         var empty = 0;
@@ -776,9 +789,15 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                         await parallelReads.StartAsync(meant, index, callable, session, counts, runKey, reads, alongside.Token, token);
                     var call = meant[index];
                     ToolCallResult result;
+                    var effectUnknown = false;
                     try
                     {
                         token.ThrowIfCancellationRequested();
+                        // The same call id after an interrupted batch could mean its effect landed;
+                        // running it again would apply it twice. Say so instead.
+                        if (effectUncertain.Contains(call.Id))
+                            throw new ArgumentException($"Tool call '{call.Name}' has the same id as a call whose outcome is unknown; "
+                                + "its effect may already have occurred. Do not repeat it with the same id; make a new call if it is still needed.");
                         if (reads.TryGetValue(index, out var read))
                         {
                             counts[call.Name] = counts.GetValueOrDefault(call.Name) + 1;
@@ -897,6 +916,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                                     {
                                         result = Error($"The tool went silent for {policy.TimeoutSeconds} seconds. "
                                             + "Its effects may have occurred. Do not automatically repeat it.");
+                                        effectUnknown = true;
                                     }
 
                                     await workspace.RecordEffectAsync(runKey, tool.Descriptor, arguments, token);
@@ -924,7 +944,7 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                     var repeated = !result.IsError
                                    && callable.FirstOrDefault(item => item.ModelDefinition.Name == call.Name) is { } used
                                    && parallelReads.CanRunAlongside(used) && !firstReads.TryAdd(seen, call.Id);
-                    var message = ToolMessage(call.Id, repeated ? result with { ModelContent = RepeatedRead(firstReads[seen]) } : result);
+                    var message = ToolMessage(call.Id, repeated ? result with { ModelContent = RepeatedRead(firstReads[seen]) } : result, effectUnknown);
                     await persist(message, token);
                     context.Add(message);
                     var reference = ToolRef.Parse(call.Name);
@@ -1358,8 +1378,8 @@ public sealed class ChatAgent(IChatCompletionClient completion, Func<IToolSessio
                    + "; nothing has changed since. Use that result."
         });
 
-    private ChatCompletionMessage ToolMessage(string callId, ToolCallResult result) =>
-        new("tool", toolResultCodec.Write(result), ToolCallId: callId, ModelContent: result.ModelContent);
+    private ChatCompletionMessage ToolMessage(string callId, ToolCallResult result, bool effectUnknown = false) =>
+        new("tool", toolResultCodec.Write(result), ToolCallId: callId, ModelContent: result.ModelContent, EffectUnknown: effectUnknown);
 
     private ToolCallResult Error(string message)
     {

@@ -33,7 +33,8 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
             message.CreatedAt,
             message.IsIncomplete, message.ToolCalls, message.ToolCallId,
             ToDocument(message.WorkspaceChanges), ResourceReferences.ToContract(message.Resources),
-            message.Delivery, message.Sender is { } sender ? new SenderDocument(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId, message.BrowserSite)).ToArray(),
+            message.Delivery, message.Sender is { } sender ? new SenderDocument(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId, message.BrowserSite,
+            EffectUnknown: message.EffectUnknown)).ToArray(),
         chat.Branches.Select(branch => new BranchDocument(branch.Id, branch.HeadMessageId?.Value, branch.Title,
             branch.ParentBranchId, branch.RootMessageId?.Value, branch.Revision,
             branch.Member is { } member ? new MemberDocument(member.Name, member.Role, member.Color) : null,
@@ -139,7 +140,7 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         message.IsIncomplete, message.ToolCalls, message.ToolCallId,
         ToDomain(message.WorkspaceChanges), ResourceReferences.ToDomain(message.Resources),
         allowEmptyAfterResourceRemoval: true, message.Delivery,
-        message.Sender is { } sender ? new ChatMessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId, message.BrowserSite);
+        message.Sender is { } sender ? new ChatMessageSender(sender.ChatId, sender.BranchId, sender.Intent, sender.ProjectId) : null, message.BrowserBranchId, message.BrowserSite, effectUnknown: message.EffectUnknown);
 
     public StoredChatSummary DeserializeSummary(string json)
     {
@@ -318,7 +319,10 @@ public sealed class ChatDocumentSerializer : IChatDocumentSerializer
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         Guid? BrowserBranchId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? BrowserSite = null);
+        string? BrowserSite = null,
+        // The tool call may have taken effect; absent while it is known (or not a tool answer).
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        bool EffectUnknown = false);
 
     private sealed record SenderDocument(Guid ChatId, Guid BranchId,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Intent = null,

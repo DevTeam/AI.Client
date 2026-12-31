@@ -20,6 +20,7 @@ public sealed class WriteFileTool(IPathGuard guard, IBuiltInToolReply reply, IFi
             Description = "Create a file or replace its entire content with UTF-8 text. This overwrites an existing file; use edit_file to "
                           + "change part of one. Missing parent directories are created. LF content written over a file that uses CRLF "
                           + "is written with CRLF. "
+                          + $"content holds at most {FileLimits.WriteCharacters} characters in one call; larger files are written in parts. "
                           + "The path must be absolute and covered by a directory grant with 'write' access."
         });
 
@@ -27,7 +28,7 @@ public sealed class WriteFileTool(IPathGuard guard, IBuiltInToolReply reply, IFi
         UseStructuredContent = true, OutputSchemaType = typeof(WriteFileResult))]
     private async Task<CallToolResult> WriteAsync(
         [Description("Absolute path of the file to write.")] [MaxLength(4096)] string path,
-        [Description("Full new content of the file.")] [MaxLength(FileLimits.WriteCharacters)] string content,
+        [Description("Full new content of the file, at most 1048576 characters per call.")] [MaxLength(FileLimits.WriteCharacters)] string content,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -55,11 +56,36 @@ public sealed class WriteFileTool(IPathGuard guard, IBuiltInToolReply reply, IFi
                 && await LineEndings.IsCrlfAsync(files, resolved, cancellationToken))
                 content = content.Replace("\n", "\r\n", StringComparison.Ordinal);
             await files.WriteTextAsync(resolved, content, cancellationToken);
-            return reply.Reply(new WriteFileResult(resolved, Utf8.GetByteCount(content), !existed, null));
+            // A write is only done once the file on disk holds every byte that was asked for. A
+            // short file is an error, never a success: the model must not be told a half-written
+            // file is complete.
+            var expected = Utf8.GetByteCount(content);
+            var actual = (await files.OpenReadAsync(resolved, cancellationToken)) is { } written
+                ? await CountBytesAsync(written, cancellationToken)
+                : -1;
+            if (actual != expected)
+            {
+                return reply.Reply(new WriteFileResult(resolved, actual < 0 ? 0 : actual, !existed,
+                    $"Write verification failed: wrote {actual} of {expected} bytes."), true);
+            }
+            return reply.Reply(new WriteFileResult(resolved, expected, !existed, null));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return reply.Reply(new WriteFileResult(resolved, 0, false, error.Message), true);
+        }
+    }
+
+    private static async Task<long> CountBytesAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        await using (stream)
+        {
+            var buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+                total += read;
+            return total;
         }
     }
 }

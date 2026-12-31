@@ -134,7 +134,17 @@ public sealed class McpToolSession : IToolSession
             throw new ArgumentException($"Tool arguments exceed the {ToolCallLimits.ArgumentCharacters}-character limit. "
                 + "Split the content across several calls.", nameof(arguments));
         var schema = _descriptors[tool.OriginalName].InputSchema;
-        var canonical = JsonNode.Parse(arguments) is JsonObject parsed ? Repair(parsed, schema) : null;
+        JsonObject? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(arguments) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            throw new ArgumentException("Tool arguments are not complete JSON. The call was cut off; repeat it with "
+                + "the full arguments, or split the content across several calls.", nameof(arguments));
+        }
+        var canonical = parsed is not null ? Repair(parsed, schema) : null;
         if (_canonicalizePaths && PrimaryDirectory is not null && canonical is not null)
         {
             var key = tool.OriginalName switch

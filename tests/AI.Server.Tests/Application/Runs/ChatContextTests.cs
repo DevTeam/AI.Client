@@ -157,4 +157,46 @@ public sealed class ChatContextTests
         restored.ModelContent.ShouldBeNull();
         restored.ForModel.ShouldBe(stored);
     }
+
+    [Fact]
+    public async Task ShouldKeepTheEffectUnknownMarkerThroughTheRetainedTurnsViewAndRepair()
+    {
+        var user = Guid.NewGuid();
+        var assistant = Guid.NewGuid();
+        var answered = Guid.NewGuid();
+        var missing = Guid.NewGuid();
+        var nextUser = Guid.NewGuid();
+        var now = DateTimeOffset.UnixEpoch;
+        var chat = new ChatDetails(Guid.NewGuid(), Guid.NewGuid(), "Chat", now, now, 1, null,
+            [
+                new(user, null, "User", "Write", now),
+                new(assistant, user, "Assistant", "", now, ToolCalls:
+                [
+                    new("call-1", "tool", "{}"),
+                    new("call-2", "tool", "{}"),
+                    new("call-3", "tool", "{}")
+                ]),
+                // The wording says nothing about an unknown outcome; only the field does.
+                new(answered, assistant, "Tool", "{\"isError\":true,\"error\":\"not finished\"}", now,
+                    ToolCallId: "call-1", EffectUnknown: true),
+                // A call the history has no answer for is repaired as unknown by the context itself.
+                new(missing, answered, "Tool", "{\"isError\":false,\"content\":\"ok\"}", now,
+                    ToolCallId: "call-3"),
+                new(nextUser, missing, "User", "Continue", now)
+            ]);
+        var context = new ChatContext(ToolResults, new ResourceModelProjection(), new ModelMessageHeader());
+        var paths = new[]
+        {
+            context.Build(chat, nextUser),
+            await context.BuildRecentTurnsAsync(chat, nextUser, int.MaxValue, CancellationToken.None)
+        };
+
+        foreach (var path in paths)
+        {
+            var tools = path.Where(message => message.Role == "tool").ToDictionary(message => message.ToolCallId!);
+            tools["call-1"].EffectUnknown.ShouldBeTrue();
+            tools["call-2"].EffectUnknown.ShouldBeTrue();
+            tools["call-3"].EffectUnknown.ShouldBeFalse();
+        }
+    }
 }

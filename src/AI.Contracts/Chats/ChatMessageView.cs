@@ -23,7 +23,10 @@ public sealed record ChatMessageView(
     // The person's reply to an ask_user result, read on the server like the plan; null otherwise.
     Tools.AskUserAnswer? UserAnswer = null,
     Guid? BrowserBranchId = null,
-    string? BrowserSite = null)
+    string? BrowserSite = null,
+    // A tool answer whose call may have happened and is not known for certain; the call is never
+    // repeated under the same id, including after a restart.
+    bool EffectUnknown = false)
 {
     /// <summary>Whether this message opens a turn; see docs/34-asides-and-team-messages.md.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

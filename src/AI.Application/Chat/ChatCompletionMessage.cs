@@ -25,7 +25,7 @@ using AI.Contracts.Chat;
 public sealed record ChatCompletionMessage(string Role, string Content,
     IReadOnlyList<ChatToolCall>? ToolCalls = null, string? ToolCallId = null, string? ModelContent = null,
     Guid? MessageId = null, bool IsContextSummary = false, IReadOnlyList<string>? ImageAssetIds = null,
-    bool JoinsTurn = false)
+    bool JoinsTurn = false, bool EffectUnknown = false)
 {
     /// <summary>Whether this message opens a user turn: what the tools a turn has called count from.</summary>
     public bool StartsTurn => Role == "user" && !IsContextSummary && !JoinsTurn;

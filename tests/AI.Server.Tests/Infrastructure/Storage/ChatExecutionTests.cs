@@ -2130,6 +2130,38 @@ public sealed partial class ChatExecutionTests
         resumed.Answer.SetResult("Stopped");
         await fixture.WaitAsync(run => run.Status == ChatRunStatus.Completed);
     }
+
+    [Fact]
+    public async Task RepeatingAnInterruptedCallIdMustNotExecuteItAgain()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.SetPolicyAsync("Allow");
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Write the file"));
+        var first = await fixture.NextCallAsync();
+        first.ToolCalls = [new ChatToolCall("call-1", "mcp_built_in__process_run_sandboxed", "{}")];
+        fixture.Tools.HangNextCall = true;
+        first.Answer.SetResult("");
+        await fixture.WaitAsync(run => run.ActiveTools is { Count: > 0 });
+
+        // A repeated call id after Stop must not run the tool a second time. The first call is
+        // answered as unknown; a later turn that asks again under the same id is refused before
+        // the tool is reached.
+        await fixture.Dispatcher.StopAsync(fixture.ProjectId, fixture.ChatId, fixture.ChatId, CancellationToken.None);
+        await fixture.WaitAsync(run => run.Status == ChatRunStatus.Paused);
+        var answered = await fixture.WaitForToolAnswersAsync(1);
+        answered.ShouldBe(["call-1"], ignoreOrder: true);
+        var callsAfterStop = fixture.Tools.CallCount;
+        await fixture.SubmitAsync(new SubmitChatMessageRequest(Guid.NewGuid(), Guid.NewGuid(), "Write it again"));
+        var retry = await fixture.NextCallAsync();
+        retry.ToolCalls = [new ChatToolCall("call-1", "mcp_built_in__process_run_sandboxed", "{}")];
+        retry.Answer.SetResult("");
+        // The tool was not run again: the repeated call id was refused and did not reach it.
+        var failed = await fixture.WaitAsync(run => run.Status == ChatRunStatus.Failed);
+        failed.Error.ShouldNotBeNull().ShouldContain("Duplicate tool call IDs");
+        fixture.Tools.CallCount.ShouldBe(callsAfterStop);
+        var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
+        chat!.Messages.Count(message => message.ToolCallId == "call-1").ShouldBe(1);
+    }
     [Fact]
     public async Task QueueShouldRemainPausedAndRepeatedSubmitShouldHaveNoSecondEffect()
     {
@@ -3039,6 +3071,9 @@ public sealed partial class ChatExecutionTests
         // run names it so the person can check before resuming.
         var chat = await fixture.Chats.GetAsync(fixture.ProjectId, fixture.ChatId, CancellationToken.None);
         chat!.Messages.Single(message => message.ToolCallId == "call-1").Content.ShouldContain("Its effects may have occurred");
+        // The unknown effect is an explicit marker on the stored answer, not a property of its wording:
+        // a later run reads it back from history after the restart.
+        chat.Messages.Single(message => message.ToolCallId == "call-1").EffectUnknown.ShouldBeTrue();
         interrupted.Interruption.ShouldNotBeNull().ToolName.ShouldBe("mcp_built_in__process_run_sandboxed");
     }
 

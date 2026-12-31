@@ -24,7 +24,7 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
             path.Add(new ChatCompletionMessage(role, message.Content, message.ToolCalls, message.ToolCallId, modelContent, message.Id,
                 ImageAssetIds: message.Resources?.Where(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image)
                     .Select(item => item.AssetId).OfType<string>().ToArray(),
-                JoinsTurn: message.Delivery == MessageDelivery.InTurn));
+                JoinsTurn: message.Delivery == MessageDelivery.InTurn, EffectUnknown: message.EffectUnknown));
             current = message.ParentId;
         }
         path.Reverse();
@@ -53,7 +53,7 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
             path.Add(new ChatCompletionMessage(role, message.Content, message.ToolCalls, message.ToolCallId, modelContent, message.Id,
                 ImageAssetIds: message.Resources?.Where(item => item.Kind == AI.Contracts.Resources.ChatResourceKind.Image)
                     .Select(item => item.AssetId).OfType<string>().ToArray(),
-                JoinsTurn: message.Delivery == MessageDelivery.InTurn));
+                JoinsTurn: message.Delivery == MessageDelivery.InTurn, EffectUnknown: message.EffectUnknown));
             if (message.StartsTurn && --turns == 0) break;
             current = message.ParentId;
         }
@@ -92,7 +92,7 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
             if (message.Role != "tool")
             {
                 foreach (var id in pending) complete.Add(new ChatCompletionMessage("tool",
-                    "{\"isError\":true,\"error\":\"Interrupted invocation; outcome unknown. Do not automatically repeat it.\"}", ToolCallId: id));
+                    "{\"isError\":true,\"error\":\"Interrupted invocation; outcome unknown. Do not automatically repeat it.\"}", ToolCallId: id, EffectUnknown: true));
                 pending.Clear();
             }
             if (message.ToolCallId is { } callId && !pending.Remove(callId)) continue;
@@ -101,7 +101,7 @@ public sealed class ChatContext(IToolResultCodec toolResultCodec, IResourceModel
                 if (!pending.Contains(call.Id, StringComparer.Ordinal)) pending.Add(call.Id);
         }
         foreach (var id in pending) complete.Add(new ChatCompletionMessage("tool",
-            "{\"isError\":true,\"error\":\"Interrupted invocation; outcome unknown. Do not automatically repeat it.\"}", ToolCallId: id));
+            "{\"isError\":true,\"error\":\"Interrupted invocation; outcome unknown. Do not automatically repeat it.\"}", ToolCallId: id, EffectUnknown: true));
         return complete;
     }
 }

@@ -429,4 +429,29 @@ public class ChatDocumentSerializerTests
         summary.HasCurrentManifest.ShouldBeFalse();
         summary.Title.ShouldBe("Chat");
     }
+
+    [Fact]
+    public void ShouldPersistEffectUnknownMarkerWithoutRelyingOnText()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var chat = new ChatThread(new ChatId(Guid.CreateVersion7()), new ProjectId(Guid.CreateVersion7()), "Chat", now);
+        var user = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), null, ChatMessageRole.User, "Write", now);
+        chat.AddMessage(user, now);
+        var call = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), user.Id, ChatMessageRole.Tool,
+            "{\"isError\":true,\"error\":\"Whatever wording the answer uses.\"}", now, toolCallId: "call-1", effectUnknown: true);
+        chat.AddMessage(call, now);
+        var known = new ChatMessage(new ChatMessageId(Guid.CreateVersion7()), call.Id, ChatMessageRole.Tool,
+            "{\"isError\":false,\"content\":\"done\"}", now, toolCallId: "call-2");
+        chat.AddMessage(known, now);
+
+        var json = _serializer.Serialize(chat, 1);
+        var restored = _serializer.Deserialize(json).Chat;
+
+        restored.Messages.Single(message => message.ToolCallId == "call-1").EffectUnknown.ShouldBeTrue();
+        restored.Messages.Single(message => message.ToolCallId == "call-2").EffectUnknown.ShouldBeFalse();
+        // The marker is written only for a message that carries it, so ordinary answers keep their shape.
+        var written = JsonNode.Parse(json)!.AsObject();
+        var messages = written["Messages"]!.AsArray();
+        messages.Count(node => node!.AsObject().ContainsKey("EffectUnknown")).ShouldBe(1);
+    }
 }

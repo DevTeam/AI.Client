@@ -162,6 +162,17 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
                 if (calls.Count > 0)
                 {
                     if (reason != "tool_calls") throw new InvalidOperationException("Incomplete tool call response.");
+                    // A stream that ends on a closed tool call can still carry arguments that were cut
+                    // off mid-object: the provider stopped sending deltas and reported "tool_calls"
+                    // anyway. Such a call must never reach a tool — a write_file with half a file in
+                    // its arguments would be written and reported as success. A cut argument is a
+                    // cut stream: ChatAgent retries the step instead of running the call.
+                    foreach (var call in calls.Values)
+                    {
+                        if (call.Name.Length > 0 && !IsCompleteArguments(call.Arguments.ToString()))
+                            throw new ChatStreamInterruptedException(
+                                $"The streamed arguments of tool call '{call.Name}' were cut off before the step finished.");
+                    }
                     var completed = calls.Values.Select(call => new ChatToolCall(call.Id.ToString(), call.Name.ToString(), call.Arguments.ToString())).ToArray();
                     if (completed.Any(call => string.IsNullOrWhiteSpace(call.Id) || string.IsNullOrWhiteSpace(call.Name))
                         || completed.Select(call => call.Id).Distinct(StringComparer.Ordinal).Count() != completed.Length)
@@ -191,4 +202,25 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
         ? new ChatStreamInterruptedException("Tool call stream timed out before completion.")
         : new ChatStreamInterruptedException(
             $"The model stopped sending its answer for {policy.StreamIdleTimeout.TotalSeconds:0} seconds before finishing it.");
+
+    /// <summary>
+    /// Whether a tool call's streamed arguments are a complete JSON document. A provider can end
+    /// the stream with <c>finish_reason="tool_calls"</c> while the argument string is still cut off
+    /// in the middle of an object; letting such a call run would hand the tool a half-written file
+    /// and report success. An empty argument string is left to the schema validation, which tells
+    /// the model what is missing.
+    /// </summary>
+    private static bool IsCompleteArguments(string arguments)
+    {
+        if (arguments.Length == 0) return true;
+        try
+        {
+            using var document = JsonDocument.Parse(arguments);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 }

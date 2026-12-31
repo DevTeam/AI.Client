@@ -169,7 +169,7 @@ public sealed class ChatCompletionSseParser(IChatCompletionUsageReader usageRead
                     // cut stream: ChatAgent retries the step instead of running the call.
                     foreach (var call in calls.Values)
                     {
-                        if (call.Name.Length > 0 && !IsCompleteArguments(call.Arguments.ToString()))
+                        if (!IsCompleteArguments(call.Arguments.ToString()))
                             throw new ChatStreamInterruptedException(
                                 $"The streamed arguments of tool call '{call.Name}' were cut off before the step finished.");
                     }

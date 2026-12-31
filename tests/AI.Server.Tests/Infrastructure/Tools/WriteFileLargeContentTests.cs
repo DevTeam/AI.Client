@@ -79,6 +79,28 @@ public sealed class WriteFileLargeContentTests : IAsyncLifetime
         result.StructuredContent!.Value.GetProperty("error").GetString()!.ShouldContain("Write verification failed");
     }
 
+    [Fact]
+    public async Task ReportsErrorWhenTheWrittenFileCannotBeReadBack()
+    {
+        var path = Path.Combine(_root, "unreadable.txt");
+        var content = Content(20 * 1024, "\n");
+        // A file system whose read-back returns null (the path disappeared or is held open after
+        // the write): the message must say so plainly rather than print "wrote -1 of N bytes".
+        var files = new Mock<IFileSystem>();
+        files.Setup(f => f.DirectoryExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        files.Setup(f => f.FileExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        files.Setup(f => f.WriteTextAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        files.Setup(f => f.OpenReadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((Stream?)null);
+
+        var result = await CallAsync("write_file", new { path, content }, files.Object);
+
+        result.IsError.ShouldBe(true);
+        var error = result.StructuredContent!.Value.GetProperty("error").GetString()!;
+        error.ShouldContain("could not be read back");
+        error.ShouldNotContain("-1");
+        result.StructuredContent.Value.GetProperty("bytes").GetInt64().ShouldBe(0);
+    }
+
     private async Task<CallToolResult> CallAsync(string name, object arguments, IFileSystem? files = null)
     {
         var tool = new WriteFileTool(

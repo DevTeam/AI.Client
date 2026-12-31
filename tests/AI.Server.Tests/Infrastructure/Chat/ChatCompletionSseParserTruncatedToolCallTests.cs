@@ -37,4 +37,33 @@ public class ChatCompletionSseParserTruncatedToolCallTests
                                .ParseAsync(stream, CancellationToken.None)) { }
         });
     }
+
+    [Fact]
+    public async Task ShouldRejectTruncatedArgumentsEvenWhenTheCallHasNoNameYet()
+    {
+        // The same cut stream, but the call arrived without a function name: the completeness
+        // check must still report an interrupted stream so the step is retried, not fail with an
+        // invalid tool call identity.
+        var payload = new string('a', 20000);
+        var json = JsonSerializer.Serialize(new { path = @"C:\tmp\LINZA.ASM", content = payload });
+        var args = Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(json))[..15000];
+        var sse = "data: " + JsonSerializer.Serialize(new
+        {
+            choices = new[]
+            {
+                new { delta = new { tool_calls = new[]
+                {
+                    new { index = 0, id = "one", function = new { arguments = args } }
+                } } }
+            }
+        }) + "\n\n"
+                  + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n";
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(sse));
+
+        await Should.ThrowAsync<ChatStreamInterruptedException>(async () =>
+        {
+            await foreach (var _ in new ChatCompletionSseParser(new ChatCompletionUsageReader(), new ChatTransportPolicy())
+                               .ParseAsync(stream, CancellationToken.None)) { }
+        });
+    }
 }

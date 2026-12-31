@@ -66,7 +66,9 @@ public sealed class WriteFileTool(IPathGuard guard, IBuiltInToolReply reply, IFi
             if (actual != expected)
             {
                 return reply.Reply(new WriteFileResult(resolved, actual < 0 ? 0 : actual, !existed,
-                    $"Write verification failed: wrote {actual} of {expected} bytes."), true);
+                    actual < 0
+                        ? $"Write verification failed: the written file could not be read back ({expected} bytes were expected)."
+                        : $"Write verification failed: wrote {actual} of {expected} bytes."), true);
             }
             return reply.Reply(new WriteFileResult(resolved, expected, !existed, null));
         }
